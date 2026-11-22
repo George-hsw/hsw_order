@@ -4,10 +4,10 @@
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { cors, json } from '../_shared/cors.ts'
 import { accessOf, canTakePayment, managerEmails } from '../_shared/access.ts'
+import { esc, layout, row, senderOf, sendViaResend } from '../_shared/mail.ts'
 
 const aud = (cents: number) =>
   '$' + (cents / 100).toLocaleString('en-AU', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!)
 const dateAU = (iso: string) =>
   new Date(iso + 'T00:00:00').toLocaleDateString('en-AU', { day: '2-digit', month: 'short', year: 'numeric' })
 
@@ -66,12 +66,7 @@ Deno.serve(async (req) => {
       const subject =
         `${label} – ${doc.doc_number} – ${aud(amountCents)}` +
         (balance > 0 ? ` (balance ${aud(balance)})` : ' (paid in full)')
-      const row = (k: string, v: string, bold = false) =>
-        `<tr><td style="padding:6px 12px 6px 0;color:#6D6E71">${k}</td><td style="padding:6px 0;${bold ? 'font-weight:700;font-size:16px' : ''}">${v}</td></tr>`
-      const html = `<div style="font-family:Arial,sans-serif;color:#262626;max-width:520px">
-  <div style="border-bottom:3px solid #0092A9;padding-bottom:8px;font-size:18px">Howards Storage World – ${esc(store.name)}</div>
-  <p style="font-size:16px"><b>${label}</b> on ${esc(doc.doc_number)}</p>
-  <table style="border-collapse:collapse">
+      const body = `<table role="presentation" style="border-collapse:collapse">
     ${row('Customer', esc(doc.customer_name))}
     ${row(kind === 'deposit' ? 'Deposit received' : 'Payment received', aud(amountCents), true)}
     ${row('Received on', dateAU(paidOn))}
@@ -81,23 +76,20 @@ Deno.serve(async (req) => {
     ${row('Balance due', balance > 0 ? aud(balance) : 'Nil – paid in full', true)}
     ${balance > 0 && doc.due_date ? row('Due date', dateAU(doc.due_date), true) : ''}
   </table>
-  <p style="color:#6D6E71;font-size:12px">Recorded by ${esc(callerEmail)}. Automatic message from the HSW Quote &amp; Invoice Builder.</p></div>`
+  <p style="color:#6D6E71;font-size:12px;margin:16px 0 0">Recorded by ${esc(callerEmail)}. Automatic message from the HSW Quote &amp; Invoice Builder.</p>`
+      const html = layout({ preheader: `${aud(amountCents)} received on ${doc.doc_number}${balance > 0 ? `, balance ${aud(balance)}` : ', paid in full'}.`, heading: `${label} on ${doc.doc_number}`, body, store })
       const text =
         `${label} on ${doc.doc_number}\nCustomer: ${doc.customer_name}\nReceived: ${aud(amountCents)} on ${dateAU(paidOn)}\n` +
         `${what} total: ${aud(doc.total_cents)}\nPaid so far: ${aud(paid)}\nBalance due: ${balance > 0 ? aud(balance) : 'Nil'}` +
         (balance > 0 && doc.due_date ? `\nDue date: ${dateAU(doc.due_date)}` : '')
 
-      const res = await fetch('https://api.resend.com/emails', {
-        method: 'POST',
-        headers: { authorization: `Bearer ${Deno.env.get('RESEND_API_KEY')}`, 'content-type': 'application/json' },
-        body: JSON.stringify({ from: Deno.env.get('MAIL_FROM'), to, subject, html, text }),
-      })
-      if (res.ok) {
+      const sent = await sendViaResend({ from: senderOf(Deno.env.get('MAIL_FROM') ?? '', store.name), to, subject, html, text, tags: [{ name: 'type', value: 'payment_notice' }] })
+      if (sent.ok) {
         emailed = true
         await admin.from('payments').update({ emailed_at: new Date().toISOString() }).eq('id', pay.id)
       } else {
         warning = 'Payment recorded, but the notification email failed to send.'
-        await admin.from('payments').update({ email_error: (await res.text()).slice(0, 500) }).eq('id', pay.id)
+        await admin.from('payments').update({ email_error: sent.error }).eq('id', pay.id)
       }
     }
     return json({ ok: true, paid_cents: paid, balance_cents: balance, emailed, emailed_to: emailed ? to.join(', ') : null, warning })

@@ -4,6 +4,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { cors, json } from '../_shared/cors.ts'
 import { accessOf, canActOnDoc, managerEmails } from '../_shared/access.ts'
+import { esc, layout, row, senderOf, sendViaResend } from '../_shared/mail.ts'
 
 const MAX_PDF_BYTES = 3_000_000 // decoded size
 const HOURLY_LIMIT = 40 // sends per signed-in user per hour: this is not a bulk mailer
@@ -11,7 +12,6 @@ const EMAIL = /^[^@\s,;<>]+@[^@\s,;<>]+\.[^@\s,;<>]+$/
 
 const aud = (cents: number) =>
   '$' + (cents / 100).toLocaleString('en-AU', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!)
 const dateAU = (iso: string) =>
   new Date(iso + 'T00:00:00').toLocaleDateString('en-AU', { day: '2-digit', month: 'short', year: 'numeric' })
 const TITLES = new Set(['mr', 'mrs', 'ms', 'miss', 'mx', 'dr', 'prof'])
@@ -62,10 +62,8 @@ Deno.serve(async (req) => {
     const bcc = kind === 'customer' && storeCopy.length ? storeCopy : undefined
     const replyTo = EMAIL.test(String(store.email ?? '')) ? String(store.email) : callerEmail
 
-    // From: the configured sending address, shown under the store's name
-    const mailFrom = Deno.env.get('MAIL_FROM') ?? ''
-    const addr = /<([^>]+)>/.exec(mailFrom)?.[1] ?? mailFrom
-    const from = `Howards Storage World ${store.name.replace(/[<>"]/g, '')} <${addr}>`
+    // From: the one verified sending address, shown under the store's name
+    const from = senderOf(Deno.env.get('MAIL_FROM') ?? '', store.name)
 
     const isInvoice = doc.doc_type === 'Tax Invoice'
     const isOrder = doc.doc_type === 'Customer Order'
@@ -78,27 +76,19 @@ Deno.serve(async (req) => {
       const { data: pays } = await admin.from('payments').select('amount_cents').eq('document_id', doc.id)
       const paid = (pays ?? []).reduce((a: number, p: { amount_cents: number }) => a + p.amount_cents, 0)
       const bal = doc.total_cents - paid
-      balanceLine = bal > 0
-        ? `<tr><td style="padding:4px 12px 4px 0;color:#6D6E71">Balance due</td><td style="padding:4px 0"><b>${aud(bal)}</b>${doc.due_date ? ` by ${dateAU(doc.due_date)}` : ''}</td></tr>`
-        : `<tr><td style="padding:4px 12px 4px 0;color:#6D6E71">Balance due</td><td style="padding:4px 0"><b>Nil, paid in full</b></td></tr>`
+      balanceLine = row('Balance due', bal > 0 ? `<b>${aud(bal)}</b>${doc.due_date ? ` by ${dateAU(doc.due_date)}` : ''}` : '<b>Nil, paid in full</b>')
     }
     const forwardNote = kind === 'store'
-      ? `<p style="background:#f3f7f8;padding:10px 12px"><b>Copy for ${esc(store.name)}.</b> Forward this to ${esc(doc.customer_name)} when you are ready.</p>`
+      ? `<p style="background:#f3f7f8;padding:10px 12px;margin:0 0 12px"><b>Copy for ${esc(store.name)}.</b> Forward this to ${esc(doc.customer_name)} when you are ready.</p>`
       : ''
-    const contact = [store.phone, store.email].filter(Boolean).map((x: string) => esc(x)).join('<br>')
-    const html = `<div style="font-family:Arial,sans-serif;color:#262626;max-width:560px;line-height:1.5">
-  <div style="border-bottom:3px solid #0092A9;padding-bottom:8px;font-size:18px">Howards Storage World ${esc(store.name)}</div>
-  ${forwardNote}
-  <p>Hi ${esc(firstName(doc.customer_name))},</p>
-  <p>Please find your ${label} <b>${esc(doc.doc_number)}</b> attached as a PDF.</p>
-  ${note ? `<p style="white-space:pre-wrap">${esc(note)}</p>` : ''}
-  <table style="border-collapse:collapse;margin:8px 0">
-    <tr><td style="padding:4px 12px 4px 0;color:#6D6E71">${isInvoice ? 'Invoice' : isOrder ? 'Customer order' : 'Quote'}</td><td style="padding:4px 0">${esc(doc.doc_number)}</td></tr>
-    <tr><td style="padding:4px 12px 4px 0;color:#6D6E71">Total (incl GST)</td><td style="padding:4px 0"><b>${aud(doc.total_cents)}</b></td></tr>
-    ${balanceLine}
-  </table>
-  <p>If you have any questions, reply to this email${store.phone ? ` or call us on ${esc(store.phone)}` : ''}.</p>
-  <p style="color:#6D6E71;font-size:13px">Howards Storage World ${esc(store.name)}<br>${contact}</p></div>`
+    const kindWord = isInvoice ? 'Tax invoice' : isOrder ? 'Customer order' : 'Quote'
+    const body = `${forwardNote}
+<p style="margin:0 0 12px">Hi ${esc(firstName(doc.customer_name))},</p>
+<p style="margin:0 0 12px">Please find your ${label} <b>${esc(doc.doc_number)}</b> attached as a PDF.</p>
+${note ? `<p style="white-space:pre-wrap;margin:0 0 12px">${esc(note)}</p>` : ''}
+<table role="presentation" style="border-collapse:collapse;margin:8px 0 16px">${row(kindWord, esc(doc.doc_number))}${row('Total (incl GST)', `<b>${aud(doc.total_cents)}</b>`)}${balanceLine}</table>
+<p style="margin:0">If you have any questions, reply to this email${store.phone ? ` or call us on ${esc(store.phone)}` : ''}.</p>`
+    const html = layout({ preheader: `Your ${label} ${doc.doc_number} is attached. Total ${aud(doc.total_cents)}.`, heading: `${kindWord} ${doc.doc_number}`, body, store })
     const text = `${kind === 'store' ? `Copy for ${store.name}. Forward this to ${doc.customer_name} when you are ready.\n\n` : ''}Hi ${firstName(doc.customer_name)},\n\nPlease find your ${label} ${doc.doc_number} attached as a PDF.\n${note ? `\n${note}\n` : ''}\nTotal (incl GST): ${aud(doc.total_cents)}\n\nIf you have any questions, reply to this email${store.phone ? ` or call us on ${store.phone}` : ''}.\n\nHowards Storage World ${store.name}${store.phone ? `\nPhone: ${store.phone}` : ''}${store.email ? `\nEmail: ${store.email}` : ''}`
 
     // Hourly limit per signed-in user: the slot is counted and logged in one database step before sending, so parallel requests cannot all pass.
@@ -108,24 +98,13 @@ Deno.serve(async (req) => {
     if (slotErr) throw slotErr
     if (!slot) return json({ error: 'Too many emails sent this hour. Try again later.' }, 429)
 
-    let ok = false
-    let err: string | null = null
-    try {
-    const res = await fetch('https://api.resend.com/emails', {
-      method: 'POST',
-      headers: { authorization: `Bearer ${Deno.env.get('RESEND_API_KEY')}`, 'content-type': 'application/json' },
-      body: JSON.stringify({
-        from, to: to.split(', '), bcc, reply_to: replyTo, subject, html, text,
-        attachments: [{ filename: `${safeName(`${doc.doc_number} ${doc.customer_name}`)}.pdf`, content: pdf }],
-      }),
+    const sent = await sendViaResend({
+      from, to: to.split(', '), bcc, reply_to: replyTo, subject, html, text,
+      attachments: [{ filename: `${safeName(`${doc.doc_number} ${doc.customer_name}`)}.pdf`, content: pdf }],
+      tags: [{ name: 'type', value: isInvoice ? 'tax_invoice' : isOrder ? 'customer_order' : 'quote' }],
     })
-    ok = res.ok
-    err = ok ? null : (await res.text()).slice(0, 500)
-    } catch (e) {
-      err = String(e).slice(0, 500)
-    }
-    if (err) await admin.from('document_emails').update({ error: err }).eq('id', slot)
-    if (!ok) return json({ error: 'The email could not be sent. Check the sending domain settings.' }, 502)
+    if (sent.error) await admin.from('document_emails').update({ error: sent.error }).eq('id', slot)
+    if (!sent.ok) return json({ error: sent.message }, 502)
     return json({ ok: true, sent_to: to, bcc: bcc?.[0] ?? null })
   } catch (e) {
     console.error(e)
