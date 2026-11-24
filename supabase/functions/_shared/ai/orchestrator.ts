@@ -33,6 +33,8 @@ export interface Tool {
   templateOnly?: boolean
   /** What to say, with no model call, when the tool finds nothing. Stops a model answering from memory when there is no evidence. */
   whenEmpty?: string
+  /** Never served from or stored in the cache: the tool does something each time (a draft is saved), or must always be live. */
+  noCache?: boolean
 }
 
 export interface AuditRow { traceId: string; agent: string; tool: string; outcome: 'ok' | 'denied' | 'blocked' | 'error'; rowCount?: number; tokensIn?: number; tokensOut?: number; costUsd?: number; detail?: Record<string, unknown> }
@@ -123,8 +125,8 @@ async function* runChatInner(message: string, s: Session, d: Deps, now: () => nu
     yield { type: 'tool_start', tool: name }
     let out: ToolResult
     const tTool = now()
-    const key = d.cache ? toolKey(s, name, a.args, await storeVersion(d.cache, s.storeId ?? '')) : ''
-    const hit = d.cache ? parseResult(await d.cache.get(key)) : null
+    const key = d.cache && !tool.noCache ? toolKey(s, name, a.args, await storeVersion(d.cache, s.storeId ?? '')) : ''
+    const hit = d.cache && !tool.noCache ? parseResult(await d.cache.get(key)) : null
     if (hit) out = hit
     else {
       try {
@@ -136,7 +138,7 @@ async function* runChatInner(message: string, s: Session, d: Deps, now: () => nu
         return null
       }
       // Stored only when fresh, so the cache never holds a result that would be refused anyway.
-      if (d.cache && isFresh(out, MAX_AGE_MS[tool.freshness] ?? MAX_AGE_MS.default, now())) await d.cache.set(key, JSON.stringify(out), TOOL_TTL_S[tool.freshness] ?? TOOL_TTL_S.default)
+      if (d.cache && !tool.noCache && isFresh(out, MAX_AGE_MS[tool.freshness] ?? MAX_AGE_MS.default, now())) await d.cache.set(key, JSON.stringify(out), TOOL_TTL_S[tool.freshness] ?? TOOL_TTL_S.default)
     }
     const limit = MAX_AGE_MS[tool.freshness] ?? MAX_AGE_MS.default
     rec.span('tool', tTool, { tool: name, rows: out.row_count, cached: !!hit, fresh_ratio: out.as_of && limit ? Math.round(((now() - Date.parse(out.as_of)) / limit) * 100) / 100 : 0 })

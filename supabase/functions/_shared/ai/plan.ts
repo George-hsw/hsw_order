@@ -7,7 +7,9 @@ import type { AgentName, AgentRow } from './types.ts'
 
 export interface Plan { tool: string; args: Record<string, unknown>; narrate: 'template' | 'model'; by: 'rule' | 'model' }
 
-const RULES: { agent: AgentName; re: RegExp; tool: string; args: Record<string, unknown> }[] = [
+const RULES: { agent: AgentName; re: RegExp; tool: string; args: Record<string, unknown> | ((q: string) => Record<string, unknown>) }[] = [
+  // A draft order for one vendor: the vendor number is read from the question, never guessed. Without one the tool asks for it.
+  { agent: 'orders', re: /\b(draft|prepare|create|make|build|suggest|put together)\b.*\border\b|\border\b.*\b(for|from)\b.*\bvendor\b/i, tool: 'draft_order', args: (q) => { const m = q.match(/\bvendor\s*(?:no\.?|number|#|code)?\s*:?\s*([A-Za-z0-9-]{2,12})\b/i); return m ? { vendor_no: m[1] } : {} } },
   { agent: 'sales', re: /\b(last|previous) week\b.*\bsales?\b|\bsales?\b.*\b(last|previous) week\b/i, tool: 'get_sales_report', args: { week: 'latest' } },
   { agent: 'sales', re: /\bsales?\b.*\bthis week\b|\bthis week\b.*\bsales?\b/i, tool: 'get_sales_report', args: { week: 'latest' } },
   { agent: 'sales', re: /\baverage\b.*\bsales?\b|\bsales?\b.*\baverage\b/i, tool: 'avg_sales', args: {} },
@@ -17,7 +19,7 @@ const RULES: { agent: AgentName; re: RegExp; tool: string; args: Record<string, 
 
 export function rulePlan(q: string, agent: AgentRow, hasTemplate: (tool: string) => boolean): Plan | null {
   const r = RULES.find((x) => x.agent === agent.agent && x.re.test(q) && agent.allowed_tools.includes(x.tool))
-  return r ? { tool: r.tool, args: r.args, narrate: hasTemplate(r.tool) ? 'template' : 'model', by: 'rule' } : null
+  return r ? { tool: r.tool, args: typeof r.args === 'function' ? r.args(q) : r.args, narrate: hasTemplate(r.tool) ? 'template' : 'model', by: 'rule' } : null
 }
 
 /** Small model plans from the question only. Its answer is validated: only this agent's own tools, only simple string/number parameters. */

@@ -63,7 +63,7 @@ export class ProviderError extends Error {
 export type Provider = (model: ModelRow, req: ModelRequest, signal: AbortSignal) => Promise<ModelReply>
 
 /** What a tool hands back: structured rows plus the time the data was true as of. */
-export interface ToolResult { rows: unknown[]; as_of: string | null; row_count: number; /** totals computed by code, never by the model */ summary?: Record<string, number> }
+export interface ToolResult { rows: unknown[]; as_of: string | null; row_count: number; /** set by a tool that prepared a draft for the person to confirm; only the screen sees it, never the model */ draft?: { id: string; kind: 'order'; store_id: string; vendor_no: string; skipped: number; tags: string[] }; /** totals computed by code, never by the model */ summary?: Record<string, number> }
 
 /** The events streamed to the UI (server-sent events). */
 export type ChatEvent =

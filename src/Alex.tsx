@@ -6,8 +6,10 @@ import type { AlexEvent, Source, Start } from './lib/ai/chat'
 import { isImageFile, prepareImage } from './lib/ai/image'
 import { readLabel } from './lib/ai/ocr'
 import SpaceMeasure from './SpaceMeasure'
+import AlexDraft from './AlexDraft'
+import type { DraftLine, DraftMeta } from './lib/ai/draft'
 
-interface Turn { id: number; who: 'me' | 'alex'; text: string; note?: string; conf?: { level: 'high' | 'medium' | 'low'; reasons: string[] }; sources?: Source[]; failed?: boolean; trace?: string; question?: string; rated?: boolean; photo?: string }
+interface Turn { id: number; who: 'me' | 'alex'; text: string; note?: string; conf?: { level: 'high' | 'medium' | 'low'; reasons: string[] }; sources?: Source[]; draft?: { meta: DraftMeta; lines: DraftLine[] }; failed?: boolean; trace?: string; question?: string; rated?: boolean; photo?: string }
 interface Attached { url: string; dataUrl: string; line: Promise<string> } // line: label codes read in the browser (the photo itself stays on the device for this)
 interface Request { text: string; image?: string; line: string }
 
@@ -71,6 +73,7 @@ export default function Alex() {
     const onEvent = (e: AlexEvent) => {
       if (e.type === 'start' && e.traceId) patch((t) => ({ ...t, trace: e.traceId, question: shown }))
       else if (e.type === 'token') patch((t) => ({ ...t, text: t.text ? `${t.text} ${e.text}` : e.text }))
+      else if (e.type === 'tool_end' && e.result.draft && Array.isArray(e.result.rows)) patch((t) => ({ ...t, draft: { meta: e.result.draft!, lines: e.result.rows as DraftLine[] } }))
       else if (e.type === 'tool_end' && e.result.as_of) patch((t) => ({ ...t, note: `Data as at ${new Date(e.result.as_of!).toLocaleString('en-AU', { dateStyle: 'medium', timeStyle: 'short' })}` }))
       else if (e.type === 'sources') patch((t) => ({ ...t, sources: e.items }))
       else if (e.type === 'confidence') patch((t) => ({ ...t, conf: { level: e.level, reasons: e.reasons } }))
@@ -126,6 +129,7 @@ export default function Alex() {
                 {t.who === 'alex' && !t.text && busy ? <div className="skeleton" aria-label="Alex is working"><i /></div> : <p>{t.text}</p>}
                 {t.photo && <small>{t.photo}</small>}
                 {t.note && <small>{t.note}</small>}
+                {t.draft && <AlexDraft key={t.draft.meta.id} meta={t.draft.meta} lines={t.draft.lines} />}
                 {t.sources && t.text && !t.failed && (
                   <details className="alex-src"><summary>Sources ({t.sources.length})</summary>
                     <ol>{t.sources.map((s) => <li key={s.n}>{s.label}{s.as_of ? `, data as at ${new Date(s.as_of).toLocaleString('en-AU', { dateStyle: 'medium', timeStyle: 'short' })}` : ''}{s.detail.map((d) => <div key={d}>{d}</div>)}</li>)}</ol>

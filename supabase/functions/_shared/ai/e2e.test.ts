@@ -23,12 +23,16 @@ import type { Db } from './tools'
 
 const URL_ = process.env.AI_E2E_URL!, SECRET = process.env.AI_E2E_SECRET!
 const A = 'aaaaaaaa-0000-0000-0000-000000000001', B = 'bbbbbbbb-0000-0000-0000-000000000002'
+const C = 'cccccccc-0000-0000-0000-000000000003', D = 'dddddddd-0000-0000-0000-000000000004'
 const USERS = {
   a1: { id: 'a1a1a1a1-0000-0000-0000-000000000001', email: 'a1@test.local' },
   b1: { id: 'b1b1b1b1-0000-0000-0000-000000000002', email: 'b1@test.local' },
   admin: { id: '99999999-0000-0000-0000-000000000009', email: 'admin@test.local' },
   noai: { id: 'eeeeeeee-0000-0000-0000-000000000005', email: 'noai@test.local' },
   staff: { id: 'a2a2a2a2-0000-0000-0000-000000000003', email: 'a2@test.local' },
+  c1: { id: 'c1c1c1c1-0000-0000-0000-000000000011', email: 'c1@test.local' },
+  c2: { id: 'c2c2c2c2-0000-0000-0000-000000000012', email: 'c2@test.local' },
+  d1: { id: 'd1d1d1d1-0000-0000-0000-000000000013', email: 'd1@test.local' },
 }
 const b64 = (o: unknown) => Buffer.from(JSON.stringify(o)).toString('base64url')
 function jwt(u: { id: string; email: string }) {
@@ -234,4 +238,61 @@ describe.skipIf(!process.env.AI_E2E || !ollamaUp)('Ops retrieval quality: real e
     console.log(['RETRIEVAL recall@3 ' + hits + '/' + positives + ', false hits ' + falseHits + '/' + negatives, ...report].join(' || '))
     expect(misses).toEqual([])
   }, 300_000)
+})
+
+
+describe.skipIf(!process.env.AI_E2E)('Order supporter: drafts built from the store rules, confirmed by a person', () => {
+  const events = async (who: keyof typeof USERS, q: string) => (await (await ask(who, q)).text()).split(BLANK).filter(Boolean).map((b) => JSON.parse(b.match(/^data: (.+)$/m)![1]) as { type: string; [k: string]: unknown })
+  const draftOf = (ev: { type: string; [k: string]: unknown }[]) => (ev.find((e) => e.type === 'tool_end')?.result as { rows: { item_code: string; qty: number; why: string }[]; draft?: { id: string; vendor_no: string } } | undefined)
+  const qtyOf = (d: ReturnType<typeof draftOf>, code: string) => d?.rows.find((r) => r.item_code === code)?.qty
+  const as = (who: keyof typeof USERS) => asDb(jwt(USERS[who])) as unknown as PostgrestClient
+
+  it('drafts from sales and stock by the Order screen rules, with no rules set: 4 a week for 4 weeks of cover', async () => {
+    const d = draftOf(await events('c1', 'Please draft an order for vendor V100'))
+    expect(d?.rows.map((r) => r.item_code).sort()).toEqual(['BEACH1', 'GEN1', 'PIC1'])
+    expect(qtyOf(d, 'BEACH1')).toBe(16); expect(qtyOf(d, 'PIC1')).toBe(16)
+    expect(d?.draft?.vendor_no).toBe('V100')
+  })
+  it('only an admin or operations can write ordering rules: a manager and a store user are refused', async () => {
+    for (const who of ['c1', 'c2'] as const) {
+      const r = await as(who).from('ai_order_rules').insert({ name: 'x', store_tag: 'beach', theme: 'beach', boost_pct: 30 }).select()
+      expect(r.error !== null || (r.data ?? []).length === 0, `${who} must not write rules`).toBe(true)
+      const t = await as(who).from('ai_store_context').upsert({ store_id: C, tags: ['beach'] }).select()
+      expect(t.error !== null || (t.data ?? []).length === 0, `${who} must not tag stores`).toBe(true)
+    }
+  })
+  it('a beach store orders more beach items, and only those: the rule is the person, the number is code', async () => {
+    const admin = as('admin')
+    expect((await admin.from('ai_store_context').upsert({ store_id: C, tags: ['beach'] })).error).toBeNull()
+    expect((await admin.from('ai_item_themes').insert({ match_kind: 'category', match_value: 'Beach', theme: 'beach' })).error).toBeNull()
+    expect((await admin.from('ai_order_rules').insert({ name: 'Beach stores, beach items', store_tag: 'beach', theme: 'beach', boost_pct: 50 })).error).toBeNull()
+    const d = draftOf(await events('c1', 'draft an order for vendor V100'))
+    expect(qtyOf(d, 'BEACH1')).toBe(24) // 6 weeks of cover instead of 4
+    expect(qtyOf(d, 'PIC1')).toBe(16); expect(qtyOf(d, 'GEN1')).toBe(16)
+    expect(d?.rows.find((r) => r.item_code === 'BEACH1')?.why).toContain('Beach stores, beach items: +50% (a beach store, beach item)')
+  })
+  it('the same rule does nothing for a store that is not tagged beach', async () => {
+    const d = draftOf(await events('d1', 'draft an order for vendor V100'))
+    expect(d?.rows.map((r) => r.item_code)).toEqual(['BEACH1']); expect(qtyOf(d, 'BEACH1')).toBe(200) // 50 a week for 4 weeks, no boost
+  })
+  it('drafts belong to the asker: a colleague and another store cannot read them, and nothing was ordered', async () => {
+    const mine = await as('c1').from('ai_drafts').select('id,status,store_id')
+    expect((mine.data ?? []).length).toBeGreaterThan(0)
+    expect((mine.data ?? []).every((x: { status: string; store_id: string }) => x.status === 'draft' && x.store_id === C)).toBe(true)
+    expect((await as('c2').from('ai_drafts').select('id')).data ?? []).toEqual([])
+    expect(((await as('d1').from('ai_drafts').select('store_id')).data ?? []).every((x: { store_id: string }) => x.store_id === D)).toBe(true)
+    expect((await as('admin').from('order_lines').select('id')).data ?? []).toEqual([]) // Alex never writes an order
+  })
+  it('without a vendor number it asks for one instead of guessing, and saves no draft', async () => {
+    const count = async () => ((await as('c1').from('ai_drafts').select('id')).data ?? []).length
+    const before = await count()
+    const ev = await events('c1', 'draft an order please')
+    expect(String(ev.find((e) => e.type === 'token')!.text)).toContain('I need its number')
+    expect(await count()).toBe(before)
+  })
+  it('a rule that would order far too much, or names nothing, is refused by the database', async () => {
+    const admin = as('admin')
+    expect((await admin.from('ai_order_rules').insert({ name: 'big', store_tag: 'beach', boost_pct: 500 })).error).not.toBeNull()
+    expect((await admin.from('ai_order_rules').insert({ name: 'everything', boost_pct: 20 })).error).not.toBeNull()
+  })
 })

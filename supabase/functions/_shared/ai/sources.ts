@@ -8,7 +8,7 @@ export interface Used { tool: string; result: ToolResult }
 /** Plain-language name of where a tool's data comes from. A tool not listed here is shown by its own name. */
 export const SOURCE_LABEL: Record<string, string> = {
   get_sales_report: 'Weekly sales report', avg_sales: 'Average weekly sales', get_item_sales: 'Item sales',
-  get_orders: 'Orders', get_stock: 'Store stock', find_items: 'Item catalogue', check_space: 'Item sizes and the space you gave',
+  get_orders: 'Orders', draft_order: 'Sales, stock and your store\'s ordering rules', get_stock: 'Store stock', find_items: 'Item catalogue', check_space: 'Item sizes and the space you gave',
   latest_manual: 'Operations manuals', latest_update: 'Operations updates', flagged_logins: 'Sign-in checks', analytics_by_store: 'App usage records',
 }
 const humanise = (t: string) => { const s = t.replace(/_/g, ' '); return s.charAt(0).toUpperCase() + s.slice(1) }

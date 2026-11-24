@@ -41,3 +41,32 @@ insert into public.sync_runs (store_id, ok, rows, finished_at) values
   ('aaaaaaaa-0000-0000-0000-000000000001', true, 1, now()), ('bbbbbbbb-0000-0000-0000-000000000002', true, 1, now());
 
 insert into public.app_events (user_id, email, kind) values ('a1a1a1a1-0000-0000-0000-000000000001', 'a1@test.local', 'session_start');
+
+
+-- Order supporter, kept apart from the stores above so the earlier checks are untouched. Charlie has a beach item, a picnic item and a plain item
+-- from one vendor (V100), 4 a week of each for 13 weeks. Delta sells 50 a week of the beach item. c1 manages Charlie, c2 is a store user there, d1 manages Delta.
+-- The migrations load the real store list, which is near the 25-store cap; switch those off in this scratch copy to make room.
+update public.stores set active = false where code not in ('ALPHA', 'BRAVO');
+insert into public.stores (id, name, code) values
+  ('cccccccc-0000-0000-0000-000000000003', 'Charlie Store', 'CHARL'), ('dddddddd-0000-0000-0000-000000000004', 'Delta Store', 'DELTA') on conflict do nothing;
+insert into auth.users (id, email) values
+  ('c1c1c1c1-0000-0000-0000-000000000011', 'c1@test.local'), ('c2c2c2c2-0000-0000-0000-000000000012', 'c2@test.local'), ('d1d1d1d1-0000-0000-0000-000000000013', 'd1@test.local') on conflict do nothing;
+insert into public.app_users (user_id, email, full_name, is_admin, ai_enabled) values
+  ('c1c1c1c1-0000-0000-0000-000000000011', 'c1@test.local', 'C One', false, true), ('c2c2c2c2-0000-0000-0000-000000000012', 'c2@test.local', 'C Two', false, true),
+  ('d1d1d1d1-0000-0000-0000-000000000013', 'd1@test.local', 'D One', false, true) on conflict do nothing;
+insert into public.store_members (user_id, store_id, role) values
+  ('c1c1c1c1-0000-0000-0000-000000000011', 'cccccccc-0000-0000-0000-000000000003', 'manager'), ('c2c2c2c2-0000-0000-0000-000000000012', 'cccccccc-0000-0000-0000-000000000003', 'staff'),
+  ('d1d1d1d1-0000-0000-0000-000000000013', 'dddddddd-0000-0000-0000-000000000004', 'manager') on conflict do nothing;
+insert into public.sync_runs (store_id, ok, rows, finished_at) values
+  ('cccccccc-0000-0000-0000-000000000003', true, 1, now()), ('dddddddd-0000-0000-0000-000000000004', true, 1, now());
+insert into public.sales_weeks (fy, week, week_start, week_end)
+  select 2026, w, date '2026-08-17' + (w - 33) * 7, date '2026-08-23' + (w - 33) * 7 from generate_series(33, 44) w on conflict do nothing;
+insert into public.items (code, description, category, division) values
+  ('BEACH1', 'Beach tub', 'Beach', 'Outdoor'), ('PIC1', 'Picnic box', 'Picnic', 'Outdoor'), ('GEN1', 'Kitchen tub', 'Kitchen', 'Home') on conflict do nothing;
+insert into public.store_stock (store_id, item_code, inventory, qty_on_po, moq, store_cost, vendor_no) values
+  ('cccccccc-0000-0000-0000-000000000003', 'BEACH1', 0, 0, 1, 10, 'V100'), ('cccccccc-0000-0000-0000-000000000003', 'PIC1', 0, 0, 1, 5, 'V100'),
+  ('cccccccc-0000-0000-0000-000000000003', 'GEN1', 0, 0, 1, 8, 'V100'), ('dddddddd-0000-0000-0000-000000000004', 'BEACH1', 0, 0, 1, 10, 'V100') on conflict do nothing;
+insert into public.sales_item_week (fy, week, store_id, item_code, qty, net_sales)
+  select 2026, w, 'cccccccc-0000-0000-0000-000000000003', c, 4, 40 from generate_series(33, 45) w, unnest(array['BEACH1', 'PIC1', 'GEN1']) c on conflict do nothing;
+insert into public.sales_item_week (fy, week, store_id, item_code, qty, net_sales)
+  select 2026, w, 'dddddddd-0000-0000-0000-000000000004', 'BEACH1', 50, 500 from generate_series(33, 45) w on conflict do nothing;

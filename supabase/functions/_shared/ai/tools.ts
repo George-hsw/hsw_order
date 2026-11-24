@@ -3,6 +3,8 @@
 // Each tool lists the only fields the cloud model may see (modelFields); the screen gets the full rows.
 import type { Tool } from './orchestrator.ts'
 import type { Session, ToolResult } from './types.ts'
+import { MAX_LINES, planOrder } from './order/context.ts'
+import type { Candidate, Rule } from './order/context.ts'
 
 // deno-lint-ignore no-explicit-any
 export interface Db { from(table: string): any; rpc(fn: string, args?: Record<string, unknown>): PromiseLike<{ data: any; error: { message: string } | null }> }
@@ -157,7 +159,46 @@ export function buildTools(db: Db, analytics?: AnalyticsFns): Record<string, Too
     },
   }
 
-  return { get_sales_report, avg_sales, get_item_sales, get_orders, get_stock, find_items, flagged_logins, analytics_by_store }
+
+  // ---------- Order supporter: a DRAFT for the person to confirm. Nothing is ordered here. ----------
+  const draft_order: Tool = {
+    def: { name: 'draft_order', params: { vendor_no: { type: 'string' } }, rowCap: MAX_LINES, costFields: ['unit_cost'], modelFields: ['item_code', 'qty'], modelRows: MAX_LINES },
+    spec: { name: 'draft_order', description: 'Prepare a draft order for one vendor from sales, stock and this store\'s own ordering rules. It only prepares a draft that the person must confirm. Needs vendor_no.', parameters: { type: 'object', properties: { vendor_no: { type: 'string' } }, required: ['vendor_no'] } },
+    freshness: 'stock',
+    noCache: true, // saves a draft each time
+    whenEmpty: 'There is nothing to draft. Either that vendor needs nothing right now, or I need its number: say "draft an order for vendor" and then the number.',
+    templateOnly: true,
+    run: async (a): Promise<ToolResult> => {
+      const vendor = typeof a.vendor_no === 'string' ? a.vendor_no.trim() : ''
+      const sync = await ok<Row[]>(db.from('sync_runs').select('finished_at').eq('store_id', a.store_id).eq('ok', true).order('finished_at', { ascending: false }).limit(1))
+      const as_of = (sync[0]?.finished_at as string) ?? null
+      if (!vendor) return { rows: [], as_of, row_count: 0 }
+      const inputs = await ok<Row[]>(db.rpc('ai_order_inputs', { p_store: a.store_id, p_vendor: vendor }))
+      if (!inputs.length) return { rows: [], as_of, row_count: 0 }
+      const [ctx, themeRows, ruleRows] = await Promise.all([
+        ok<Row[]>(db.from('ai_store_context').select('tags').eq('store_id', a.store_id).limit(1)),
+        ok<Row[]>(db.from('ai_item_themes').select('match_kind,match_value,theme').limit(2000)),
+        ok<Row[]>(db.from('ai_order_rules').select('id,name,store_tag,theme,boost_pct,months,min_sold_weeks,active,store_id').eq('active', true).or(`store_id.is.null,store_id.eq.${a.store_id}`).limit(200)),
+      ])
+      const tags = ((ctx[0]?.tags as string[] | undefined) ?? []).map(String)
+      const themesOf = (code: string, category: string, division: string) => themeRows.filter((t) => (t.match_kind === 'item' && t.match_value === code) || (t.match_kind === 'category' && category && t.match_value === category) || (t.match_kind === 'division' && division && t.match_value === division)).map((t) => String(t.theme))
+      const rules: Rule[] = ruleRows.map((r) => ({ id: String(r.id), name: String(r.name), store_tag: String(r.store_tag ?? ''), theme: String(r.theme ?? ''), boost_pct: num(r.boost_pct), months: ((r.months as number[] | null) ?? []).map(Number), min_sold_weeks: num(r.min_sold_weeks), active: true }))
+      const cands: Candidate[] = inputs.map((r) => ({
+        item_code: String(r.item_code), description: String(r.description ?? ''), vendor_no: vendor, division: String(r.division ?? ''),
+        series: ((r.series as number[]) ?? []).map(Number), storeUnits: ((r.store_units as number[]) ?? []).map(Number),
+        inventory: num(r.inventory), onOrder: num(r.on_order), transferIn: num(r.transfer_in), inOrder: num(r.in_order), waiting: num(r.waiting), moq: num(r.moq) || 1, unitCost: num(r.store_cost),
+        themes: themesOf(String(r.item_code), String(r.category ?? ''), String(r.division ?? '')),
+      }))
+      const { lines, skipped } = planOrder(cands, { weeks: num(inputs[0].cover_weeks) || 4, storeTags: tags, month: new Date().getMonth() + 1 }, rules)
+      if (!lines.length) return { rows: [], as_of, row_count: 0 }
+      const saved = await ok<Row[]>(db.from('ai_drafts').insert({ store_id: a.store_id, kind: 'order', payload: { vendor_no: vendor, lines, skipped, tags } }).select('id'))
+      const units = lines.reduce((t, l) => t + l.qty, 0)
+      return { rows: lines, as_of, row_count: lines.length, summary: { lines: lines.length, units, left_out: skipped }, draft: { id: String(saved[0].id), kind: 'order', store_id: String(a.store_id), vendor_no: vendor, skipped, tags } }
+    },
+    template: (r) => `I have prepared a draft order of ${r.summary?.lines ?? r.row_count} lines (${r.summary?.units ?? 0} units) for you to look over.${r.summary?.left_out ? ` ${r.summary.left_out} smaller lines were left out to keep it short.` : ''} Nothing is ordered until you tap Add to my order. Data as of ${r.as_of}.`,
+  }
+
+  return { get_sales_report, avg_sales, get_item_sales, get_orders, get_stock, find_items, draft_order, flagged_logins, analytics_by_store }
 }
 
 /** Reads everything the edge function needs to know about the caller from the database, never from the request body. */
