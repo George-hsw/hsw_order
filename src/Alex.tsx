@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type ChangeEvent, type CSSProperties, type FormEvent } from 'react'
+import AlexStar from './AlexStar'
 import { supabase, DEMO } from './lib/supabase'
 import { useToast } from './Toast'
 import { ask, loadChips, sendFeedback } from './lib/ai/chat'
@@ -20,6 +21,7 @@ const api = { url: URL_, token: async () => (await supabase?.auth.getSession())?
 export default function Alex() {
   const [start, setStart] = useState<Start | null>(null) // null: not available, so nothing shows
   const [open, setOpen] = useState(false)
+  const [peek, setPeek] = useState(false) // the star is tapped and its suggestions are showing
   const [turns, setTurns] = useState<Turn[]>([])
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
@@ -31,6 +33,7 @@ export default function Alex() {
   const input = useRef<HTMLInputElement>(null)
   const log = useRef<HTMLDivElement>(null)
   const launcher = useRef<HTMLButtonElement>(null)
+  const dock = useRef<HTMLDivElement>(null)
   const abort = useRef<AbortController | null>(null)
   const last = useRef<Request | null>(null)
 
@@ -42,13 +45,25 @@ export default function Alex() {
     return () => { live = false; abort.current?.abort() }
   }, [])
   useEffect(() => { if (open) input.current?.focus() }, [open])
+  // Closing the chat puts focus back on the star (it is not on screen while the chat is open, so this waits for it to return).
+  const wasOpen = useRef(false)
+  useEffect(() => { if (wasOpen.current && !open) launcher.current?.focus(); wasOpen.current = open }, [open])
+  // The suggestions fold away on Escape or a tap anywhere else.
+  useEffect(() => {
+    if (!peek) return
+    const away = (e: PointerEvent) => { if (!dock.current?.contains(e.target as Node)) setPeek(false) }
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') { setPeek(false); launcher.current?.focus() } }
+    document.addEventListener('pointerdown', away); document.addEventListener('keydown', esc)
+    return () => { document.removeEventListener('pointerdown', away); document.removeEventListener('keydown', esc) }
+  }, [peek])
   useEffect(() => { log.current?.scrollTo({ top: log.current.scrollHeight }) }, [turns])
   useEffect(() => () => { if (attached) URL.revokeObjectURL(attached.url) }, [attached])
 
   if (start === null) return null
   const chips = start.chips
 
-  const close = () => { setOpen(false); launcher.current?.focus() }
+  const close = () => setOpen(false)
+  const enter = () => { setPeek(false); setOpen(true) }
 
   async function attach(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
@@ -113,10 +128,20 @@ export default function Alex() {
 
   return (
     <>
-      {!open && <button ref={launcher} type="button" className="alex-launch" aria-label="Ask Alex" onClick={() => setOpen(true)}><span aria-hidden="true">A</span><b>Alex</b></button>}
+      {!open && (
+        // The star in the corner. Tapping it tilts the star and the suggestions slide up out of it; tapping a suggestion opens the chat and asks it.
+        <div ref={dock} className={`alex-dock${peek ? ' on' : ''}`}>
+          <button ref={launcher} type="button" className="alex-launch" aria-label="Ask Alex" aria-expanded={peek} aria-controls="alex-peek" onClick={() => setPeek((p) => !p)}><AlexStar /></button>
+          <div id="alex-peek" className="alex-peek" role="group" aria-label="Suggestions">
+            <button type="button" className="alex-peek-item alex-peek-own" style={{ '--i': 0 } as CSSProperties} onClick={enter}>Type your own question</button>
+            {chips.map((c, i) => <button key={c.id} type="button" className="alex-peek-item" style={{ '--i': i + 1 } as CSSProperties} onClick={() => { enter(); pick(c) }}>{c.label}</button>)}
+            {chips.some((c) => c.id === 'space-fit') && <button type="button" className="alex-peek-item" style={{ '--i': chips.length + 1 } as CSSProperties} onClick={() => { enter(); setMeasuring(true) }}>Measure a space from a photo</button>}
+          </div>
+        </div>
+      )}
       {open && (
         <section className="alex" role="dialog" aria-label="Alex, your assistant" onKeyDown={(e) => { if (e.key === 'Escape' && !measuring) close() }}>
-          <header className="alex-head"><div><h2>Alex</h2><small>Answers only from what you can see in this app</small></div><button type="button" className="modal-x alex-x" aria-label="Close Alex" onClick={close}>×</button></header>
+          <header className="alex-head"><div><h2><AlexStar className="alex-mark" />Alex</h2><small>Answers only from what you can see in this app</small></div><button type="button" className="modal-x alex-x" aria-label="Close Alex" onClick={close}>×</button></header>
           <div className="alex-log" ref={log} role="log" aria-live="polite">
             {turns.length === 0 && (
               <div className="alex-hello">

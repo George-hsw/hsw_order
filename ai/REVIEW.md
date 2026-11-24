@@ -52,6 +52,8 @@ Scope: everything on the `ai-agents` branch (migrations 045 to 058, the `ai-chat
 19. "1 smaller lines were left out" on the draft card now reads "1 smaller line was left out".
 20. The Deno boot smoke test gave a cold container 15 s to start and failed at random; it now waits up to 60 s and says so if the function never starts.
 
+21. **Alex launcher is now the eight-point star** (`src/AlexStar.tsx`, drawn as an SVG so it takes the theme colour). Tapping it tilts the star 22.5 degrees and the suggestions slide up out of it, nearest first (a long list scrolls and fades at the top); Escape or a tap elsewhere folds them away; a suggestion opens the chat and asks it. Motion is off under reduced-motion. Closing the chat now returns focus to the star (it never did before: the star was not on screen yet).
+
 ## Known gaps (not fixable by code alone)
 
 - **Never run on the real Supabase project**: real sign-in, edge-function secrets, the scheduler for the worker, and PostgREST row limits on large stores are unproven.
