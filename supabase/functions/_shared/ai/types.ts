@@ -1,0 +1,77 @@
+// Shared types for the AI layer. No Deno or Node imports, so the same code runs in an edge function and in Vitest.
+
+export type Alias = 'chat-primary' | 'router-small' | 'judge' | 'embed' | 'vision'
+export type DataClass = 'synthetic' | 'real'
+export type Role = 'store' | 'manager' | 'area' | 'ops' | 'admin'
+export type AgentName = 'sales' | 'orders' | 'ops' | 'quotes' | 'analytics' | 'space'
+
+/** Who is asking. Built from the database by the edge function, never from the request body. */
+export interface Session {
+  userId: string
+  email: string
+  roles: Role[]
+  storeIds: string[] // every store this person may see (RLS enforces the same set)
+  storeId: string | null // the store this conversation is bound to
+  admin: boolean
+}
+
+export interface ChatMessage {
+  role: 'system' | 'user' | 'assistant' | 'tool'
+  content: string
+  tool_call_id?: string
+  name?: string
+}
+export interface ToolCall { id: string; name: string; args: Record<string, unknown> }
+export interface ToolSpec { name: string; description: string; parameters: Record<string, unknown> }
+
+/** images: data URLs sent with the LAST user message (vision models only). Never stored. */
+export interface ModelRequest { messages: ChatMessage[]; tools?: ToolSpec[]; maxTokens?: number; images?: string[] }
+export interface ModelReply { content: string; toolCalls: ToolCall[]; tokensIn: number; tokensOut: number }
+
+/** One row of ai_models. */
+export interface ModelRow {
+  alias: Alias
+  fallback_rank: number
+  provider: string
+  model_id: string
+  data_class: DataClass
+  supports_tools: boolean
+  cost_in_per_m: number
+  cost_out_per_m: number
+  status: 'draft' | 'active' | 'retired'
+  /** Set by the eval gate: the fallback may only be in the chain once it has passed the golden set. */
+  approved?: boolean
+}
+
+/** One row of ai_agents. */
+export interface AgentRow {
+  agent: AgentName
+  version: number
+  status: 'draft' | 'active' | 'retired'
+  allowed_roles: Role[]
+  allowed_tools: string[]
+  model_alias: Alias
+  prompt_version: string
+  limits: { max_tool_calls: number; deadline_s: number; tool_timeout_s: number }
+}
+
+export type ProviderErrorKind = 'timeout' | 'rate_limit' | 'server' | 'bad_output' | 'client'
+export class ProviderError extends Error {
+  constructor(public kind: ProviderErrorKind, message = kind) { super(message) }
+}
+
+export type Provider = (model: ModelRow, req: ModelRequest, signal: AbortSignal) => Promise<ModelReply>
+
+/** What a tool hands back: structured rows plus the time the data was true as of. */
+export interface ToolResult { rows: unknown[]; as_of: string | null; row_count: number; /** totals computed by code, never by the model */ summary?: Record<string, number> }
+
+/** The events streamed to the UI (server-sent events). */
+export type ChatEvent =
+  | { type: 'start'; traceId: string; agent?: string }
+  | { type: 'token'; text: string }
+  | { type: 'tool_start'; tool: string }
+  | { type: 'tool_end'; tool: string; result: ToolResult }
+  | { type: 'guardrail_block'; layer: 'input' | 'policy' | 'tool' | 'output' | 'rate'; reason: string }
+  | { type: 'breakpoint'; reason: string }
+  | { type: 'end'; traceId: string; tokensIn: number; tokensOut: number; costUsd: number; latencyMs: number; model: string; degraded: boolean }
+  | { type: 'error'; message: string }

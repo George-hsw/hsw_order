@@ -1,0 +1,155 @@
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
+import { supabase, DEMO } from './lib/supabase'
+import { useToast } from './Toast'
+import { ask, loadChips, sendFeedback } from './lib/ai/chat'
+import type { AlexEvent, Start } from './lib/ai/chat'
+import { isImageFile, prepareImage } from './lib/ai/image'
+import { readLabel } from './lib/ai/ocr'
+
+interface Turn { id: number; who: 'me' | 'alex'; text: string; note?: string; failed?: boolean; trace?: string; question?: string; rated?: boolean; photo?: string }
+interface Attached { url: string; dataUrl: string; line: Promise<string> } // line: label codes read in the browser (the photo itself stays on the device for this)
+interface Request { text: string; image?: string; line: string }
+
+const URL_ = `${(import.meta.env.VITE_SUPABASE_URL as string | undefined) ?? ''}/functions/v1/ai-chat`
+const api = { url: URL_, token: async () => (await supabase?.auth.getSession())?.data.session?.access_token ?? null }
+
+/** Alex, the assistant. The launcher only appears when the server says it is switched on for this person; the chips come from the server too. */
+export default function Alex() {
+  const [start, setStart] = useState<Start | null>(null) // null: not available, so nothing shows
+  const [open, setOpen] = useState(false)
+  const [turns, setTurns] = useState<Turn[]>([])
+  const [text, setText] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [attached, setAttached] = useState<Attached | null>(null)
+  const [preparing, setPreparing] = useState(false)
+  const toast = useToast()
+  const next = useRef(1)
+  const input = useRef<HTMLInputElement>(null)
+  const log = useRef<HTMLDivElement>(null)
+  const launcher = useRef<HTMLButtonElement>(null)
+  const abort = useRef<AbortController | null>(null)
+  const last = useRef<Request | null>(null)
+
+  useEffect(() => {
+    if (DEMO || !supabase) return
+    let live = true
+    loadChips(api).then((s) => { if (live) setStart(s) })
+    return () => { live = false; abort.current?.abort() }
+  }, [])
+  useEffect(() => { if (open) input.current?.focus() }, [open])
+  useEffect(() => { log.current?.scrollTo({ top: log.current.scrollHeight }) }, [turns])
+  useEffect(() => () => { if (attached) URL.revokeObjectURL(attached.url) }, [attached])
+
+  if (start === null) return null
+  const chips = start.chips
+
+  const close = () => { setOpen(false); launcher.current?.focus() }
+
+  async function attach(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    if (!isImageFile(file)) { toast.error('Choose a photo (JPEG, PNG or WebP).'); return }
+    setPreparing(true)
+    try {
+      const p = await prepareImage(file)
+      setAttached({ url: URL.createObjectURL(p.blob), dataUrl: p.dataUrl, line: readLabel(p.blob).then((r) => r.line) })
+    } catch (err) { toast.error(err instanceof Error ? err.message : 'That photo could not be used.') }
+    finally { setPreparing(false) }
+  }
+
+  async function run(req: Request) {
+    const id = next.current++
+    last.current = req
+    setBusy(true)
+    const shown = req.text || 'What is this item?'
+    setTurns((t) => [...t, { id, who: 'me', text: shown, photo: req.image ? 'Photo attached' : req.line ? 'Label read from photo' : undefined }, { id: id + 0.5, who: 'alex', text: '' }])
+    const patch = (f: (t: Turn) => Turn) => setTurns((all) => all.map((t) => (t.id === id + 0.5 ? f(t) : t)))
+    abort.current = new AbortController()
+    const onEvent = (e: AlexEvent) => {
+      if (e.type === 'start' && e.traceId) patch((t) => ({ ...t, trace: e.traceId, question: shown }))
+      else if (e.type === 'token') patch((t) => ({ ...t, text: t.text ? `${t.text} ${e.text}` : e.text }))
+      else if (e.type === 'tool_end' && e.result.as_of) patch((t) => ({ ...t, note: `Data as at ${new Date(e.result.as_of!).toLocaleString('en-AU', { dateStyle: 'medium', timeStyle: 'short' })}` }))
+      else if (e.type === 'guardrail_block' || e.type === 'breakpoint') patch((t) => ({ ...t, text: e.reason }))
+      else if (e.type === 'error') patch((t) => ({ ...t, text: e.message, failed: true }))
+      else if (e.type === 'end' && e.degraded) patch((t) => ({ ...t, note: t.note ? `${t.note}. Showing figures only, the assistant is busy.` : 'Showing figures only, the assistant is busy.' }))
+    }
+    const message = [req.text, req.line].filter(Boolean).join('\n')
+    try { await ask(api, message, onEvent, abort.current.signal, fetch, req.image) }
+    catch (err) { if (!abort.current.signal.aborted) patch((t) => ({ ...t, text: err instanceof Error ? err.message : 'Alex could not answer. Please try again.', failed: true })) }
+    finally { setBusy(false); input.current?.focus() }
+  }
+
+  async function send(message: string) {
+    const q = message.trim()
+    if (busy || preparing || (!q && !attached)) return
+    const photo = attached
+    setText(''); setAttached(null)
+    const line = photo ? await photo.line : ''
+    // The photo goes to the server only when a vision model is available; the label codes read here travel as plain words either way.
+    if (photo && !start!.photo && !line) toast.info('Photo search is not switched on, and I could not read a code on the label. Type what you are looking for.')
+    if (!q && !line && !(photo && start!.photo)) return
+    await run({ text: q, image: photo && start!.photo ? photo.dataUrl : undefined, line })
+  }
+  async function rate(t: Turn, rating: 1 | -1) {
+    if (!t.trace || t.rated) return
+    setTurns((all) => all.map((x) => (x.id === t.id ? { ...x, rated: true } : x)))
+    // A thumbs-down sends this question and answer to be reviewed (and may become a test question); a thumbs-up sends only the rating.
+    const ok = await sendFeedback(supabase, t.trace, rating, rating === -1 ? { question: t.question ?? '', answer: t.text } : undefined)
+    if (ok) toast.success(rating === 1 ? 'Thanks for letting us know.' : 'Thanks. This answer will be reviewed.')
+    else { toast.error('Could not save your feedback.'); setTurns((all) => all.map((x) => (x.id === t.id ? { ...x, rated: false } : x))) }
+  }
+  const pick = (c: { question: string; prefill?: boolean }) => { if (c.prefill) { setText(c.question); input.current?.focus() } else void send(c.question) }
+  const submit = (e: FormEvent) => { e.preventDefault(); void send(text) }
+  const retry = () => { if (last.current) { setTurns((t) => t.filter((x) => !x.failed)); void run(last.current) } }
+
+  return (
+    <>
+      {!open && <button ref={launcher} type="button" className="alex-launch" aria-label="Ask Alex" onClick={() => setOpen(true)}><span aria-hidden="true">A</span><b>Alex</b></button>}
+      {open && (
+        <section className="alex" role="dialog" aria-label="Alex, your assistant" onKeyDown={(e) => { if (e.key === 'Escape') close() }}>
+          <header className="alex-head"><div><h2>Alex</h2><small>Answers only from what you can see in this app</small></div><button type="button" className="modal-x alex-x" aria-label="Close Alex" onClick={close}>×</button></header>
+          <div className="alex-log" ref={log} role="log" aria-live="polite">
+            {turns.length === 0 && (
+              <div className="alex-hello">
+                <p>Hi, I'm Alex. Ask me something, pick one of these, or attach a photo of an item or its label.</p>
+                {chips.length === 0 ? <p>There are no quick questions for your account yet. Type your own below.</p>
+                  : <div className="alex-chips">{chips.map((c) => <button key={c.id} type="button" className="btn" onClick={() => pick(c)}>{c.label}</button>)}</div>}
+              </div>
+            )}
+            {turns.map((t) => (
+              <div key={t.id} className={`alex-turn from-${t.who}${t.failed ? ' error' : ''}`}>
+                {t.who === 'alex' && !t.text && busy ? <div className="skeleton" aria-label="Alex is working"><i /></div> : <p>{t.text}</p>}
+                {t.photo && <small>{t.photo}</small>}
+                {t.note && <small>{t.note}</small>}
+                {t.who === 'alex' && t.trace && t.text && !t.failed && !busy && (
+                  <div className="alex-rate">
+                    {t.rated ? <small>Feedback sent</small> : <><button type="button" className="quiet" onClick={() => void rate(t, 1)}>Helpful</button><button type="button" className="quiet" onClick={() => void rate(t, -1)}>Not helpful</button></>}
+                  </div>
+                )}
+                {t.failed && <div className="actions"><button type="button" className="btn" onClick={retry}>Try again</button></div>}
+              </div>
+            ))}
+          </div>
+          {turns.length > 0 && chips.length > 0 && !busy && <div className="alex-chips alex-more">{chips.slice(0, 3).map((c) => <button key={c.id} type="button" className="btn" onClick={() => pick(c)}>{c.label}</button>)}</div>}
+          {(attached || preparing) && (
+            <div className="alex-attached">
+              {attached ? <img src={attached.url} alt="The photo you attached" /> : <span className="skeleton"><i /></span>}
+              <small>{preparing ? 'Getting the photo ready' : start.photo ? 'Read here for label codes. The photo is also sent to describe the item, and is not kept.' : 'Read here for label codes. The photo stays on this device.'}</small>
+              {attached && <button type="button" className="quiet" onClick={() => setAttached(null)}>Remove</button>}
+            </div>
+          )}
+          <form className="alex-form" onSubmit={submit}>
+            <label className="visually-hidden" htmlFor="alex-q">Your question</label>
+            <label className="btn alex-attach" aria-label="Attach a photo" aria-disabled={busy || preparing}>
+              <span aria-hidden="true">+</span>
+              <input type="file" accept="image/*" className="visually-hidden" onChange={(e) => void attach(e)} disabled={busy || preparing} />
+            </label>
+            <input id="alex-q" ref={input} value={text} maxLength={500} autoComplete="off" placeholder="Ask Alex" onChange={(e) => setText(e.target.value)} disabled={busy} />
+            <button type="submit" className="btn primary" disabled={busy || preparing || (!text.trim() && !attached)}>Send</button>
+          </form>
+        </section>
+      )}
+    </>
+  )
+}

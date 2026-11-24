@@ -38,6 +38,7 @@ const Tansel = lazy(() => import('./Tansel')) // carries the Tansel packer table
 const Closures = lazy(() => import('./Closures')) // operations only: carries the sheet reader
 const Transfers = lazy(() => import('./Transfers'))
 const Holds = lazy(() => import('./Holds')) // operations only
+const Alex = lazy(() => import('./Alex')) // the assistant: shows itself only when the server says it is on for this person
 
 type View = 'home' | Tab
 
@@ -250,6 +251,7 @@ function Shell({ session }: { session: Session }) {
         </div>
       </main>
       {placeDialog}
+      {works && <Suspense fallback={null}><Alex /></Suspense>}
       {tour && works && allStores && people && <Tour isAdmin={isAdmin} manager={active.length > 0 || isAdmin} onShow={(t) => { if (t === 'home') { if (view !== 'home') goHome() } else if (view !== t) goTab(t) }} onClose={closeTour} />}
     </>
   )

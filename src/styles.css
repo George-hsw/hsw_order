@@ -1133,3 +1133,42 @@ table.book.jobs td.rowactions { flex-wrap: wrap; }
 .photo img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: var(--radius-card); border: var(--rule-hair) solid var(--color-rule); }
 label.btn:has(input:focus-visible) { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 label.btn[aria-disabled="true"] { opacity: 0.5; pointer-events: none; }
+
+/* ---------- Alex, the assistant ---------- */
+.alex-launch { position: fixed; right: var(--space-md); bottom: var(--space-md); z-index: var(--z-sticky); display: inline-flex; align-items: center; gap: var(--space-xs); min-height: var(--hit); padding: 0 var(--space-md) 0 var(--space-xs); border: var(--rule-hair) solid var(--color-accent-edge); border-radius: var(--radius-card); background: var(--color-accent); color: var(--color-accent-ink); font-weight: 600; box-shadow: var(--shadow-lift); }
+.alex-launch span { display: grid; place-items: center; width: 32px; height: 32px; border-radius: var(--radius-pill); background: var(--color-paper-2); font-family: var(--font-display); font-weight: 600; }
+.alex-launch:focus-visible, .alex-x:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.alex { position: fixed; right: var(--space-md); bottom: var(--space-md); z-index: var(--z-modal); display: flex; flex-direction: column; width: 400px; max-width: calc(100% - 2 * var(--space-md)); height: 560px; max-height: calc(100svh - 2 * var(--space-md)); background: var(--color-paper-2); border-radius: var(--radius-entry); box-shadow: 0 0 0 1px var(--color-ink), var(--shadow-lift); overflow: hidden; }
+.alex-head { position: relative; padding: var(--space-md) var(--space-xl) var(--space-sm) var(--space-md); border-bottom: var(--rule-hair) solid var(--color-rule); }
+.alex-head h2 { margin: 0; max-width: none; font-size: var(--text-lg); }
+.alex-head small { color: var(--color-muted); }
+.alex-log { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: var(--space-sm); padding: var(--space-md); }
+.alex-hello p { margin: 0 0 var(--space-sm); }
+.alex-chips { display: flex; flex-wrap: wrap; gap: var(--space-xs); }
+.alex-chips .btn { white-space: normal; text-align: left; }
+.alex-more { padding: 0 var(--space-md) var(--space-xs); }
+.alex-turn { max-width: 88%; display: grid; gap: var(--space-2xs); }
+.alex-turn p { margin: 0; padding: var(--space-xs) var(--space-sm); border-radius: var(--radius-card); background: var(--color-paper-3); overflow-wrap: anywhere; }
+.alex-turn.from-me { align-self: flex-end; }
+.alex-turn.from-me p { background: var(--color-accent-soft); }
+.alex-turn.error p { background: var(--color-error-soft); color: var(--color-error); }
+.alex-turn small { color: var(--color-muted); }
+.alex-rate { display: flex; gap: var(--space-xs); }
+.alex-rate .quiet { min-height: var(--hit); padding: 0 var(--space-xs); color: var(--color-link); font-size: var(--text-sm); }
+.alex-rate .quiet:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.alex-turn .skeleton { padding: 0; border: 0; background: none; width: 8rem; }
+.alex-attached { display: flex; align-items: center; gap: var(--space-sm); padding: var(--space-xs) var(--space-md); border-top: var(--rule-hair) solid var(--color-rule); }
+.alex-attached img { width: 48px; height: 48px; object-fit: cover; border-radius: var(--radius-pill); border: var(--rule-hair) solid var(--color-rule); }
+.alex-attached small { flex: 1; color: var(--color-muted); }
+.alex-attached .quiet { min-height: var(--hit); padding: 0 var(--space-xs); color: var(--color-link); }
+.alex-attached .quiet:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.alex-attach { width: var(--hit); padding: 0; flex: none; font-size: var(--text-lg); }
+.alex-form { display: flex; gap: var(--space-xs); padding: var(--space-sm) var(--space-md); border-top: var(--rule-hair) solid var(--color-rule); }
+.alex-form input { flex: 1; min-width: 0; }
+@media (max-width: 40rem) {
+  .alex { inset: 0; width: auto; max-width: none; height: auto; max-height: none; border-radius: 0; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .alex { animation: alex-in var(--dur-short) var(--ease-out); }
+  @keyframes alex-in { from { opacity: 0; transform: translateY(var(--space-sm)); } to { opacity: 1; transform: none; } }
+}

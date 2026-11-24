@@ -1,0 +1,127 @@
+// The whole request handler, with every outside thing handed in (auth, database, provider keys, clock), so it runs the same in the edge
+// function and in tests. The edge function (ai-chat/index.ts) only wires in the real Deno pieces.
+import { Breaker, chainFor } from './gateway.ts'
+import type { Cache } from './cache.ts'
+import { runChat } from './orchestrator.ts'
+import type { AuditRow } from './orchestrator.ts'
+import { nvidiaProvider, ollamaProvider } from './providers.ts'
+import { PROMPTS } from './prompts.generated.ts'
+import { RateLimiter } from './policy.ts'
+import type { Caps } from './policy.ts'
+import { shouldSample } from './judge.ts'
+import { MAX_IMAGE_CHARS, describePhoto, validImage, withPhoto } from './photo.ts'
+import { spaceTools } from './space.ts'
+import { ollamaEmbed, ragTools } from './rag.ts'
+import { suggestionsFor } from './suggestions.ts'
+import { buildTools, sessionFor } from './tools.ts'
+import type { AnalyticsFns, Db } from './tools.ts'
+import type { AgentRow, ChatEvent, DataClass, ModelRow, Provider } from './types.ts'
+
+export const DEFAULT_CAPS: Caps = { request: 4000, userDay: 200_000, storeMonth: 5_000_000, globalMonth: 50_000_000 }
+
+export interface HandlerDeps {
+  getUser(token: string): Promise<{ id: string; email: string } | null>
+  /** A database client that sends the CALLER's token, so Row Level Security applies to everything the AI does. */
+  dbFor(token: string): Db
+  env: { nvidiaKey?: string; ollamaUrl?: string; dataClass: DataClass; caps?: Caps; timeoutMs?: number }
+  rate: RateLimiter
+  breaker: Breaker
+  cache?: Cache
+  /** Share of model-written answers queued for the judge (default 5%). */
+  judgeRate?: number
+  analytics?: AnalyticsFns
+  fetchImpl?: typeof fetch
+  onFallback?: (m: string) => void
+}
+
+const reply = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } })
+const MAX_BODY = 4000
+
+export async function handleChat(req: Request, d: HandlerDeps): Promise<Response> {
+  if (req.method !== 'POST') return reply(405, { error: 'POST only' })
+  const token = (req.headers.get('authorization') ?? '').replace(/^Bearer /i, '')
+  const user = token ? await d.getUser(token) : null
+  if (!user) return reply(401, { error: 'Not signed in' })
+
+  const raw = await req.text()
+  if (raw.length > MAX_IMAGE_CHARS + MAX_BODY) return reply(413, { error: 'Too large' })
+  let body: { message?: unknown; store_id?: unknown; suggestions?: unknown; image?: unknown }
+  try { body = JSON.parse(raw) } catch { return reply(raw.length > MAX_BODY ? 413 : 400, { error: raw.length > MAX_BODY ? 'Too large' : 'Bad request' }) }
+  const wantsChips = body.suggestions === true
+  if (!wantsChips && typeof body.message !== 'string') return reply(400, { error: 'Bad request' })
+  // Only a photo may make the request big: the words are always short.
+  if (!wantsChips && (body.message as string).length > MAX_BODY) return reply(413, { error: 'Too large' })
+  if (body.image !== undefined && !validImage(body.image)) return reply(400, { error: 'That photo cannot be used. Send a JPEG, PNG or WebP photo.' })
+  if (body.image === undefined && raw.length > MAX_BODY) return reply(413, { error: 'Too large' })
+
+  const db = d.dbFor(token)
+  // Who they are comes from the database, never from the request body.
+  const enabled = await db.rpc('ai_ok')
+  if (enabled.error || enabled.data !== true) return reply(403, { error: 'The assistant is not switched on for you' })
+  const session = await sessionFor(db, user.id, user.email, typeof body.store_id === 'string' ? body.store_id : null)
+  if (!session || !session.storeId) return reply(403, { error: 'No store to answer for' })
+
+  if (wantsChips) {
+    const active = await db.from('ai_agents').select('*').eq('status', 'active').then((r: { data: AgentRow[] }) => r.data ?? [])
+    const models = await db.from('ai_models').select('*').then((r: { data: ModelRow[] }) => r.data ?? [])
+    const embed = d.env.ollamaUrl ? ollamaEmbed(d.env.ollamaUrl, models, d.fetchImpl) : null
+    // photo: whether a vision model is usable for this data class, so the screen only sends a photo when it can be read.
+    return reply(200, { suggestions: suggestionsFor(active.filter((a) => (a.agent !== 'ops' || embed) && (a.agent !== 'analytics' || d.analytics)), session), photo: chainFor('vision', models, d.env.dataClass).length > 0 })
+  }
+
+  const [models, agents, usage, others] = await Promise.all([
+    db.from('ai_models').select('*').then((r: { data: ModelRow[] }) => r.data ?? []),
+    db.from('ai_agents').select('*').eq('status', 'active').then((r: { data: AgentRow[] }) => r.data ?? []),
+    db.rpc('ai_usage', { p_store: session.storeId }).then((r) => (r.data?.[0] ?? { user_day: 0, store_month: 0, global_month: 0 }) as { user_day: number; store_month: number; global_month: number }),
+    db.rpc('ai_other_store_names').then((r) => (r.data ?? []) as string[]),
+  ])
+
+  // Ops needs an embedding model to search the manuals. Without one the agent is hidden rather than left to answer from memory.
+  const embed = d.env.ollamaUrl ? ollamaEmbed(d.env.ollamaUrl, models, d.fetchImpl) : null
+  // Likewise Analytics needs its module wired in: no module, no agent.
+  const usable = agents.filter((a) => (a.agent !== 'ops' || embed) && (a.agent !== 'analytics' || d.analytics))
+
+  const providers: Record<string, Provider> = { ollama: ollamaProvider(d.env.ollamaUrl, d.fetchImpl) }
+  if (d.env.nvidiaKey) providers.nvidia = nvidiaProvider(d.env.nvidiaKey, d.fetchImpl)
+
+  const auditRows: Promise<unknown>[] = []
+  const audit = (r: AuditRow) => {
+    auditRows.push(Promise.resolve(db.from('ai_audit').insert({
+      store_id: session.storeId, trace_id: r.traceId, agent: r.agent, tool: r.tool, outcome: r.outcome, row_count: r.rowCount ?? null,
+      tokens_in: r.tokensIn ?? null, tokens_out: r.tokensOut ?? null, cost_usd: r.costUsd ?? null, detail: r.detail ?? {},
+    })).catch(() => {})) // an audit failure must not leak into the answer; it is retried by the platform's own logs
+  }
+
+  // A photo is described once by the vision model (never stored), cleaned, and then handled as ordinary text by the guards and agents.
+  let question = body.message as string
+  if (typeof body.image === 'string') {
+    const seeing = await describePhoto(body.image, { models, providers, dataClass: d.env.dataClass, timeoutMs: d.env.timeoutMs ?? 20_000, breaker: d.breaker, onFallback: (f) => d.onFallback?.(`${f.alias}: ${f.from} -> ${f.to ?? 'none'} (${f.reason})`) })
+    audit({ traceId: '', agent: '', tool: 'vision', outcome: seeing.ok ? 'ok' : 'error', tokensIn: seeing.ok ? seeing.tokensIn : undefined, tokensOut: seeing.ok ? seeing.tokensOut : undefined, detail: { model: seeing.ok ? seeing.model : '' } })
+    if (!seeing.ok) { await Promise.allSettled(auditRows); return reply(503, { error: seeing.why }) }
+    question = withPhoto(question, seeing.text)
+  }
+
+  const stream = new ReadableStream({
+    async start(controller) {
+      const enc = new TextEncoder()
+      const send = (e: ChatEvent) => controller.enqueue(enc.encode(`event: ${e.type}\ndata: ${JSON.stringify(e)}\n\n`))
+      try {
+        const caps = d.env.caps ?? DEFAULT_CAPS
+        for await (const e of runChat(question, session, {
+          gateway: { models, providers, dataClass: d.env.dataClass, timeoutMs: d.env.timeoutMs ?? 20_000, breaker: d.breaker, onFallback: (f) => d.onFallback?.(`${f.alias}: ${f.from} -> ${f.to ?? 'none'} (${f.reason})`) },
+          agents: usable, tools: { ...buildTools(db, d.analytics), ...(embed ? ragTools(db, embed) : {}), ...spaceTools(db) }, prompt: (a) => PROMPTS[`${a.agent}@${a.prompt_version}`] ?? '',
+          audit, usage: () => ({ request: 0, userDay: Number(usage.user_day), storeMonth: Number(usage.store_month), globalMonth: Number(usage.global_month) }), caps,
+          rate: d.rate, cache: d.cache, otherStores: others,
+          // Judging happens later in a background job, so the person never waits for it. Only minimised evidence is queued, and it is cleared when done.
+          onAnswer: (a) => { if (shouldSample(a.traceId, d.judgeRate ?? 0.05)) auditRows.push(Promise.resolve(db.from('ai_jobs').insert({ kind: 'judge', payload: { trace_id: a.traceId, agent: a.agent, question: a.question, answer: a.answer, evidence: a.evidence, judged: a.model } })).catch(() => {})) },
+        })) send(e)
+      } catch {
+        send({ type: 'error', message: 'Something went wrong. Please try again.' })
+      } finally {
+        await Promise.allSettled(auditRows)
+        controller.close()
+      }
+    },
+  })
+  return new Response(stream, { headers: { 'content-type': 'text/event-stream', 'cache-control': 'no-store' } })
+}

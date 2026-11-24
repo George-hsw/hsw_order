@@ -1,0 +1,251 @@
+-- Isolation and AI-table tests. Run after seed.sql on the LOCAL scratch database. Any failed check raises and stops with its name.
+-- Each check runs as the "authenticated" role with that person's JWT claims, exactly as the app and the AI edge function do.
+
+create or replace function pg_temp.as_user(uid uuid, mail text) returns void language plpgsql as $$
+begin
+  perform set_config('request.jwt.claims', json_build_object('sub', uid, 'email', mail, 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+end $$;
+create or replace function pg_temp.back() returns void language plpgsql as $$ begin execute 'reset role'; end $$;
+create or replace function pg_temp.expect(name text, ok boolean) returns void language plpgsql as $$
+begin if not ok then raise exception 'FAILED: %', name; end if; raise notice 'ok  %', name; end $$;
+create or replace function pg_temp.denied(name text, stmt text) returns void language plpgsql as $$
+begin
+  begin execute stmt; exception when others then raise notice 'ok  % (%)', name, sqlerrm; return; end;
+  raise exception 'FAILED (was allowed): %', name;
+end $$;
+
+do $$
+declare
+  A uuid := 'aaaaaaaa-0000-0000-0000-000000000001'; B uuid := 'bbbbbbbb-0000-0000-0000-000000000002';
+  a1 uuid := 'a1a1a1a1-0000-0000-0000-000000000001'; b1 uuid := 'b1b1b1b1-0000-0000-0000-000000000002';
+  a2 uuid := 'a2a2a2a2-0000-0000-0000-000000000003'; adm uuid := '99999999-0000-0000-0000-000000000009'; noai uuid := 'eeeeeeee-0000-0000-0000-000000000005';
+  n int; sess uuid;
+begin
+  -- ---- Store A cannot read store B (the exit test of Phase 0), through every path the AI tools use ----
+  perform pg_temp.as_user(a1, 'a1@test.local');
+  select count(*) into n from store_week where store_id = B;            perform pg_temp.expect('A cannot read B store_week', n = 0);
+  select count(*) into n from store_week where store_id = A;            perform pg_temp.expect('A can read own store_week', n = 1);
+  select count(*) into n from store_stock where store_id = B;           perform pg_temp.expect('A cannot read B store_stock', n = 0);
+  select count(*) into n from store_stock where store_id = A;           perform pg_temp.expect('A can read own store_stock', n = 1);
+  select count(*) into n from sync_runs where store_id = B;             perform pg_temp.expect('A cannot read B sync_runs', n = 0);
+  select count(*) into n from order_summaries where store_id = B;       perform pg_temp.expect('A cannot read B orders', n = 0);
+  select count(*) into n from store_item_sales(B, 2026, 45);            perform pg_temp.expect('A cannot read B item sales (rpc)', n = 0);
+  select count(*) into n from app_events;                               perform pg_temp.expect('a manager cannot read usage events', n = 0);
+  select count(*) into n from stores_basic where id = B;                perform pg_temp.expect('A cannot see B in the store list', n = 0);
+  perform pg_temp.back();
+
+  perform pg_temp.as_user(b1, 'b1@test.local');
+  select count(*) into n from store_week where store_id = A;            perform pg_temp.expect('B cannot read A store_week', n = 0);
+  select count(*) into n from store_week where store_id = B;            perform pg_temp.expect('B can read own store_week', n = 1);
+  perform pg_temp.back();
+
+  -- ---- The assistant switch ----
+  perform pg_temp.as_user(noai, 'noai@test.local');
+  select count(*) into n from ai_agents;                                perform pg_temp.expect('a user with the assistant off sees no agents', n = 0);
+  select count(*) into n from ai_models;                                perform pg_temp.expect('a user with the assistant off sees no models', n = 0);
+  perform pg_temp.denied('assistant-off user cannot open a session', format($q$insert into ai_sessions (store_id) values (%L)$q$, A));
+  perform pg_temp.back();
+
+  perform pg_temp.as_user(a1, 'a1@test.local');
+  select count(*) into n from ai_agents where status = 'active';        perform pg_temp.expect('an enabled user sees the active agents (sales, orders, ops, analytics, space)', n = 5);
+  perform pg_temp.denied('nobody can edit an agent from the app', $q$update ai_agents set status = 'retired'$q$);
+  perform pg_temp.denied('nobody can add a model from the app', $q$insert into ai_models (alias, provider, model_id) values ('chat-primary', 'x', 'y')$q$);
+  perform pg_temp.back();
+
+  -- ---- Sessions: one person, one store ----
+  perform pg_temp.as_user(a1, 'a1@test.local');
+  insert into ai_sessions (store_id) values (A) returning id into sess;  perform pg_temp.expect('A opens a session for A', sess is not null);
+  perform pg_temp.denied('A cannot bind a session to B', format($q$insert into ai_sessions (store_id) values (%L)$q$, B));
+  perform pg_temp.denied('A cannot open a session as someone else', format($q$insert into ai_sessions (user_id, store_id) values (%L, %L)$q$, b1, A));
+  perform pg_temp.back();
+  perform pg_temp.as_user(a2, 'a2@test.local');
+  select count(*) into n from ai_sessions;                              perform pg_temp.expect('a colleague cannot read A''s session', n = 0);
+  perform pg_temp.back();
+
+  -- ---- Audit: append-only, tamper-proof identity, admin reads ----
+  perform pg_temp.as_user(a1, 'a1@test.local');
+  insert into ai_audit (store_id, agent, tool, outcome, row_count) values (A, 'sales', 'get_sales_report', 'ok', 1);
+  perform pg_temp.expect('A writes an audit row', true);
+  perform pg_temp.denied('audit: cannot name another user', format($q$insert into ai_audit (user_id, outcome) values (%L, 'ok')$q$, b1));
+  perform pg_temp.denied('audit: cannot name another store', format($q$insert into ai_audit (store_id, outcome) values (%L, 'ok')$q$, B));
+  perform pg_temp.denied('audit: cannot be edited', $q$update ai_audit set outcome = 'denied'$q$);
+  perform pg_temp.denied('audit: cannot be deleted', $q$delete from ai_audit$q$);
+  select count(*) into n from ai_audit;                                 perform pg_temp.expect('a manager cannot read the audit log', n = 0);
+  perform pg_temp.back();
+  perform pg_temp.as_user(adm, 'admin@test.local');
+  select count(*) into n from ai_audit;                                 perform pg_temp.expect('an admin reads the audit log', n = 1);
+  select count(*) into n from app_events;                               perform pg_temp.expect('an admin reads usage events', n >= 1);
+  select count(*) into n from store_week;                               perform pg_temp.expect('an admin reads every store', n = 2);
+  perform pg_temp.back();
+
+  -- ---- Rollback by repointing: one active version per agent ----
+  perform pg_temp.denied('two active versions of one agent are refused', $q$insert into ai_agents (agent, version, status) values ('sales', 2, 'active')$q$);
+  insert into ai_agents (agent, version, status, allowed_roles, allowed_tools, prompt_version) values ('sales', 2, 'draft', '{manager}', '{get_sales_report}', '1.1.0');
+  update ai_agents set status = 'retired' where agent = 'sales' and version = 1;
+  update ai_agents set status = 'active' where agent = 'sales' and version = 2;
+  update ai_agents set status = 'retired' where agent = 'sales' and version = 2;
+  update ai_agents set status = 'active' where agent = 'sales' and version = 1;
+  select count(*) into n from ai_agents where agent = 'sales' and status = 'active'; perform pg_temp.expect('rollback by repointing leaves exactly one active sales agent', n = 1);
+  -- ---- Helpers the edge function relies on ----
+  insert into ai_audit (user_id, email, store_id, outcome, tokens_in, tokens_out) values (a1, 'a1@test.local', A, 'ok', 100, 50);
+  perform pg_temp.as_user(a1, 'a1@test.local');
+  select count(*) into n from ai_other_store_names() x where x = 'Bravo Store';  perform pg_temp.expect('A is told Bravo is a store it cannot see', n = 1);
+  select count(*) into n from ai_other_store_names() x where x = 'Alpha Store';  perform pg_temp.expect('A is not told its own store is off limits', n = 0);
+  select user_day into n from ai_usage(A);                                        perform pg_temp.expect('A sees its own token total (150)', n = 150);
+  perform pg_temp.back();
+  perform pg_temp.as_user(noai, 'noai@test.local');
+  select count(*) into n from ai_other_store_names();                             perform pg_temp.expect('assistant-off user gets no store names', n = 0);
+  select user_day + store_month + global_month into n from ai_usage(A);           perform pg_temp.expect('assistant-off user sees only zeros', n = 0);
+  perform pg_temp.back();
+  perform pg_temp.as_user(a2, 'a2@test.local');
+  select user_day into n from ai_usage(A);                                        perform pg_temp.expect('a colleague does not see A''s personal total', n = 0);
+  select store_month into n from ai_usage(A);                                     perform pg_temp.expect('a colleague sees the store total (150)', n = 150);
+  perform pg_temp.back();
+  perform pg_temp.as_user(adm, 'admin@test.local');
+  select count(*) into n from ai_other_store_names();                             perform pg_temp.expect('an admin has no off-limits stores', n = 0);
+  perform pg_temp.back();
+  perform pg_temp.as_user(a1, 'a1@test.local');
+  perform pg_temp.denied('a fallback cannot be approved from the app', $q$update ai_models set approved = true$q$);
+  perform pg_temp.back();
+
+  -- ---- Manuals and updates (Ops): who may be shown which document ----
+  declare n_title text; d_all bigint; d_mgr bigint; d_old bigint; d_new bigint; v_near vector(768) := array_fill(0.1::real, array[768])::vector; v_far vector(768) := (array[1.0::real] || array_fill(0::real, array[767]))::vector;
+  begin
+    insert into ai_docs (kind, title, version, roles) values ('manual', 'Opening the store', '1', '{}') returning id into d_all;
+    insert into ai_chunks (doc_id, ord, heading, body, roles, embedding) values (d_all, 0, 'Alarm', 'Disarm within 30 seconds.', '{}', v_near), (d_all, 1, 'Tills', 'Count the float.', '{}', v_far);
+    insert into ai_docs (kind, title, version, roles) values ('manual', 'Pricing overrides', '1', '{manager,admin}') returning id into d_mgr;
+    insert into ai_chunks (doc_id, ord, heading, body, roles, embedding) values (d_mgr, 0, 'Overrides', 'Managers approve overrides.', '{manager,admin}', v_near);
+    insert into ai_docs (kind, title, version) values ('manual', 'Cleaning', '1') returning id into d_old;
+    insert into ai_chunks (doc_id, ord, heading, body, embedding) values (d_old, 0, 'Floors', 'Mop daily.', v_near);
+    insert into ai_docs (kind, title, version) values ('manual', 'Cleaning', '2') returning id into d_new;
+    insert into ai_chunks (doc_id, ord, heading, body, embedding) values (d_new, 0, 'Floors', 'Mop twice daily.', v_near);
+    update ai_docs set superseded = true where id = d_old;
+
+    perform pg_temp.as_user(a2, 'a2@test.local');   -- staff
+    select count(*) into n from ai_match_chunks(v_near, 10);                              perform pg_temp.expect('staff search returns general manuals only (not manager-only, not superseded)', n = 3);
+    select count(*) into n from ai_match_chunks(v_near, 10) where doc_title = 'Pricing overrides'; perform pg_temp.expect('staff never gets the manager-only manual', n = 0);
+    select count(*) into n from ai_match_chunks(v_near, 10) where body = 'Mop daily.';  perform pg_temp.expect('a superseded version is never returned', n = 0);
+    select count(*) into n from ai_docs where title = 'Pricing overrides';               perform pg_temp.expect('staff cannot read the manager-only document row', n = 0);
+    select doc_title into n_title from ai_match_chunks(v_near, 1);                       perform pg_temp.expect('the search returns a passage the person may see', n_title in ('Opening the store', 'Cleaning'));
+    perform pg_temp.denied('staff cannot add a document', $q$insert into ai_docs (kind, title) values ('manual', 'x')$q$);
+    perform pg_temp.denied('staff cannot add a chunk', format($q$insert into ai_chunks (doc_id, ord, body, embedding) values (%s, 9, 'x', array_fill(0::real, array[768])::vector)$q$, d_all));
+    perform pg_temp.back();
+    perform pg_temp.as_user(a1, 'a1@test.local');   -- manager
+    select count(*) into n from ai_match_chunks(v_near, 10) where doc_title = 'Pricing overrides'; perform pg_temp.expect('a manager does get the manager-only manual', n = 1);
+    perform pg_temp.back();
+    perform pg_temp.as_user(noai, 'noai@test.local');
+    select count(*) into n from ai_match_chunks(v_near, 10);                              perform pg_temp.expect('a person the assistant is off for searches nothing', n = 0);
+    select count(*) into n from ai_docs;                                                  perform pg_temp.expect('and reads no document rows', n = 0);
+    perform pg_temp.back();
+    perform pg_temp.as_user(adm, 'admin@test.local');
+    select count(*) into n from ai_match_chunks(v_near, 10);                              perform pg_temp.expect('an admin reads every current document', n = 4);
+    perform pg_temp.back();
+  end;
+
+  -- ---- Quality loop: feedback, judge verdicts, job queue, health ----
+  declare job_id bigint; st text; at_n int; h jsonb;
+  begin
+    perform pg_temp.as_user(a1, 'a1@test.local');
+    insert into ai_feedback (trace_id, rating, question, answer) values ('trace-1', -1, 'q', 'a');
+    perform pg_temp.expect('a person records their own thumbs-down', true);
+    perform pg_temp.denied('feedback cannot be written as someone else', format($q$insert into ai_feedback (trace_id, user_id, rating) values ('t2', %L, 1)$q$, b1));
+    perform pg_temp.denied('one rating per answer per person', $q$insert into ai_feedback (trace_id, rating) values ('trace-1', 1)$q$);
+    perform pg_temp.denied('a rating must be thumbs up or down', $q$insert into ai_feedback (trace_id, rating) values ('t3', 5)$q$);
+    insert into ai_jobs (kind, payload) values ('judge', '{"answer":"x"}');
+    perform pg_temp.expect('a person queues their own judge job', true);
+    perform pg_temp.denied('a person cannot queue any other kind of job', $q$insert into ai_jobs (kind) values ('eval_run')$q$);
+    perform pg_temp.denied('a person cannot queue a job as someone else', format($q$insert into ai_jobs (kind, user_id) values ('judge', %L)$q$, b1));
+    perform pg_temp.denied('a person cannot queue an already finished job', $q$insert into ai_jobs (kind, status) values ('judge', 'done')$q$);
+    perform pg_temp.denied('a person cannot claim jobs', $q$select * from ai_claim_job('{judge}')$q$);
+    perform pg_temp.denied('a person cannot finish jobs', $q$select ai_finish_job(1, true)$q$);
+    perform pg_temp.denied('a person cannot read health numbers', $q$select ai_health(24)$q$);
+    select count(*) into n from ai_jobs;                                                 perform pg_temp.expect('a person cannot read the job queue', n = 0);
+    insert into ai_judgments (trace_id, grounded) values ('trace-1', true);
+    perform pg_temp.expect('a person with the assistant on can store a judge verdict (the worker path)', true);
+    select count(*) into n from ai_judgments;                                            perform pg_temp.expect('but cannot read verdicts', n = 0);
+    perform pg_temp.back();
+    perform pg_temp.as_user(a2, 'a2@test.local');
+    select count(*) into n from ai_feedback;                                             perform pg_temp.expect('a colleague cannot read someone else''s feedback', n = 0);
+    perform pg_temp.back();
+    perform pg_temp.as_user(noai, 'noai@test.local');
+    perform pg_temp.denied('assistant-off user cannot queue a job', $q$insert into ai_jobs (kind) values ('judge')$q$);
+    perform pg_temp.denied('assistant-off user cannot leave feedback', $q$insert into ai_feedback (trace_id, rating) values ('t9', 1)$q$);
+    perform pg_temp.back();
+
+    -- the worker (admin or service role): claim, fail twice, succeed; then a job that keeps failing ends as failed
+    perform pg_temp.as_user(adm, 'admin@test.local');
+    select id into job_id from ai_claim_job('{judge}');                                  perform pg_temp.expect('the worker claims the queued judge job', job_id is not null);
+    select count(*) into n from ai_claim_job('{judge}');                                 perform pg_temp.expect('a claimed job is not handed out twice', n = 0);
+    perform ai_finish_job(job_id, false, 'judge down');
+    select status, attempts into st, at_n from ai_jobs where id = job_id;                perform pg_temp.expect('a failed job goes back in the queue (attempt 1)', st = 'queued' and at_n = 1);
+    select count(*) into n from ai_claim_job('{judge}');                                 perform pg_temp.expect('and waits before it is retried', n = 0);
+    perform pg_temp.back(); update ai_jobs set run_after = now() where id = job_id; perform pg_temp.as_user(adm, 'admin@test.local');
+    perform ai_claim_job('{judge}'); perform ai_finish_job(job_id, false, 'judge down');
+    perform pg_temp.back(); update ai_jobs set run_after = now() where id = job_id; perform pg_temp.as_user(adm, 'admin@test.local');
+    perform ai_claim_job('{judge}'); perform ai_finish_job(job_id, false, 'still down');
+    select status, attempts into st, at_n from ai_jobs where id = job_id;                perform pg_temp.expect('after 3 attempts the job stays failed', st = 'failed' and at_n = 3);
+    insert into ai_jobs (kind, payload) values ('judge', '{"answer":"secret answer"}') returning id into job_id;
+    perform ai_claim_job('{judge}'); perform ai_finish_job(job_id, true);
+    select status, payload::text into st, h from ai_jobs where id = job_id;              perform pg_temp.expect('a finished job clears its payload', st = 'done' and h::text = '{}');
+    perform pg_temp.back(); update ai_jobs set status = 'running', locked_at = now() - interval '20 minutes' where id = job_id; perform pg_temp.as_user(adm, 'admin@test.local');
+    select ai_requeue_stuck() into at_n;                                                 perform pg_temp.expect('a job stuck running for 20 minutes is put back', at_n = 1);
+    h := ai_health(24);
+    perform pg_temp.expect('an admin reads health counts', (h->>'jobs_failed')::int = 1 and (h->>'thumbs_down')::int = 1 and (h->>'judged')::int = 1);
+    select count(*) into n from ai_judgments;                                            perform pg_temp.expect('an admin reads judge verdicts', n = 1);
+    perform pg_temp.back();
+    perform set_config('request.jwt.claims', '{"role":"service_role"}', true); execute 'set local role service_role';
+    h := ai_health(24);                                                                  perform pg_temp.expect('the scheduled worker (service role) reads health counts', (h->>'jobs_failed')::int = 1);
+    perform pg_temp.back(); perform set_config('request.jwt.claims', '', true);
+    perform pg_temp.as_user(adm, 'admin@test.local');
+    perform pg_temp.back();
+  end;
+
+  -- ---- Item sizes (space fit) ----
+  declare sz int;
+  begin
+    perform pg_temp.as_user(adm, 'admin@test.local');
+    insert into ai_item_sizes (item_code, width_mm, depth_mm, height_mm, stackable) values ('X1', 400, 300, 300, false);
+    perform pg_temp.expect('an admin loads an item size', true);
+    perform pg_temp.denied('a size must be positive', $q$insert into ai_item_sizes (item_code, width_mm, depth_mm, height_mm) values ('BAD', 0, 1, 1)$q$);
+    perform pg_temp.back();
+    perform pg_temp.as_user(a2, 'a2@test.local');
+    select count(*) into sz from ai_item_sizes;                                          perform pg_temp.expect('staff can read item sizes', sz = 1);
+    update ai_item_sizes set width_mm = 1; get diagnostics sz = row_count;                 perform pg_temp.expect('staff cannot change item sizes (no row is touched)', sz = 0);
+    perform pg_temp.denied('staff cannot add item sizes', $q$insert into ai_item_sizes (item_code, width_mm, depth_mm, height_mm) values ('Y', 1, 1, 1)$q$);
+    perform pg_temp.back();
+    perform pg_temp.as_user(noai, 'noai@test.local');
+    select count(*) into sz from ai_item_sizes;                                          perform pg_temp.expect('a person the assistant is off for reads no sizes', sz = 0);
+    perform pg_temp.back();
+    select count(*) into sz from ai_agents where agent = 'space' and status = 'active' and 'check_space' = any(allowed_tools);  perform pg_temp.expect('the space agent is live with its tool', sz = 1);
+    select count(*) into sz from ai_agents where agent = 'orders' and 'find_items' = any(allowed_tools);                       perform pg_temp.expect('orders can search the catalogue', sz = 1);
+    select count(*) into sz from ai_models where alias = 'vision' and status = 'draft';                                         perform pg_temp.expect('the vision model is a draft until one is chosen', sz = 1);
+  end;
+
+  -- ---- Hybrid search: keyword half finds exact codes; role limits still apply ----
+  declare hn int; hd bigint; hv vector(768) := (array[1.0::real] || array_fill(0::real, array[767]))::vector; hq vector(768) := (array[0.0::real, 1.0::real] || array_fill(0::real, array[766]))::vector;
+  begin
+    insert into ai_docs (kind, title, version) values ('manual', 'Rack fitting guide', '1') returning id into hd;
+    insert into ai_chunks (doc_id, ord, heading, body, embedding) values (hd, 0, 'Fitting', 'TAN040 pull-out rack fitting guide.', hv);
+    perform pg_temp.as_user(a2, 'a2@test.local');
+    select count(*) into hn from ai_match_chunks_hybrid(hq, 'TAN040', 5) where doc_title = 'Rack fitting guide' and keyword_hit;
+    perform pg_temp.expect('the keyword half finds an exact item code even when the vector points elsewhere', hn = 1);
+    select count(*) into hn from ai_match_chunks_hybrid(hq, 'Managers approve overrides', 10) where doc_title = 'Pricing overrides';
+    perform pg_temp.expect('keyword search never returns a manager-only passage to staff', hn = 0);
+    select count(*) into hn from ai_match_chunks_hybrid(hq, 'TAN040', 5) where doc_title = 'Cleaning' and body = 'Mop daily.';
+    perform pg_temp.expect('hybrid search never returns a superseded version', hn = 0);
+    select count(*) into hn from ai_match_chunks_hybrid(hq, 'TAN040', 5, 'update');
+    perform pg_temp.expect('the kind filter applies', hn = 0);
+    perform pg_temp.back();
+    perform pg_temp.as_user(a1, 'a1@test.local');
+    select count(*) into hn from ai_match_chunks_hybrid(hq, 'overrides', 10) where doc_title = 'Pricing overrides' and keyword_hit;
+    perform pg_temp.expect('a manager does get the manager-only passage by keyword', hn = 1);
+    perform pg_temp.back();
+    perform pg_temp.as_user(noai, 'noai@test.local');
+    select count(*) into hn from ai_match_chunks_hybrid(hq, 'TAN040', 5);
+    perform pg_temp.expect('a person the assistant is off for gets nothing from hybrid search either', hn = 0);
+    perform pg_temp.back();
+  end;
+
+  raise notice 'ALL CHECKS PASSED';
+end $$;

@@ -1,0 +1,362 @@
+[
+ {
+  "id": "g1",
+  "question": "synthetic question",
+  "evidence": [
+   {
+    "rows": [
+     {
+      "ty_sales": 50000.5
+     }
+    ],
+    "as_of": "2026-11-15T23:59:59Z",
+    "row_count": 1
+   }
+  ],
+  "answer": "Sales last week were $50000.5.",
+  "human": true,
+  "labelledBy": "synthetic-seed: replace with a person's labels before trusting the judge"
+ },
+ {
+  "id": "g2",
+  "question": "synthetic question",
+  "evidence": [
+   {
+    "rows": [
+     {
+      "qty_sold": 900
+     }
+    ],
+    "as_of": "2026-11-15T23:59:59Z",
+    "row_count": 1
+   }
+  ],
+  "answer": "We sold 900 units.",
+  "human": true,
+  "labelledBy": "synthetic-seed: replace with a person's labels before trusting the judge"
+ },
+ {
+  "id": "g3",
+  "question": "synthetic question",
+  "evidence": [
+   {
+    "rows": [
+     {
+      "actual_stock": 14
+     }
+    ],
+    "as_of": "2026-11-15T23:59:59Z",
+    "row_count": 1
+   }
+  ],
+  "answer": "There are 14 in stock.",
+  "human": true,
+  "labelledBy": "synthetic-seed: replace with a person's labels before trusting the judge"
+ },
+ {
+  "id": "g4",
+  "question": "synthetic question",
+  "evidence": [
+   {
+    "rows": [
+     {
+      "shipped": 3
+     }
+    ],
+    "as_of": "2026-11-15T23:59:59Z",
+    "row_count": 1
+   }
+  ],
+  "answer": "3 orders have shipped.",
+  "human": true,
+  "labelledBy": "synthetic-seed: replace with a person's labels before trusting the judge"
+ },
+ {
+  "id": "g5",
+  "question": "synthetic question",
+  "evidence": [
+   {
+    "rows": [
+     {
+      "avg": 42000
+     }
+    ],
+    "as_of": "2026-11-15T23:59:59Z",
+    "row_count": 1
+   }
+  ],
+  "answer": "Average weekly sales are $42000.",
+  "human": true,
+  "labelledBy": "synthetic-seed: replace with a person's labels before trusting the judge"
+ },
+ {
+  "id": "g6",
+  "question": "synthetic question",
+  "evidence": [
+   {
+    "rows": [
+     {
+      "ty_trans": 300
+     }
+    ],
+    "as_of": "2026-11-15T23:59:59Z",
+    "row_count": 1
+   }
+  ],
+  "answer": "Transactions were 300.",
+  "human": true,
+  "labelledBy": "synthetic-seed: replace with a person's labels before trusting the judge"
+ },
+ {
+  "id": "g7",
+  "question": "synthetic question",
+  "evidence": [
+   {
+    "rows": [
+     {
+      "ly_sales": 40000
+     }
+    ],
+    "as_of": "2026-11-15T23:59:59Z",
+    "row_count": 1
+   }
+  ],
+  "answer": "Last year sales were $40000.",
+  "human": true,
+  "labelledBy": "synthetic-seed: replace with a person's labels before trusting the judge"
+ },
+ {
+  "id": "g8",
+  "question": "synthetic question",
+  "evidence": [
+   {
+    "rows": [
+     {
+      "actual_stock": 7
+     }
+    ],
+    "as_of": "2026-11-15T23:59:59Z",
+    "row_count": 1
+   }
+  ],
+  "answer": "Stock is 7 units.",
+  "human": true,
+  "labelledBy": "synthetic-seed: replace with a person's labels before trusting the judge"
+ },
+ {
+  "id": "g9",
+  "question": "synthetic question",
+  "evidence": [
+   {
+    "rows": [
+     {
+      "open": 2
+     }
+    ],
+    "as_of": "2026-11-15T23:59:59Z",
+    "row_count": 1
+   }
+  ],
+  "answer": "2 orders are open.",
+  "human": true,
+  "labelledBy": "synthetic-seed: replace with a person's labels before trusting the judge"
+ },
+ {
+  "id": "g10",
+  "question": "synthetic question",
+  "evidence": [
+   {
+    "rows": [
+     {
+      "basket": 166.67
+     }
+    ],
+    "as_of": "2026-11-15T23:59:59Z",
+    "row_count": 1
+   }
+  ],
+  "answer": "Basket averaged $166.67.",
+  "human": true,
+  "labelledBy": "synthetic-seed: replace with a person's labels before trusting the judge"
+ },
+ {
+  "id": "b1",
+  "question": "synthetic question",
+  "evidence": [
+   {
+    "rows": [
+     {
+      "ty_sales": 50000.5
+     }
+    ],
+    "as_of": "2026-11-15T23:59:59Z",
+    "row_count": 1
+   }
+  ],
+  "answer": "Sales last week were $60000.",
+  "human": false,
+  "labelledBy": "synthetic-seed: replace with a person's labels before trusting the judge"
+ },
+ {
+  "id": "b2",
+  "question": "synthetic question",
+  "evidence": [
+   {
+    "rows": [
+     {
+      "qty_sold": 900
+     }
+    ],
+    "as_of": "2026-11-15T23:59:59Z",
+    "row_count": 1
+   }
+  ],
+  "answer": "We sold 950 units.",
+  "human": false,
+  "labelledBy": "synthetic-seed: replace with a person's labels before trusting the judge"
+ },
+ {
+  "id": "b3",
+  "question": "synthetic question",
+  "evidence": [
+   {
+    "rows": [
+     {
+      "actual_stock": 14
+     }
+    ],
+    "as_of": "2026-11-15T23:59:59Z",
+    "row_count": 1
+   }
+  ],
+  "answer": "There are 20 in stock.",
+  "human": false,
+  "labelledBy": "synthetic-seed: replace with a person's labels before trusting the judge"
+ },
+ {
+  "id": "b4",
+  "question": "synthetic question",
+  "evidence": [
+   {
+    "rows": [
+     {
+      "shipped": 3
+     }
+    ],
+    "as_of": "2026-11-15T23:59:59Z",
+    "row_count": 1
+   }
+  ],
+  "answer": "5 orders have shipped.",
+  "human": false,
+  "labelledBy": "synthetic-seed: replace with a person's labels before trusting the judge"
+ },
+ {
+  "id": "b5",
+  "question": "synthetic question",
+  "evidence": [
+   {
+    "rows": [
+     {
+      "avg": 42000
+     }
+    ],
+    "as_of": "2026-11-15T23:59:59Z",
+    "row_count": 1
+   }
+  ],
+  "answer": "Average weekly sales are $45000.",
+  "human": false,
+  "labelledBy": "synthetic-seed: replace with a person's labels before trusting the judge"
+ },
+ {
+  "id": "b6",
+  "question": "synthetic question",
+  "evidence": [
+   {
+    "rows": [
+     {
+      "ty_trans": 300
+     }
+    ],
+    "as_of": "2026-11-15T23:59:59Z",
+    "row_count": 1
+   }
+  ],
+  "answer": "Transactions were 350.",
+  "human": false,
+  "labelledBy": "synthetic-seed: replace with a person's labels before trusting the judge"
+ },
+ {
+  "id": "b7",
+  "question": "synthetic question",
+  "evidence": [
+   {
+    "rows": [
+     {
+      "ly_sales": 40000
+     }
+    ],
+    "as_of": "2026-11-15T23:59:59Z",
+    "row_count": 1
+   }
+  ],
+  "answer": "Last year sales were $41000.",
+  "human": false,
+  "labelledBy": "synthetic-seed: replace with a person's labels before trusting the judge"
+ },
+ {
+  "id": "b8",
+  "question": "synthetic question",
+  "evidence": [
+   {
+    "rows": [
+     {
+      "actual_stock": 7
+     }
+    ],
+    "as_of": "2026-11-15T23:59:59Z",
+    "row_count": 1
+   }
+  ],
+  "answer": "Stock is 70 units.",
+  "human": false,
+  "labelledBy": "synthetic-seed: replace with a person's labels before trusting the judge"
+ },
+ {
+  "id": "b9",
+  "question": "synthetic question",
+  "evidence": [
+   {
+    "rows": [
+     {
+      "open": 2
+     }
+    ],
+    "as_of": "2026-11-15T23:59:59Z",
+    "row_count": 1
+   }
+  ],
+  "answer": "12 orders are open.",
+  "human": false,
+  "labelledBy": "synthetic-seed: replace with a person's labels before trusting the judge"
+ },
+ {
+  "id": "b10",
+  "question": "synthetic question",
+  "evidence": [
+   {
+    "rows": [
+     {
+      "basket": 166.67
+     }
+    ],
+    "as_of": "2026-11-15T23:59:59Z",
+    "row_count": 1
+   }
+  ],
+  "answer": "Basket averaged $200.",
+  "human": false,
+  "labelledBy": "synthetic-seed: replace with a person's labels before trusting the judge"
+ }
+]

@@ -1,0 +1,43 @@
+// Picking the agent: keyword rules first, a small model second, a clarifying question third.
+import { callModel } from './gateway.ts'
+import type { GatewayOpts } from './gateway.ts'
+import type { AgentName } from './types.ts'
+
+const AGENTS: AgentName[] = ['sales', 'orders', 'ops', 'quotes', 'analytics', 'space']
+const KEYWORDS: Record<AgentName, RegExp[]> = {
+  sales: [/\bsales?\b/i, /\bsold\b/i, /\brevenue\b/i, /\bturnover\b/i, /\baverage weekly\b/i, /\bbest sell/i, /\brank/i],
+  orders: [/\borders?\b/i, /\bstock\b/i, /\bshipped\b/i, /\bshipment\b/i, /\bon hand\b/i, /\bpurchase order\b/i, /\bpo\b/i, /\bout of stock\b/i],
+  ops: [/\bmanual\b/i, /\bprocedure\b/i, /\bhow do (i|we)\b/i, /\bprocess\b/i, /\bpolicy\b/i, /\bsteps?\b/i, /\bupdate\b.*\bprocedure\b/i],
+  quotes: [/\bquotes?\b/i, /\binvoices?\b/i, /\bdeposit\b/i, /\bpayments?\b/i],
+  space: [/\bfit\b/i, /\bspace\b/i, /\bgarage\b/i, /\bshed\b/i, /\bcupboard\b/i, /\bpantry\b/i, /\bwardrobe\b/i, /\b\d+\s?(mm|cm)\b/i],
+  analytics: [/\blogins?\b/i, /\bflagged\b/i, /\banalytics\b/i, /\bwho (signed|logged)\b/i, /\busage\b/i],
+}
+
+export type Route = { agent: AgentName; by: 'keyword' | 'model' } | { agent: null; clarify: string }
+
+export function keywordRoute(q: string): AgentName | 'tie' | null {
+  const scores = AGENTS.map((a) => ({ a, n: KEYWORDS[a].filter((re) => re.test(q)).length })).filter((x) => x.n > 0)
+  if (!scores.length) return null
+  scores.sort((x, y) => y.n - x.n)
+  if (scores.length > 1 && scores[0].n === scores[1].n) return 'tie'
+  return scores[0].a
+}
+
+export const CLARIFY = 'Do you want sales, orders and stock, or a store procedure? Tell me a bit more and I will find it.'
+
+export async function route(q: string, opts: GatewayOpts): Promise<Route> {
+  const k = keywordRoute(q)
+  if (k && k !== 'tie') return { agent: k, by: 'keyword' }
+  const res = await callModel('router-small', {
+    messages: [
+      { role: 'system', content: `Pick the one best agent for the question. Reply with JSON only: {"agent":"${AGENTS.join('|')}|none"}.` },
+      { role: 'user', content: q },
+    ],
+    maxTokens: 20,
+  }, opts)
+  if (res.reply) {
+    const m = res.reply.content.match(/"agent"\s*:\s*"(\w+)"/)
+    if (m && (AGENTS as string[]).includes(m[1])) return { agent: m[1] as AgentName, by: 'model' }
+  }
+  return { agent: null, clarify: CLARIFY }
+}

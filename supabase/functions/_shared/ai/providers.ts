@@ -1,0 +1,62 @@
+// Provider adapters. Both NVIDIA's hosted API (build.nvidia.com) and Ollama speak the OpenAI chat format.
+// Keys come from the caller (edge secrets or .env.ai), never from code. NVIDIA's free tier is for synthetic data only.
+import { ProviderError } from './types.ts'
+import type { ModelReply, ModelRequest, ModelRow, Provider } from './types.ts'
+
+/** Images go with the last user message as OpenAI-style content parts. A request with no images is sent unchanged. */
+function withImages(req: ModelRequest): unknown[] {
+  if (!req.images?.length) return req.messages
+  const msgs = [...req.messages] as unknown[]
+  for (let i = msgs.length - 1; i >= 0; i--) {
+    const m = msgs[i] as { role: string; content: string }
+    if (m.role === 'user') { msgs[i] = { role: 'user', content: [{ type: 'text', text: m.content }, ...req.images.map((url) => ({ type: 'image_url', image_url: { url } }))] }; break }
+  }
+  return msgs
+}
+
+/** Local reasoning models (qwen3, deepseek-r1, gpt-oss) spend a small token budget on hidden thinking and return an EMPTY answer. For the short, structured
+ *  jobs here (pick a tool, return JSON, narrate a few figures) thinking is switched off. Ollama's OpenAI endpoint takes reasoning_effort: "none". */
+export const isReasoningFamily = (modelId: string) => /^(qwen3|deepseek-r1|gpt-oss|magistral)/i.test(modelId)
+
+/** Some servers put the model's thinking in the answer text itself. Remove it so it can never reach a person or the number check. */
+export const stripThinking = (text: string) => text.replace(/<think>[\s\S]*?<\/think>/gi, '').replace(/^[\s\S]*<\/think>/i, '').trim()
+
+function openAiCompatible(baseUrl: string, apiKey?: string, fetchImpl: typeof fetch = fetch, extra: (m: ModelRow) => Record<string, unknown> = () => ({})): Provider {
+  return async (m: ModelRow, req: ModelRequest, signal: AbortSignal): Promise<ModelReply> => {
+    let res: Response
+    try {
+      res = await fetchImpl(`${baseUrl}/chat/completions`, {
+        method: 'POST',
+        signal,
+        headers: { 'content-type': 'application/json', ...(apiKey ? { authorization: `Bearer ${apiKey}` } : {}) },
+        body: JSON.stringify({
+          model: m.model_id,
+          messages: withImages(req),
+          max_tokens: req.maxTokens ?? 800,
+          temperature: 0,
+          ...extra(m),
+          ...(req.tools?.length ? { tools: req.tools.map((t) => ({ type: 'function', function: t })) } : {}),
+        }),
+      })
+    } catch (e) {
+      if ((e as Error).name === 'AbortError') throw new ProviderError('timeout')
+      throw new ProviderError('server', 'network')
+    }
+    if (res.status === 429) throw new ProviderError('rate_limit')
+    if (res.status >= 500) throw new ProviderError('server', String(res.status))
+    if (!res.ok) throw new ProviderError('client', String(res.status))
+    const j = await res.json().catch(() => null) as { choices?: { message?: { content?: string; tool_calls?: { id: string; function: { name: string; arguments: string } }[] } }[]; usage?: { prompt_tokens?: number; completion_tokens?: number } } | null
+    const msg = j?.choices?.[0]?.message
+    if (!msg) throw new ProviderError('bad_output', 'no message')
+    const toolCalls = (msg.tool_calls ?? []).map((c) => {
+      try { return { id: c.id, name: c.function.name, args: JSON.parse(c.function.arguments || '{}') as Record<string, unknown> } }
+      catch { throw new ProviderError('bad_output', 'tool arguments are not JSON') }
+    })
+    return { content: stripThinking(msg.content ?? ''), toolCalls, tokensIn: j?.usage?.prompt_tokens ?? 0, tokensOut: j?.usage?.completion_tokens ?? 0 }
+  }
+}
+
+export const nvidiaProvider = (apiKey: string, fetchImpl?: typeof fetch) => openAiCompatible('https://integrate.api.nvidia.com/v1', apiKey, fetchImpl)
+/** OLLAMA_URL may be given with or without /v1: the chat API lives under /v1, the embedding API does not. */
+export const ollamaBase = (u = 'http://localhost:11434') => u.replace(/\/+$/, '').replace(/\/v1$/, '')
+export const ollamaProvider = (baseUrl?: string, fetchImpl?: typeof fetch) => openAiCompatible(`${ollamaBase(baseUrl)}/v1`, undefined, fetchImpl, (m) => (isReasoningFamily(m.model_id) ? { reasoning_effort: 'none' } : {}))

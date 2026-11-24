@@ -1,0 +1,201 @@
+// The nine-step request path. Security checks (input, policy, tool, output) run in code, never in the model.
+// One agent per request. Agents never call each other. v1 is read-only: no tool here writes.
+import { callModel } from './gateway.ts'
+import type { GatewayOpts } from './gateway.ts'
+import { SAFE_FALLBACK, checkInput, checkOutput, checkToolArgs, stripCosts } from './guards.ts'
+import type { ToolDef } from './guards.ts'
+import { MAX_AGE_MS, breakpoint, canUseAgent, canUseTool, checkCaps, costUsd, isFresh } from './policy.ts'
+import type { Caps, RateLimiter, Usage } from './policy.ts'
+import { route } from './router.ts'
+import type { AgentRow, ChatEvent, ChatMessage, Session, ToolResult, ToolSpec } from './types.ts'
+import { activeAgent } from './control.ts'
+import { forModel } from './minimise.ts'
+import { modelPlan, rulePlan } from './plan.ts'
+import { TOOL_TTL_S, parseResult, planKey, storeVersion, toolKey } from './cache.ts'
+import type { Cache } from './cache.ts'
+
+export interface Tool {
+  def: ToolDef
+  spec: ToolSpec
+  freshness: keyof typeof MAX_AGE_MS
+  /** Runs as the caller (their JWT), so row-level security applies again here. */
+  run: (args: Record<string, unknown>, s: Session) => Promise<ToolResult>
+  /** Plain-language answer built by code from the data. A tool with one means simple lookups need no cloud model at all. */
+  template?: (r: ToolResult) => string
+  /** Always narrate from the template, even when a small model chose the tool: the answer is fully worked out by code. */
+  templateOnly?: boolean
+  /** What to say, with no model call, when the tool finds nothing. Stops a model answering from memory when there is no evidence. */
+  whenEmpty?: string
+}
+
+export interface AuditRow { traceId: string; agent: string; tool: string; outcome: 'ok' | 'denied' | 'blocked' | 'error'; rowCount?: number; tokensIn?: number; tokensOut?: number; costUsd?: number; detail?: Record<string, unknown> }
+
+export interface Deps {
+  gateway: GatewayOpts
+  agents: AgentRow[]
+  tools: Record<string, Tool>
+  prompt: (agent: AgentRow) => string
+  audit: (row: AuditRow) => Promise<void> | void
+  usage: () => Promise<Usage> | Usage
+  caps: Caps
+  rate: RateLimiter
+  /** Optional. Repeated lookups and plan decisions are reused; see cache.ts for why this is safe. */
+  cache?: Cache
+  /** Called for every answer that passed the output check and was written by a model (template answers are code, nothing to judge). */
+  onAnswer?: (a: { traceId: string; agent: string; question: string; answer: string; evidence: ToolResult[]; model: string }) => void
+  otherStores: string[]
+  rowThreshold?: number
+  stepThrough?: boolean
+  now?: () => number
+  traceId?: () => string
+}
+
+function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
+  let t: ReturnType<typeof setTimeout>
+  return Promise.race([p, new Promise<never>((_, rej) => { t = setTimeout(() => rej(new Error('tool timeout')), ms) })]).finally(() => clearTimeout(t))
+}
+
+export async function* runChat(message: string, s: Session, d: Deps): AsyncGenerator<ChatEvent> {
+  const now = d.now ?? Date.now
+  const t0 = now()
+  const traceId = (d.traceId ?? (() => crypto.randomUUID()))()
+  let tokensIn = 0, tokensOut = 0, cost = 0, modelUsed = ''
+  const block = async (layer: 'input' | 'policy' | 'tool' | 'output' | 'rate', reason: string, agent = '', tool = '') => {
+    await d.audit({ traceId, agent, tool, outcome: layer === 'policy' || layer === 'rate' ? 'denied' : 'blocked', detail: { layer, reason } })
+    return { type: 'guardrail_block', layer, reason } as ChatEvent
+  }
+
+  // 2 start
+  yield { type: 'start', traceId }
+  // rate + caps
+  if (!d.rate.allow(s.userId)) { yield await block('rate', 'Too many requests. Wait a moment and try again.'); return }
+  const cap = checkCaps({ ...(await d.usage()), request: 0 }, d.caps)
+  if (!cap.ok) { yield await block('rate', cap.reason!); return }
+  // 3 input guardrails
+  const inV = checkInput(message)
+  if (!inV.ok) { yield await block('input', inV.reason); return }
+  // 4 pick an agent
+  const r = await route(message, d.gateway)
+  if (!r.agent) { yield { type: 'token', text: r.clarify }; yield end(); return }
+  const agent = activeAgent(d.agents, r.agent)
+  // 5 policy, in code
+  if (!agent || !canUseAgent(agent, s)) { yield await block('policy', 'You do not have access to that.', r.agent); return }
+  yield { type: 'start', traceId, agent: agent.agent }
+
+  const messages: ChatMessage[] = [{ role: 'system', content: d.prompt(agent) }, { role: 'user', content: message }]
+  const specs = agent.allowed_tools.map((n) => d.tools[n]?.spec).filter((x): x is ToolSpec => !!x)
+  const seen: ToolResult[] = [] // exactly what the model was shown: the output check holds it to this and nothing else
+  const deadline = t0 + agent.limits.deadline_s * 1000
+  let calls = 0
+
+  /** Policy, tool guard, run (one retry), freshness, cost stripping, breakpoints, audit. Returns the full result, or null when stopped. */
+  async function* execTool(name: string, rawArgs: Record<string, unknown>): AsyncGenerator<ChatEvent, ToolResult | null> {
+    if (++calls > agent!.limits.max_tool_calls) { yield await block('tool', 'Too many tool calls for one question.', agent!.agent, name); return null }
+    const tool = d.tools[name]
+    if (!tool || !canUseTool(agent!, name)) { yield await block('policy', `tool ${name} not allowed`, agent!.agent, name); return null }
+    const a = checkToolArgs(tool.def, rawArgs, s)
+    if (!a.ok) { yield await block('tool', a.reason, agent!.agent, name); return null }
+    yield { type: 'tool_start', tool: name }
+    let out: ToolResult
+    const key = d.cache ? toolKey(s, name, a.args, await storeVersion(d.cache, s.storeId ?? '')) : ''
+    const hit = d.cache ? parseResult(await d.cache.get(key)) : null
+    if (hit) out = hit
+    else {
+      try {
+        const run = () => withTimeout(tool.run(a.args, s), agent!.limits.tool_timeout_s * 1000)
+        try { out = await run() } catch { out = await run() } // one retry, reads only
+      } catch {
+        await d.audit({ traceId, agent: agent!.agent, tool: name, outcome: 'error' })
+        yield { type: 'error', message: `That data is unavailable right now (${name}).` }
+        return null
+      }
+      // Stored only when fresh, so the cache never holds a result that would be refused anyway.
+      if (d.cache && isFresh(out, MAX_AGE_MS[tool.freshness] ?? MAX_AGE_MS.default, now())) await d.cache.set(key, JSON.stringify(out), TOOL_TTL_S[tool.freshness] ?? TOOL_TTL_S.default)
+    }
+    if (!isFresh(out, MAX_AGE_MS[tool.freshness] ?? MAX_AGE_MS.default, now())) {
+      yield await block('tool', 'That data is out of date, so I will not guess.', agent!.agent, name)
+      return null
+    }
+    out = { ...out, rows: stripCosts(out.rows, tool.def, s) }
+    const bp = breakpoint({ isWrite: false, storesSpanned: 1, rowCount: out.row_count, rowThreshold: d.rowThreshold ?? 200, outputFlagged: false, stepThrough: !!d.stepThrough })
+    if (bp) { yield { type: 'breakpoint', reason: bp }; if (bp !== 'step-through mode') return null }
+    await d.audit({ traceId, agent: agent!.agent, tool: name, outcome: 'ok', rowCount: out.row_count, detail: { params: a.args, cached: !!hit } })
+    yield { type: 'tool_end', tool: name, result: out } // the screen gets the full rows
+    return out
+  }
+
+  async function* finish(text: string, question: string, fixed = false): AsyncGenerator<ChatEvent> {
+    // fixed: a sentence written in code (such as "not in the manuals"), which has nothing to cite.
+    const ov = checkOutput(text, { results: seen, question, otherStores: d.otherStores, session: s, citations: agent!.agent === 'ops' && !fixed ? seen.reduce((n, r) => n + r.rows.length, 0) : undefined })
+    if (!ov.ok) { yield await block('output', ov.reason, agent!.agent); yield { type: 'token', text: SAFE_FALLBACK } }
+    else { yield { type: 'token', text }; if (modelUsed) d.onAnswer?.({ traceId, agent: agent!.agent, question, answer: text, evidence: seen, model: modelUsed }) }
+    await d.audit({ traceId, agent: agent!.agent, tool: '', outcome: ov.ok ? 'ok' : 'blocked', tokensIn, tokensOut, costUsd: cost, detail: { model: modelUsed } })
+    yield end()
+  }
+
+  // The decision step: a plan from the question alone (rules, then the small model). No data has been fetched or sent anywhere yet.
+  const hasTemplate = (t: string) => !!d.tools[t]?.template
+  let plan = rulePlan(message, agent, hasTemplate)
+  if (!plan) {
+    const pk = d.cache ? await planKey(agent.agent, agent.version, message) : ''
+    const cached = d.cache ? await d.cache.get(pk) : null
+    if (cached) { try { const c = JSON.parse(cached) as { tool: string; args: Record<string, unknown> }; if (agent.allowed_tools.includes(c.tool)) plan = { tool: c.tool, args: c.args, narrate: 'model', by: 'model' } } catch { /* a damaged entry is a miss */ } }
+    if (!plan) {
+      plan = await modelPlan(message, agent, d.gateway, hasTemplate)
+      if (plan && d.cache) await d.cache.set(pk, JSON.stringify({ tool: plan.tool, args: plan.args }), 6 * 3600)
+    }
+  }
+  if (plan && d.tools[plan.tool]) {
+    const full = yield* execTool(plan.tool, plan.args)
+    if (!full) return
+    const shown = forModel(full, d.tools[plan.tool].def)
+    seen.push(shown)
+    if (full.row_count === 0 && d.tools[plan.tool].whenEmpty) { yield* finish(d.tools[plan.tool].whenEmpty!, message, true); return }
+    const templated = plan.narrate === 'template' || d.tools[plan.tool].templateOnly ? d.tools[plan.tool].template?.(shown) : ''
+    if (templated) { // a simple lookup: nothing leaves for a cloud model
+      yield* finish(templated, message)
+      return
+    }
+    const res = await callModel(agent.model_alias, { messages: [...messages, { role: 'tool', name: plan.tool, content: JSON.stringify(shown) }] }, d.gateway)
+    if (!res.reply) {
+      await d.audit({ traceId, agent: agent.agent, tool: '', outcome: 'error', detail: { degraded: true, errors: res.errors } })
+      yield { type: 'error', message: 'The assistant is unavailable right now.' }
+      yield end(true)
+      return
+    }
+    modelUsed = `${res.model!.provider}:${res.model!.model_id}`
+    tokensIn += res.reply.tokensIn; tokensOut += res.reply.tokensOut
+    cost += costUsd(res.reply.tokensIn, res.reply.tokensOut, res.model!.cost_in_per_m, res.model!.cost_out_per_m)
+    yield* finish(res.reply.content, message)
+    return
+  }
+
+  // No plan: let the model ask for tools itself, still seeing only minimised results.
+  while (true) {
+    if (now() > deadline) { yield { type: 'error', message: 'That took too long. Try a narrower question.' }; return }
+    const res = await callModel(agent.model_alias, { messages, tools: specs }, d.gateway)
+    if (res.model) modelUsed = `${res.model.provider}:${res.model.model_id}`
+    if (!res.reply) {
+      await d.audit({ traceId, agent: agent.agent, tool: '', outcome: 'error', detail: { degraded: true, errors: res.errors } })
+      yield { type: 'error', message: 'The assistant is unavailable right now.' }
+      yield end(true)
+      return
+    }
+    tokensIn += res.reply.tokensIn; tokensOut += res.reply.tokensOut
+    cost += costUsd(res.reply.tokensIn, res.reply.tokensOut, res.model!.cost_in_per_m, res.model!.cost_out_per_m)
+    if (!res.reply.toolCalls.length) { yield* finish(res.reply.content, message); return }
+    messages.push({ role: 'assistant', content: res.reply.content })
+    for (const call of res.reply.toolCalls) {
+      const full = yield* execTool(call.name, call.args)
+      if (!full) return
+      const shown = forModel(full, d.tools[call.name].def)
+      seen.push(shown)
+      if (full.row_count === 0 && d.tools[call.name].whenEmpty) { yield* finish(d.tools[call.name].whenEmpty!, message, true); return }
+      messages.push({ role: 'tool', name: call.name, tool_call_id: call.id, content: JSON.stringify(shown) })
+    }
+  }
+
+  function end(degraded = false): ChatEvent {
+    return { type: 'end', traceId, tokensIn, tokensOut, costUsd: cost, latencyMs: now() - t0, model: modelUsed, degraded }
+  }
+}

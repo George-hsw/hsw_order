@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Rebuilds a throwaway local Postgres, applies every migration, seeds synthetic data and runs the isolation tests.
+# Local only: binds to 127.0.0.1, holds no real data. Needs Docker. Run from the repo root: bash ai/tests/run-local.sh
+set -euo pipefail
+NAME=hsw_ai_pg
+docker rm -f "$NAME" >/dev/null 2>&1 || true
+docker run -d --name "$NAME" -e POSTGRES_PASSWORD=localonly -p 127.0.0.1:54329:5432 pgvector/pgvector:pg16 >/dev/null
+until docker exec "$NAME" pg_isready -U postgres >/dev/null 2>&1; do sleep 1; done; sleep 3
+psql_() { docker exec -i "$NAME" psql -q -v ON_ERROR_STOP=1 -U postgres "$@"; }
+psql_ <<'SQL'
+create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls;
+grant anon, authenticated, service_role to postgres;
+create schema auth; grant usage on schema auth to anon, authenticated, service_role;
+create table auth.users (id uuid primary key default gen_random_uuid(), email text, created_at timestamptz default now());
+create function auth.jwt() returns jsonb language sql stable as $$ select coalesce(nullif(current_setting('request.jwt.claims', true), ''), '{}')::jsonb $$;
+create function auth.uid() returns uuid language sql stable as $$ select nullif(auth.jwt() ->> 'sub', '')::uuid $$;
+create function auth.role() returns text language sql stable as $$ select coalesce(auth.jwt() ->> 'role', current_user) $$;
+grant execute on function auth.jwt(), auth.uid(), auth.role() to anon, authenticated, service_role;
+grant select on auth.users to authenticated, service_role;
+alter default privileges in schema public grant all on tables to service_role;
+SQL
+for f in $(ls supabase/migrations/*.sql | sort); do psql_ < "$f" || { echo "MIGRATION FAILED: $f"; exit 1; }; done
+echo "migrations applied: $(ls supabase/migrations/*.sql | wc -l)"
+psql_ < ai/tests/seed.sql
+psql_ < ai/tests/rls.sql 2>&1 | grep -E "FAILED|ALL CHECKS PASSED|ERROR" || { echo "RLS tests did not finish"; exit 1; }
+psql_ < ai/tests/tool_queries.sql > /dev/null && echo "tool queries run against the real schema"

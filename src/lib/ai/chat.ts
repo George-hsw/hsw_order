@@ -1,0 +1,76 @@
+// Browser side of Alex: reads the server-sent events from the ai-chat function and fetches the suggestion chips.
+// Nothing here decides what a person may see. The server builds the chips and answers from the person's own sign-in.
+export interface Chip { id: string; label: string; question: string; agent: string; prefill?: boolean }
+export interface Start { chips: Chip[]; photo: boolean }
+
+export type AlexEvent =
+  | { type: 'start'; traceId: string; agent?: string }
+  | { type: 'token'; text: string }
+  | { type: 'tool_start'; tool: string }
+  | { type: 'tool_end'; tool: string; result: { row_count: number; as_of: string | null } }
+  | { type: 'guardrail_block'; layer: string; reason: string }
+  | { type: 'breakpoint'; reason: string }
+  | { type: 'end'; degraded: boolean; model: string }
+  | { type: 'error'; message: string }
+
+/** Splits a text buffer into whole events plus whatever is left of a half-received one. */
+export function parseSse(buffer: string): { events: AlexEvent[]; rest: string } {
+  const parts = buffer.split('\n\n')
+  const rest = parts.pop() ?? ''
+  const events: AlexEvent[] = []
+  for (const p of parts) {
+    const line = p.split('\n').find((l) => l.startsWith('data: '))
+    if (!line) continue
+    try { events.push(JSON.parse(line.slice(6)) as AlexEvent) } catch { /* a damaged event is skipped, the next one still arrives */ }
+  }
+  return { events, rest }
+}
+
+const photoMessage = async (r: Response) => { try { return ((await r.json()) as { error?: string }).error ?? 'Alex could not answer. Please try again.' } catch { return 'Alex could not answer. Please try again.' } }
+
+export interface AlexApi { url: string; token: () => Promise<string | null> }
+
+const headers = async (api: AlexApi) => {
+  const t = await api.token()
+  return t ? { 'content-type': 'application/json', authorization: `Bearer ${t}` } : null
+}
+
+/** null means Alex is not switched on for this person (or they are signed out): the launcher stays hidden. photo: a vision model is available. */
+export async function loadChips(api: AlexApi, f: typeof fetch = fetch): Promise<Start | null> {
+  const h = await headers(api)
+  if (!h) return null
+  try {
+    const r = await f(api.url, { method: 'POST', headers: h, body: JSON.stringify({ suggestions: true }) })
+    if (!r.ok) return null
+    const j = (await r.json()) as { suggestions?: Chip[]; photo?: boolean }
+    return { chips: Array.isArray(j.suggestions) ? j.suggestions : [], photo: j.photo === true }
+  } catch { return null }
+}
+
+/** Streams one answer. Throws only for a failed request; guardrail and error events arrive as events. */
+export async function ask(api: AlexApi, message: string, onEvent: (e: AlexEvent) => void, signal?: AbortSignal, f: typeof fetch = fetch, image?: string): Promise<void> {
+  const h = await headers(api)
+  if (!h) throw new Error('Please sign in again.')
+  const r = await f(api.url, { method: 'POST', headers: h, body: JSON.stringify(image ? { message, image } : { message }), signal })
+  if (!r.ok || !r.body) throw new Error(r.status === 429 ? 'Too many questions. Wait a moment.' : r.status === 503 ? await photoMessage(r) : r.status === 403 ? 'Alex is not switched on for you.' : 'Alex could not answer. Please try again.')
+  const reader = r.body.getReader(); const dec = new TextDecoder(); let buf = ''
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) break
+    buf += dec.decode(value, { stream: true })
+    const { events, rest } = parseSse(buf); buf = rest
+    events.forEach(onEvent)
+  }
+}
+
+/** Saves a thumbs rating as the signed-in person (Row Level Security ties the row to them). Returns false when it could not be saved. */
+export async function sendFeedback(
+  sb: { from(t: string): { insert(r: Record<string, unknown>): PromiseLike<{ error: unknown }> } } | null,
+  trace: string, rating: 1 | -1, review?: { question: string; answer: string },
+): Promise<boolean> {
+  if (!sb) return false
+  try {
+    const { error } = await sb.from('ai_feedback').insert({ trace_id: trace, rating, ...(review ? { question: review.question.slice(0, 500), answer: review.answer.slice(0, 2000) } : {}) })
+    return !error
+  } catch { return false }
+}

@@ -1,0 +1,16 @@
+{
+  "note": "Retrieval questions for the Ops agent over the SYNTHETIC manuals in ai/tests/docs. kind=manual searches latest_manual, kind=update searches latest_update. expect=null means the manuals do not cover it and the search must return nothing.",
+  "questions": [
+    { "id": "r1", "q": "How do I disarm the alarm when I open up?", "kind": "manual", "expect": { "title": "Opening the store", "heading": "Opening the store > Alarm" } },
+    { "id": "r2", "q": "How much money goes in each till at the start of the day?", "kind": "manual", "expect": { "title": "Opening the store", "heading": "Opening the store > Tills" } },
+    { "id": "r3", "q": "When does the sandwich board go outside?", "kind": "manual", "expect": { "title": "Opening the store", "heading": "Opening the store > Lights and signage" } },
+    { "id": "r4", "q": "Who can approve a price override of more than 10 percent?", "kind": "manual", "expect": { "title": "Price override approval" } },
+    { "id": "r5", "q": "What is the returns window for TAN040?", "kind": "manual", "expect": { "title": "Returns and faults", "heading": "Returns and faults > Returns window" } },
+    { "id": "r6", "q": "TAN040", "kind": "manual", "expect": { "title": "Returns and faults" } },
+    { "id": "r7", "q": "What do I send the area manager for a faulty item?", "kind": "manual", "expect": { "title": "Returns and faults", "heading": "Returns and faults > Faulty goods" } },
+    { "id": "r8", "q": "When is the next full stocktake?", "kind": "update", "expect": { "title": "Stocktake notice" } },
+    { "id": "n1", "q": "What is the recipe for lasagne?", "kind": "manual", "expect": null },
+    { "id": "n2", "q": "What is the parental leave policy?", "kind": "manual", "expect": null },
+    { "id": "n3", "q": "What is the wifi password for the staff room?", "kind": "manual", "expect": null }
+  ]
+}
