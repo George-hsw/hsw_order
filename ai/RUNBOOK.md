@@ -18,7 +18,7 @@ For whoever deploys, watches or switches off the assistant. Nothing here has bee
 3. Add `ai-chat` and `ai-worker` to the function list in `.github/workflows/deploy-supabase.yml` (left out on purpose until merge) and deploy both. Both use `verify_jwt = false` and check the caller themselves.
 4. Schedule the worker every 5 minutes: an HTTP POST to the `ai-worker` URL with the header `x-worker-secret`.
 5. Load the manuals with the admin tool, enter store tags, themes and rules (Analytics > AI assistant), and upload product sizes.
-6. Switch on a small group: `update app_users set ai_enabled = true where email in (...)`. Admins are always on.
+6. Switch on a small group: Users screen, open a person, "Alex assistant", "Switch Alex on" (an admin does this; it calls `manage-user` with `set_ai`). Or in SQL: `update app_users set ai_enabled = true where email in (...)`. Admins are always on. The "Alex" chip in the Users list shows who has it. The switch takes effect on the person's next page load.
 
 ## Smoke test after any deploy
 

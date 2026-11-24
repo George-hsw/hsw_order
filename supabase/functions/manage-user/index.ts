@@ -9,6 +9,7 @@
 //   set_admin       see below; the main admin only
 //   set_area        see below; any admin
 //   set_operations  see below; any admin
+//   set_ai          see below; any admin
 // With no password in an `add` of a new person, or in reset_password, a strong random one is generated and returned
 // ONCE, to hand over. Supabase Auth hashes and stores it; this function never keeps or logs it.
 import { createClient } from 'npm:@supabase/supabase-js@2'
@@ -96,6 +97,15 @@ Deno.serve(async (req) => {
     //                                        the person is. Existing logins only, so someone is added as a person first. Any admin may do this.
     if (b.action === 'set_operations') {
       const { data, error } = await admin.from('app_users').update({ is_operations: b.enabled !== false }).eq('user_id', b.user_id).select('user_id')
+      if (error) throw error
+      if (!data?.length) return json({ error: 'User not found' }, 404)
+      return json({ ok: true })
+    }
+
+    //   set_ai { user_id, enabled }  switch the Alex assistant on or off for one person. Any admin. Admins are always on, so this only matters for others.
+    if (b.action === 'set_ai') {
+      if (typeof b.user_id !== 'string' || typeof b.enabled !== 'boolean') return json({ error: 'Bad request' }, 400)
+      const { data, error } = await admin.from('app_users').update({ ai_enabled: b.enabled }).eq('user_id', b.user_id).select('user_id')
       if (error) throw error
       if (!data?.length) return json({ error: 'User not found' }, 404)
       return json({ ok: true })

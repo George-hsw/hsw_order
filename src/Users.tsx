@@ -98,7 +98,7 @@ export default function Users({ stores, people, members, isOwner, onChanged }: P
               return (
                 <tr key={p.user_id} className={p.active ? '' : 'inactive'}>
                   <td data-label="Person"><b>{p.full_name}</b><small className="sub">{p.email}</small></td>
-                  <td data-label="Access"><span className={'chip' + (level === 'admin' ? ' quote' : level === 'area' ? ' warn' : '')}>{LEVEL_LABEL[level]}</span>{p.is_operations && <> <span className="chip">Operations</span></>}</td>
+                  <td data-label="Access"><span className={'chip' + (level === 'admin' ? ' quote' : level === 'area' ? ' warn' : '')}>{LEVEL_LABEL[level]}</span>{p.is_operations && <> <span className="chip">Operations</span></>}{(p.ai_enabled || level === 'admin') && <> <span className="chip">Alex</span></>}</td>
                   <td data-label="Stores">
                     {level !== 'store' && mine.length === 0 ? 'All stores'
                       : mine.length === 0 ? (p.is_operations ? <span className="muted">No store of their own</span> : <span className="chip warn">No store yet</span>)
@@ -261,6 +261,11 @@ function Person({ p, stores, members, isOwner, onClose, onChanged }: { p: AppUse
     if (!next && !(await ask({ title: `Remove operations access from ${p.full_name}?`, body: <p>They will no longer see Transfers or be able to send stock to stores. Requests already sent stay.</p>, confirmLabel: 'Remove access' }))) return
     await run({ action: 'set_operations', user_id: p.user_id, enabled: next }, next ? `${p.full_name} can now run store transfers.` : `${p.full_name} no longer has operations access.`)
   }
+  const toggleAi = async () => {
+    const next = !p.ai_enabled
+    if (!next && !(await ask({ title: `Switch Alex off for ${p.full_name}?`, body: <p>The star disappears for them on their next page load. Nothing they asked is deleted.</p>, confirmLabel: 'Switch off' }))) return
+    await run({ action: 'set_ai', user_id: p.user_id, enabled: next }, next ? `Alex is on for ${p.full_name}.` : `Alex is off for ${p.full_name}.`)
+  }
   const setActive = async (next: boolean) => {
     if (!next && !(await ask({ title: `Turn off ${p.full_name}?`, body: <p>They won’t be able to sign in. What they made stays, and you can turn them back on later.</p>, confirmLabel: 'Turn off' }))) return
     await run({ action: 'update', user_id: p.user_id, active: next }, next ? `${p.full_name} can sign in again.` : `${p.full_name} can no longer sign in.`)
@@ -336,6 +341,16 @@ function Person({ p, stores, members, isOwner, onClose, onChanged }: { p: AppUse
           <div className="actions quick">
             <button type="button" className="btn" disabled={busy} aria-pressed={!!p.is_operations} onClick={() => void toggleOps()}>{p.is_operations ? 'Remove operations access' : 'Give operations access'}</button>
           </div>
+        </section>
+
+        <section aria-labelledby="alex-title">
+          <h3 id="alex-title">Alex assistant</h3>
+          <p className="muted">{level === 'admin' ? 'Admins always have Alex.' : p.ai_enabled ? 'Alex is on: they see the star in the corner and can ask it about the stores they can already see.' : 'Alex is off. Turn it on for the people you want to try it first.'}</p>
+          {level !== 'admin' && (
+            <div className="actions quick">
+              <button type="button" className="btn" disabled={busy} aria-pressed={!!p.ai_enabled} onClick={() => void toggleAi()}>{p.ai_enabled ? 'Switch Alex off' : 'Switch Alex on'}</button>
+            </div>
+          )}
         </section>
 
         <section aria-labelledby="login-title">

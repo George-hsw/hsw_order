@@ -45,6 +45,9 @@ begin
   select count(*) into n from ai_agents;                                perform pg_temp.expect('a user with the assistant off sees no agents', n = 0);
   select count(*) into n from ai_models;                                perform pg_temp.expect('a user with the assistant off sees no models', n = 0);
   perform pg_temp.denied('assistant-off user cannot open a session', format($q$insert into ai_sessions (store_id) values (%L)$q$, A));
+  -- nobody can switch the assistant on for themselves (only the admin function, with the service role, writes people)
+  begin update app_users set ai_enabled = true where user_id = noai; exception when others then null; end;
+  select count(*) into n from ai_agents;                                perform pg_temp.expect('a person cannot switch the assistant on for themselves', n = 0 and not ai_ok());
   perform pg_temp.back();
 
   perform pg_temp.as_user(a1, 'a1@test.local');
