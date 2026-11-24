@@ -110,7 +110,7 @@ export default function Alex() {
     <>
       {!open && <button ref={launcher} type="button" className="alex-launch" aria-label="Ask Alex" onClick={() => setOpen(true)}><span aria-hidden="true">A</span><b>Alex</b></button>}
       {open && (
-        <section className="alex" role="dialog" aria-label="Alex, your assistant" onKeyDown={(e) => { if (e.key === 'Escape') close() }}>
+        <section className="alex" role="dialog" aria-label="Alex, your assistant" onKeyDown={(e) => { if (e.key === 'Escape' && !measuring) close() }}>
           <header className="alex-head"><div><h2>Alex</h2><small>Answers only from what you can see in this app</small></div><button type="button" className="modal-x alex-x" aria-label="Close Alex" onClick={close}>×</button></header>
           <div className="alex-log" ref={log} role="log" aria-live="polite">
             {turns.length === 0 && (
@@ -135,7 +135,7 @@ export default function Alex() {
               </div>
             ))}
           </div>
-          {turns.length > 0 && chips.length > 0 && !busy && <div className="alex-chips alex-more">{chips.slice(0, 3).map((c) => <button key={c.id} type="button" className="btn" onClick={() => pick(c)}>{c.label}</button>)}</div>}
+          {turns.length > 0 && chips.length > 0 && !busy && <div className="alex-chips alex-more">{chips.slice(0, 3).map((c) => <button key={c.id} type="button" className="btn" onClick={() => pick(c)}>{c.label}</button>)}{chips.some((c) => c.id === 'space-fit') && <button type="button" className="btn" onClick={() => setMeasuring(true)}>Measure a space from a photo</button>}</div>}
           {(attached || preparing) && (
             <div className="alex-attached">
               {attached ? <img src={attached.url} alt="The photo you attached" /> : <span className="skeleton"><i /></span>}

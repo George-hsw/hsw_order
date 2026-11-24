@@ -86,6 +86,18 @@ describe('the error estimate', () => {
   })
 })
 
+describe('one opening, one warning about the error', () => {
+  it('shows a single "could be off" message, for the worse of width and height', () => {
+    const a4 = { w: 297, h: 210 }
+    const ref = refQuad(square, 50, 50, 297, 210)
+    const s = measureOpening(ref, a4, [square({ x: 100, y: 600 }), square({ x: 900, y: 600 })], [square({ x: 500, y: 100 }), square({ x: 500, y: 900 })], IMG)
+    const msgs = s.warnings.filter((w) => w.startsWith('The measurement could be off'))
+    expect(s.usable).toBe(false)
+    expect(msgs).toHaveLength(1)
+    expect(msgs[0]).toContain(`${Math.round(s.uncertaintyPct)}%`)
+  })
+})
+
 describe('bad input is refused in plain words', () => {
   const a4 = { w: 297, h: 210 }
   it('corners out of order, a flat line of corners, and two identical points', () => {

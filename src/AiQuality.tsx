@@ -76,7 +76,7 @@ export default function AiQuality({ onBack }: { onBack: () => void }) {
           <section className="stats">
             <StatTile label="Questions" value={String(d.requests)} />
             <StatTile label="Typical speed" value={ms(d.latency.p50)} note={`Slowest 1 in 20: ${ms(d.latency.p95)}`} />
-            <StatTile label="Held back or failed" value={pct((d.outcomes.blocked ?? 0) + (d.outcomes.error ?? 0) + (d.outcomes.degraded ?? 0) + (d.outcomes.denied ?? 0), d.requests)} note={`${d.outcomes.blocked ?? 0} held back, ${d.outcomes.error ?? 0} errors`} />
+            <StatTile label="Held back or failed" value={pct((d.outcomes.blocked ?? 0) + (d.outcomes.error ?? 0) + (d.outcomes.degraded ?? 0) + (d.outcomes.denied ?? 0), d.requests)} note={`${d.outcomes.blocked ?? 0} held back, ${d.outcomes.error ?? 0} ${(d.outcomes.error ?? 0) === 1 ? 'error' : 'errors'}`} />
             <StatTile label="Used a backup model" value={pct(d.fallbacks, d.requests)} />
             <StatTile label="Answered from the cache" value={pct(d.cache_hits, d.requests)} />
             <StatTile label="Cost" value={`$${d.cost_usd.toFixed(2)}`} note={`${d.tokens.toLocaleString('en-AU')} tokens`} />

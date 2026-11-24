@@ -114,7 +114,12 @@ export interface Space { width_mm: number; height_mm: number; uncertaintyPct: nu
 export function measureOpening(ref: Quad, size: RefSize, width: [Pt, Pt], height: [Pt, Pt], img: Img, o: Options = {}): Space {
   const w = measureLength(ref, size, width[0], width[1], img, o)
   const h = measureLength(ref, size, height[0], height[1], img, o)
-  return { width_mm: w.mm, height_mm: h.mm, uncertaintyPct: Math.max(w.uncertaintyPct, h.uncertaintyPct), usable: w.usable && h.usable, warnings: [...new Set([...w.warnings, ...h.warnings])] }
+  // Both sides can say "could be off by N%": keep only the larger one so the screen does not show two different figures for one result.
+  const tooMuch = (s: string) => s.startsWith('The measurement could be off')
+  const worse = h.uncertaintyPct > w.uncertaintyPct ? h : w
+  const warnings = [...new Set([...w.warnings, ...h.warnings].filter((s) => !tooMuch(s)))]
+  warnings.push(...worse.warnings.filter(tooMuch))
+  return { width_mm: w.mm, height_mm: h.mm, uncertaintyPct: Math.max(w.uncertaintyPct, h.uncertaintyPct), usable: w.usable && h.usable, warnings }
 }
 
 /** The wording that goes into Alex so the "Will it fit?" tool gets the numbers, the shelves and the allowance for error. */
