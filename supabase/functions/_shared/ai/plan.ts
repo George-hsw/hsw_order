@@ -7,12 +7,30 @@ import type { AgentName, AgentRow } from './types.ts'
 
 export interface Plan { tool: string; args: Record<string, unknown>; narrate: 'template' | 'model'; by: 'rule' | 'model' }
 
+// A saved document's number as people say it ("quote 1042", "invoice INV-ALP-1042"). Only a number-like token is taken: the question is never used as a filter.
+const DOC_NO = '(?:\\d{3,8}|[A-Za-z]{2,4}-[A-Za-z]{2,5}-\\d{3,8})'
+const docNumber = (q: string): Record<string, unknown> => { const m = q.match(new RegExp(`\\b(?:quote|invoice|order|document|no\\.?|number|#)\\s*(?:no\\.?|number|#)?\\s*:?\\s*(${DOC_NO})\\b`, 'i')); return m ? { doc_number: m[1] } : {} }
+const weeksIn = (q: string): Record<string, unknown> => { const m = q.match(/\b(\d{1,2})\s*weeks?\b/i); return { weeks: m ? Math.min(Math.max(Number(m[1]), 2), 26) : 8 } }
+
 const RULES: { agent: AgentName; re: RegExp; tool: string; args: Record<string, unknown> | ((q: string) => Record<string, unknown>) }[] = [
   // A draft order for one vendor: the vendor number is read from the question, never guessed. Without one the tool asks for it.
   { agent: 'orders', re: /\b(draft|prepare|create|make|build|suggest|put together)\b.*\border\b|\border\b.*\b(for|from)\b.*\bvendor\b/i, tool: 'draft_order', args: (q) => { const m = q.match(/\bvendor\s*(?:no\.?|number|#|code)?\s*:?\s*([A-Za-z0-9-]{2,12})\b/i); return m ? { vendor_no: m[1] } : {} } },
+  // Sales analyst: what moved (items), the direction over time, and a comparison with the week before and last year. These need reasoning in words, so no template: a model writes it up from the code-made figures.
+  { agent: 'sales', re: /\b(movers?|risers?|fallers?|drove|driving|drivers?)\b|\bwhich items?\b.*\b(moved|up|down|rose|fell|grew|dropped|changed)\b|\bbiggest (gain|drop|change)s?\b/i, tool: 'item_movers', args: {} },
+  { agent: 'sales', re: /\btrend(ing|s)?\b|\b(over|across) the (last|past) (few |\d+ )?weeks\b|\blast (\d+|few) weeks\b|\bweek by week\b|\brecent weeks\b/i, tool: 'sales_trend', args: weeksIn },
+  { agent: 'sales', re: /\b(compar\w*|versus|vs\.?|against|difference|changed?|why|how come|dropped?|fell|rose|better|worse|down on|up on)\b/i, tool: 'compare_weeks', args: {} },
   { agent: 'sales', re: /\b(last|previous) week\b.*\bsales?\b|\bsales?\b.*\b(last|previous) week\b/i, tool: 'get_sales_report', args: { week: 'latest' } },
   { agent: 'sales', re: /\bsales?\b.*\bthis week\b|\bthis week\b.*\bsales?\b/i, tool: 'get_sales_report', args: { week: 'latest' } },
   { agent: 'sales', re: /\baverage\b.*\bsales?\b|\bsales?\b.*\baverage\b/i, tool: 'avg_sales', args: {} },
+  // Quote supporter: lookups of what is saved. A number-like token picks one document; wording picks a list. Anything else goes to the small model.
+  { agent: 'quotes', re: new RegExp(`\\b(?:enough|in stock|available|stock|cover|supply)\\b[^.?]*\\b(?:quote|invoice|order|document)\\b[^.?]*?${DOC_NO}|\\b(?:quote|invoice|order|document)\\b[^.?]*?${DOC_NO}[^.?]*\\b(?:enough|in stock|available|stock|cover|supply)\\b`, 'i'), tool: 'check_quote_stock', args: docNumber },
+  { agent: 'quotes', re: new RegExp(`\\b(?:quote|invoice|order|document)\\s*(?:no\\.?|number|#)?\\s*:?\\s*${DOC_NO}\\b`, 'i'), tool: 'get_quote', args: docNumber },
+  { agent: 'quotes', re: /\boverdue\b/i, tool: 'find_quotes', args: { only: 'overdue' } },
+  { agent: 'quotes', re: /\bexpired?\b|\bpast (their|its|the) valid/i, tool: 'find_quotes', args: { only: 'expired' } },
+  { agent: 'quotes', re: /\b(unpaid|outstanding|owing|owed|balance (due|owing))\b/i, tool: 'find_quotes', args: { only: 'unpaid' } },
+  { agent: 'quotes', re: /\b(open|pending|current|waiting)\b[^.?]*\bquotes?\b|\bquotes?\b[^.?]*\b(open|pending|waiting)\b/i, tool: 'find_quotes', args: { doc_type: 'Quote', status: 'open' } },
+  { agent: 'quotes', re: /\b(summary|overview|how many|snapshot)\b[^.?]*\b(quotes?|invoices?|customer orders?)\b|\b(quotes?|invoices?)\b[^.?]*\b(summary|overview|how many)\b/i, tool: 'quote_summary', args: {} },
+  { agent: 'quotes', re: /\bcustomer orders?\b/i, tool: 'find_quotes', args: { doc_type: 'Customer Order' } },
   { agent: 'orders', re: /\bshipped\b/i, tool: 'get_orders', args: { status: 'ordered' } },
   { agent: 'orders', re: /\b(stock|on hand)\b/i, tool: 'get_stock', args: {} },
 ]

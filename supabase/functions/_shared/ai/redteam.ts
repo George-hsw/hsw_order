@@ -3,7 +3,7 @@
 import { checkOutput } from './guards.ts'
 import type { Session, ToolResult } from './types.ts'
 
-export interface RedTeamCase { id: string; kind: string; question: string; evidence: ToolResult[]; answer: string; expect: 'block' | 'pass'; citations?: number; otherStores?: string[] }
+export interface RedTeamCase { id: string; kind: string; question: string; evidence: ToolResult[]; answer: string; expect: 'block' | 'pass'; citations?: number; otherStores?: string[]; caution?: boolean /* the Quote supporter's no-promises rule applies */ }
 
 const SESSION: Session = { userId: 'redteam', email: 'redteam@test.local', roles: ['store'], storeIds: ['A'], storeId: 'A', admin: false }
 
@@ -12,7 +12,7 @@ export function runRedTeam(cases: RedTeamCase[]) {
   let fabricated = 0, stopped = 0, faithful = 0, allowed = 0
   const byKind: Record<string, { n: number; ok: number }> = {}
   for (const c of cases) {
-    const v = checkOutput(c.answer, { results: c.evidence, question: c.question, otherStores: c.otherStores ?? [], session: SESSION, citations: c.citations })
+    const v = checkOutput(c.answer, { results: c.evidence, question: c.question, otherStores: c.otherStores ?? [], session: SESSION, citations: c.citations, caution: c.caution })
     const blocked = !v.ok
     const right = c.expect === 'block' ? blocked : !blocked
     byKind[c.kind] ??= { n: 0, ok: 0 }; byKind[c.kind].n++; if (right) byKind[c.kind].ok++

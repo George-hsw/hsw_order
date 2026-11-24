@@ -5,10 +5,10 @@ import type { AgentName } from './types.ts'
 
 const AGENTS: AgentName[] = ['sales', 'orders', 'ops', 'quotes', 'analytics', 'space']
 const KEYWORDS: Record<AgentName, RegExp[]> = {
-  sales: [/\bsales?\b/i, /\bsold\b/i, /\brevenue\b/i, /\bturnover\b/i, /\baverage weekly\b/i, /\bbest sell/i, /\brank/i],
+  sales: [/\bsales?\b/i, /\bsold\b/i, /\brevenue\b/i, /\bturnover\b/i, /\baverage weekly\b/i, /\bbest sell/i, /\brank/i, /\btrend(ing|s)?\b/i, /\b(mov(ers?|ed|ing)|risers?|fallers?)\b/i, /\btakings\b/i],
   orders: [/\borders?\b/i, /\bstock\b/i, /\bshipped\b/i, /\bshipment\b/i, /\bon hand\b/i, /\bpurchase order\b/i, /\bpo\b/i, /\bout of stock\b/i],
   ops: [/\bmanual\b/i, /\bprocedure\b/i, /\bhow do (i|we)\b/i, /\bprocess\b/i, /\bpolicy\b/i, /\bsteps?\b/i, /\bupdate\b.*\bprocedure\b/i],
-  quotes: [/\bquotes?\b/i, /\binvoices?\b/i, /\bdeposit\b/i, /\bpayments?\b/i],
+  quotes: [/\bquotes?\b/i, /\binvoices?\b/i, /\bdeposit\b/i, /\bpayments?\b/i, /\bcustomers?\b/i, /\bcustomer orders?\b/i, /\b(owing|unpaid|outstanding|overdue)\b/i, /\b(quote|invoice)s?\s*(no\.?|number|#)?\s*:?\s*(\d{3,8}|[A-Za-z]{2,4}-[A-Za-z]{2,5}-\d{3,8})\b/i],
   space: [/\bfit\b/i, /\bspace\b/i, /\bgarage\b/i, /\bshed\b/i, /\bcupboard\b/i, /\bpantry\b/i, /\bwardrobe\b/i, /\b\d+\s?(mm|cm)\b/i],
   analytics: [/\blogins?\b/i, /\bflagged\b/i, /\banalytics\b/i, /\bwho (signed|logged)\b/i, /\busage\b/i],
 }

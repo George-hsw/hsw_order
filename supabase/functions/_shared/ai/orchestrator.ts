@@ -3,6 +3,7 @@
 import { callModel } from './gateway.ts'
 import type { GatewayOpts } from './gateway.ts'
 import { resolveFollowUp } from './followup.ts'
+import { cautionFor } from './quotes.ts'
 import { NOT_ALLOWED, SAFE_FALLBACK, checkInput, checkOutput, checkToolArgs, cleanAnswer, mentionsOtherStore, stripCosts } from './guards.ts'
 import type { ToolDef } from './guards.ts'
 import { MAX_AGE_MS, breakpoint, canUseAgent, canUseTool, checkCaps, costUsd, isFresh } from './policy.ts'
@@ -186,7 +187,7 @@ async function* runChatInner(message: string, s: Session, d: Deps, now: () => nu
     const tGuard = now()
     rec.meta.path = fixed ? 'fixed' : sig.path ?? 'model'
     // fixed: a sentence written in code (such as "not in the manuals"), which has nothing to cite.
-    const ov = checkOutput(text, { results: seen, question, otherStores: d.otherStores, session: s, relevance: !fixed && sig.path !== 'template', citations: agent!.agent === 'ops' && !fixed ? seen.reduce((n, r) => n + r.rows.length, 0) : undefined })
+    const ov = checkOutput(text, { results: seen, question, otherStores: d.otherStores, session: s, relevance: !fixed && sig.path !== 'template', caution: agent!.agent === 'quotes', citations: agent!.agent === 'ops' && !fixed ? seen.reduce((n, r) => n + r.rows.length, 0) : undefined })
     let conf = { value: 0, level: 'low' as 'high' | 'medium' | 'low', reasons: ['The answer was replaced because a check failed.'] }
     let held = false
     if (!ov.ok) { yield await block('output', ov.reason, agent!.agent); yield { type: 'token', text: SAFE_FALLBACK } }
@@ -194,7 +195,7 @@ async function* runChatInner(message: string, s: Session, d: Deps, now: () => nu
       conf = score({ ...sig, path: fixed ? 'fixed' : sig.path ?? 'model', planBy: sig.planBy ?? 'loop', support: ov.support } as Signals)
       // Held back, not guessed: below the agent's minimum a model-written answer is not shown (a template or fixed reply is code, so it is).
       if (!fixed && abstains(conf, agent!.limits.min_confidence ?? DEFAULT_MIN_CONFIDENCE)) { held = true; yield await block('output', `confidence too low (${conf.value})`, agent!.agent); yield { type: 'token', text: ABSTAIN_TEXT } }
-      else { yield { type: 'token', text: cleanAnswer(text) }; if (modelUsed) d.onAnswer?.({ traceId, agent: agent!.agent, question, answer: text, evidence: seen, model: modelUsed }) }
+      else { const tail = agent!.agent === 'quotes' && !fixed ? cautionFor(used.map((u) => u.tool)) : ''; yield { type: 'token', text: tail ? `${cleanAnswer(text)} ${tail}` : cleanAnswer(text) }; if (modelUsed) d.onAnswer?.({ traceId, agent: agent!.agent, question, answer: text, evidence: seen, model: modelUsed }) }
     }
     rec.span('guard', tGuard, { ok: ov.ok && !held, level: conf.level, confidence: conf.value, ...(ov.ok ? {} : { reason: ov.reason }) }, ov.ok && !held ? 'ok' : 'blocked')
     if (!fixed && ov.ok && !held) { const items = buildSources(used); if (items.length) yield { type: 'sources', items } }

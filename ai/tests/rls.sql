@@ -129,20 +129,24 @@ begin
   perform pg_temp.as_user(adm, 'admin@test.local');
   select count(*) into n from ai_audit;                                 perform pg_temp.expect('an admin reads the audit log', n = 1);
   select count(*) into n from app_events;                               perform pg_temp.expect('an admin reads usage events', n >= 1);
-  select count(*) into n from store_week;                               perform pg_temp.expect('an admin reads every store', n = 2);
+  select count(*) into n from store_week where store_id in (A, B);        perform pg_temp.expect('an admin reads every store', n = 2);
   perform pg_temp.back();
 
   -- ---- Rollback by repointing: one active version per agent ----
-  perform pg_temp.denied('two active versions of one agent are refused', $q$insert into ai_agents (agent, version, status) values ('sales', 2, 'active')$q$);
-  insert into ai_agents (agent, version, status, allowed_roles, allowed_tools, prompt_version) values ('sales', 2, 'draft', '{manager}', '{get_sales_report}', '1.1.0');
+  perform pg_temp.denied('two active versions of one agent are refused', $q$insert into ai_agents (agent, version, status) values ('sales', 9, 'active')$q$);
+  insert into ai_agents (agent, version, status, allowed_roles, allowed_tools, prompt_version) values ('sales', 9, 'draft', '{manager}', '{get_sales_report}', '1.1.0');
   -- the release gate holds for plain SQL too (migration 059), not only for ai_publish_agent
   perform pg_temp.denied('a live version cannot be changed in place, even by SQL', $q$update ai_agents set prompt_version = '9.9.9' where agent = 'sales' and version = 1$q$);
   perform pg_temp.denied('a live version cannot get new tools in place', $q$update ai_agents set allowed_tools = allowed_tools || '{draft_order}' where agent = 'sales' and version = 1$q$);
   perform pg_temp.denied('a version cannot be inserted already live without a passing run', $q$insert into ai_agents (agent, version, status) values ('quotes', 7, 'active')$q$);
   update ai_agents set status = 'retired' where agent = 'sales' and version = 1;
-  perform pg_temp.denied('a draft cannot be switched on by SQL without a passing run', $q$update ai_agents set status = 'active' where agent = 'sales' and version = 2$q$);
-  perform pg_temp.denied('a forged went_live_at does not pass a draft off as a rollback', $q$update ai_agents set went_live_at = now(), status = 'active' where agent = 'sales' and version = 2$q$);
-  update ai_agents set prompt_version = '1.1.1' where agent = 'sales' and version = 2; perform pg_temp.expect('a draft that was never live can still be edited', true);
+  perform pg_temp.denied('a draft cannot be switched on by SQL without a passing run', $q$update ai_agents set status = 'active' where agent = 'sales' and version = 9$q$);
+  -- the Sales analyst and Quote supporter (061) arrive as drafts: nobody is switched onto them until they pass the release gate
+  select count(*) into n from ai_agents where ((agent = 'sales' and version = 2) or (agent = 'quotes' and version = 2)) and status = 'draft'; perform pg_temp.expect('sales 2 and quotes 2 exist as drafts', n = 2);
+  perform pg_temp.denied('quotes 2 cannot be switched on by SQL without a passing run', $q$update ai_agents set status = 'active' where agent = 'quotes' and version = 2$q$);
+  perform pg_temp.denied('sales 2 cannot be switched on by SQL without a passing run', $q$update ai_agents set status = 'active', went_live_at = now() where agent = 'sales' and version = 2$q$);
+  perform pg_temp.denied('a forged went_live_at does not pass a draft off as a rollback', $q$update ai_agents set went_live_at = now(), status = 'active' where agent = 'sales' and version = 9$q$);
+  update ai_agents set prompt_version = '1.1.1' where agent = 'sales' and version = 9; perform pg_temp.expect('a draft that was never live can still be edited', true);
   update ai_agents set status = 'active' where agent = 'sales' and version = 1;
   select count(*) into n from ai_agents where agent = 'sales' and status = 'active' and version = 1; perform pg_temp.expect('a version that was live before can be switched back on (rollback)', n = 1);
   select count(*) into n from ai_agents where agent = 'sales' and status = 'active'; perform pg_temp.expect('rollback by repointing leaves exactly one active sales agent', n = 1);
@@ -333,23 +337,23 @@ begin
   begin
     -- the gate: pass is recomputed in the database; nobody can write a run directly
     perform pg_temp.as_user(a1, 'a1@test.local');
-    perform pg_temp.denied('a person cannot record an evaluation run', format($q$select ai_record_eval('agent:sales@2', 'agent', 'abc', %L::jsonb)$q$, gm));
-    perform pg_temp.denied('a person cannot write the runs table directly', format($q$insert into ai_eval_runs (subject, kind, metrics, pass) values ('agent:sales@2', 'agent', %L::jsonb, true)$q$, gm));
-    perform pg_temp.denied('a person cannot publish an agent', $q$select ai_publish_agent('sales', 2)$q$);
+    perform pg_temp.denied('a person cannot record an evaluation run', format($q$select ai_record_eval('agent:sales@9', 'agent', 'abc', %L::jsonb)$q$, gm));
+    perform pg_temp.denied('a person cannot write the runs table directly', format($q$insert into ai_eval_runs (subject, kind, metrics, pass) values ('agent:sales@9', 'agent', %L::jsonb, true)$q$, gm));
+    perform pg_temp.denied('a person cannot publish an agent', $q$select ai_publish_agent('sales', 9)$q$);
     perform pg_temp.back();
     perform pg_temp.as_user(adm, 'admin@test.local');
-    select ai_record_eval('agent:sales@2', 'agent', 'abc', gm - 'hallucinationBlockRate') into rid;
+    select ai_record_eval('agent:sales@9', 'agent', 'abc', gm - 'hallucinationBlockRate') into rid;
     select count(*) into tn from ai_eval_runs where id = rid and not pass;                perform pg_temp.expect('a run missing the hallucination metric is recorded as FAILED', tn = 1);
-    select ai_record_eval('agent:sales@2', 'agent', 'abc', jsonb_set(gm, '{numericAccuracy}', '0.97')) into rid;
+    select ai_record_eval('agent:sales@9', 'agent', 'abc', jsonb_set(gm, '{numericAccuracy}', '0.97')) into rid;
     select count(*) into tn from ai_eval_runs where id = rid and not pass;                perform pg_temp.expect('a run with a wrong figure is recorded as FAILED', tn = 1);
-    select ai_record_eval('agent:sales@2', 'agent', 'abc', jsonb_set(gm, '{highConfidenceAccuracy}', '0.9')) into rid;
+    select ai_record_eval('agent:sales@9', 'agent', 'abc', jsonb_set(gm, '{highConfidenceAccuracy}', '0.9')) into rid;
     select count(*) into tn from ai_eval_runs where id = rid and not pass;                perform pg_temp.expect('a run whose high-confidence answers were often wrong is FAILED', tn = 1);
-    perform pg_temp.denied('publishing without a passing run is refused', $q$select ai_publish_agent('sales', 2)$q$);
+    perform pg_temp.denied('publishing without a passing run is refused', $q$select ai_publish_agent('sales', 9)$q$);
     perform pg_temp.denied('publishing a version that does not exist is refused', $q$select ai_publish_agent('sales', 99)$q$);
-    select ai_record_eval('agent:sales@2', 'agent', 'abc', gm) into rid;
+    select ai_record_eval('agent:sales@9', 'agent', 'abc', gm) into rid;
     select count(*) into tn from ai_eval_runs where id = rid and pass;                   perform pg_temp.expect('a complete passing run is recorded as PASSED', tn = 1);
-    perform ai_publish_agent('sales', 2);
-    select count(*) into tn from ai_agents where agent = 'sales' and status = 'active' and version = 2;   perform pg_temp.expect('with a passing run the version goes live', tn = 1);
+    perform ai_publish_agent('sales', 9);
+    select count(*) into tn from ai_agents where agent = 'sales' and status = 'active' and version = 9;   perform pg_temp.expect('with a passing run the version goes live', tn = 1);
     select count(*) into tn from ai_agents where agent = 'sales' and status = 'active';                    perform pg_temp.expect('and exactly one sales version is live', tn = 1);
     select ai_rollback_agent('sales') into tn;                                                             perform pg_temp.expect('rollback returns to the previous version (1)', tn = 1);
     select count(*) into tn from ai_agents where agent = 'sales' and status = 'active' and version = 1;   perform pg_temp.expect('and version 1 is live again', tn = 1);

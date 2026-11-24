@@ -12,6 +12,12 @@ interface Entry extends Suggestion { tool: string }
 const CATALOGUE: Entry[] = [
   { id: 'sales-last-week', agent: 'sales', tool: 'get_sales_report', label: 'Sales last week', question: 'What were our sales last week?' },
   { id: 'sales-average', agent: 'sales', tool: 'avg_sales', label: 'Average weekly sales', question: 'What is our average weekly sales?' },
+  { id: 'sales-compare', agent: 'sales', tool: 'compare_weeks', label: 'Why did sales change?', question: 'Compare our sales last week with the week before and last year' },
+  { id: 'sales-trend', agent: 'sales', tool: 'sales_trend', label: 'Sales trend', question: 'What is the trend in our sales over the last 8 weeks?' },
+  { id: 'sales-movers', agent: 'sales', tool: 'item_movers', label: 'Items that moved', question: 'Which items moved the most compared with the week before?' },
+  { id: 'quotes-open', agent: 'quotes', tool: 'quote_summary', label: 'Quotes and invoices', question: 'Give me a summary of our quotes and invoices' },
+  { id: 'quotes-overdue', agent: 'quotes', tool: 'find_quotes', label: 'Overdue invoices', question: 'Which invoices are overdue?' },
+  { id: 'quotes-lookup', agent: 'quotes', tool: 'get_quote', label: 'Look up a quote', question: 'What is the status of quote ', prefill: true },
   { id: 'orders-shipped', agent: 'orders', tool: 'get_orders', label: 'Shipped orders', question: 'Which orders have shipped?' },
   { id: 'orders-stock', agent: 'orders', tool: 'get_stock', label: 'Stock on hand', question: 'How much stock do we have on hand?' },
   { id: 'space-fit', agent: 'space', tool: 'check_space', label: 'Will it fit?', question: 'Will these fit in a space 2400 wide, 600 deep and 1800 high: ITEMCODE:1?', prefill: true },
@@ -21,12 +27,15 @@ const CATALOGUE: Entry[] = [
   { id: 'analytics-flagged', agent: 'analytics', tool: 'flagged_logins', label: 'Flagged logins', question: 'Show flagged logins this week' },
 ]
 
-/** Chips for this person: the agent is active and open to their role, and the tool is on that agent's list. At most `max`, spread across agents. */
-export function suggestionsFor(agents: AgentRow[], s: Session, max = 8): Suggestion[] {
-  const out: Suggestion[] = []
+/** Chips for this person: the agent is active and open to their role, and the tool is on that agent's list. Taken in turns from each agent so one busy agent cannot crowd the others out, at most `max`. */
+export function suggestionsFor(agents: AgentRow[], s: Session, max = 10): Suggestion[] {
+  const byAgent = new Map<AgentName, Suggestion[]>()
   for (const e of CATALOGUE) {
     const a = agents.find((x) => x.agent === e.agent)
-    if (a && canUseAgent(a, s) && canUseTool(a, e.tool)) out.push({ id: e.id, label: e.label, question: e.question, agent: e.agent, ...(e.prefill ? { prefill: true } : {}) })
+    if (a && canUseAgent(a, s) && canUseTool(a, e.tool)) byAgent.set(e.agent, [...(byAgent.get(e.agent) ?? []), { id: e.id, label: e.label, question: e.question, agent: e.agent, ...(e.prefill ? { prefill: true } : {}) }])
   }
-  return out.slice(0, max)
+  const out: Suggestion[] = []
+  const lists = [...byAgent.values()]
+  for (let round = 0; out.length < max && lists.some((l) => l.length > round); round++) for (const l of lists) if (l[round] && out.length < max) out.push(l[round])
+  return out
 }

@@ -34,6 +34,11 @@ export interface HandlerDeps {
   /** Called with every finished trace (tokens, cost, latency, path, tier). Used by the benchmark; nothing in production needs it. */
   onTrace?: (t: import('./trace.ts').TraceRecord) => void
   analytics?: AnalyticsFns
+  /**
+   * Evaluating a candidate agent version before it is published: that exact version (draft or not) stands in for the live one, in memory only.
+   * Set only by the evaluation harness, never from a request, and the edge function does not set it.
+   */
+  useVersions?: Record<string, number>
   fetchImpl?: typeof fetch
   onFallback?: (m: string) => void
 }
@@ -70,6 +75,18 @@ async function handleChatInner(req: Request, d: HandlerDeps): Promise<Response> 
   if (body.image === undefined && raw.length > MAX_BODY) return reply(413, { error: 'Too large' })
 
   const db = d.dbFor(token)
+  const activeAgents = async (): Promise<AgentRow[]> => {
+    const live = await db.from('ai_agents').select('*').eq('status', 'active').then((r: { data: AgentRow[] | null }) => r.data ?? [])
+    if (!d.useVersions) return live
+    const out = [...live]
+    for (const [agent, version] of Object.entries(d.useVersions)) {
+      const row = await db.from('ai_agents').select('*').eq('agent', agent).eq('version', version).then((r: { data: AgentRow[] | null }) => r.data?.[0] ?? null)
+      if (!row) continue
+      const at = out.findIndex((a) => a.agent === agent)
+      if (at >= 0) out[at] = { ...row, status: 'active' }; else out.push({ ...row, status: 'active' })
+    }
+    return out
+  }
   // Who they are comes from the database, never from the request body.
   const enabled = await db.rpc('ai_ok')
   if (enabled.error || enabled.data !== true) return reply(403, { error: 'The assistant is not switched on for you' })
@@ -77,7 +94,7 @@ async function handleChatInner(req: Request, d: HandlerDeps): Promise<Response> 
   if (!session || !session.storeId) return reply(403, { error: 'No store to answer for' })
 
   if (wantsChips) {
-    const active = await db.from('ai_agents').select('*').eq('status', 'active').then((r: { data: AgentRow[] }) => r.data ?? [])
+    const active = await activeAgents()
     const models = await db.from('ai_models').select('*').then((r: { data: ModelRow[] }) => r.data ?? [])
     const embed = d.env.ollamaUrl ? ollamaEmbed(d.env.ollamaUrl, models, d.fetchImpl) : null
     // photo: whether a vision model is usable for this data class, so the screen only sends a photo when it can be read.
@@ -99,7 +116,7 @@ async function handleChatInner(req: Request, d: HandlerDeps): Promise<Response> 
 
   const [models, agents, usage, others, dataVersion] = await Promise.all([
     db.from('ai_models').select('*').then((r: { data: ModelRow[] }) => r.data ?? []),
-    db.from('ai_agents').select('*').eq('status', 'active').then((r: { data: AgentRow[] }) => r.data ?? []),
+    activeAgents(),
     db.rpc('ai_usage', { p_store: session.storeId }).then((r) => (r.data?.[0] ?? { user_day: 0, store_month: 0, global_month: 0 }) as { user_day: number; store_month: number; global_month: number }),
     db.rpc('ai_other_store_names').then((r) => (r.data ?? []) as string[]),
     db.rpc('ai_data_version', { p_store: session.storeId }).then((r) => (typeof r.data === 'string' ? r.data : '0')),

@@ -25,7 +25,7 @@ insert into public.store_members (user_id, store_id, role) values
   ('eeeeeeee-0000-0000-0000-000000000005', 'aaaaaaaa-0000-0000-0000-000000000001', 'staff')
 on conflict do nothing;
 
-insert into public.sales_weeks (fy, week, week_start, week_end) values (2026, 45, '2026-11-09', '2026-11-15') on conflict do nothing;
+insert into public.sales_weeks (fy, week, week_start, week_end) values (2026, 45, current_date - 6, current_date) on conflict do nothing; -- dated from today, so the sales are always fresh enough for the 10-day limit
 insert into public.store_week (fy, week, store_name, co_fran, store_id, ty_sales, ly_sales, ty_trans, qty_sold, basket, gp_ty) values
   (2026, 45, 'Alpha Store', 'Company', 'aaaaaaaa-0000-0000-0000-000000000001', 50000.5, 40000, 300, 900, 166.67, 20000),
   (2026, 45, 'Bravo Store', 'Company', 'bbbbbbbb-0000-0000-0000-000000000002', 99999, 80000, 700, 2000, 142.86, 40000)
@@ -70,3 +70,38 @@ insert into public.sales_item_week (fy, week, store_id, item_code, qty, net_sale
   select 2026, w, 'cccccccc-0000-0000-0000-000000000003', c, 4, 40 from generate_series(33, 45) w, unnest(array['BEACH1', 'PIC1', 'GEN1']) c on conflict do nothing;
 insert into public.sales_item_week (fy, week, store_id, item_code, qty, net_sales)
   select 2026, w, 'dddddddd-0000-0000-0000-000000000004', 'BEACH1', 50, 500 from generate_series(33, 45) w on conflict do nothing;
+
+-- Sales analyst and Quote supporter, kept apart again in their own store (Echo) so the earlier checks are untouched. e1 manages Echo.
+-- Echo's last two weeks: week 45 sold 12000 from 300 transactions, week 44 sold 13500 from 250 (so the dollars fell although transactions rose:
+-- the basket shrank). Item sales for both weeks. Four documents: an open quote that has not expired (two item lines), an expired quote, a part-paid
+-- invoice past its due date, and a customer order still to be ordered. Alpha has a quote with the same number 1042 and a secret item, which Echo must never reach.
+insert into public.stores (id, name, code) values ('ffffffff-0000-0000-0000-000000000006', 'Echo Store', 'ECHOS') on conflict do nothing;
+insert into auth.users (id, email) values ('e1e1e1e1-0000-0000-0000-000000000014', 'e1@test.local') on conflict do nothing;
+insert into public.app_users (user_id, email, full_name, is_admin, ai_enabled) values ('e1e1e1e1-0000-0000-0000-000000000014', 'e1@test.local', 'E One', false, true) on conflict do nothing;
+insert into public.store_members (user_id, store_id, role) values ('e1e1e1e1-0000-0000-0000-000000000014', 'ffffffff-0000-0000-0000-000000000006', 'manager') on conflict do nothing;
+insert into public.sync_runs (store_id, ok, rows, finished_at) values ('ffffffff-0000-0000-0000-000000000006', true, 1, now());
+insert into public.store_week (fy, week, store_name, co_fran, store_id, ty_sales, ly_sales, ty_trans, qty_sold, basket, gp_ty) values
+  (2026, 44, 'Echo Store', 'Company', 'ffffffff-0000-0000-0000-000000000006', 13500, 9000, 250, 800, 54, 5500),
+  (2026, 45, 'Echo Store', 'Company', 'ffffffff-0000-0000-0000-000000000006', 12000, 10000, 300, 900, 40, 5000) on conflict do nothing;
+insert into public.items (code, description, category, division) values
+  ('Z1', 'Zed tub', 'Tubs', 'Home'), ('Z2', 'Zee crate', 'Crates', 'Home'), ('ECH100', 'Tan shelf', 'Shelves', 'Home'), ('ECH200', 'Ana drawer', 'Drawers', 'Home') on conflict do nothing;
+insert into public.sales_item_week (fy, week, store_id, item_code, qty, net_sales) values
+  (2026, 45, 'ffffffff-0000-0000-0000-000000000006', 'Z1', 30, 900), (2026, 45, 'ffffffff-0000-0000-0000-000000000006', 'Z2', 10, 500),
+  (2026, 44, 'ffffffff-0000-0000-0000-000000000006', 'Z1', 10, 300), (2026, 44, 'ffffffff-0000-0000-0000-000000000006', 'Z2', 20, 1000) on conflict do nothing;
+insert into public.store_stock (store_id, item_code, inventory, qty_on_po, moq, store_cost, vendor_no, qty_sold_not_posted) values
+  ('ffffffff-0000-0000-0000-000000000006', 'ECH100', 5, 4, 1, 10, 'V9', -2), ('ffffffff-0000-0000-0000-000000000006', 'ECH200', 0, 10, 1, 10, 'V9', 0) on conflict do nothing;
+insert into public.documents (id, store_id, doc_type, doc_number, customer_name, customer_email, total_cents, due_date, payload, status, fulfilment, created_by, created_at) values
+  ('d0c00000-0000-4000-8000-000000000001', 'ffffffff-0000-0000-0000-000000000006', 'Quote', 'QUO-ECH-1042', 'Pat Smith', 'pat@example.com', 125050, null,
+   jsonb_build_object('validUntil', (current_date + 5)::text, 'lines', jsonb_build_array(jsonb_build_object('code', 'ECH100', 'qty', '2'), jsonb_build_object('code', 'ECH200', 'qty', ''))), 'open', null, 'e1@test.local', now() - interval '10 days'),
+  ('d0c00000-0000-4000-8000-000000000002', 'ffffffff-0000-0000-0000-000000000006', 'Quote', 'QUO-ECH-1040', 'Lee Jones', null, 50000, null,
+   jsonb_build_object('validUntil', (current_date - 5)::text, 'lines', '[]'::jsonb), 'open', null, 'e1@test.local', now() - interval '40 days'),
+  ('d0c00000-0000-4000-8000-000000000003', 'ffffffff-0000-0000-0000-000000000006', 'Tax Invoice', 'INV-ECH-1043', 'Sam Wu', null, 80000, current_date - 3,
+   '{"lines": []}'::jsonb, 'part_paid', null, 'e1@test.local', now() - interval '20 days'),
+  ('d0c00000-0000-4000-8000-000000000004', 'ffffffff-0000-0000-0000-000000000006', 'Customer Order', 'ORD-ECH-1044', 'Kim Ho', null, 30000, null,
+   '{"lines": []}'::jsonb, 'open', 'to_order', 'e1@test.local', now() - interval '2 days'),
+  ('d0c00000-0000-4000-8000-000000000009', 'aaaaaaaa-0000-0000-0000-000000000001', 'Quote', 'QUO-ALP-1042', 'Other Store Customer', null, 99999900, null,
+   '{"lines": [{"code": "SECRETB", "qty": "9"}]}'::jsonb, 'open', null, 'a1@test.local', now()) on conflict do nothing;
+insert into public.payments (document_id, store_id, kind, amount_cents, paid_on) values
+  ('d0c00000-0000-4000-8000-000000000003', 'ffffffff-0000-0000-0000-000000000006', 'deposit', 30000, current_date - 15),
+  ('d0c00000-0000-4000-8000-000000000001', 'ffffffff-0000-0000-0000-000000000006', 'deposit', 20000, current_date - 8),
+  ('d0c00000-0000-4000-8000-000000000009', 'aaaaaaaa-0000-0000-0000-000000000001', 'deposit', 777700, current_date);

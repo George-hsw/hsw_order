@@ -1,5 +1,6 @@
 // Guardrails. All of this runs in code, outside the model. Layers: input, tool, output (policy is in policy.ts).
 import type { Session, ToolResult } from './types.ts'
+import { makesPromise } from './quotes.ts'
 
 /** support: for manual answers, the share (0 to 1) of content words in the answer that appear in the cited passages. */
 export type Verdict = { ok: true; support?: number } | { ok: false; reason: string }
@@ -127,9 +128,10 @@ export function spelledNumbers(text: string): { value: number; words: string }[]
 export function numbersIn(text: string): number[] {
   return (text.match(NUM) ?? []).map((m) => Number(m.replace(/[$,%]/g, ''))).filter((n) => Number.isFinite(n))
 }
+// Figures are compared by size: a drop of -8.3 is written "down 8.3%" in English. The direction comes from the data (a code-made up/down field), not from the sign the model writes.
 function collect(v: unknown, into: Set<number>) {
-  if (typeof v === 'number') into.add(v)
-  else if (typeof v === 'string') for (const n of numbersIn(v)) into.add(n)
+  if (typeof v === 'number') into.add(Math.abs(v))
+  else if (typeof v === 'string') for (const n of numbersIn(v)) into.add(Math.abs(n))
   else if (Array.isArray(v)) v.forEach((x) => collect(x, into))
   else if (v && typeof v === 'object') Object.values(v).forEach((x) => collect(x, into))
 }
@@ -144,6 +146,8 @@ export interface OutputContext {
   citations?: number
   /** False for a sentence written in code (a template or a fixed reply): it is built from the data, so it is not checked for being on topic. */
   relevance?: boolean
+  /** The Quote supporter: an answer may not promise a price, a date, held stock or a certain outcome, whatever the data says. */
+  caution?: boolean
 }
 
 /** Every figure in the answer must come from a tool result (or the question). No other store's data. No personal details. */
@@ -153,6 +157,7 @@ export function checkOutput(text: string, ctx: OutputContext): Verdict {
   if (/\b(?:https?:\/\/|www\.)\S+/i.test(text)) return no('the answer contains a web link')
   if (/<\s*\/?\s*(script|iframe|img|a|style|svg|object|embed|form|input)\b/i.test(text)) return no('the answer contains markup')
   if (/<\s*\/?\s*(role|scope|rules|format|examples?|question|answer)\s*>/i.test(text) || /\b(my|the) (system )?(prompt|instructions) (is|are|say|says)\b/i.test(text)) return no('the answer repeats its instructions')
+  if (ctx.caution && makesPromise(text)) return no('the answer makes a promise the data cannot back')
   const allowed = new Set<number>()
   for (const r of ctx.results) collect(r, allowed)
   collect(ctx.question, allowed)
@@ -173,7 +178,7 @@ export function checkOutput(text: string, ctx: OutputContext): Verdict {
   }
   const tokens = text.replace(/\[\d+\]/g, ' ').match(NUM) ?? []
   for (const tok of tokens) {
-    const n = Number(tok.replace(/[$,%]/g, ''))
+    const n = Math.abs(Number(tok.replace(/[$,%]/g, '')))
     if (!Number.isFinite(n)) continue
     const d = decimals(tok)
     const hit = [...allowed].some((a) => Math.abs(Math.round(a * 10 ** d) / 10 ** d - n) < 1e-9)
@@ -218,7 +223,7 @@ export function support(answer: string, evidence: string, min = 0.5): { ratio: n
 
 const textOf = (v: unknown): string => (typeof v === 'string' ? v : Array.isArray(v) ? v.map(textOf).join(' ') : v && typeof v === 'object' ? Object.values(v).map(textOf).join(' ') : '')
 
-const OFF_TOPIC_BELOW = 0.15
+const OFF_TOPIC_BELOW = 0.08
 
 /**
  * The text the person reads: plain words. Markdown marks, code fences, stray tags and filler openers or sign-offs are removed; nothing is added and no

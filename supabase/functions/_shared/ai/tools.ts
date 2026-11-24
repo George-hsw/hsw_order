@@ -5,6 +5,9 @@ import type { Tool } from './orchestrator.ts'
 import type { Session, ToolResult } from './types.ts'
 import { MAX_LINES, planOrder } from './order/context.ts'
 import type { Candidate, Rule } from './order/context.ts'
+import { compareWeeks, itemMovers, salesTrend } from './analyst.ts'
+import { QUOTE_TYPES, STATUSES, enrich, lineCodes, stockCheck, summariseDocs } from './quotes.ts'
+import type { DocRow } from './quotes.ts'
 
 // deno-lint-ignore no-explicit-any
 export interface Db { from(table: string): any; rpc(fn: string, args?: Record<string, unknown>): PromiseLike<{ data: any; error: { message: string } | null }> }
@@ -198,7 +201,168 @@ export function buildTools(db: Db, analytics?: AnalyticsFns): Record<string, Too
     template: (r) => `I have prepared a draft order of ${r.summary?.lines ?? r.row_count} lines (${r.summary?.units ?? 0} units) for you to look over.${r.summary?.left_out ? ` ${r.summary.left_out} smaller lines were left out to keep it short.` : ''} Nothing is ordered until you tap Add to my order. Data as of ${r.as_of}.`,
   }
 
-  return { get_sales_report, avg_sales, get_item_sales, get_orders, get_stock, find_items, draft_order, flagged_logins, analytics_by_store }
+  // ---------- Sales analyst: comparisons, trends and movers, all worked out by code (analyst.ts) ----------
+  const compare_weeks: Tool = {
+    def: { name: 'compare_weeks', params: {}, rowCap: 1, modelFields: ['fy', 'week', 'ty_sales', 'ly_sales', 'ty_trans', 'units', 'basket', 'vs_ly', 'vs_ly_pct', 'vs_ly_direction', 'prev_fy', 'prev_week', 'prev_sales', 'prev_trans', 'prev_units', 'prev_basket', 'vs_prev', 'vs_prev_pct', 'vs_prev_direction', 'trans_change', 'units_change', 'volume_effect', 'basket_effect'] },
+    spec: { name: 'compare_weeks', description: 'The latest loaded week against the week before and the same week last year, with the change in dollars and percent, the change in transactions and basket, and how much of the dollar change came from more or fewer transactions (volume_effect) and from a bigger or smaller basket (basket_effect). Use for compare and why questions about sales.', parameters: { type: 'object', properties: {} } },
+    freshness: 'sales',
+    whenEmpty: 'There are no sales figures loaded for your store yet.',
+    run: async (a): Promise<ToolResult> => {
+      const rows = await weekRows(a.store_id, 2)
+      if (!rows.length) return { rows: [], as_of: null, row_count: 0 }
+      const { row, summary } = compareWeeks(rows[0] as never, rows[1] as never)
+      return { rows: [row], as_of: await salesAsOf(rows[0]), row_count: 1, summary }
+    },
+  }
+
+  const sales_trend: Tool = {
+    def: { name: 'sales_trend', params: { weeks: { type: 'number', max: 26 } }, rowCap: 26, modelFields: ['fy', 'week', 'ty_sales', 'ly_sales', 'vs_ly_pct', 'vs_ly_direction'], modelRows: 26 },
+    spec: { name: 'sales_trend', description: 'Weekly sales for the last N loaded weeks (default 8, at most 26) with the total, average, best and worst week, how many weeks rose and fell, and the change over the period. Use for trend questions.', parameters: { type: 'object', properties: { weeks: { type: 'number' } } } },
+    freshness: 'sales',
+    whenEmpty: 'There are no sales figures loaded for your store yet.',
+    run: async (a): Promise<ToolResult> => {
+      const n = Math.max(2, Math.min(Math.floor(asNumber(a.weeks) ?? 8), 26))
+      const rows = await weekRows(a.store_id, n)
+      if (!rows.length) return { rows: [], as_of: null, row_count: 0 }
+      const t = salesTrend(rows as never)
+      return { rows: t.rows, as_of: await salesAsOf(rows[0]), row_count: t.rows.length, summary: t.summary }
+    },
+  }
+
+  const item_movers: Tool = {
+    def: { name: 'item_movers', params: {}, rowCap: 10, modelFields: ['item_code', 'description', 'direction', 'qty', 'prev_qty', 'qty_change', 'sales', 'prev_sales', 'sales_change'], modelRows: 10 },
+    spec: { name: 'item_movers', description: 'The items whose sales rose or fell the most between the latest loaded week and the week before: units, sales and the change. Use to explain what drove a change in sales.', parameters: { type: 'object', properties: {} } },
+    freshness: 'sales',
+    whenEmpty: 'I do not have item sales for two weeks to compare yet.',
+    run: async (a): Promise<ToolResult> => {
+      const w = await weekRows(a.store_id, 2)
+      if (w.length < 2) return { rows: [], as_of: null, row_count: 0 }
+      const [now, prev] = await Promise.all([
+        ok<Row[]>(db.rpc('store_item_sales', { p_store: a.store_id, p_fy: w[0].fy, p_week: w[0].week })),
+        ok<Row[]>(db.rpc('store_item_sales', { p_store: a.store_id, p_fy: w[1].fy, p_week: w[1].week })),
+      ])
+      const slim = (rs: Row[]) => rs.map((r) => ({ item_code: String(r.item_code), description: String(r.description ?? ''), qty: num(r.qty), net_sales: num(r.net_sales) }))
+      const m = itemMovers(slim(now), slim(prev))
+      return { rows: m.rows, as_of: await salesAsOf(w[0]), row_count: m.rows.length, summary: { ...m.summary, week: num(w[0].week), prev_week: num(w[1].week) } }
+    },
+  }
+
+  // ---------- Quote supporter: lookups only. What is saved, what is owed, what is in stock now. It promises nothing. ----------
+  const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Australia/Melbourne' })
+  const DOC_COLS = 'id,doc_type,doc_number,status,total_cents,due_date,created_at,fulfilment,customer_name,valid_until:payload->>validUntil'
+  const asDoc = (r: Row): DocRow => ({ id: String(r.id), doc_type: String(r.doc_type), doc_number: String(r.doc_number), status: String(r.status), total_cents: num(r.total_cents), due_date: (r.due_date as string) ?? null, created_at: String(r.created_at ?? ''), fulfilment: (r.fulfilment as string) ?? null, customer_name: String(r.customer_name ?? ''), payload: { validUntil: String(r.valid_until ?? ''), lines: Array.isArray(r.lines) ? (r.lines as never) : [] } })
+  const payments = async (store: unknown, ids?: string[]): Promise<{ document_id: string; amount_cents: number; kind?: string; paid_on?: string }[]> => {
+    let q = db.from('payments').select('document_id,amount_cents,kind,paid_on').eq('store_id', store)
+    if (ids) q = q.in('document_id', ids)
+    return (await ok<Row[]>(q.limit(5000))).map((p) => ({ document_id: String(p.document_id), amount_cents: num(p.amount_cents), kind: String(p.kind ?? ''), paid_on: String(p.paid_on ?? '') }))
+  }
+  /** A document number as people say it ("1042") or as saved ("QUO-ALP-1042"). Only letters, digits and dashes reach the filter. */
+  const findDoc = async (store: unknown, wanted: unknown, extra = ''): Promise<Row | null> => {
+    const n = typeof wanted === 'string' && /^[A-Za-z0-9-]{1,20}$/.test(wanted.trim()) ? wanted.trim() : ''
+    if (!n) return null
+    const rows = await ok<Row[]>(db.from('documents').select(DOC_COLS + extra).eq('store_id', store).in('doc_type', [...QUOTE_TYPES]).or(`doc_number.eq.${n},doc_number.ilike.%-${n}`).limit(1))
+    return rows[0] ?? null
+  }
+  const STATUS_WORD: Record<string, string> = { open: 'open', part_paid: 'part paid', paid: 'paid', void: 'void' }
+  const FULFIL_WORD: Record<string, string> = { to_order: 'still to be ordered', ordered: 'ordered', arrived: 'arrived', collected: 'collected' }
+  const docFields = ['doc_type', 'doc_number', 'status', 'total', 'paid', 'balance', 'created_at', 'due_date', 'valid_until', 'fulfilment', 'overdue', 'expired']
+
+  const find_quotes: Tool = {
+    def: { name: 'find_quotes', params: { status: { type: 'string' }, doc_type: { type: 'string' }, only: { type: 'string' }, customer: { type: 'string' } }, rowCap: 20, modelFields: docFields, modelRows: 20 },
+    spec: { name: 'find_quotes', description: 'Saved quotes, tax invoices and customer orders for the store, newest first. Optional: status (open, part_paid, paid, void), doc_type (Quote, Tax Invoice, Customer Order), only (overdue, expired or unpaid), customer (part of a name). Customer names are never shown to the model.', parameters: { type: 'object', properties: { status: { type: 'string', enum: [...STATUSES] }, doc_type: { type: 'string', enum: [...QUOTE_TYPES] }, only: { type: 'string', enum: ['overdue', 'expired', 'unpaid'] }, customer: { type: 'string' } } } },
+    freshness: 'orders',
+    whenEmpty: 'I could not find any saved documents that match, in your store.',
+    run: async (a): Promise<ToolResult> => {
+      let q = db.from('documents').select(DOC_COLS).eq('store_id', a.store_id).in('doc_type', typeof a.doc_type === 'string' && (QUOTE_TYPES as readonly string[]).includes(a.doc_type) ? [a.doc_type] : [...QUOTE_TYPES])
+      if (typeof a.status === 'string' && (STATUSES as readonly string[]).includes(a.status)) q = q.eq('status', a.status)
+      const who = typeof a.customer === 'string' ? a.customer.replace(/[^A-Za-z0-9' -]/g, ' ').trim().slice(0, 40) : ''
+      if (who.length >= 2) q = q.ilike('customer_name', `%${who}%`)
+      const docs = (await ok<Row[]>(q.order('created_at', { ascending: false }).limit(200))).map(asDoc)
+      const pays = docs.length ? await payments(a.store_id, docs.map((d) => d.id)) : []
+      let rows = docs.map((d) => enrich(d, pays, today()))
+      if (a.only === 'overdue') rows = rows.filter((r) => r.overdue)
+      else if (a.only === 'expired') rows = rows.filter((r) => r.expired)
+      else if (a.only === 'unpaid') rows = rows.filter((r) => (r.status === 'open' || r.status === 'part_paid') && r.doc_type !== 'Quote')
+      const all = rows.length
+      rows = rows.slice(0, 20)
+      const sum = (k: string) => Math.round(rows.reduce((t, r) => t + (r[k] as number), 0) * 100) / 100
+      return { rows, as_of: nowIso(), row_count: rows.length, summary: { matching: all, total_value: sum('total'), balance_owing: sum('balance') } }
+    },
+    template: (r) => {
+      const rows = r.rows as Row[]
+      if (!rows.length) return ''
+      const list = rows.slice(0, 5).map((d) => `${d.doc_type} ${d.doc_number} (${STATUS_WORD[String(d.status)] ?? d.status}, $${money(num(d.total))}${num(d.balance) > 0 ? `, $${money(num(d.balance))} owing` : ''})`).join('; ')
+      return `I found ${r.summary?.matching ?? rows.length} matching document${(r.summary?.matching ?? rows.length) === 1 ? '' : 's'}${rows.length < (r.summary?.matching ?? 0) ? `, showing the newest ${rows.length}` : ''}: ${list}. Data as of ${r.as_of}.`
+    },
+  }
+
+  const get_quote: Tool = {
+    def: { name: 'get_quote', params: { doc_number: { type: 'string', required: true } }, rowCap: 1, modelFields: [...docFields, 'line_count', 'items', 'payments'] },
+    spec: { name: 'get_quote', description: 'One saved quote, tax invoice or customer order by its number (for example 1042): status, total, paid, balance owing, dates, the item codes and quantities, and the payments recorded. Needs doc_number.', parameters: { type: 'object', properties: { doc_number: { type: 'string' } }, required: ['doc_number'] } },
+    freshness: 'orders',
+    whenEmpty: 'I could not find that quote or invoice in your store. Check the number and try again.',
+    run: async (a): Promise<ToolResult> => {
+      const r = await findDoc(a.store_id, a.doc_number, ',lines:payload->lines')
+      if (!r) return { rows: [], as_of: nowIso(), row_count: 0 }
+      const doc = asDoc(r)
+      const pays = await payments(a.store_id, [doc.id])
+      const lines = lineCodes({ lines: doc.payload?.lines })
+      const row = { ...enrich(doc, pays, today()), line_count: lines.length, items: lines.map((l) => ({ code: l.code, qty: l.qty })), payments: pays.map((p) => ({ kind: p.kind, amount: Math.round(p.amount_cents) / 100, paid_on: p.paid_on })) }
+      return { rows: [row], as_of: nowIso(), row_count: 1 }
+    },
+    template: (r) => {
+      const d = r.rows[0] as Row | undefined
+      if (!d) return ''
+      const bits = [`${d.doc_type} ${d.doc_number} is ${d.doc_type === 'Customer Order' && d.fulfilment ? FULFIL_WORD[String(d.fulfilment)] ?? d.status : STATUS_WORD[String(d.status)] ?? d.status}`,
+        `The total is $${money(num(d.total))}, $${money(num(d.paid))} has been paid and $${money(num(d.balance))} is owing`,
+        d.created_at ? `It was saved on ${d.created_at}` : '', d.valid_until ? `The saved valid-until date is ${d.valid_until}` : '', d.due_date ? `The due date is ${d.due_date}` : '',
+        d.overdue ? 'It is overdue' : '', d.expired ? 'The quote has passed its valid-until date' : ''].filter(Boolean)
+      return `${bits.join('. ')}. Data as of ${r.as_of}.`
+    },
+  }
+
+  const quote_summary: Tool = {
+    def: { name: 'quote_summary', params: {}, rowCap: 12, modelFields: ['doc_type', 'status', 'count', 'total'], modelRows: 12 },
+    spec: { name: 'quote_summary', description: 'Counts and values of the store\'s quotes, invoices and customer orders: open quotes and their value, expired quotes, unpaid and overdue invoices and the balance owing, customer orders still to be ordered.', parameters: { type: 'object', properties: {} } },
+    freshness: 'orders',
+    whenEmpty: 'There are no saved quotes or invoices in your store yet.',
+    run: async (a): Promise<ToolResult> => {
+      const docs = (await ok<Row[]>(db.from('documents').select(DOC_COLS).eq('store_id', a.store_id).in('doc_type', [...QUOTE_TYPES]).limit(2000))).map(asDoc)
+      if (!docs.length) return { rows: [], as_of: nowIso(), row_count: 0 }
+      const s = summariseDocs(docs, await payments(a.store_id), today())
+      return { rows: s.rows, as_of: nowIso(), row_count: s.rows.length, summary: s.summary }
+    },
+    template: (r) => {
+      const s = r.summary
+      if (!s) return ''
+      return `You have ${s.quotes_open} open quote${s.quotes_open === 1 ? '' : 's'} worth $${money(s.quotes_open_value)} (${s.quotes_expired} past the saved valid-until date), and ${s.invoices_unpaid} unpaid invoice${s.invoices_unpaid === 1 ? '' : 's'} with $${money(s.invoices_unpaid_balance)} owing, of which ${s.invoices_overdue} ${s.invoices_overdue === 1 ? 'is' : 'are'} overdue ($${money(s.invoices_overdue_balance)}). ${s.customer_orders_to_order} customer order${s.customer_orders_to_order === 1 ? ' is' : 's are'} still to be ordered. Data as of ${r.as_of}.`
+    },
+  }
+
+  const check_quote_stock: Tool = {
+    def: { name: 'check_quote_stock', params: { doc_number: { type: 'string', required: true } }, rowCap: 20, modelFields: ['item_code', 'needed', 'actual_stock', 'qty_on_po', 'known', 'enough'], modelRows: 20 },
+    spec: { name: 'check_quote_stock', description: 'For one saved quote or customer order by number: each item line, how many are needed, the store\'s stock now and on order, and whether the stock shown covers it. It is a snapshot, never a promise. Needs doc_number.', parameters: { type: 'object', properties: { doc_number: { type: 'string' } }, required: ['doc_number'] } },
+    freshness: 'stock',
+    whenEmpty: 'I could not find that document, or it has no item lines, in your store. Check the number and try again.',
+    run: async (a): Promise<ToolResult> => {
+      const sync = await ok<Row[]>(db.from('sync_runs').select('finished_at').eq('store_id', a.store_id).eq('ok', true).order('finished_at', { ascending: false }).limit(1))
+      const as_of = (sync[0]?.finished_at as string) ?? null
+      const r = await findDoc(a.store_id, a.doc_number, ',lines:payload->lines')
+      const lines = r ? lineCodes({ lines: Array.isArray(r.lines) ? (r.lines as never) : [] }) : []
+      if (!lines.length) return { rows: [], as_of, row_count: 0 }
+      const raw = await ok<Row[]>(db.from('store_stock').select('item_code,inventory,qty_sold_not_posted,qty_on_po').eq('store_id', a.store_id).in('item_code', lines.map((l) => l.code)).limit(100))
+      const stock = raw.map((s) => ({ item_code: String(s.item_code), actual_stock: num(s.inventory) - Math.abs(num(s.qty_sold_not_posted)), qty_on_po: num(s.qty_on_po) }))
+      const c = stockCheck(lines, stock)
+      return { rows: c.rows, as_of, row_count: c.rows.length, summary: c.summary }
+    },
+    template: (r) => {
+      const s = r.summary
+      if (!s) return ''
+      return `Of ${s.lines} item line${s.lines === 1 ? '' : 's'} on that document, the stock shown now covers ${s.lines - s.short_lines} and does not cover ${s.short_lines}${s.unknown_lines ? ` (${s.unknown_lines} not found in your store's stock list)` : ''}. Data as of ${r.as_of}.`
+    },
+  }
+
+  return { get_sales_report, avg_sales, get_item_sales, compare_weeks, sales_trend, item_movers, get_orders, get_stock, find_items, draft_order, find_quotes, get_quote, quote_summary, check_quote_stock, flagged_logins, analytics_by_store }
 }
 
 /** Reads everything the edge function needs to know about the caller from the database, never from the request body. */
