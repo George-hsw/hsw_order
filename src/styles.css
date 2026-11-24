@@ -1156,6 +1156,10 @@ label.btn[aria-disabled="true"] { opacity: 0.5; pointer-events: none; }
 .alex-conf summary { cursor: pointer; color: var(--color-muted); font-size: var(--text-sm); min-height: var(--hit); display: flex; align-items: center; }
 .alex-conf summary:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 .alex-conf small { display: block; color: var(--color-muted); padding-bottom: var(--space-xs); }
+.alex-src summary { cursor: pointer; color: var(--color-muted); font-size: var(--text-sm); min-height: var(--hit); display: flex; align-items: center; }
+.alex-src summary:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.alex-src ol { margin: 0; padding-left: var(--space-lg); color: var(--color-muted); font-size: var(--text-sm); }
+.alex-src li { padding-bottom: var(--space-xs); }
 .alex-rate { display: flex; gap: var(--space-xs); }
 .alex-rate .quiet { min-height: var(--hit); padding: 0 var(--space-xs); color: var(--color-link); font-size: var(--text-sm); }
 .alex-rate .quiet:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }

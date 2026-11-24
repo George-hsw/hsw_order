@@ -1,6 +1,7 @@
 // Browser side of Alex: reads the server-sent events from the ai-chat function and fetches the suggestion chips.
 // Nothing here decides what a person may see. The server builds the chips and answers from the person's own sign-in.
 export interface Chip { id: string; label: string; question: string; agent: string; prefill?: boolean }
+export interface Source { n: number; label: string; as_of: string | null; rows: number; detail: string[] }
 export interface Start { chips: Chip[]; photo: boolean }
 
 export type AlexEvent =
@@ -10,6 +11,7 @@ export type AlexEvent =
   | { type: 'tool_end'; tool: string; result: { row_count: number; as_of: string | null } }
   | { type: 'guardrail_block'; layer: string; reason: string }
   | { type: 'breakpoint'; reason: string }
+  | { type: 'sources'; items: Source[] }
   | { type: 'confidence'; value: number; level: 'high' | 'medium' | 'low'; reasons: string[] }
   | { type: 'end'; degraded: boolean; model: string }
   | { type: 'error'; message: string }

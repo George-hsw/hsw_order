@@ -56,8 +56,8 @@ function openAiCompatible(baseUrl: string, apiKey?: string, fetchImpl: typeof fe
   }
 }
 
-/** NVIDIA's Nemotron models think before answering and can run out of tokens doing it, returning an empty answer. Their template takes enable_thinking: false. */
-export const nvidiaProvider = (apiKey: string, fetchImpl?: typeof fetch) => openAiCompatible('https://integrate.api.nvidia.com/v1', apiKey, fetchImpl, (m) => (/^nvidia\/nemotron/i.test(m.model_id) ? { chat_template_kwargs: { enable_thinking: false } } : {}))
+/** NVIDIA's Nemotron models think before answering and can run out of tokens doing it, returning an empty answer. Their template takes enable_thinking: false. Only the 'think' alias, which exists to reason, leaves it on. */
+export const nvidiaProvider = (apiKey: string, fetchImpl?: typeof fetch) => openAiCompatible('https://integrate.api.nvidia.com/v1', apiKey, fetchImpl, (m) => (/^nvidia\/nemotron/i.test(m.model_id) ? { chat_template_kwargs: { enable_thinking: m.alias === 'think' } } : {}))
 /** OLLAMA_URL may be given with or without /v1: the chat API lives under /v1, the embedding API does not. */
 export const ollamaBase = (u = 'http://localhost:11434') => u.replace(/\/+$/, '').replace(/\/v1$/, '')
 export const ollamaProvider = (baseUrl?: string, fetchImpl?: typeof fetch) => openAiCompatible(`${ollamaBase(baseUrl)}/v1`, undefined, fetchImpl, (m) => (isReasoningFamily(m.model_id) ? { reasoning_effort: 'none' } : {}))

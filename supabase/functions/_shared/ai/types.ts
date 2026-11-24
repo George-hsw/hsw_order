@@ -1,6 +1,6 @@
 // Shared types for the AI layer. No Deno or Node imports, so the same code runs in an edge function and in Vitest.
 
-export type Alias = 'chat-primary' | 'router-small' | 'judge' | 'embed' | 'vision'
+export type Alias = 'chat-primary' | 'router-small' | 'judge' | 'embed' | 'vision' | 'think'
 export type DataClass = 'synthetic' | 'real'
 export type Role = 'store' | 'manager' | 'area' | 'ops' | 'admin'
 export type AgentName = 'sales' | 'orders' | 'ops' | 'quotes' | 'analytics' | 'space'
@@ -71,6 +71,7 @@ export type ChatEvent =
   | { type: 'token'; text: string }
   | { type: 'tool_start'; tool: string }
   | { type: 'tool_end'; tool: string; result: ToolResult }
+  | { type: 'sources'; items: { n: number; label: string; as_of: string | null; rows: number; detail: string[] }[] }
   | { type: 'guardrail_block'; layer: 'input' | 'policy' | 'tool' | 'output' | 'rate'; reason: string }
   | { type: 'breakpoint'; reason: string }
   | { type: 'confidence'; value: number; level: 'high' | 'medium' | 'low'; reasons: string[] }

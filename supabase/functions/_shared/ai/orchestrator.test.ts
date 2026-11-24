@@ -48,7 +48,9 @@ describe('orchestrator end to end', () => {
     const { deps, audit, sent } = make([reply('Sold 1,234 units in total.')])
     deps.tools.get_sales_report.run = async (a, st) => { expect(a.store_id).toBe(st.storeId); return { rows, as_of: new Date().toISOString(), row_count: 1 } }
     const ev = await collect(runChat('what were sales last week', sess, deps))
-    expect(ev.map((e) => e.type)).toEqual(['start', 'start', 'tool_start', 'tool_end', 'token', 'confidence', 'end'])
+    expect(ev.map((e) => e.type)).toEqual(['start', 'start', 'tool_start', 'tool_end', 'token', 'sources', 'confidence', 'end'])
+    const src = ev.find((e) => e.type === 'sources') as Extract<ChatEvent, { type: 'sources' }>
+    expect(src.items.map((i) => i.label)).toEqual(['Weekly sales report']); expect(src.items[0].as_of).toBeTruthy() // every answer says where it came from
     const toCloud = sent.filter((x) => x.alias === 'chat-primary').map((x) => x.body).join()
     expect(toCloud).toContain('1234'); expect(toCloud).toContain('total_units')
     for (const secret of ['bob@example.com', 'Bob Smith', 'Geelong', 'customer_email', 'store_name']) expect(toCloud).not.toContain(secret)

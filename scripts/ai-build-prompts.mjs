@@ -8,7 +8,7 @@ const out = new URL('../supabase/functions/_shared/ai/prompts.generated.ts', imp
 
 export function build() {
   const entries = []
-  for (const agent of readdirSync(root).sort()) {
+  for (const agent of readdirSync(root, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name).sort()) {
     for (const f of readdirSync(new URL(`${agent}/`, root)).sort()) {
       if (!f.endsWith('.md')) continue
       const body = readFileSync(new URL(`${agent}/${f}`, root), 'utf8').replace(/^---[\s\S]*?---\n/, '').trim()

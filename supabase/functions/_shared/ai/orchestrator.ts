@@ -17,6 +17,9 @@ import { Recorder, summarise } from './trace.ts'
 import type { TraceRecord } from './trace.ts'
 import { TOOL_TTL_S, parseResult, planKey, storeVersion, toolKey } from './cache.ts'
 import type { Cache } from './cache.ts'
+import { pickTier } from './tier.ts'
+import { buildSources } from './sources.ts'
+import type { Used } from './sources.ts'
 
 export interface Tool {
   def: ToolDef
@@ -104,6 +107,7 @@ async function* runChatInner(message: string, s: Session, d: Deps, now: () => nu
 
   const messages: ChatMessage[] = [{ role: 'system', content: d.prompt(agent) }, { role: 'user', content: message }]
   const specs = agent.allowed_tools.map((n) => d.tools[n]?.spec).filter((x): x is ToolSpec => !!x)
+  const used: Used[] = [] // every tool that ran, for the sources shown under the answer
   const seen: ToolResult[] = [] // exactly what the model was shown: the output check holds it to this and nothing else
   const deadline = t0 + agent.limits.deadline_s * 1000
   let calls = 0
@@ -148,6 +152,7 @@ async function* runChatInner(message: string, s: Session, d: Deps, now: () => nu
     const bp = breakpoint({ isWrite: false, storesSpanned: 1, rowCount: out.row_count, rowThreshold: d.rowThreshold ?? 200, outputFlagged: false, stepThrough: !!d.stepThrough })
     if (bp) { yield { type: 'breakpoint', reason: bp }; if (bp !== 'step-through mode') return null }
     await d.audit({ traceId, agent: agent!.agent, tool: name, outcome: 'ok', rowCount: out.row_count, detail: { params: a.args, cached: !!hit } })
+    used.push({ tool: name, result: out })
     yield { type: 'tool_end', tool: name, result: out } // the screen gets the full rows
     return out
   }
@@ -167,6 +172,7 @@ async function* runChatInner(message: string, s: Session, d: Deps, now: () => nu
       else { yield { type: 'token', text }; if (modelUsed) d.onAnswer?.({ traceId, agent: agent!.agent, question, answer: text, evidence: seen, model: modelUsed }) }
     }
     rec.span('guard', tGuard, { ok: ov.ok && !held, level: conf.level, confidence: conf.value, ...(ov.ok ? {} : { reason: ov.reason }) }, ov.ok && !held ? 'ok' : 'blocked')
+    if (!fixed && ov.ok && !held) { const items = buildSources(used); if (items.length) yield { type: 'sources', items } }
     yield { type: 'confidence', ...conf }
     await d.audit({ traceId, agent: agent!.agent, tool: '', outcome: ov.ok && !held ? 'ok' : 'blocked', tokensIn, tokensOut, costUsd: cost, detail: { model: modelUsed, confidence: conf.value, level: conf.level, path: fixed ? 'fixed' : sig.path ?? 'model', planBy: sig.planBy ?? 'loop' } })
     yield end()
@@ -202,7 +208,8 @@ async function* runChatInner(message: string, s: Session, d: Deps, now: () => nu
     }
     sig.path = 'model'
     const tModel = now()
-    const res = await callModel(agent.model_alias, { messages: [...messages, { role: 'user', content: `Data returned by ${plan.tool} (use only this):
+    const choice = pickTier(message, (a) => d.gateway.models.some((m) => m.alias === a && m.status === 'active')); rec.meta.tier = choice.tier
+    const res = await callModel(choice.tier === 'think' ? choice.alias : agent.model_alias, { maxTokens: choice.maxTokens, messages: [...messages, { role: 'user', content: `Data returned by ${plan.tool} (use only this):
 ${JSON.stringify(shown)}` }] }, d.gateway) // not a tool-role message: there was no model tool call, and hosted APIs reject a tool message without a matching call id
     if (!res.reply) {
       await d.audit({ traceId, agent: agent.agent, tool: '', outcome: 'error', detail: { degraded: true, errors: res.errors } })
@@ -213,7 +220,7 @@ ${JSON.stringify(shown)}` }] }, d.gateway) // not a tool-role message: there was
     modelUsed = `${res.model!.provider}:${res.model!.model_id}`
     tokensIn += res.reply.tokensIn; tokensOut += res.reply.tokensOut
     cost += costUsd(res.reply.tokensIn, res.reply.tokensOut, res.model!.cost_in_per_m, res.model!.cost_out_per_m)
-    rec.span('model', tModel, { alias: agent.model_alias, model: modelUsed, tokens_in: res.reply.tokensIn, tokens_out: res.reply.tokensOut, fell_back: res.fellBack })
+    rec.span('model', tModel, { alias: agent.model_alias, tier: choice.tier, model: modelUsed, tokens_in: res.reply.tokensIn, tokens_out: res.reply.tokensOut, fell_back: res.fellBack })
     if (res.fellBack) rec.meta.fell_back = true
     yield* finish(res.reply.content, message)
     return

@@ -46,7 +46,7 @@ const chatFetch = (async (u: string, init: { body: string }) => {
   const ops = init.body.includes('Tools: latest_manual')
   const space = init.body.includes('Tools: check_space')
   const content = router && space ? '{"tool":"check_space","args":{"width_mm":2400,"depth_mm":600,"height_mm":1800,"items":"X1:6"}}' : router ? (ops ? '{"tool":"latest_manual","args":{"query":"open the store alarm"}}' : '{"tool":"get_sales_report","args":{}}')
-    : init.body.includes('HSW ops assistant') ? 'Disarm the alarm within 30 seconds [1].' : 'Sales were $50000.5.'
+    : init.body.includes('HSW operations guide') ? 'Disarm the alarm within 30 seconds [1].' : 'Sales were $50000.5.'
   return new Response(JSON.stringify({ choices: [{ message: { content } }], usage: { prompt_tokens: 10, completion_tokens: 5 } }), { status: 200 })
 }) as unknown as typeof fetch
 

@@ -2,12 +2,12 @@ import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'r
 import { supabase, DEMO } from './lib/supabase'
 import { useToast } from './Toast'
 import { ask, loadChips, sendFeedback } from './lib/ai/chat'
-import type { AlexEvent, Start } from './lib/ai/chat'
+import type { AlexEvent, Source, Start } from './lib/ai/chat'
 import { isImageFile, prepareImage } from './lib/ai/image'
 import { readLabel } from './lib/ai/ocr'
 import SpaceMeasure from './SpaceMeasure'
 
-interface Turn { id: number; who: 'me' | 'alex'; text: string; note?: string; conf?: { level: 'high' | 'medium' | 'low'; reasons: string[] }; failed?: boolean; trace?: string; question?: string; rated?: boolean; photo?: string }
+interface Turn { id: number; who: 'me' | 'alex'; text: string; note?: string; conf?: { level: 'high' | 'medium' | 'low'; reasons: string[] }; sources?: Source[]; failed?: boolean; trace?: string; question?: string; rated?: boolean; photo?: string }
 interface Attached { url: string; dataUrl: string; line: Promise<string> } // line: label codes read in the browser (the photo itself stays on the device for this)
 interface Request { text: string; image?: string; line: string }
 
@@ -72,6 +72,7 @@ export default function Alex() {
       if (e.type === 'start' && e.traceId) patch((t) => ({ ...t, trace: e.traceId, question: shown }))
       else if (e.type === 'token') patch((t) => ({ ...t, text: t.text ? `${t.text} ${e.text}` : e.text }))
       else if (e.type === 'tool_end' && e.result.as_of) patch((t) => ({ ...t, note: `Data as at ${new Date(e.result.as_of!).toLocaleString('en-AU', { dateStyle: 'medium', timeStyle: 'short' })}` }))
+      else if (e.type === 'sources') patch((t) => ({ ...t, sources: e.items }))
       else if (e.type === 'confidence') patch((t) => ({ ...t, conf: { level: e.level, reasons: e.reasons } }))
       else if (e.type === 'guardrail_block' || e.type === 'breakpoint') patch((t) => ({ ...t, text: e.reason }))
       else if (e.type === 'error') patch((t) => ({ ...t, text: e.message, failed: true }))
@@ -125,6 +126,11 @@ export default function Alex() {
                 {t.who === 'alex' && !t.text && busy ? <div className="skeleton" aria-label="Alex is working"><i /></div> : <p>{t.text}</p>}
                 {t.photo && <small>{t.photo}</small>}
                 {t.note && <small>{t.note}</small>}
+                {t.sources && t.text && !t.failed && (
+                  <details className="alex-src"><summary>Sources ({t.sources.length})</summary>
+                    <ol>{t.sources.map((s) => <li key={s.n}>{s.label}{s.as_of ? `, data as at ${new Date(s.as_of).toLocaleString('en-AU', { dateStyle: 'medium', timeStyle: 'short' })}` : ''}{s.detail.map((d) => <div key={d}>{d}</div>)}</li>)}</ol>
+                  </details>
+                )}
                 {t.conf && t.text && !t.failed && <details className="alex-conf"><summary>Confidence: {t.conf.level}</summary><small>{t.conf.reasons.join(' ')}</small></details>}
                 {t.who === 'alex' && t.trace && t.text && !t.failed && !busy && (
                   <div className="alex-rate">

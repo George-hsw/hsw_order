@@ -80,7 +80,7 @@ describe('ai-chat handler', () => {
     const res = await handleChat(post({ message: 'What were our sales last week?' }), deps)
     expect(res.headers.get('content-type')).toBe('text/event-stream')
     const ev = await events(res)
-    expect(ev.map((e) => e.type)).toEqual(['start', 'start', 'tool_start', 'tool_end', 'token', 'confidence', 'end'])
+    expect(ev.map((e) => e.type)).toEqual(['start', 'start', 'tool_start', 'tool_end', 'token', 'sources', 'confidence', 'end'])
     expect(ev.find((e) => e.type === 'token')!.data.text).toContain('$50000.5')
     expect(calls).toHaveLength(0)
     expect(inserted.length).toBeGreaterThanOrEqual(2)

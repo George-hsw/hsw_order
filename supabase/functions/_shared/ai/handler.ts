@@ -30,6 +30,8 @@ export interface HandlerDeps {
   cache?: Cache
   /** Share of model-written answers queued for the judge (default 5%). */
   judgeRate?: number
+  /** Called with every finished trace (tokens, cost, latency, path, tier). Used by the benchmark; nothing in production needs it. */
+  onTrace?: (t: import('./trace.ts').TraceRecord) => void
   analytics?: AnalyticsFns
   fetchImpl?: typeof fetch
   onFallback?: (m: string) => void
@@ -115,6 +117,7 @@ export async function handleChat(req: Request, d: HandlerDeps): Promise<Response
           rate: d.rate, cache: d.cache, otherStores: others,
           // One trace per request, however it ended: written as the caller (row-level security ties it to them) and optionally sent on as OpenTelemetry.
           trace: (t, startedAt) => {
+            try { d.onTrace?.(t) } catch { /* a reporting hook must never affect an answer */ }
             auditRows.push((async () => {
               const { spans, ...row } = t
               const res = await db.from('ai_traces').insert({ ...row, store_id: session.storeId })

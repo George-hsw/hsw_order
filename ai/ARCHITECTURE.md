@@ -214,3 +214,20 @@ Built and verified locally: everything in sections 2 to 13. Not done, and why:
 
 ## 16. Open decisions
 What "Quotes" means; paid provider and region (APP 8, also for Upstash and photos); whether the Store role may see costs (hidden for now); first pilot group; where the backend runs long term; who loads item sizes and manuals, and from what source.
+
+## 17. Orchestrator tiers, citations, prompt standard, benchmark (built)
+
+- **Citations on every answer.** The orchestrator records every tool that ran and emits a `sources` event before `confidence`. `sources.ts` builds it in code (label, data time, row count, and for manuals each passage's document, version and section), so a source cannot be invented. Alex shows it under the answer as "Sources (n)". Held-back and fixed replies carry none, because they claim nothing. Ops answers also cite `[n]` inside the text, checked by the output guard.
+- **Tiers (`tier.ts`).** Decided in code before any model call: no model (template or fixed reply), standard (`chat-primary`, 800 tokens), think (`think` alias, 1,800 tokens, thinking left on) for why / compare / what-should-I questions. A tier with no active model falls back to standard. Router and planner stay on `router-small`. The tier is recorded on the model span.
+- **Models (free phase, synthetic data only).** chat-primary `nemotron-3.5-lightning-30b-a3b`, router-small `nemotron-3.5-bolt-e4b`, think `nemotron-3-nano-omni-30b-a3b-reasoning`, judge `minimax-m3.1-flash` (another family), vision `nemotron-3.5-super-vl-120b-a12b`, embed local `nomic-embed-text`, backup local `qwen3:8b`. Migrations 054 and 055.
+- **Prompt standard.** `ai/prompts/STANDARD.md`, applying Anthropic's prompting guidance: role, scope, numbered rules with reasons, format, examples with placeholders, XML tags, a safety floor every agent carries, and a 2,200-character budget. `prompts.test.ts` fails the build if the newest prompt of any agent breaks it. All six agents have version 1.1.0; migration 055 points them at it. The golden set must pass for a version before it is published for real.
+- **Benchmark.** `bench.ts` (percentiles, grouping, targets) and `ai/tests/run-bench.sh` (live: real handler, real database, real models). Writes `ai/reports/bench-latest.md`: p50/p95/p99, tokens in and out, and cost per request for template, model and think answers. Targets are proposals to tighten with real traffic: template p95 under 2 s and 0 tokens, model p95 under 10 s and 1,200 tokens, think p95 under 20 s and 3,000 tokens.
+
+### Next (agreed, not built): drafts, reminders, page helpers
+- **Writes are drafts.** An agent may only prepare a draft (order, label job, reminder) that the person confirms with a button. Runs as the caller so store rules apply; every write is audited.
+- **Order supporter** (Orders page): draft orders from the person's own saved rules (item groups, good movers by sales, location), shown for confirmation.
+- **Quote supporter** (Quotes page): cautious lookups; never promises a price, date or stock the data does not show.
+- **Sales analyst** (Sales page): uses the think tier for why/compare questions.
+- **Label maker** (Labels page): new label types inside the existing standard structure.
+- **Daily to-do and reminders:** a new reminders table, delivered in the app only (Alex and the bell).
+- **More models:** image generation and document question-answering (people attach a photo or a document and ask), each behind its own alias and the same gateway.

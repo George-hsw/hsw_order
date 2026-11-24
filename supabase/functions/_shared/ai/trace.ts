@@ -17,7 +17,7 @@ export interface TraceRecord {
 
 export class Recorder {
   spans: Span[] = []
-  meta: { route_by: string; plan_by: string; path: string; fell_back: boolean } = { route_by: '', plan_by: '', path: '', fell_back: false }
+  meta: { route_by: string; plan_by: string; path: string; fell_back: boolean; tier?: string } = { route_by: '', plan_by: '', path: '', fell_back: false }
   constructor(private now: () => number, private t0: number) {}
   /** Record a finished step that began at `startedAt` (a value from the same clock). */
   span(name: string, startedAt: number, attrs: Record<string, unknown> = {}, status: Span['status'] = 'ok') {
