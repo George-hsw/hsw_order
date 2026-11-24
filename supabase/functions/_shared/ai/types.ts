@@ -52,7 +52,7 @@ export interface AgentRow {
   allowed_tools: string[]
   model_alias: Alias
   prompt_version: string
-  limits: { max_tool_calls: number; deadline_s: number; tool_timeout_s: number }
+  limits: { max_tool_calls: number; deadline_s: number; tool_timeout_s: number; /** answers scoring below this are held back (default 0.55) */ min_confidence?: number }
 }
 
 export type ProviderErrorKind = 'timeout' | 'rate_limit' | 'server' | 'bad_output' | 'client'
@@ -73,5 +73,6 @@ export type ChatEvent =
   | { type: 'tool_end'; tool: string; result: ToolResult }
   | { type: 'guardrail_block'; layer: 'input' | 'policy' | 'tool' | 'output' | 'rate'; reason: string }
   | { type: 'breakpoint'; reason: string }
+  | { type: 'confidence'; value: number; level: 'high' | 'medium' | 'low'; reasons: string[] }
   | { type: 'end'; traceId: string; tokensIn: number; tokensOut: number; costUsd: number; latencyMs: number; model: string; degraded: boolean }
   | { type: 'error'; message: string }

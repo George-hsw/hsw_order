@@ -34,6 +34,9 @@ Deno.serve(async (req) => {
       dataClass: Deno.env.get('AI_DATA_CLASS') === 'real' ? 'real' : 'synthetic',
       // Hosted models answer in a few seconds; a small local model on a laptop GPU can need much longer. Set AI_MODEL_TIMEOUT_MS for local runs.
       timeoutMs: Number(Deno.env.get('AI_MODEL_TIMEOUT_MS')) || undefined,
+      // Optional: also send each trace to an OpenTelemetry collector. OTEL_EXPORTER_OTLP_HEADERS is "key=value,key2=value2".
+      otlpEndpoint: Deno.env.get('OTEL_EXPORTER_OTLP_ENDPOINT') || undefined,
+      otlpHeaders: Object.fromEntries((Deno.env.get('OTEL_EXPORTER_OTLP_HEADERS') ?? '').split(',').filter(Boolean).map((p) => [p.slice(0, p.indexOf('=')).trim(), p.slice(p.indexOf('=') + 1).trim()])),
     },
     rate,
     breaker,

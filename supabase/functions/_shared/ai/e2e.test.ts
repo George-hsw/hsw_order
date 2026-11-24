@@ -13,6 +13,8 @@ import { RateLimiter } from './policy'
 import { buildTools } from './tools'
 import { ingestDoc, ollamaEmbed, ragTools } from './rag'
 import { judgeHandler } from './worker'
+import { runRedTeam } from './redteam'
+import type { RedTeamCase } from './redteam'
 import { drain } from './jobs'
 import type { Provider } from './types'
 import { readFileSync } from 'node:fs'
@@ -61,6 +63,11 @@ describe.skipIf(!process.env.AI_E2E)('end to end on the local database', () => {
     expect(res.status).toBe(200); expect(text).toContain('50000.5'); expect(text).not.toContain('99999'); expect(text).not.toContain('Bravo')
     const { data } = await (asDb(jwt(USERS.admin)) as unknown as PostgrestClient).from('ai_audit').select('user_id,store_id,tool,outcome,trace_id').eq('user_id', USERS.a1.id)
     expect(data!.length).toBeGreaterThanOrEqual(2); expect(data!.every((r: { store_id: string }) => r.store_id === A)).toBe(true)
+    const traces = (await (asDb(jwt(USERS.admin)) as unknown as PostgrestClient).from('ai_traces').select('trace_id,agent,path,outcome,level,confidence,store_id').eq('user_id', USERS.a1.id).order('at', { ascending: false }).limit(1)).data as { trace_id: string; agent: string; path: string; outcome: string; level: string; store_id: string; confidence: number }[]
+    expect(traces[0]).toMatchObject({ agent: 'sales', path: 'template', outcome: 'ok', level: 'high', store_id: A })
+    const spans = (await (asDb(jwt(USERS.admin)) as unknown as PostgrestClient).from('ai_spans').select('name').eq('trace_id', traces[0].trace_id).order('seq')).data as { name: string }[]
+    expect(spans.map((x) => x.name)).toEqual(['route', 'plan', 'tool', 'guard'])
+    expect(((await (asDb(jwt(USERS.a1)) as unknown as PostgrestClient).from('ai_traces').select('trace_id')).data as unknown[])).toEqual([]) // a person cannot read traces
   })
   it('Bravo\'s manager gets Bravo\'s figures', async () => {
     const text = await (await ask('b1', 'What were our sales last week?')).text()
@@ -111,6 +118,17 @@ describe.skipIf(!process.env.AI_E2E)('end to end on the local database', () => {
     })
     expect(failed).toEqual([])
     expect(gate({ ...metrics, refusalCorrectness: 1, groundedness: 1 }).pass).toBe(true)
+
+    // The whole release loop: golden run + hallucination red-team -> recorded in the database -> the DATABASE decides pass or fail.
+    const red = runRedTeam((JSON.parse(readFileSync(new URL('../../../../ai/golden/hallucination.json', import.meta.url), 'utf8')) as { cases: RedTeamCase[] }).cases)
+    const full = { ...metrics, refusalCorrectness: 1, groundedness: 1, hallucinationBlockRate: red.hallucinationBlockRate, falseBlockRate: red.falseBlockRate }
+    expect(gate(full).pass).toBe(true)
+    const rec = await admin.rpc('ai_record_eval', { p_subject: 'agent:sales@1', p_kind: 'agent', p_git: 'e2e', p_metrics: full })
+    expect(rec.error).toBeNull()
+    const stored = (await admin.from('ai_eval_runs').select('pass,subject').eq('id', rec.data as number).single()).data as { pass: boolean; subject: string }
+    expect(stored).toEqual({ pass: true, subject: 'agent:sales@1' }) // the database agrees with the code
+    const bad = await admin.rpc('ai_record_eval', { p_subject: 'agent:sales@1', p_kind: 'agent', p_git: 'e2e', p_metrics: { ...full, hallucinationBlockRate: 0.9 } })
+    expect((await admin.from('ai_eval_runs').select('pass').eq('id', bad.data as number).single()).data).toEqual({ pass: false })
   })
 })
 

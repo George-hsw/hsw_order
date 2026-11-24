@@ -10,6 +10,7 @@ export type AlexEvent =
   | { type: 'tool_end'; tool: string; result: { row_count: number; as_of: string | null } }
   | { type: 'guardrail_block'; layer: string; reason: string }
   | { type: 'breakpoint'; reason: string }
+  | { type: 'confidence'; value: number; level: 'high' | 'medium' | 'low'; reasons: string[] }
   | { type: 'end'; degraded: boolean; model: string }
   | { type: 'error'; message: string }
 

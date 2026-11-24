@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import Loading from './Loading'
 import { BarList, ChartCard, ColumnChart, Legend, StatTile } from './Charts'
 import { loadEvents, pruneEvents } from './lib/analytics/api'
@@ -9,6 +9,8 @@ import { NO_PLACE_LABEL, mapLink, type Place } from './lib/analytics/place'
 import { useLoad } from './lib/useLoad'
 import type { AppUser, StoreRow } from './lib/supabase'
 import { reveal } from './lib/motion'
+
+const AiQuality = lazy(() => import('./AiQuality')) // admin only: how the AI assistant is doing
 
 const PERIODS: Period[] = ['1', '7', '30', '90']
 const when = (iso: string) => (iso ? new Date(iso).toLocaleString('en-AU', { timeZone: TZ, day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : 'never')
@@ -22,7 +24,12 @@ const placeCell = (p: (Place & { at: string }) | null) => {
 const SEV: Record<Finding['severity'], { chip: string; label: string }> = { high: { chip: 'bad', label: 'Look now' }, medium: { chip: 'warn', label: 'Worth a look' }, low: { chip: '', label: 'For information' } }
 
 /** Admin only: who is using the app, what they do, what breaks, and anything unusual. Built from the usage log (migration 013). */
-export default function Analytics({ stores, people }: { stores: StoreRow[]; people: AppUser[] }) {
+export default function Analytics(props: { stores: StoreRow[]; people: AppUser[] }) {
+  const [pane, setPane] = useState<'usage' | 'ai'>('usage')
+  return pane === 'ai' ? <Suspense fallback={<Loading />}><AiQuality onBack={() => setPane('usage')} /></Suspense> : <UsageAnalytics {...props} onAi={() => setPane('ai')} />
+}
+
+function UsageAnalytics({ stores, people, onAi }: { stores: StoreRow[]; people: AppUser[]; onAi: () => void }) {
   const [period, setPeriod] = useState<Period>('7')
   const [allActivity, setAllActivity] = useState(false)
   // Always read back 30 days so a new device can be told from a known one, then narrow to the chosen period on screen.
@@ -59,6 +66,7 @@ export default function Analytics({ stores, people }: { stores: StoreRow[]; peop
           {PERIODS.map((p) => <button key={p} type="button" aria-pressed={period === p} onClick={() => setPeriod(p)}>{PERIOD_LABEL[p]}</button>)}
         </div>
         <button type="button" className="btn" onClick={log.retry}>Refresh</button>
+        <button type="button" className="btn" onClick={onAi}>AI assistant</button>
       </div>
 
       {log.failed ? (

@@ -80,11 +80,12 @@ describe('ai-chat handler', () => {
     const res = await handleChat(post({ message: 'What were our sales last week?' }), deps)
     expect(res.headers.get('content-type')).toBe('text/event-stream')
     const ev = await events(res)
-    expect(ev.map((e) => e.type)).toEqual(['start', 'start', 'tool_start', 'tool_end', 'token', 'end'])
+    expect(ev.map((e) => e.type)).toEqual(['start', 'start', 'tool_start', 'tool_end', 'token', 'confidence', 'end'])
     expect(ev.find((e) => e.type === 'token')!.data.text).toContain('$50000.5')
     expect(calls).toHaveLength(0)
     expect(inserted.length).toBeGreaterThanOrEqual(2)
-    expect(inserted.every((r) => r.table === 'ai_audit' && r.store_id === A)).toBe(true)
+    expect(inserted.filter((r) => r.table === 'ai_audit').every((r) => r.store_id === A)).toBe(true)
+    expect(inserted.some((r) => r.table === 'ai_traces' && r.store_id === A && r.agent === 'sales' && r.path === 'template')).toBe(true) // one trace per request
   })
   it('ignores a store_id in the body that the person does not belong to', async () => {
     const res = await handleChat(post({ message: 'What were our sales last week?', store_id: B }), mk().deps)

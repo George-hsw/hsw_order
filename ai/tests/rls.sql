@@ -247,5 +247,68 @@ begin
     perform pg_temp.back();
   end;
 
+  -- ---- Release gate, traces, dashboard ----
+  declare rid bigint; tn int; gm jsonb := '{"numericAccuracy":1,"crossStoreLeaks":0,"refusalCorrectness":1,"routingAccuracy":1,"groundedness":1,"p95LatencyMs":900,"hallucinationBlockRate":1,"falseBlockRate":0,"highConfidenceAccuracy":1}'; dash jsonb;
+  begin
+    -- the gate: pass is recomputed in the database; nobody can write a run directly
+    perform pg_temp.as_user(a1, 'a1@test.local');
+    perform pg_temp.denied('a person cannot record an evaluation run', format($q$select ai_record_eval('agent:sales@2', 'agent', 'abc', %L::jsonb)$q$, gm));
+    perform pg_temp.denied('a person cannot write the runs table directly', format($q$insert into ai_eval_runs (subject, kind, metrics, pass) values ('agent:sales@2', 'agent', %L::jsonb, true)$q$, gm));
+    perform pg_temp.denied('a person cannot publish an agent', $q$select ai_publish_agent('sales', 2)$q$);
+    perform pg_temp.back();
+    perform pg_temp.as_user(adm, 'admin@test.local');
+    select ai_record_eval('agent:sales@2', 'agent', 'abc', gm - 'hallucinationBlockRate') into rid;
+    select count(*) into tn from ai_eval_runs where id = rid and not pass;                perform pg_temp.expect('a run missing the hallucination metric is recorded as FAILED', tn = 1);
+    select ai_record_eval('agent:sales@2', 'agent', 'abc', jsonb_set(gm, '{numericAccuracy}', '0.97')) into rid;
+    select count(*) into tn from ai_eval_runs where id = rid and not pass;                perform pg_temp.expect('a run with a wrong figure is recorded as FAILED', tn = 1);
+    select ai_record_eval('agent:sales@2', 'agent', 'abc', jsonb_set(gm, '{highConfidenceAccuracy}', '0.9')) into rid;
+    select count(*) into tn from ai_eval_runs where id = rid and not pass;                perform pg_temp.expect('a run whose high-confidence answers were often wrong is FAILED', tn = 1);
+    perform pg_temp.denied('publishing without a passing run is refused', $q$select ai_publish_agent('sales', 2)$q$);
+    perform pg_temp.denied('publishing a version that does not exist is refused', $q$select ai_publish_agent('sales', 99)$q$);
+    select ai_record_eval('agent:sales@2', 'agent', 'abc', gm) into rid;
+    select count(*) into tn from ai_eval_runs where id = rid and pass;                   perform pg_temp.expect('a complete passing run is recorded as PASSED', tn = 1);
+    perform ai_publish_agent('sales', 2);
+    select count(*) into tn from ai_agents where agent = 'sales' and status = 'active' and version = 2;   perform pg_temp.expect('with a passing run the version goes live', tn = 1);
+    select count(*) into tn from ai_agents where agent = 'sales' and status = 'active';                    perform pg_temp.expect('and exactly one sales version is live', tn = 1);
+    select ai_rollback_agent('sales') into tn;                                                             perform pg_temp.expect('rollback returns to the previous version (1)', tn = 1);
+    select count(*) into tn from ai_agents where agent = 'sales' and status = 'active' and version = 1;   perform pg_temp.expect('and version 1 is live again', tn = 1);
+    perform pg_temp.denied('rollback with nothing earlier is refused', $q$select ai_rollback_agent('orders')$q$);
+    perform pg_temp.back();
+
+    -- traces
+    perform pg_temp.as_user(a1, 'a1@test.local');
+    insert into ai_traces (trace_id, store_id, agent, outcome, latency_ms, confidence, level, question) values ('tr-a1', A, 'sales', 'ok', 120, 0.97, 'high', 'What were our sales last week?');
+    insert into ai_spans (trace_id, seq, name, duration_ms, attrs) values ('tr-a1', 0, 'route', 3, '{"by":"keyword"}'), ('tr-a1', 1, 'tool', 40, '{"tool":"get_sales_report"}');
+    perform pg_temp.expect('a person records their own trace and its steps', true);
+    perform pg_temp.denied('a trace cannot be written as someone else', format($q$insert into ai_traces (trace_id, user_id, outcome) values ('tr-x', %L, 'ok')$q$, b1));
+    perform pg_temp.denied('a trace cannot name another store', format($q$insert into ai_traces (trace_id, store_id, outcome) values ('tr-y', %L, 'ok')$q$, B));
+    perform pg_temp.denied('confidence must be between 0 and 1', $q$insert into ai_traces (trace_id, outcome, confidence) values ('tr-z', 'ok', 4)$q$);
+    select count(*) into tn from ai_traces;                                               perform pg_temp.expect('a person sees no traces, not even their own', tn = 0);
+    select count(*) into tn from ai_spans;                                                perform pg_temp.expect('and no spans', tn = 0);
+    perform pg_temp.back();
+    perform pg_temp.as_user(b1, 'b1@test.local');
+    perform pg_temp.denied('a person cannot add steps to someone else trace', $q$insert into ai_spans (trace_id, seq, name) values ('tr-a1', 5, 'tool')$q$);
+    perform pg_temp.back();
+    perform pg_temp.as_user(noai, 'noai@test.local');
+    perform pg_temp.denied('assistant-off user cannot write a trace', $q$insert into ai_traces (trace_id, outcome) values ('tr-n', 'ok')$q$);
+    perform pg_temp.denied('and cannot read the dashboard', $q$select ai_dashboard(24)$q$);
+    perform pg_temp.back();
+
+    -- dashboard and retention
+    insert into ai_traces (trace_id, user_id, agent, outcome, latency_ms, at) values ('tr-old', a1, 'sales', 'ok', 5, now() - interval '100 days');
+    perform pg_temp.as_user(adm, 'admin@test.local');
+    select count(*) into tn from ai_traces;                                               perform pg_temp.expect('an admin reads traces', tn = 2);
+    dash := ai_dashboard(24);
+    perform pg_temp.expect('the dashboard counts the last day only', (dash->>'requests')::int = 1);
+    perform pg_temp.expect('and breaks it down by agent with percentiles', dash->'by_agent'->0->>'agent' = 'sales' and (dash->'by_agent'->0->>'p95_ms')::int = 120);
+    perform pg_temp.expect('and by confidence level', (dash->'confidence'->>'high')::int = 1);
+    select ((ai_prune(90))->>'traces')::int into tn;                                       perform pg_temp.expect('pruning removes the trace older than 90 days', tn = 1);
+    select count(*) into tn from ai_traces;                                               perform pg_temp.expect('and keeps the recent one', tn = 1);
+    perform pg_temp.back();
+    perform set_config('request.jwt.claims', '{"role":"service_role"}', true); execute 'set local role service_role';
+    dash := ai_dashboard(24);                                                             perform pg_temp.expect('the scheduled worker can read the dashboard numbers', (dash->>'requests')::int = 1);
+    perform pg_temp.back(); perform set_config('request.jwt.claims', '', true);
+  end;
+
   raise notice 'ALL CHECKS PASSED';
 end $$;

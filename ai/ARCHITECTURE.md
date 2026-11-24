@@ -169,6 +169,10 @@ Nothing ships unless the golden set passes (`control.ts: gate`, `eval.ts: runGol
 | Redis cache | Tool results and plan decisions. Key = store + roles + tool + args + per-store version; TTL below the data's freshness limit; freshness re-checked on read; any failure is a miss, 3 failures pause it | `cache.ts` (Upstash REST) | memory tests; **real Redis** incl. stop/restart (`run-redis.sh`) |
 | Ops / RAG | Manuals and update notes, chunked, embedded (nomic-embed-text), filtered by role in the database, newer version supersedes older; answers must cite `[n]` | `rag.ts`, migration 047 | SQL role checks; real embeddings end to end |
 | Hybrid search + refusal | Keyword search (finds item codes, exact names) merged with vector search; similarity floor 0.6; no match gives a fixed "not in the manuals" answer with no answering-model call. Ideas taken from the awesome-llm-apps RAG examples; no code copied | `rag.ts`, migration 051 | measured on `ai/golden/ops-retrieval.json`: recall@3 8/8, false hits 0/3 (synthetic manuals, re-measure on real ones) |
+| Grounding contract | Beyond figures: every item code must be in the data; every sentence of a manual answer must be backed by the cited passages (content-word support); uncited or mis-cited answers are replaced. Fabricated answers are never shown | `guards.ts` | red-team: 19 fabricated answers, all stopped; 10 faithful, none blocked (`ai/golden/hallucination.json`) |
+| Confidence | Worked out by code, not by the model: how the answer was made (code template, model-worded, model-chosen tools), data age, manual match strength, sentence support, measurement error. high / medium / low with plain reasons; under the agent's minimum (default 0.55) a model-written answer is held back | `confidence.ts` | unit tests; calibration measured in the eval run (how often each level was right) |
+| Traces and dashboard | One trace per request with timed steps (route, plan, tool, model, guard); admin "AI assistant" view in Analytics: speed, held-back rate, fallbacks, cache hits, confidence mix, judged groundedness, alerts, drill-down to steps. Optional OpenTelemetry export (set OTEL_EXPORTER_OTLP_ENDPOINT) for Phoenix, Langfuse or Grafana | `trace.ts`, `AiQuality.tsx`, migration 053 | unit + SQL + real-database tests; layout checked at 390px |
+| Release gate in the database | Evaluation runs are recorded through `ai_record_eval`, which recomputes pass or fail from the metrics; `ai_publish_agent` refuses any version without a passing run; `ai_rollback_agent` returns to the previous one. Gate now includes hallucination block rate = 1, false block rate <= 5%, high-confidence accuracy >= 98% | migration 052, `control.ts` | SQL tests; a test keeps database and code thresholds identical |
 | Analytics agent | Same rules as the Analytics screen via a generated copy (drift test) | `scripts/ai-build-analytics.mjs` | tool tests |
 | Judge, calibration, sampling | Independent model grades 5% of model-written answers against the minimised evidence; trusted only at 90% agreement on 20+ human labels | `judge.ts`, `ai/golden/judge-labels.json` | unit tests (labels are synthetic seeds) |
 | Job queue + worker | Judge jobs run in the background; 3 tries then failed; stuck jobs requeued | `jobs.ts`, `worker.ts`, `ai-worker`, migration 048 | SQL + real-database test |
@@ -181,7 +185,7 @@ Nothing ships unless the golden set passes (`control.ts: gate`, `eval.ts: runGol
 ## 14. Running it all locally
 ```
 npm test                       # unit tests (hermetic)
-bash ai/tests/run-local.sh     # throwaway Postgres 16 + pgvector, all 50 migrations, RLS and AI-table checks
+bash ai/tests/run-local.sh     # throwaway Postgres 16 + pgvector, all 53 migrations, RLS and AI-table checks
 bash ai/tests/run-e2e.sh       # PostgREST + real JWTs + the real handler (model mocked, embeddings real if Ollama is up)
 bash ai/tests/run-redis.sh     # cache against a real Redis
 bash ai/tests/run-live.sh      # the real local model (qwen3:8b), no mocks (slow on a small GPU)
@@ -192,6 +196,9 @@ Local reasoning models (qwen3, gpt-oss) need thinking switched off or they retur
 Built and verified locally: everything in sections 2 to 13. Not done, and why:
 - **Vision model:** the `vision` row is a draft (no key or model chosen); photo search is switched off until one passes the golden set.
 - **Judge:** needs an independent model (NVIDIA key) and 20+ labels written by a person; the shipped labels are synthetic seeds.
+- **Confidence is a ranking, not yet a probability.** Its levels are only as trustworthy as the calibration numbers from eval runs; collect real labelled answers before relying on "high".
+- **The red-team tests guards I wrote.** Real models will invent things the cases do not cover; the judge sampling, thumbs-down review and the trace dashboard are how new failures are found and added to `hallucination.json`.
+- **Not yet built:** photo measuring (tap-to-measure with a known-size reference), the product-size spreadsheet import, shelf and cupboard levels in `check_space`, and a screen to run evaluations (they run from the command line and tests).
 - **Retrieval threshold:** 0.6 was tuned on 11 synthetic questions; re-measure on the real manuals before trusting it.
 - **OCR engine choice:** PaddleOCR (browser SDK) vs Tesseract is untested; needs 20 to 30 real label photos. OpenVINO only helps Intel hardware and only the local fallback, so it is parked.
 - **Item sizes:** the catalogue holds no dimensions; an admin must load `ai_item_sizes` before "will it fit" can answer real items.

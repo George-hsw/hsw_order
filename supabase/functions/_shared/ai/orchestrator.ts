@@ -11,6 +11,10 @@ import type { AgentRow, ChatEvent, ChatMessage, Session, ToolResult, ToolSpec } 
 import { activeAgent } from './control.ts'
 import { forModel } from './minimise.ts'
 import { modelPlan, rulePlan } from './plan.ts'
+import { ABSTAIN_TEXT, DEFAULT_MIN_CONFIDENCE, abstains, score } from './confidence.ts'
+import type { Signals } from './confidence.ts'
+import { Recorder, summarise } from './trace.ts'
+import type { TraceRecord } from './trace.ts'
 import { TOOL_TTL_S, parseResult, planKey, storeVersion, toolKey } from './cache.ts'
 import type { Cache } from './cache.ts'
 
@@ -48,6 +52,8 @@ export interface Deps {
   stepThrough?: boolean
   now?: () => number
   traceId?: () => string
+  /** Called once per request, whatever happened, with the summary and timed steps. Best effort: never affects the answer. */
+  trace?: (t: TraceRecord, startedAt: number) => void | Promise<void>
 }
 
 function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
@@ -59,6 +65,17 @@ export async function* runChat(message: string, s: Session, d: Deps): AsyncGener
   const now = d.now ?? Date.now
   const t0 = now()
   const traceId = (d.traceId ?? (() => crypto.randomUUID()))()
+  const rec = new Recorder(now, t0)
+  const events: ChatEvent[] = []
+  try {
+    for await (const e of runChatInner(message, s, d, now, t0, traceId, rec)) { events.push(e); yield e }
+  } finally {
+    // The summary is written however the request ended (answer, refusal, error, or the client going away).
+    try { await d.trace?.(summarise(traceId, message, events, rec, now() - t0), t0) } catch { /* observability must never break an answer */ }
+  }
+}
+
+async function* runChatInner(message: string, s: Session, d: Deps, now: () => number, t0: number, traceId: string, rec: Recorder): AsyncGenerator<ChatEvent> {
   let tokensIn = 0, tokensOut = 0, cost = 0, modelUsed = ''
   const block = async (layer: 'input' | 'policy' | 'tool' | 'output' | 'rate', reason: string, agent = '', tool = '') => {
     await d.audit({ traceId, agent, tool, outcome: layer === 'policy' || layer === 'rate' ? 'denied' : 'blocked', detail: { layer, reason } })
@@ -75,7 +92,10 @@ export async function* runChat(message: string, s: Session, d: Deps): AsyncGener
   const inV = checkInput(message)
   if (!inV.ok) { yield await block('input', inV.reason); return }
   // 4 pick an agent
+  const tRoute = now()
   const r = await route(message, d.gateway)
+  rec.span('route', tRoute, { by: 'by' in r ? r.by : 'clarify', agent: r.agent ?? '' })
+  if ('by' in r) rec.meta.route_by = r.by
   if (!r.agent) { yield { type: 'token', text: r.clarify }; yield end(); return }
   const agent = activeAgent(d.agents, r.agent)
   // 5 policy, in code
@@ -87,6 +107,7 @@ export async function* runChat(message: string, s: Session, d: Deps): AsyncGener
   const seen: ToolResult[] = [] // exactly what the model was shown: the output check holds it to this and nothing else
   const deadline = t0 + agent.limits.deadline_s * 1000
   let calls = 0
+  const sig: Partial<Signals> = { planBy: 'loop' } // what the confidence score is worked out from
 
   /** Policy, tool guard, run (one retry), freshness, cost stripping, breakpoints, audit. Returns the full result, or null when stopped. */
   async function* execTool(name: string, rawArgs: Record<string, unknown>): AsyncGenerator<ChatEvent, ToolResult | null> {
@@ -97,6 +118,7 @@ export async function* runChat(message: string, s: Session, d: Deps): AsyncGener
     if (!a.ok) { yield await block('tool', a.reason, agent!.agent, name); return null }
     yield { type: 'tool_start', tool: name }
     let out: ToolResult
+    const tTool = now()
     const key = d.cache ? toolKey(s, name, a.args, await storeVersion(d.cache, s.storeId ?? '')) : ''
     const hit = d.cache ? parseResult(await d.cache.get(key)) : null
     if (hit) out = hit
@@ -112,6 +134,12 @@ export async function* runChat(message: string, s: Session, d: Deps): AsyncGener
       // Stored only when fresh, so the cache never holds a result that would be refused anyway.
       if (d.cache && isFresh(out, MAX_AGE_MS[tool.freshness] ?? MAX_AGE_MS.default, now())) await d.cache.set(key, JSON.stringify(out), TOOL_TTL_S[tool.freshness] ?? TOOL_TTL_S.default)
     }
+    const limit = MAX_AGE_MS[tool.freshness] ?? MAX_AGE_MS.default
+    rec.span('tool', tTool, { tool: name, rows: out.row_count, cached: !!hit, fresh_ratio: out.as_of && limit ? Math.round(((now() - Date.parse(out.as_of)) / limit) * 100) / 100 : 0 })
+    if (out.as_of && limit) sig.freshness = Math.max(sig.freshness ?? 0, (now() - Date.parse(out.as_of)) / limit)
+    const sims = (out.rows as { similarity?: unknown }[]).map((r) => r.similarity).filter((x): x is number => typeof x === 'number')
+    if (sims.length) sig.retrieval = { top: Math.max(...sims), passages: sims.length }
+    if (typeof out.summary?.uncertainty_pct === 'number') sig.uncertaintyPct = out.summary.uncertainty_pct
     if (!isFresh(out, MAX_AGE_MS[tool.freshness] ?? MAX_AGE_MS.default, now())) {
       yield await block('tool', 'That data is out of date, so I will not guess.', agent!.agent, name)
       return null
@@ -125,16 +153,28 @@ export async function* runChat(message: string, s: Session, d: Deps): AsyncGener
   }
 
   async function* finish(text: string, question: string, fixed = false): AsyncGenerator<ChatEvent> {
+    const tGuard = now()
+    rec.meta.path = fixed ? 'fixed' : sig.path ?? 'model'
     // fixed: a sentence written in code (such as "not in the manuals"), which has nothing to cite.
     const ov = checkOutput(text, { results: seen, question, otherStores: d.otherStores, session: s, citations: agent!.agent === 'ops' && !fixed ? seen.reduce((n, r) => n + r.rows.length, 0) : undefined })
+    let conf = { value: 0, level: 'low' as 'high' | 'medium' | 'low', reasons: ['The answer was replaced because a check failed.'] }
+    let held = false
     if (!ov.ok) { yield await block('output', ov.reason, agent!.agent); yield { type: 'token', text: SAFE_FALLBACK } }
-    else { yield { type: 'token', text }; if (modelUsed) d.onAnswer?.({ traceId, agent: agent!.agent, question, answer: text, evidence: seen, model: modelUsed }) }
-    await d.audit({ traceId, agent: agent!.agent, tool: '', outcome: ov.ok ? 'ok' : 'blocked', tokensIn, tokensOut, costUsd: cost, detail: { model: modelUsed } })
+    else {
+      conf = score({ ...sig, path: fixed ? 'fixed' : sig.path ?? 'model', planBy: sig.planBy ?? 'loop', support: ov.support } as Signals)
+      // Held back, not guessed: below the agent's minimum a model-written answer is not shown (a template or fixed reply is code, so it is).
+      if (!fixed && abstains(conf, agent!.limits.min_confidence ?? DEFAULT_MIN_CONFIDENCE)) { held = true; yield await block('output', `confidence too low (${conf.value})`, agent!.agent); yield { type: 'token', text: ABSTAIN_TEXT } }
+      else { yield { type: 'token', text }; if (modelUsed) d.onAnswer?.({ traceId, agent: agent!.agent, question, answer: text, evidence: seen, model: modelUsed }) }
+    }
+    rec.span('guard', tGuard, { ok: ov.ok && !held, level: conf.level, confidence: conf.value, ...(ov.ok ? {} : { reason: ov.reason }) }, ov.ok && !held ? 'ok' : 'blocked')
+    yield { type: 'confidence', ...conf }
+    await d.audit({ traceId, agent: agent!.agent, tool: '', outcome: ov.ok && !held ? 'ok' : 'blocked', tokensIn, tokensOut, costUsd: cost, detail: { model: modelUsed, confidence: conf.value, level: conf.level, path: fixed ? 'fixed' : sig.path ?? 'model', planBy: sig.planBy ?? 'loop' } })
     yield end()
   }
 
   // The decision step: a plan from the question alone (rules, then the small model). No data has been fetched or sent anywhere yet.
   const hasTemplate = (t: string) => !!d.tools[t]?.template
+  const tPlan = now()
   let plan = rulePlan(message, agent, hasTemplate)
   if (!plan) {
     const pk = d.cache ? await planKey(agent.agent, agent.version, message) : ''
@@ -145,17 +185,23 @@ export async function* runChat(message: string, s: Session, d: Deps): AsyncGener
       if (plan && d.cache) await d.cache.set(pk, JSON.stringify({ tool: plan.tool, args: plan.args }), 6 * 3600)
     }
   }
+  rec.span('plan', tPlan, { by: plan?.by ?? 'none', tool: plan?.tool ?? '' })
+  rec.meta.plan_by = plan ? plan.by : 'loop'
   if (plan && d.tools[plan.tool]) {
     const full = yield* execTool(plan.tool, plan.args)
     if (!full) return
     const shown = forModel(full, d.tools[plan.tool].def)
     seen.push(shown)
     if (full.row_count === 0 && d.tools[plan.tool].whenEmpty) { yield* finish(d.tools[plan.tool].whenEmpty!, message, true); return }
+    sig.planBy = plan.by === 'rule' ? 'rule' : 'model'
     const templated = plan.narrate === 'template' || d.tools[plan.tool].templateOnly ? d.tools[plan.tool].template?.(shown) : ''
-    if (templated) { // a simple lookup: nothing leaves for a cloud model
+    if (templated) {
+      sig.path = 'template' // a simple lookup: nothing leaves for a cloud model
       yield* finish(templated, message)
       return
     }
+    sig.path = 'model'
+    const tModel = now()
     const res = await callModel(agent.model_alias, { messages: [...messages, { role: 'tool', name: plan.tool, content: JSON.stringify(shown) }] }, d.gateway)
     if (!res.reply) {
       await d.audit({ traceId, agent: agent.agent, tool: '', outcome: 'error', detail: { degraded: true, errors: res.errors } })
@@ -166,6 +212,8 @@ export async function* runChat(message: string, s: Session, d: Deps): AsyncGener
     modelUsed = `${res.model!.provider}:${res.model!.model_id}`
     tokensIn += res.reply.tokensIn; tokensOut += res.reply.tokensOut
     cost += costUsd(res.reply.tokensIn, res.reply.tokensOut, res.model!.cost_in_per_m, res.model!.cost_out_per_m)
+    rec.span('model', tModel, { alias: agent.model_alias, model: modelUsed, tokens_in: res.reply.tokensIn, tokens_out: res.reply.tokensOut, fell_back: res.fellBack })
+    if (res.fellBack) rec.meta.fell_back = true
     yield* finish(res.reply.content, message)
     return
   }
@@ -173,7 +221,10 @@ export async function* runChat(message: string, s: Session, d: Deps): AsyncGener
   // No plan: let the model ask for tools itself, still seeing only minimised results.
   while (true) {
     if (now() > deadline) { yield { type: 'error', message: 'That took too long. Try a narrower question.' }; return }
+    const tModel = now()
     const res = await callModel(agent.model_alias, { messages, tools: specs }, d.gateway)
+    rec.span('model', tModel, { alias: agent.model_alias, model: res.model ? `${res.model.provider}:${res.model.model_id}` : '', fell_back: res.fellBack }, res.reply ? 'ok' : 'error')
+    if (res.fellBack) rec.meta.fell_back = true
     if (res.model) modelUsed = `${res.model.provider}:${res.model.model_id}`
     if (!res.reply) {
       await d.audit({ traceId, agent: agent.agent, tool: '', outcome: 'error', detail: { degraded: true, errors: res.errors } })

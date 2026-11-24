@@ -9,6 +9,7 @@ import { PROMPTS } from './prompts.generated.ts'
 import { RateLimiter } from './policy.ts'
 import type { Caps } from './policy.ts'
 import { shouldSample } from './judge.ts'
+import { exportOtlp } from './trace.ts'
 import { MAX_IMAGE_CHARS, describePhoto, validImage, withPhoto } from './photo.ts'
 import { spaceTools } from './space.ts'
 import { ollamaEmbed, ragTools } from './rag.ts'
@@ -23,7 +24,7 @@ export interface HandlerDeps {
   getUser(token: string): Promise<{ id: string; email: string } | null>
   /** A database client that sends the CALLER's token, so Row Level Security applies to everything the AI does. */
   dbFor(token: string): Db
-  env: { nvidiaKey?: string; ollamaUrl?: string; dataClass: DataClass; caps?: Caps; timeoutMs?: number }
+  env: { nvidiaKey?: string; ollamaUrl?: string; dataClass: DataClass; caps?: Caps; timeoutMs?: number; /** OpenTelemetry collector (optional): Phoenix, Langfuse, Grafana Tempo... */ otlpEndpoint?: string; otlpHeaders?: Record<string, string> }
   rate: RateLimiter
   breaker: Breaker
   cache?: Cache
@@ -112,6 +113,15 @@ export async function handleChat(req: Request, d: HandlerDeps): Promise<Response
           agents: usable, tools: { ...buildTools(db, d.analytics), ...(embed ? ragTools(db, embed) : {}), ...spaceTools(db) }, prompt: (a) => PROMPTS[`${a.agent}@${a.prompt_version}`] ?? '',
           audit, usage: () => ({ request: 0, userDay: Number(usage.user_day), storeMonth: Number(usage.store_month), globalMonth: Number(usage.global_month) }), caps,
           rate: d.rate, cache: d.cache, otherStores: others,
+          // One trace per request, however it ended: written as the caller (row-level security ties it to them) and optionally sent on as OpenTelemetry.
+          trace: (t, startedAt) => {
+            auditRows.push((async () => {
+              const { spans, ...row } = t
+              const res = await db.from('ai_traces').insert({ ...row, store_id: session.storeId })
+              if (!res.error && spans.length) await db.from('ai_spans').insert(spans.map((sp) => ({ trace_id: t.trace_id, ...sp })))
+              await exportOtlp(d.env.otlpEndpoint, t, startedAt, d.env.otlpHeaders, d.fetchImpl)
+            })().catch(() => {})) // observability must never reach the answer
+          },
           // Judging happens later in a background job, so the person never waits for it. Only minimised evidence is queued, and it is cleared when done.
           onAnswer: (a) => { if (shouldSample(a.traceId, d.judgeRate ?? 0.05)) auditRows.push(Promise.resolve(db.from('ai_jobs').insert({ kind: 'judge', payload: { trace_id: a.traceId, agent: a.agent, question: a.question, answer: a.answer, evidence: a.evidence, judged: a.model } })).catch(() => {})) },
         })) send(e)
