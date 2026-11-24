@@ -1160,6 +1160,8 @@ label.btn[aria-disabled="true"] { opacity: 0.5; pointer-events: none; }
 .alex-rate .quiet { min-height: var(--hit); padding: 0 var(--space-xs); color: var(--color-link); font-size: var(--text-sm); }
 .alex-rate .quiet:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 .alex-turn .skeleton { padding: 0; border: 0; background: none; width: 8rem; }
+.sm-stage { overflow: auto; max-height: 50svh; margin: var(--space-xs) 0; border: var(--rule-hair) solid var(--color-rule); border-radius: var(--radius-card); background: var(--color-paper-3); touch-action: pan-x pan-y; }
+.sm-stage canvas { display: block; max-width: none; cursor: crosshair; }
 .alex-attached { display: flex; align-items: center; gap: var(--space-sm); padding: var(--space-xs) var(--space-md); border-top: var(--rule-hair) solid var(--color-rule); }
 .alex-attached img { width: 48px; height: 48px; object-fit: cover; border-radius: var(--radius-pill); border: var(--rule-hair) solid var(--color-rule); }
 .alex-attached small { flex: 1; color: var(--color-muted); }

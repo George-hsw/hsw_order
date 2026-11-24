@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import ProductSizes from './ProductSizes'
 import Loading from './Loading'
 import { StatTile } from './Charts'
 import { supabase } from './lib/supabase'
@@ -121,6 +122,7 @@ export default function AiQuality({ onBack }: { onBack: () => void }) {
           </section>
         </div>
       )}
+      <div className="viz-stack"><ProductSizes /></div>
     </section>
   )
 }

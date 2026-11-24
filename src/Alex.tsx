@@ -5,6 +5,7 @@ import { ask, loadChips, sendFeedback } from './lib/ai/chat'
 import type { AlexEvent, Start } from './lib/ai/chat'
 import { isImageFile, prepareImage } from './lib/ai/image'
 import { readLabel } from './lib/ai/ocr'
+import SpaceMeasure from './SpaceMeasure'
 
 interface Turn { id: number; who: 'me' | 'alex'; text: string; note?: string; conf?: { level: 'high' | 'medium' | 'low'; reasons: string[] }; failed?: boolean; trace?: string; question?: string; rated?: boolean; photo?: string }
 interface Attached { url: string; dataUrl: string; line: Promise<string> } // line: label codes read in the browser (the photo itself stays on the device for this)
@@ -22,6 +23,7 @@ export default function Alex() {
   const [busy, setBusy] = useState(false)
   const [attached, setAttached] = useState<Attached | null>(null)
   const [preparing, setPreparing] = useState(false)
+  const [measuring, setMeasuring] = useState(false)
   const toast = useToast()
   const next = useRef(1)
   const input = useRef<HTMLInputElement>(null)
@@ -115,7 +117,7 @@ export default function Alex() {
               <div className="alex-hello">
                 <p>Hi, I'm Alex. Ask me something, pick one of these, or attach a photo of an item or its label.</p>
                 {chips.length === 0 ? <p>There are no quick questions for your account yet. Type your own below.</p>
-                  : <div className="alex-chips">{chips.map((c) => <button key={c.id} type="button" className="btn" onClick={() => pick(c)}>{c.label}</button>)}</div>}
+                  : <div className="alex-chips">{chips.map((c) => <button key={c.id} type="button" className="btn" onClick={() => pick(c)}>{c.label}</button>)}{chips.some((c) => c.id === 'space-fit') && <button type="button" className="btn" onClick={() => setMeasuring(true)}>Measure a space from a photo</button>}</div>}
               </div>
             )}
             {turns.map((t) => (
@@ -141,6 +143,7 @@ export default function Alex() {
               {attached && <button type="button" className="quiet" onClick={() => setAttached(null)}>Remove</button>}
             </div>
           )}
+          {measuring && <SpaceMeasure onClose={() => setMeasuring(false)} onUse={(q) => { setMeasuring(false); setText(q); input.current?.focus() }} />}
           <form className="alex-form" onSubmit={submit}>
             <label className="visually-hidden" htmlFor="alex-q">Your question</label>
             <label className="btn alex-attach" aria-label="Attach a photo" aria-disabled={busy || preparing}>

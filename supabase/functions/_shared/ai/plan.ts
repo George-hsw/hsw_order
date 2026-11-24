@@ -24,7 +24,7 @@ export function rulePlan(q: string, agent: AgentRow, hasTemplate: (tool: string)
 export async function modelPlan(q: string, agent: AgentRow, gw: GatewayOpts, hasTemplate: (tool: string) => boolean): Promise<Plan | null> {
   const res = await callModel('router-small', {
     messages: [
-      { role: 'system', content: `Choose one tool for the question. Tools: ${agent.allowed_tools.join(', ')}. Reply with JSON only: {"tool":"<name>","args":{}}. Use week "latest" or "previous", status "open", "copied", "ordered" or "received" when relevant (shipped means ordered). For check_space give width_mm, depth_mm and height_mm in millimetres (convert metres and centimetres) and items as "CODE:qty,CODE:qty". For find_items or the manuals give a short query. No other text.` },
+      { role: 'system', content: `Choose one tool for the question. Tools: ${agent.allowed_tools.join(', ')}. Reply with JSON only: {"tool":"<name>","args":{}}. Use week "latest" or "previous", status "open", "copied", "ordered" or "received" when relevant (shipped means ordered). For check_space give width_mm, depth_mm and height_mm in millimetres (convert metres and centimetres) and items as "CODE:qty,CODE:qty". Add levels for the number of shelves in a shelf unit or cupboard, and uncertainty_pct only when the question says the size was measured from a photo. For find_items or the manuals give a short query. No other text.` },
       { role: 'user', content: q },
     ],
     maxTokens: 60,
