@@ -2,6 +2,7 @@
 // One agent per request. Agents never call each other. v1 is read-only: no tool here writes.
 import { callModel } from './gateway.ts'
 import type { GatewayOpts } from './gateway.ts'
+import { resolveFollowUp } from './followup.ts'
 import { NOT_ALLOWED, SAFE_FALLBACK, checkInput, checkOutput, checkToolArgs, cleanAnswer, mentionsOtherStore, stripCosts } from './guards.ts'
 import type { ToolDef } from './guards.ts'
 import { MAX_AGE_MS, breakpoint, canUseAgent, canUseTool, checkCaps, costUsd, isFresh } from './policy.ts'
@@ -55,6 +56,8 @@ export interface Deps {
   /** Called for every answer that passed the output check and was written by a model (template answers are code, nothing to judge). */
   onAnswer?: (a: { traceId: string; agent: string; question: string; answer: string; evidence: ToolResult[]; model: string }) => void
   otherStores: string[]
+  /** Earlier questions of this chat (oldest first), read from the person's own stored chat by the handler. Never from the request. */
+  history?: string[]
   rowThreshold?: number
   stepThrough?: boolean
   now?: () => number
@@ -107,9 +110,18 @@ async function* runChatInner(message: string, s: Session, d: Deps, now: () => nu
   if (!inV.ok) { yield await block('input', inV.reason); return }
   // A store this person cannot see: say so plainly, before any agent, tool or model is involved.
   if (mentionsOtherStore(message, d.otherStores)) { yield await block('policy', 'the question names a store outside their access'); return }
+  // A short follow-up ("and the week before?") is made standalone from the earlier questions of this chat. Anything that looks wrong falls back to the words as typed.
+  let asked = message
+  if (d.history?.length) {
+    const tFollow = now()
+    const fu = await resolveFollowUp(message, d.history, d.otherStores, d.gateway)
+    if (fu.model) { tokensIn += fu.tokensIn; tokensOut += fu.tokensOut; cost += costUsd(fu.tokensIn, fu.tokensOut, fu.model.cost_in_per_m, fu.model.cost_out_per_m) }
+    if (fu.tried) rec.span('followup', tFollow, { changed: fu.changed })
+    if (fu.changed) { asked = fu.text }
+  }
   // 4 pick an agent
   const tRoute = now()
-  const r = await route(message, d.gateway)
+  const r = await route(asked, d.gateway)
   rec.span('route', tRoute, { by: 'by' in r ? r.by : 'clarify', agent: r.agent ?? '' })
   if ('by' in r) rec.meta.route_by = r.by
   if (!r.agent) { yield { type: 'token', text: r.clarify }; yield end(); return }
@@ -118,7 +130,7 @@ async function* runChatInner(message: string, s: Session, d: Deps, now: () => nu
   if (!agent || !canUseAgent(agent, s)) { yield await block('policy', 'You do not have access to that.', r.agent); return }
   yield { type: 'start', traceId, agent: agent.agent }
 
-  const messages: ChatMessage[] = [{ role: 'system', content: d.prompt(agent) }, { role: 'user', content: message }]
+  const messages: ChatMessage[] = [{ role: 'system', content: d.prompt(agent) }, { role: 'user', content: asked }]
   const specs = agent.allowed_tools.map((n) => d.tools[n]?.spec).filter((x): x is ToolSpec => !!x)
   const used: Used[] = [] // every tool that ran, for the sources shown under the answer
   const seen: ToolResult[] = [] // exactly what the model was shown: the output check holds it to this and nothing else
@@ -194,13 +206,13 @@ async function* runChatInner(message: string, s: Session, d: Deps, now: () => nu
   // The decision step: a plan from the question alone (rules, then the small model). No data has been fetched or sent anywhere yet.
   const hasTemplate = (t: string) => !!d.tools[t]?.template
   const tPlan = now()
-  let plan = rulePlan(message, agent, hasTemplate)
+  let plan = rulePlan(asked, agent, hasTemplate)
   if (!plan) {
-    const pk = d.cache ? await planKey(agent.agent, agent.version, message) : ''
+    const pk = d.cache ? await planKey(agent.agent, agent.version, asked) : ''
     const cached = d.cache ? await d.cache.get(pk) : null
     if (cached) { try { const c = JSON.parse(cached) as { tool: string; args: Record<string, unknown> }; if (agent.allowed_tools.includes(c.tool)) plan = { tool: c.tool, args: c.args, narrate: 'model', by: 'model' } } catch { /* a damaged entry is a miss */ } }
     if (!plan) {
-      plan = await modelPlan(message, agent, d.gateway, hasTemplate)
+      plan = await modelPlan(asked, agent, d.gateway, hasTemplate)
       if (plan && d.cache) await d.cache.set(pk, JSON.stringify({ tool: plan.tool, args: plan.args }), 6 * 3600)
     }
   }
@@ -211,17 +223,17 @@ async function* runChatInner(message: string, s: Session, d: Deps, now: () => nu
     if (!full) return
     const shown = forModel(full, d.tools[plan.tool].def)
     seen.push(shown)
-    if (full.row_count === 0 && d.tools[plan.tool].whenEmpty) { yield* finish(d.tools[plan.tool].whenEmpty!, message, true); return }
+    if (full.row_count === 0 && d.tools[plan.tool].whenEmpty) { yield* finish(d.tools[plan.tool].whenEmpty!, asked, true); return }
     sig.planBy = plan.by === 'rule' ? 'rule' : 'model'
     const templated = plan.narrate === 'template' || d.tools[plan.tool].templateOnly ? d.tools[plan.tool].template?.(shown) : ''
     if (templated) {
       sig.path = 'template' // a simple lookup: nothing leaves for a cloud model
-      yield* finish(templated, message)
+      yield* finish(templated, asked)
       return
     }
     sig.path = 'model'
     const tModel = now()
-    const choice = pickTier(message, (a) => d.gateway.models.some((m) => m.alias === a && m.status === 'active')); rec.meta.tier = choice.tier
+    const choice = pickTier(asked, (a) => d.gateway.models.some((m) => m.alias === a && m.status === 'active')); rec.meta.tier = choice.tier
     const res = await callModel(choice.tier === 'think' ? choice.alias : agent.model_alias, { maxTokens: choice.maxTokens, messages: [...messages, { role: 'user', content: `Data returned by ${plan.tool} (use only this):
 ${JSON.stringify(shown)}` }] }, d.gateway) // not a tool-role message: there was no model tool call, and hosted APIs reject a tool message without a matching call id
     if (!res.reply) {
@@ -235,7 +247,7 @@ ${JSON.stringify(shown)}` }] }, d.gateway) // not a tool-role message: there was
     cost += costUsd(res.reply.tokensIn, res.reply.tokensOut, res.model!.cost_in_per_m, res.model!.cost_out_per_m)
     rec.span('model', tModel, { alias: agent.model_alias, tier: choice.tier, model: modelUsed, tokens_in: res.reply.tokensIn, tokens_out: res.reply.tokensOut, fell_back: res.fellBack })
     if (res.fellBack) rec.meta.fell_back = true
-    yield* finish(res.reply.content, message)
+    yield* finish(res.reply.content, asked)
     return
   }
 
@@ -255,14 +267,14 @@ ${JSON.stringify(shown)}` }] }, d.gateway) // not a tool-role message: there was
     }
     tokensIn += res.reply.tokensIn; tokensOut += res.reply.tokensOut
     cost += costUsd(res.reply.tokensIn, res.reply.tokensOut, res.model!.cost_in_per_m, res.model!.cost_out_per_m)
-    if (!res.reply.toolCalls.length) { yield* finish(res.reply.content, message); return }
+    if (!res.reply.toolCalls.length) { yield* finish(res.reply.content, asked); return }
     messages.push({ role: 'assistant', content: res.reply.content, toolCalls: res.reply.toolCalls })
     for (const call of res.reply.toolCalls) {
       const full = yield* execTool(call.name, call.args)
       if (!full) return
       const shown = forModel(full, d.tools[call.name].def)
       seen.push(shown)
-      if (full.row_count === 0 && d.tools[call.name].whenEmpty) { yield* finish(d.tools[call.name].whenEmpty!, message, true); return }
+      if (full.row_count === 0 && d.tools[call.name].whenEmpty) { yield* finish(d.tools[call.name].whenEmpty!, asked, true); return }
       messages.push({ role: 'tool', name: call.name, tool_call_id: call.id, content: JSON.stringify(shown) })
     }
   }

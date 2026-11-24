@@ -78,4 +78,5 @@ export type ChatEvent =
   | { type: 'breakpoint'; reason: string }
   | { type: 'confidence'; value: number; level: 'high' | 'medium' | 'low'; reasons: string[] }
   | { type: 'end'; traceId: string; tokensIn: number; tokensOut: number; costUsd: number; latencyMs: number; model: string; degraded: boolean }
+  | { type: 'chat'; chatId: string }
   | { type: 'error'; message: string }

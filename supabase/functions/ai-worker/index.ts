@@ -5,7 +5,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2'
 import { Breaker } from '../_shared/ai/gateway.ts'
 import { nvidiaProvider, ollamaProvider } from '../_shared/ai/providers.ts'
 import { DEFAULT_ALERTS } from '../_shared/ai/alerts.ts'
-import { healthAlerts, runWorker } from '../_shared/ai/worker.ts'
+import { healthAlerts, pruneIfDue, runWorker } from '../_shared/ai/worker.ts'
 import type { ModelRow, Provider } from '../_shared/ai/types.ts'
 
 const breaker = new Breaker()
@@ -30,5 +30,7 @@ Deno.serve(async (req) => {
   // Alerts: reported here and in the function logs (Supabase logs can be watched or forwarded). Set AI_PRIMARY_MODEL (for example nvidia:<model id>) to alert on fallbacks.
   const alerts = await healthAlerts(db, { ...DEFAULT_ALERTS, primaryModel: Deno.env.get('AI_PRIMARY_MODEL') ?? '', monthlyTokenCap: Number(Deno.env.get('AI_MONTHLY_TOKEN_CAP')) || DEFAULT_ALERTS.monthlyTokenCap }).catch((e) => { console.error('[ai] health check failed', String(e)); return [] })
   for (const a of alerts) (a.severity === 'critical' ? console.error : console.warn)(`[ai] ALERT ${a.id}: ${a.message}`)
-  return new Response(JSON.stringify({ ...result, alerts }), { headers: { 'content-type': 'application/json' } })
+  const pruned = await pruneIfDue(db)
+  if (pruned.error) console.error('[ai] prune failed', pruned.error)
+  return new Response(JSON.stringify({ ...result, alerts, pruned }), { headers: { 'content-type': 'application/json' } })
 })

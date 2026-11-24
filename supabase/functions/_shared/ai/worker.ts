@@ -23,6 +23,19 @@ export function judgeHandler(db: Db, gw: GatewayOpts): Handlers {
 
 export const runWorker = (db: Db, gw: GatewayOpts, max = 20) => drain(db, judgeHandler(db, gw), max)
 
+/** Hour of the day (UTC) when old traces, judgments, audit rows and stored chats are removed. Any run in that hour does it; running twice does no harm. */
+export const PRUNE_HOUR_UTC = 3
+export const RETENTION_DAYS = 90
+
+/** Removes data past its retention (`ai_prune`). Does nothing outside the prune hour, and never throws: a failed prune is reported and retried the next run. */
+export async function pruneIfDue(db: Db, now = Date.now()): Promise<{ ran: boolean; removed?: unknown; error?: string }> {
+  if (new Date(now).getUTCHours() !== PRUNE_HOUR_UTC) return { ran: false }
+  try {
+    const r = await db.rpc('ai_prune', { p_days: RETENTION_DAYS })
+    return r.error ? { ran: true, error: r.error.message } : { ran: true, removed: r.data }
+  } catch (e) { return { ran: true, error: e instanceof Error ? e.message : 'prune failed' } }
+}
+
 /** Reads the health counts and applies the alert rules. The worker reports these in its response and in the function logs. */
 export async function healthAlerts(db: Db, cfg: AlertConfig = DEFAULT_ALERTS, now = Date.now()): Promise<Alert[]> {
   const r = await db.rpc('ai_health', { p_hours: 24 })

@@ -66,6 +66,56 @@ begin
   select count(*) into n from ai_sessions;                              perform pg_temp.expect('a colleague cannot read A''s session', n = 0);
   perform pg_temp.back();
 
+  -- ---- Stored chats (060): own chats only, appended safely, size-bounded ----
+  declare c1 uuid; c2 uuid; c3 uuid; len int; turns_n int; last_q text; i int;
+  begin
+    perform pg_temp.as_user(a1, 'a1@test.local');
+    select ai_session_append(null, A, 'How were sales last week?', '{"q":"How were sales last week?","a":"Sales were up.","agent":"sales","at":"2026-11-25T00:00:00Z"}'::jsonb) into c1;
+    perform pg_temp.expect('a first question starts a chat', c1 is not null);
+    select ai_session_append(c1, A, 'ignored', '{"q":"and the week before?","a":"Lower.","agent":"sales","at":"2026-11-25T00:01:00Z"}'::jsonb) into c2;
+    perform pg_temp.expect('a follow-up is added to the same chat', c2 = c1);
+    select jsonb_array_length(turns), title into turns_n, last_q from ai_sessions where id = c1;
+    perform pg_temp.expect('the chat holds both turns and keeps its first title', turns_n = 2 and last_q = 'How were sales last week?');
+    perform pg_temp.denied('a turn that is not an object is refused', format($q$select ai_session_append(null, %L, 't', '"text"'::jsonb)$q$, A));
+    perform pg_temp.denied('a huge turn is refused', format($q$select ai_session_append(null, %L, 't', jsonb_build_object('q', repeat('x', 9500)))$q$, A));
+    perform pg_temp.denied('a chat cannot be started for a store the person cannot use', format($q$select ai_session_append(null, %L, 't', '{"q":"x"}'::jsonb)$q$, B));
+    for i in 1..40 loop perform ai_session_append(c1, A, '', jsonb_build_object('q', 'question ' || i, 'a', repeat('word ', 200), 'at', now())); end loop;
+    select octet_length(turns::text), jsonb_array_length(turns), turns -> -1 ->> 'q' into len, turns_n, last_q from ai_sessions where id = c1;
+    perform pg_temp.expect('a long chat stays under the size limit and keeps the newest turn', len <= 16000 and turns_n < 42 and last_q = 'question 40');
+    perform pg_temp.back();
+
+    perform pg_temp.as_user(b1, 'b1@test.local');
+    select ai_session_append(c1, B, 'x', '{"q":"someone else adds to it","a":"no"}'::jsonb) into c3;
+    perform pg_temp.expect('another person cannot add to A''s chat: they get their own new one', c3 <> c1);
+    select count(*) into n from ai_sessions where id = c1;                perform pg_temp.expect('and cannot read A''s chat', n = 0);
+    perform pg_temp.back();
+
+    perform pg_temp.as_user(a1, 'a1@test.local');
+    select jsonb_array_length(turns) into turns_n from ai_sessions where id = c1; perform pg_temp.expect('A''s chat is untouched by that attempt', turns_n >= 3);
+    select ai_session_append(c1, null, '', '{"q":"wrong store"}'::jsonb) into c2; perform pg_temp.expect('a chat from one store is not continued under another: a new chat starts', c2 <> c1);
+    perform pg_temp.back();
+
+    perform pg_temp.as_user(adm, 'admin@test.local');
+    select count(*) into n from ai_sessions where id = c1;                perform pg_temp.expect('even an admin cannot read a person''s chat', n = 0);
+    perform pg_temp.back();
+
+    -- retention: ai_prune removes chats past 90 days and keeps newer ones; only an admin or the worker may run it
+    insert into ai_sessions (user_id, store_id, title, turns, updated_at) values (a1, A, 'old chat', '[{"q":"x","a":"y"}]', now() - interval '91 days') returning id into c3;
+    perform pg_temp.as_user(a1, 'a1@test.local');
+    perform pg_temp.denied('a person cannot run the prune', $q$select ai_prune(90)$q$);
+    perform pg_temp.back();
+    perform pg_temp.as_user(adm, 'admin@test.local');
+    select (ai_prune(90) ->> 'chats')::int into turns_n;
+    perform pg_temp.expect('the prune reports the chats it removed', turns_n >= 1);
+    perform pg_temp.back();
+    select count(*) into n from ai_sessions where id = c3;                perform pg_temp.expect('a chat past 90 days is removed', n = 0);
+    select count(*) into n from ai_sessions where id = c1;                perform pg_temp.expect('a recent chat is kept', n = 1);
+
+    perform pg_temp.as_user(noai, 'noai@test.local');
+    perform pg_temp.denied('a person the assistant is off for cannot store a chat', format($q$select ai_session_append(null, %L, 't', '{"q":"x"}'::jsonb)$q$, A));
+    perform pg_temp.back();
+  end;
+
   -- ---- Audit: append-only, tamper-proof identity, admin reads ----
   perform pg_temp.as_user(a1, 'a1@test.local');
   insert into ai_audit (store_id, agent, tool, outcome, row_count) values (A, 'sales', 'get_sales_report', 'ok', 1);

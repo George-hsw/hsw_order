@@ -15,6 +15,7 @@ export type AlexEvent =
   | { type: 'sources'; items: Source[] }
   | { type: 'confidence'; value: number; level: 'high' | 'medium' | 'low'; reasons: string[] }
   | { type: 'end'; degraded: boolean; model: string }
+  | { type: 'chat'; chatId: string }
   | { type: 'error'; message: string }
 
 /** Splits a text buffer into whole events plus whatever is left of a half-received one. */
@@ -52,10 +53,11 @@ export async function loadChips(api: AlexApi, f: typeof fetch = fetch): Promise<
 }
 
 /** Streams one answer. Throws only for a failed request; guardrail and error events arrive as events. */
-export async function ask(api: AlexApi, message: string, onEvent: (e: AlexEvent) => void, signal?: AbortSignal, f: typeof fetch = fetch, image?: string): Promise<void> {
+export async function ask(api: AlexApi, message: string, onEvent: (e: AlexEvent) => void, signal?: AbortSignal, f: typeof fetch = fetch, image?: string, chatId?: string): Promise<void> {
   const h = await headers(api)
   if (!h) throw new Error('Please sign in again.')
-  const r = await f(api.url, { method: 'POST', headers: h, body: JSON.stringify(image ? { message, image } : { message }), signal })
+  // Only the chat's id travels: the server reads the earlier questions itself, from the person's own stored chat.
+  const r = await f(api.url, { method: 'POST', headers: h, body: JSON.stringify({ message, ...(image ? { image } : {}), ...(chatId ? { chat_id: chatId } : {}) }), signal })
   if (!r.ok || !r.body) throw new Error(r.status === 429 ? 'Too many questions. Wait a moment.' : r.status === 503 ? await photoMessage(r) : r.status === 403 ? 'Alex is not switched on for you.' : 'Alex could not answer. Please try again.')
   const reader = r.body.getReader(); const dec = new TextDecoder(); let buf = ''
   for (;;) {

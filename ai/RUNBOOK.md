@@ -13,7 +13,7 @@ For whoever deploys, watches or switches off the assistant. Nothing here has bee
 
 ## Deploying to the scratch Supabase project first
 
-1. Apply migrations 045 to 059 in order (`supabase db push`). They are additive: no existing table or function is changed.
+1. Apply migrations 045 to 060 in order (`supabase db push`). They are additive: no existing table or function is changed.
 2. Set secrets (never in git): `supabase secrets set NVIDIA_API_KEY=... AI_WORKER_SECRET=<long random> AI_DATA_CLASS=synthetic`. Optional: `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`, `OLLAMA_URL`, `AI_MODEL_TIMEOUT_MS`, `OTEL_EXPORTER_OTLP_ENDPOINT`, `AI_MONTHLY_TOKEN_CAP`, `AI_PRIMARY_MODEL`.
 3. Add `ai-chat` and `ai-worker` to the function list in `.github/workflows/deploy-supabase.yml` (left out on purpose until merge) and deploy both. Both use `verify_jwt = false` and check the caller themselves.
 4. Schedule the worker every 5 minutes: an HTTP POST to the `ai-worker` URL with the header `x-worker-secret`.
@@ -44,7 +44,8 @@ For whoever deploys, watches or switches off the assistant. Nothing here has bee
 
 - The Analytics > AI assistant screen: held-back share, backup-model share, cache share, p50 and p95, tokens and cost, confidence mix, the latest questions and their steps, and "Needs a look" alerts.
 - Function logs: lines starting `[ai] ALERT` (stale stock sync, many held-back answers, backup model in use, token cap near) and `[ai] fallback`. Forward them to wherever you read logs.
-- `ai_traces` keep 90 days (`ai_prune`). Questions are stored (500 characters, screened for personal details); answers and data rows are not.
+- `ai_traces` keep 90 days (`ai_prune`). In traces, questions are stored (500 characters, screened for personal details); answers and data rows are not.
+- **Chat history** (`ai_sessions`, migration 060) holds each person's earlier questions and the checked answers (with their sources, no data rows) so they can reopen a chat and ask follow-ups. Only the owner can read it (no admin access, by design), they can delete any chat, and `ai_prune` removes chats after 90 days. The worker runs `ai_prune` in the 03:00 UTC hour (any run in that hour, so the 5-minute schedule must be on); its response shows `pruned`, and a failure is logged as `[ai] prune failed`. Answers contain store figures: treat the table like the stock and sales tables for backup and region decisions.
 
 ## Keys and data
 

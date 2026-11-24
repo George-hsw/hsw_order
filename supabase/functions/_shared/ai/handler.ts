@@ -14,6 +14,7 @@ import { MAX_IMAGE_CHARS, describePhoto, validImage, withPhoto } from './photo.t
 import { spaceTools } from './space.ts'
 import { ollamaEmbed, ragTools } from './rag.ts'
 import { suggestionsFor } from './suggestions.ts'
+import { TurnRecorder, isUuid, memoryFrom } from './chats.ts'
 import { buildTools, sessionFor } from './tools.ts'
 import type { AnalyticsFns, Db } from './tools.ts'
 import type { AgentRow, ChatEvent, DataClass, ModelRow, Provider } from './types.ts'
@@ -59,7 +60,7 @@ async function handleChatInner(req: Request, d: HandlerDeps): Promise<Response> 
 
   const raw = await req.text()
   if (raw.length > MAX_IMAGE_CHARS + MAX_BODY) return reply(413, { error: 'Too large' })
-  let body: { message?: unknown; store_id?: unknown; suggestions?: unknown; image?: unknown }
+  let body: { message?: unknown; store_id?: unknown; suggestions?: unknown; image?: unknown; chat_id?: unknown }
   try { body = JSON.parse(raw) } catch { return reply(raw.length > MAX_BODY ? 413 : 400, { error: raw.length > MAX_BODY ? 'Too large' : 'Bad request' }) }
   const wantsChips = body.suggestions === true
   if (!wantsChips && typeof body.message !== 'string') return reply(400, { error: 'Bad request' })
@@ -81,6 +82,14 @@ async function handleChatInner(req: Request, d: HandlerDeps): Promise<Response> 
     const embed = d.env.ollamaUrl ? ollamaEmbed(d.env.ollamaUrl, models, d.fetchImpl) : null
     // photo: whether a vision model is usable for this data class, so the screen only sends a photo when it can be read.
     return reply(200, { suggestions: suggestionsFor(active.filter((a: AgentRow) => (a.agent !== 'ops' || embed) && (a.agent !== 'analytics' || d.analytics)), session), photo: chainFor('vision', models, d.env.dataClass).length > 0 })
+  }
+
+  // The earlier questions of this chat, read from the person's own stored chat (Row Level Security: only theirs) and only when it is for this store.
+  // The request never carries history, so nobody can plant earlier turns.
+  let history: string[] = []
+  if (isUuid(body.chat_id)) {
+    const row = await db.from('ai_sessions').select('id,store_id,turns').eq('id', body.chat_id).then((r: { data: { store_id: string | null; turns: unknown }[] | null }) => r.data?.[0] ?? null)
+    if (row && row.store_id === session.storeId) history = memoryFrom(row.turns)
   }
 
   // One shared per-minute count across every function instance. If the database cannot answer, the in-memory limit still applies.
@@ -125,13 +134,23 @@ async function handleChatInner(req: Request, d: HandlerDeps): Promise<Response> 
     async start(controller) {
       const enc = new TextEncoder()
       const send = (e: ChatEvent) => controller.enqueue(enc.encode(`event: ${e.type}\ndata: ${JSON.stringify(e)}\n\n`))
+      const recorder = new TurnRecorder()
+      const saveTurn = async () => {
+        const t = recorder.turn(body.message as string, typeof body.image === 'string')
+        if (!t) return
+        try {
+          const r = await db.rpc('ai_session_append', { p_id: isUuid(body.chat_id) ? body.chat_id : null, p_store: session.storeId, p_title: (body.message as string).trim().slice(0, 80), p_turn: t })
+          if (!r.error && isUuid(r.data)) send({ type: 'chat', chatId: r.data })
+          else console.error('[ai] chat not saved')
+        } catch { console.error('[ai] chat not saved') } // saving history must never reach the answer
+      }
       try {
         const caps = d.env.caps ?? DEFAULT_CAPS
         for await (const e of runChat(question, session, {
           gateway: { models, providers, dataClass: d.env.dataClass, timeoutMs: d.env.timeoutMs ?? 20_000, breaker: d.breaker, onFallback: (f) => d.onFallback?.(`${f.alias}: ${f.from} -> ${f.to ?? 'none'} (${f.reason})`) },
           agents: usable, tools: { ...buildTools(db, d.analytics), ...(embed ? ragTools(db, embed) : {}), ...spaceTools(db) }, prompt: (a) => PROMPTS[`${a.agent}@${a.prompt_version}`] ?? '',
           audit, usage: () => ({ request: 0, userDay: Number(usage.user_day), storeMonth: Number(usage.store_month), globalMonth: Number(usage.global_month) }), caps,
-          rate: d.rate, cache: d.cache, dataVersion, otherStores: others,
+          rate: d.rate, cache: d.cache, dataVersion, otherStores: others, history,
           // One trace per request, however it ended: written as the caller (row-level security ties it to them) and optionally sent on as OpenTelemetry.
           trace: (t, startedAt) => {
             try { d.onTrace?.(t) } catch { /* a reporting hook must never affect an answer */ }
@@ -144,7 +163,7 @@ async function handleChatInner(req: Request, d: HandlerDeps): Promise<Response> 
           },
           // Judging happens later in a background job, so the person never waits for it. Only minimised evidence is queued, and it is cleared when done.
           onAnswer: (a) => { if (shouldSample(a.traceId, d.judgeRate ?? 0.05)) auditRows.push(Promise.resolve(db.from('ai_jobs').insert({ kind: 'judge', payload: { trace_id: a.traceId, agent: a.agent, question: a.question, answer: a.answer, evidence: a.evidence, judged: a.model } })).catch(() => {})) },
-        })) send(e)
+        })) { recorder.feed(e); if (e.type === 'end') await saveTurn(); send(e) }
       } catch {
         send({ type: 'error', message: 'Something went wrong. Please try again.' })
       } finally {

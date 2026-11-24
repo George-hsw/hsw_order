@@ -1164,6 +1164,15 @@ label.btn[aria-disabled="true"] { opacity: 0.5; pointer-events: none; }
 .alex-head small { color: var(--color-muted); }
 .alex-log { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: var(--space-sm); padding: var(--space-md); }
 .alex-hello p { margin: 0 0 var(--space-sm); }
+.alex-tools { display: flex; gap: var(--space-xs); margin-top: var(--space-2xs); }
+.alex-tools .quiet { min-height: var(--hit); padding: 0 var(--space-xs); }
+.alex-tools .quiet[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--color-ink); border-radius: var(--radius-pill); }
+.alex-history p { margin: 0 0 var(--space-sm); }
+.alex-history ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2xs); }
+.alex-history li { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: var(--space-xs); border-top: var(--rule-hair) solid var(--color-rule); }
+.alex-hist-open { display: grid; gap: var(--space-3xs); min-height: var(--hit); padding: var(--space-xs) 0; border: 0; background: none; color: var(--color-ink); text-align: left; cursor: pointer; overflow-wrap: anywhere; }
+.alex-hist-open small { color: var(--color-muted); }
+.alex-hist-open:focus-visible, .alex-tools .quiet:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 .alex-chips { display: flex; flex-wrap: wrap; gap: var(--space-xs); }
 .alex-chips .btn { white-space: normal; text-align: left; }
 .alex-more { padding: 0 var(--space-md) var(--space-xs); }

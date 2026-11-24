@@ -7,7 +7,7 @@ import type { LabelledAnswer } from './judge'
 import { drain, runNext } from './jobs'
 import { evaluateAlerts } from './alerts'
 import type { Health } from './alerts'
-import { healthAlerts, judgeHandler } from './worker'
+import { PRUNE_HOUR_UTC, RETENTION_DAYS, healthAlerts, judgeHandler, pruneIfDue } from './worker'
 import { numbersIn } from './guards'
 import type { Db } from './tools'
 import type { ModelRow, Provider } from './types'
@@ -143,5 +143,26 @@ describe('worker alerts', () => {
     expect(sick.map((a) => a.id)).toEqual(['errors'])
     expect(await healthAlerts(mk(base), cfg)).toEqual([])
     await expect(healthAlerts(mk(null, { message: 'not allowed' }), cfg)).rejects.toThrow('not allowed')
+  })
+})
+
+describe('retention', () => {
+  const spy = (res: { data?: unknown; error?: { message: string } | null } | 'throws' = { data: { chats: 2 } }) => {
+    const calls: { fn: string; args: unknown }[] = []
+    const db = { rpc: (fn: string, args: unknown) => { calls.push({ fn, args }); if (res === 'throws') throw new Error('boom'); return Promise.resolve({ data: res.data ?? null, error: res.error ?? null }) } } as unknown as Db
+    return { db, calls }
+  }
+  const at = (hour: number) => Date.UTC(2026, 10, 25, hour, 2)
+  it('removes old traces, audit rows and stored chats in the prune hour, with the retention period', async () => {
+    const { db, calls } = spy()
+    expect(await pruneIfDue(db, at(PRUNE_HOUR_UTC))).toEqual({ ran: true, removed: { chats: 2 } })
+    expect(calls).toEqual([{ fn: 'ai_prune', args: { p_days: RETENTION_DAYS } }]); expect(RETENTION_DAYS).toBe(90)
+  })
+  it('does nothing in any other hour', async () => {
+    for (const h of [0, 2, 4, 12, 23]) { const { db, calls } = spy(); expect(await pruneIfDue(db, at(h))).toEqual({ ran: false }); expect(calls).toHaveLength(0) }
+  })
+  it('a failing prune is reported, never thrown, so the worker still finishes its jobs', async () => {
+    expect(await pruneIfDue(spy({ error: { message: 'not allowed' } }).db, at(PRUNE_HOUR_UTC))).toEqual({ ran: true, error: 'not allowed' })
+    expect(await pruneIfDue(spy('throws').db, at(PRUNE_HOUR_UTC))).toEqual({ ran: true, error: 'boom' })
   })
 })

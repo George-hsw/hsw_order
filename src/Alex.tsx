@@ -11,12 +11,17 @@ import { readLabel } from './lib/ai/ocr'
 import SpaceMeasure from './SpaceMeasure'
 import AlexDraft from './AlexDraft'
 import type { DraftLine, DraftMeta } from './lib/ai/draft'
+import { useConfirm } from './Confirm'
+import { deleteChat, listChats, openChat, toShown } from './lib/ai/history'
+import type { ChatSummary } from './lib/ai/history'
 
-interface Turn { id: number; who: 'me' | 'alex'; text: string; status?: string; note?: string; conf?: { level: 'high' | 'medium' | 'low'; reasons: string[] }; sources?: Source[]; draft?: { meta: DraftMeta; lines: DraftLine[] }; failed?: boolean; trace?: string; question?: string; rated?: boolean; photo?: string }
+interface Turn { id: number; who: 'me' | 'alex'; text: string; restored?: boolean; status?: string; note?: string; conf?: { level: 'high' | 'medium' | 'low'; reasons: string[] }; sources?: Source[]; draft?: { meta: DraftMeta; lines: DraftLine[] }; failed?: boolean; trace?: string; question?: string; rated?: boolean; photo?: string }
 interface Attached { url: string; dataUrl: string; line: Promise<string> } // line: label codes read in the browser (the photo itself stays on the device for this)
 interface Request { text: string; image?: string; line: string }
 
 const URL_ = `${(import.meta.env.VITE_SUPABASE_URL as string | undefined) ?? ''}/functions/v1/ai-chat`
+// The earlier-chats helpers only need select, delete and equality, so they take a small shape instead of the whole client type.
+const history = supabase as unknown as Parameters<typeof listChats>[0]
 const api = { url: URL_, token: async () => (await supabase?.auth.getSession())?.data.session?.access_token ?? null }
 
 /** Alex, the assistant. The launcher only appears when the server says it is switched on for this person; the chips come from the server too. */
@@ -30,6 +35,10 @@ export default function Alex() {
   const [attached, setAttached] = useState<Attached | null>(null)
   const [preparing, setPreparing] = useState(false)
   const [measuring, setMeasuring] = useState(false)
+  const [view, setView] = useState<'chat' | 'history'>('chat')
+  const [chats, setChats] = useState<ChatSummary[] | null>(null) // null: loading
+  const [confirmAsk, confirmDialog] = useConfirm()
+  const chatId = useRef<string | null>(null) // the stored chat this conversation belongs to; the server gives it back after the first answer
   const toast = useToast()
   const next = useRef(1)
   const input = useRef<HTMLInputElement>(null)
@@ -67,6 +76,21 @@ export default function Alex() {
   const close = () => setOpen(false)
   const enter = () => { setPeek(false); setOpen(true) }
 
+  const newChat = () => { if (busy) return; setTurns([]); chatId.current = null; last.current = null; setView('chat'); input.current?.focus() }
+  async function showHistory() { setView('history'); setChats(null); setChats(await listChats(history)) }
+  async function reopen(c: ChatSummary) {
+    if (busy) return
+    const stored = await openChat(history, c.id)
+    if (!stored) { toast.error('That chat could not be opened.'); setChats((all) => (all ?? []).filter((x) => x.id !== c.id)); return }
+    setTurns(toShown(stored)); next.current = stored.length * 2 + 2; chatId.current = c.id; last.current = null; setView('chat')
+  }
+  async function remove(c: ChatSummary) {
+    if (!(await confirmAsk({ title: 'Delete this chat?', body: <p>“{c.title || 'Chat'}” is removed for good. Nobody else could see it.</p>, confirmLabel: 'Delete chat', danger: true }))) return
+    if (!(await deleteChat(history, c.id))) { toast.error('Could not delete that chat.'); return }
+    setChats((all) => (all ?? []).filter((x) => x.id !== c.id))
+    if (chatId.current === c.id) { setTurns([]); chatId.current = null }
+  }
+
   async function attach(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
     e.target.value = ''
@@ -83,6 +107,7 @@ export default function Alex() {
   async function run(req: Request) {
     const id = next.current++
     last.current = req
+    setView('chat')
     setBusy(true)
     const shown = req.text || 'What is this item?'
     setTurns((t) => [...t, { id, who: 'me', text: shown, photo: req.image ? 'Photo attached' : req.line ? 'Label read from photo' : undefined }, { id: id + 0.5, who: 'alex', text: '' }])
@@ -91,7 +116,8 @@ export default function Alex() {
     const onEvent = (e: AlexEvent) => {
       const status = statusFor(e)
       if (status) patch((t) => (t.text ? t : { ...t, status }))
-      if (e.type === 'start' && e.traceId) patch((t) => ({ ...t, trace: e.traceId, question: shown }))
+      if (e.type === 'chat') chatId.current = e.chatId
+      else if (e.type === 'start' && e.traceId) patch((t) => ({ ...t, trace: e.traceId, question: shown }))
       else if (e.type === 'token') patch((t) => ({ ...t, text: t.text ? `${t.text} ${e.text}` : e.text }))
       else if (e.type === 'tool_end' && e.result.draft && Array.isArray(e.result.rows)) patch((t) => ({ ...t, draft: { meta: e.result.draft!, lines: e.result.rows as DraftLine[] } }))
       else if (e.type === 'tool_end' && e.result.as_of) patch((t) => ({ ...t, note: `Data as at ${new Date(e.result.as_of!).toLocaleString('en-AU', { dateStyle: 'medium', timeStyle: 'short' })}` }))
@@ -103,7 +129,7 @@ export default function Alex() {
       else if (e.type === 'end' && e.degraded) patch((t) => ({ ...t, note: t.note ? `${t.note}. Showing figures only, the assistant is busy.` : 'Showing figures only, the assistant is busy.' }))
     }
     const message = [req.text, req.line].filter(Boolean).join('\n')
-    try { await ask(api, message, onEvent, abort.current.signal, fetch, req.image) }
+    try { await ask(api, message, onEvent, abort.current.signal, fetch, req.image, chatId.current ?? undefined) }
     catch (err) { if (!abort.current.signal.aborted) patch((t) => ({ ...t, text: err instanceof Error ? err.message : 'Alex could not answer. Please try again.', failed: true })) }
     finally { setBusy(false); input.current?.focus() }
   }
@@ -146,8 +172,25 @@ export default function Alex() {
       )}
       {open && (
         <section className="alex" role="dialog" aria-label="Alex, your assistant" onKeyDown={(e) => { if (e.key === 'Escape' && !measuring) close() }}>
-          <header className="alex-head"><div><h2><AlexStar className="alex-mark" />Alex</h2><small>Answers only from what you can see in this app</small></div><button type="button" className="modal-x alex-x" aria-label="Close Alex" onClick={close}>×</button></header>
+          <header className="alex-head"><div><h2><AlexStar className="alex-mark" />Alex</h2><small>Answers only from what you can see in this app</small>
+            <div className="alex-tools">
+              <button type="button" className="quiet" aria-pressed={view === 'history'} onClick={() => (view === 'history' ? setView('chat') : void showHistory())}>History</button>
+              {turns.length > 0 && <button type="button" className="quiet" disabled={busy} onClick={newChat}>New chat</button>}
+            </div></div><button type="button" className="modal-x alex-x" aria-label="Close Alex" onClick={close}>×</button></header>
           <div className="alex-log" ref={log} role="log" aria-live="polite">
+            {view === 'history' ? (
+              <div className="alex-history">
+                <p className="muted">Your earlier chats. Only you can see them, and they are removed after 90 days.</p>
+                {chats === null ? <div className="skeleton" aria-label="Loading your chats"><i /><i /></div>
+                  : chats.length === 0 ? <p>No earlier chats yet.</p>
+                  : <ul>{chats.map((c) => (
+                    <li key={c.id}>
+                      <button type="button" className="alex-hist-open" onClick={() => void reopen(c)}><b>{c.title || 'Chat'}</b><small>{new Date(c.updated_at).toLocaleString('en-AU', { dateStyle: 'medium', timeStyle: 'short' })}</small></button>
+                      <button type="button" className="quiet" aria-label={`Delete the chat ${c.title || 'Chat'}`} onClick={() => void remove(c)}>Delete</button>
+                    </li>
+                  ))}</ul>}
+              </div>
+            ) : <>
             {turns.length === 0 && (
               <div className="alex-hello">
                 <p>Hi, I'm Alex. Ask me something, pick one of these, or attach a photo of an item or its label.</p>
@@ -158,7 +201,7 @@ export default function Alex() {
             {turns.map((t) => (
               <div key={t.id} className={`alex-turn from-${t.who}${t.failed ? ' error' : ''}`}>
                 {t.who === 'alex' && !t.text && busy ? <div className="alex-wait"><div className="skeleton" aria-label="Alex is working"><i /></div>{t.status && <small className="alex-status" aria-hidden="true">{t.status}</small>}</div>
-                  : t.who === 'alex' && t.text ? <Reveal text={t.text} onGrow={() => log.current?.scrollTo({ top: log.current.scrollHeight })} /> : <p>{t.text}</p>}
+                  : t.who === 'alex' && t.text && !t.restored ? <Reveal text={t.text} onGrow={() => log.current?.scrollTo({ top: log.current.scrollHeight })} /> : <p>{t.text}</p>}
                 {t.photo && <small>{t.photo}</small>}
                 {t.note && <small>{t.note}</small>}
                 {t.draft && <AlexDraft key={t.draft.meta.id} meta={t.draft.meta} lines={t.draft.lines} />}
@@ -176,8 +219,9 @@ export default function Alex() {
                 {t.failed && <div className="actions"><button type="button" className="btn" onClick={retry}>Try again</button></div>}
               </div>
             ))}
+            </>}
           </div>
-          {turns.length > 0 && chips.length > 0 && !busy && <div className="alex-chips alex-more">{chips.slice(0, 3).map((c) => <button key={c.id} type="button" className="btn" onClick={() => pick(c)}>{c.label}</button>)}{chips.some((c) => c.id === 'space-fit') && <button type="button" className="btn" onClick={() => setMeasuring(true)}>Measure a space from a photo</button>}</div>}
+          {view === 'chat' && turns.length > 0 && chips.length > 0 && !busy && <div className="alex-chips alex-more">{chips.slice(0, 3).map((c) => <button key={c.id} type="button" className="btn" onClick={() => pick(c)}>{c.label}</button>)}{chips.some((c) => c.id === 'space-fit') && <button type="button" className="btn" onClick={() => setMeasuring(true)}>Measure a space from a photo</button>}</div>}
           {(attached || preparing) && (
             <div className="alex-attached">
               {attached ? <img src={attached.url} alt="The photo you attached" /> : <span className="skeleton"><i /></span>}
@@ -195,6 +239,7 @@ export default function Alex() {
             <input id="alex-q" ref={input} value={text} maxLength={500} autoComplete="off" placeholder="Ask Alex" onChange={(e) => setText(e.target.value)} disabled={busy} />
             <button type="submit" className="btn primary" disabled={busy || preparing || (!text.trim() && !attached)}>Send</button>
           </form>
+          {confirmDialog}
         </section>
       )}
     </>
