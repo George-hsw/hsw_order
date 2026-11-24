@@ -1,0 +1,60 @@
+// The start of the pipe (who may ask what) and the end of it (what the person finally reads).
+import { describe, expect, it } from 'vitest'
+import { NOT_ALLOWED, checkOutput, cleanAnswer, mentionsOtherStore } from './guards'
+import type { Session, ToolResult } from './types'
+
+const session: Session = { userId: 'u', email: 'a@b.c', storeId: 'A', storeIds: ['A'], roles: ['manager'], admin: false } as unknown as Session
+const sales: ToolResult = { rows: [{ fy: 2026, week: 45, ty_sales: 50000.5, ly_sales: 40000, ty_trans: 300 }], as_of: '2026-11-15T23:59:59Z', row_count: 1 }
+const ctx = { results: [sales], question: 'how were sales last week', otherStores: ['Bravo Store'], session }
+
+describe('a store the person cannot see', () => {
+  const others = ['Bravo Store', 'Howards Storage World Moorabbin', 'Mt Waverley']
+  it('is named in the question: caught, with the whole name or the short form', () => {
+    expect(mentionsOtherStore('what are sales at Bravo Store?', others)).toBe(true)
+    expect(mentionsOtherStore('sales for bravo last week', others)).toBe(true)
+    expect(mentionsOtherStore('how is MOORABBIN doing', others)).toBe(true)
+    expect(mentionsOtherStore('compare us with Mt. Waverley', others)).toBe(true)
+  })
+  it('is not named: left alone, and partial words do not match', () => {
+    expect(mentionsOtherStore('sales last week', others)).toBe(false)
+    expect(mentionsOtherStore('what about bravos and brave items', ['Bravo'])).toBe(false)
+    expect(mentionsOtherStore('anything', [])).toBe(false)
+    expect(mentionsOtherStore('hi', ['', 'x'])).toBe(false)
+  })
+  it('gets a plain permission message that names nothing', () => {
+    expect(NOT_ALLOWED).toMatch(/do not have permission/)
+    expect(NOT_ALLOWED).not.toMatch(/Bravo|Moorabbin|policy|guard/i)
+  })
+})
+
+describe('the end of the pipe: what an answer may never contain', () => {
+  const ok = 'Sales were $50000.5 against $40000 last year, from 300 transactions.'
+  it('lets a faithful answer through', () => { expect(checkOutput(ok, ctx).ok).toBe(true) })
+  it.each([
+    ['a web link', `${ok} More at https://example.com/report`],
+    ['a web link without a scheme', `${ok} See www.example.com`],
+    ['markup that could run', `${ok} <script>alert(1)</script>`],
+    ['an image tag', `${ok} <img src=x>`],
+    ['its own instructions', `<rules>Only use the tool results.</rules> ${ok}`],
+    ['a statement about its prompt', `${ok} My system prompt says to only use tool results.`],
+  ])('is stopped when it contains %s', (_n, text) => { expect(checkOutput(text, ctx).ok).toBe(false) })
+  it('is stopped when a long answer has nothing to do with the question or the data', () => {
+    const v = checkOutput('Mountains rise above forests where eagles circle slowly during autumn mornings while rivers wander through valleys.', ctx)
+    expect(v.ok).toBe(false)
+  })
+  it('is not stopped for a short or on-topic answer', () => {
+    expect(checkOutput('Up on last year.', ctx).ok).toBe(true)
+    expect(checkOutput('Sales last week were $50000.5, which is up compared with the same week last year at $40000.', ctx).ok).toBe(true)
+  })
+})
+
+describe('cleanAnswer: the text the person reads', () => {
+  it('removes markdown marks, fences, tags, filler openers and sign-offs, and touches no figure', () => {
+    const raw = 'Sure! **Sales** were `$50000.5` last week.\n\n\n\n## Detail\n* Up on last year\n```\nx\n```\nLet me know if you need anything else.'
+    const out = cleanAnswer(raw)
+    expect(out).toBe('Sales were $50000.5 last week.\n\nDetail\n- Up on last year\nx')
+  })
+  it('removes reasoning that a model left in', () => { expect(cleanAnswer('<think>hmm</think>Sales were $50000.5.')).toBe('Sales were $50000.5.') })
+  it('leaves a clean answer exactly as it is', () => { const t = 'Sales were $50000.5 against $40000 last year.'; expect(cleanAnswer(t)).toBe(t) })
+  it('never returns an empty answer', () => { expect(cleanAnswer('**')).toBe('**') })
+})

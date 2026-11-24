@@ -126,6 +126,36 @@ describe('ai-chat handler', () => {
     expect(ev.find((e) => e.type === 'token')).toBeUndefined()
     expect(ev.at(-1)!.data).toMatchObject({ type: 'end', degraded: true })
   })
+  it('a question that names a store the person cannot see gets a plain permission message, and no agent, tool or model runs', async () => {
+    const { deps, calls } = mk({ rpc: { ai_other_store_names: ['Bravo Store'] } })
+    const ev = await events(await handleChat(post({ message: 'What were the sales at Bravo Store last week?' }), deps))
+    const block = ev.find((e) => e.type === 'guardrail_block')!
+    expect(block.data.reason).toMatch(/do not have permission to see that/)
+    expect(block.data.reason).not.toMatch(/Bravo/)
+    expect(ev.some((e) => e.type === 'tool_start' || e.type === 'token')).toBe(false)
+    expect(calls).toHaveLength(0)
+  })
+  it('a held-back answer shows plain words only: never the technical reason, and never the invented figure', async () => {
+    const m = mk()
+    m.deps.fetchImpl = (async (_u: unknown, init: { body: string }) => {
+      const content = init.body.includes('Choose one tool') ? '{"tool":"get_sales_report","args":{}}' : 'Sales were $77777 last week.'
+      return new Response(JSON.stringify({ choices: [{ message: { content } }], usage: { prompt_tokens: 10, completion_tokens: 5 } }), { status: 200 })
+    }) as unknown as typeof fetch
+    const ev = await events(await handleChat(post({ message: 'how are my sales going' }), m.deps))
+    const shown = ev.filter((e) => e.type === 'guardrail_block' || e.type === 'token').map((e) => e.data.reason ?? e.data.text).join(' ')
+    expect(shown).not.toMatch(/did not come from the data|77777/)
+    expect(ev.find((e) => e.type === 'guardrail_block')!.data.layer).toBe('output')
+    expect(ev.find((e) => e.type === 'token')!.data.text).toMatch(/could not confirm/)
+  })
+  it('a model answer reaches the screen as clean text: markdown marks and sign-offs removed, figures untouched', async () => {
+    const m = mk()
+    m.deps.fetchImpl = (async (_u: unknown, init: { body: string }) => {
+      const content = init.body.includes('Choose one tool') ? '{"tool":"get_sales_report","args":{}}' : 'Sure! **Sales** were $50000.5. Let me know if you need anything else.'
+      return new Response(JSON.stringify({ choices: [{ message: { content } }], usage: { prompt_tokens: 10, completion_tokens: 5 } }), { status: 200 })
+    }) as unknown as typeof fetch
+    const ev = await events(await handleChat(post({ message: 'how are my sales going' }), m.deps))
+    expect(ev.find((e) => e.type === 'token')!.data.text).toBe('Sales were $50000.5.')
+  })
   it('blocks personal details and injection at the door', async () => {
     const ev = await events(await handleChat(post({ message: 'email me at bob@example.com' }), mk().deps))
     expect(ev.find((e) => e.type === 'guardrail_block')!.data.layer).toBe('input')

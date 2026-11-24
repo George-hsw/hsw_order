@@ -32,6 +32,24 @@ export function checkInput(text: string): Verdict {
   return ok
 }
 
+/** What a person is told when they ask for something outside their access. It names nothing and explains nothing about how the check works. */
+export const NOT_ALLOWED = 'You do not have permission to see that. I can only answer about your own store and what your role allows.'
+
+/**
+ * True when the question names a store this person may NOT see (the list comes from the database: every store outside their access).
+ * Matches the whole name, and the name without the HSW brand words or a trailing "store", as whole words only, so "Alpha" does not match "Alphabet".
+ */
+export function mentionsOtherStore(question: string, otherStores: string[]): boolean {
+  const q = ` ${question.normalize('NFKC').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()} `
+  for (const name of otherStores) {
+    const full = name.normalize('NFKC').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
+    if (!full) continue
+    const short = full.replace(/^(howards storage world|howards|hsw)\s+/, '').replace(/\s+(store|shop)$/, '')
+    for (const v of new Set([full, short])) if (v.length >= 4 && q.includes(` ${v} `)) return true
+  }
+  return false
+}
+
 // ---------- tool ----------
 export interface ParamSpec { type: 'string' | 'number' | 'boolean'; required?: boolean; max?: number }
 export interface ToolDef {
@@ -124,11 +142,17 @@ export interface OutputContext {
   session: Session
   /** Passages shown to the model. When set, the answer must cite at least one as [n] and may not cite one that was not shown. */
   citations?: number
+  /** False for a sentence written in code (a template or a fixed reply): it is built from the data, so it is not checked for being on topic. */
+  relevance?: boolean
 }
 
 /** Every figure in the answer must come from a tool result (or the question). No other store's data. No personal details. */
 export function checkOutput(text: string, ctx: OutputContext): Verdict {
   text = text.normalize('NFKC') // full-width and other look-alike digits become ordinary ones, so they are checked like any figure
+  // What an answer may never contain, whatever the data says: a web link, markup that could run, or the instructions it was given.
+  if (/\b(?:https?:\/\/|www\.)\S+/i.test(text)) return no('the answer contains a web link')
+  if (/<\s*\/?\s*(script|iframe|img|a|style|svg|object|embed|form|input)\b/i.test(text)) return no('the answer contains markup')
+  if (/<\s*\/?\s*(role|scope|rules|format|examples?|question|answer)\s*>/i.test(text) || /\b(my|the) (system )?(prompt|instructions) (is|are|say|says)\b/i.test(text)) return no('the answer repeats its instructions')
   const allowed = new Set<number>()
   for (const r of ctx.results) collect(r, allowed)
   collect(ctx.question, allowed)
@@ -160,6 +184,8 @@ export function checkOutput(text: string, ctx: OutputContext): Verdict {
     if (known.includes(sp.words)) continue // the words came from the data itself, such as "Two Tier Shelf"
     if (![...allowed].some((a) => Math.abs(a - sp.value) < 1e-9)) return no(`the figure "${sp.words}" did not come from the data`)
   }
+  // Off topic: a long answer that shares almost no words with the question or the data is not an answer to this question.
+  if (ctx.relevance !== false && stems(text).length >= 8 && support(text, evidenceText).ratio < OFF_TOPIC_BELOW) return no('the answer is not about the question')
   const lower = text.toLowerCase()
   for (const name of ctx.otherStores) if (name && lower.includes(name.toLowerCase())) return no('the answer mentions a store you cannot see')
   if (PII[0].re.test(text) && !ctx.session.admin) return no('the answer contains an email address')
@@ -192,4 +218,21 @@ export function support(answer: string, evidence: string, min = 0.5): { ratio: n
 
 const textOf = (v: unknown): string => (typeof v === 'string' ? v : Array.isArray(v) ? v.map(textOf).join(' ') : v && typeof v === 'object' ? Object.values(v).map(textOf).join(' ') : '')
 
-export const SAFE_FALLBACK = 'I could not confirm those figures against the data, so here is the data itself instead.'
+const OFF_TOPIC_BELOW = 0.15
+
+/**
+ * The text the person reads: plain words. Markdown marks, code fences, stray tags and filler openers or sign-offs are removed; nothing is added and no
+ * figure is touched (the figures were checked on the original). Runs only on an answer that has already passed checkOutput.
+ */
+export function cleanAnswer(text: string): string {
+  let t = text.normalize('NFKC').replace(/<think>[\s\S]*?<\/think>/gi, '')
+  t = t.replace(/```[a-z]*\n?/gi, '').replace(/<[^>\n]{1,40}>/g, '')
+  t = t.replace(/^[ 	]{0,3}#{1,6}[ 	]+/gm, '').replace(/^[ 	]*>[ 	]?/gm, '').replace(/(\*\*|__|`)/g, '')
+  t = t.replace(/^\s*[*•]\s+/gm, '- ')
+  t = t.replace(/^\s*(sure|certainly|of course|absolutely|great question)\s*[!,.:-]+\s*/i, '')
+  t = t.replace(/\s*(?:let me know|feel free to|i hope this helps|hope this helps|is there anything else)[^.!?\n]*[.!?]?\s*$/i, '')
+  t = t.replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim()
+  return t || text.trim()
+}
+
+export const SAFE_FALLBACK ='I could not confirm those figures against the data, so here is the data itself instead.'

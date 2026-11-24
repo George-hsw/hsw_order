@@ -54,6 +54,11 @@ Scope: everything on the `ai-agents` branch (migrations 045 to 058, the `ai-chat
 
 21. **Alex launcher is now the eight-point star** (`src/AlexStar.tsx`, drawn as an SVG so it takes the theme colour). Tapping it tilts the star 22.5 degrees and the suggestions slide up out of it, nearest first (a long list scrolls and fades at the top); Escape or a tap elsewhere folds them away; a suggestion opens the chat and asks it. Motion is off under reduced-motion. Closing the chat now returns focus to the star (it never did before: the star was not on screen yet).
 
+22. **A held-back answer could show technical wording.** When an output check failed, the screen could show the internal reason ("the figure 77777 did not come from the data") before the plain fallback. The audit log keeps the exact reason; the person now only sees plain words (`shownReason` in the orchestrator), and the held-back text is not shown twice.
+23. **Asking about a store you cannot see** now gets a clear message ("You do not have permission to see that. I can only answer about your own store and what your role allows.") before any agent, tool or model runs. It names nothing. Any other access refusal uses the same message.
+24. **Clean final text.** An answer is refused if it contains a web link, markup, its own instructions, or (for a model-written answer) almost nothing in common with the question and the data. What passes is shown as plain text: markdown marks, fences, stray tags, "Sure!" openers and "Let me know…" sign-offs removed; no figure is touched.
+25. **Streaming.** The server already streamed its steps. The screen now shows them while the person waits ("Working out what you need", "Looking at your sales", "Checking and writing the answer") and then reveals the answer progressively (about a second). The answer is revealed only after it passes every check, on purpose: showing words as a model writes them would put an unchecked figure on screen, even briefly. Screen readers get the whole text at once; reduced-motion gets it instantly.
+
 ## Known gaps (not fixable by code alone)
 
 - **Never run on the real Supabase project**: real sign-in, edge-function secrets, the scheduler for the worker, and PostgREST row limits on large stores are unproven.

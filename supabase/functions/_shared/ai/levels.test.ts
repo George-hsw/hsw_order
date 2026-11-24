@@ -60,7 +60,7 @@ describe('check_space with levels and a measurement error', () => {
     const shown = forModel(r, tool.def)
     const text = tool.template!(shown)
     expect(text).toContain('Measured from a photo, so I allowed 5% for error')
-    expect(checkOutput(text, { results: [shown], question: 'will it fit', otherStores: [], session: S }).ok).toBe(true)
+    expect(checkOutput(text, { results: [shown], question: 'will it fit', otherStores: [], session: S, relevance: false }).ok).toBe(true)
   })
   it('an absurd error figure is capped, and bad levels fall back to one', async () => {
     const r = await run({ uncertainty_pct: 999, levels: -4 })

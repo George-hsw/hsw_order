@@ -2,7 +2,7 @@
 // One agent per request. Agents never call each other. v1 is read-only: no tool here writes.
 import { callModel } from './gateway.ts'
 import type { GatewayOpts } from './gateway.ts'
-import { SAFE_FALLBACK, checkInput, checkOutput, checkToolArgs, stripCosts } from './guards.ts'
+import { NOT_ALLOWED, SAFE_FALLBACK, checkInput, checkOutput, checkToolArgs, cleanAnswer, mentionsOtherStore, stripCosts } from './guards.ts'
 import type { ToolDef } from './guards.ts'
 import { MAX_AGE_MS, breakpoint, canUseAgent, canUseTool, checkCaps, costUsd, isFresh } from './policy.ts'
 import type { Caps, RateLimiter, Usage } from './policy.ts'
@@ -84,9 +84,16 @@ export async function* runChat(message: string, s: Session, d: Deps): AsyncGener
 
 async function* runChatInner(message: string, s: Session, d: Deps, now: () => number, t0: number, traceId: string, rec: Recorder): AsyncGenerator<ChatEvent> {
   let tokensIn = 0, tokensOut = 0, cost = 0, modelUsed = ''
+  // The audit keeps the exact technical reason. The person is only ever shown plain words: a permission message for anything outside their access,
+  // and nothing about how a check works.
+  const shownReason = (layer: string, reason: string) =>
+    layer === 'policy' || reason === 'store not allowed' ? NOT_ALLOWED
+      : layer === 'output' ? 'I could not check that answer against your data, so I am not showing it.'
+      : layer === 'tool' && !/^(That data is out of date|Too many tool calls)/.test(reason) ? 'I could not run that lookup. Try asking in a different way.'
+      : reason
   const block = async (layer: 'input' | 'policy' | 'tool' | 'output' | 'rate', reason: string, agent = '', tool = '') => {
     await d.audit({ traceId, agent, tool, outcome: layer === 'policy' || layer === 'rate' ? 'denied' : 'blocked', detail: { layer, reason } })
-    return { type: 'guardrail_block', layer, reason } as ChatEvent
+    return { type: 'guardrail_block', layer, reason: shownReason(layer, reason) } as ChatEvent
   }
 
   // 2 start
@@ -98,6 +105,8 @@ async function* runChatInner(message: string, s: Session, d: Deps, now: () => nu
   // 3 input guardrails
   const inV = checkInput(message)
   if (!inV.ok) { yield await block('input', inV.reason); return }
+  // A store this person cannot see: say so plainly, before any agent, tool or model is involved.
+  if (mentionsOtherStore(message, d.otherStores)) { yield await block('policy', 'the question names a store outside their access'); return }
   // 4 pick an agent
   const tRoute = now()
   const r = await route(message, d.gateway)
@@ -165,7 +174,7 @@ async function* runChatInner(message: string, s: Session, d: Deps, now: () => nu
     const tGuard = now()
     rec.meta.path = fixed ? 'fixed' : sig.path ?? 'model'
     // fixed: a sentence written in code (such as "not in the manuals"), which has nothing to cite.
-    const ov = checkOutput(text, { results: seen, question, otherStores: d.otherStores, session: s, citations: agent!.agent === 'ops' && !fixed ? seen.reduce((n, r) => n + r.rows.length, 0) : undefined })
+    const ov = checkOutput(text, { results: seen, question, otherStores: d.otherStores, session: s, relevance: !fixed && sig.path !== 'template', citations: agent!.agent === 'ops' && !fixed ? seen.reduce((n, r) => n + r.rows.length, 0) : undefined })
     let conf = { value: 0, level: 'low' as 'high' | 'medium' | 'low', reasons: ['The answer was replaced because a check failed.'] }
     let held = false
     if (!ov.ok) { yield await block('output', ov.reason, agent!.agent); yield { type: 'token', text: SAFE_FALLBACK } }
@@ -173,7 +182,7 @@ async function* runChatInner(message: string, s: Session, d: Deps, now: () => nu
       conf = score({ ...sig, path: fixed ? 'fixed' : sig.path ?? 'model', planBy: sig.planBy ?? 'loop', support: ov.support } as Signals)
       // Held back, not guessed: below the agent's minimum a model-written answer is not shown (a template or fixed reply is code, so it is).
       if (!fixed && abstains(conf, agent!.limits.min_confidence ?? DEFAULT_MIN_CONFIDENCE)) { held = true; yield await block('output', `confidence too low (${conf.value})`, agent!.agent); yield { type: 'token', text: ABSTAIN_TEXT } }
-      else { yield { type: 'token', text }; if (modelUsed) d.onAnswer?.({ traceId, agent: agent!.agent, question, answer: text, evidence: seen, model: modelUsed }) }
+      else { yield { type: 'token', text: cleanAnswer(text) }; if (modelUsed) d.onAnswer?.({ traceId, agent: agent!.agent, question, answer: text, evidence: seen, model: modelUsed }) }
     }
     rec.span('guard', tGuard, { ok: ov.ok && !held, level: conf.level, confidence: conf.value, ...(ov.ok ? {} : { reason: ov.reason }) }, ov.ok && !held ? 'ok' : 'blocked')
     if (!fixed && ov.ok && !held) { const items = buildSources(used); if (items.length) yield { type: 'sources', items } }

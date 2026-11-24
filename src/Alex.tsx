@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type ChangeEvent, type CSSProperties, type FormEvent } from 'react'
 import AlexStar from './AlexStar'
+import Reveal from './Reveal'
+import { statusFor } from './lib/ai/stream'
 import { supabase, DEMO } from './lib/supabase'
 import { useToast } from './Toast'
 import { ask, loadChips, sendFeedback } from './lib/ai/chat'
@@ -10,7 +12,7 @@ import SpaceMeasure from './SpaceMeasure'
 import AlexDraft from './AlexDraft'
 import type { DraftLine, DraftMeta } from './lib/ai/draft'
 
-interface Turn { id: number; who: 'me' | 'alex'; text: string; note?: string; conf?: { level: 'high' | 'medium' | 'low'; reasons: string[] }; sources?: Source[]; draft?: { meta: DraftMeta; lines: DraftLine[] }; failed?: boolean; trace?: string; question?: string; rated?: boolean; photo?: string }
+interface Turn { id: number; who: 'me' | 'alex'; text: string; status?: string; note?: string; conf?: { level: 'high' | 'medium' | 'low'; reasons: string[] }; sources?: Source[]; draft?: { meta: DraftMeta; lines: DraftLine[] }; failed?: boolean; trace?: string; question?: string; rated?: boolean; photo?: string }
 interface Attached { url: string; dataUrl: string; line: Promise<string> } // line: label codes read in the browser (the photo itself stays on the device for this)
 interface Request { text: string; image?: string; line: string }
 
@@ -87,13 +89,16 @@ export default function Alex() {
     const patch = (f: (t: Turn) => Turn) => setTurns((all) => all.map((t) => (t.id === id + 0.5 ? f(t) : t)))
     abort.current = new AbortController()
     const onEvent = (e: AlexEvent) => {
+      const status = statusFor(e)
+      if (status) patch((t) => (t.text ? t : { ...t, status }))
       if (e.type === 'start' && e.traceId) patch((t) => ({ ...t, trace: e.traceId, question: shown }))
       else if (e.type === 'token') patch((t) => ({ ...t, text: t.text ? `${t.text} ${e.text}` : e.text }))
       else if (e.type === 'tool_end' && e.result.draft && Array.isArray(e.result.rows)) patch((t) => ({ ...t, draft: { meta: e.result.draft!, lines: e.result.rows as DraftLine[] } }))
       else if (e.type === 'tool_end' && e.result.as_of) patch((t) => ({ ...t, note: `Data as at ${new Date(e.result.as_of!).toLocaleString('en-AU', { dateStyle: 'medium', timeStyle: 'short' })}` }))
       else if (e.type === 'sources') patch((t) => ({ ...t, sources: e.items }))
       else if (e.type === 'confidence') patch((t) => ({ ...t, conf: { level: e.level, reasons: e.reasons } }))
-      else if (e.type === 'guardrail_block' || e.type === 'breakpoint') patch((t) => ({ ...t, text: e.reason }))
+      // A held-back answer is followed by its own plain-words text, so that block says nothing on screen; every other block is the message itself.
+      else if ((e.type === 'guardrail_block' && e.layer !== 'output') || e.type === 'breakpoint') patch((t) => ({ ...t, text: e.reason }))
       else if (e.type === 'error') patch((t) => ({ ...t, text: e.message, failed: true }))
       else if (e.type === 'end' && e.degraded) patch((t) => ({ ...t, note: t.note ? `${t.note}. Showing figures only, the assistant is busy.` : 'Showing figures only, the assistant is busy.' }))
     }
@@ -152,7 +157,8 @@ export default function Alex() {
             )}
             {turns.map((t) => (
               <div key={t.id} className={`alex-turn from-${t.who}${t.failed ? ' error' : ''}`}>
-                {t.who === 'alex' && !t.text && busy ? <div className="skeleton" aria-label="Alex is working"><i /></div> : <p>{t.text}</p>}
+                {t.who === 'alex' && !t.text && busy ? <div className="alex-wait"><div className="skeleton" aria-label="Alex is working"><i /></div>{t.status && <small className="alex-status" aria-hidden="true">{t.status}</small>}</div>
+                  : t.who === 'alex' && t.text ? <Reveal text={t.text} onGrow={() => log.current?.scrollTo({ top: log.current.scrollHeight })} /> : <p>{t.text}</p>}
                 {t.photo && <small>{t.photo}</small>}
                 {t.note && <small>{t.note}</small>}
                 {t.draft && <AlexDraft key={t.draft.meta.id} meta={t.draft.meta} lines={t.draft.lines} />}

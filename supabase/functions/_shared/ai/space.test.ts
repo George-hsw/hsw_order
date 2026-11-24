@@ -81,7 +81,7 @@ describe('check_space tool', () => {
     const shown = forModel(full, t.def)
     const text = t.template!(shown)
     expect(text).toContain('Check the layout on site')
-    expect(checkOutput(text, { results: [shown], question: 'will it fit', otherStores: [], session: S }).ok).toBe(true)
+    expect(checkOutput(text, { results: [shown], question: 'will it fit', otherStores: [], session: S, relevance: false }).ok).toBe(true)
     const none = t.template!(forModel(await run(db([]), args), t.def)); expect(none).toContain('no size on record')
   })
 })
