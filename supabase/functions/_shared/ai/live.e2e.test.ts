@@ -19,7 +19,7 @@ const jwt = (u: { id: string; email: string }) => { const body = `${b64({ alg: '
 const deps = () => ({
   getUser: async (t: string) => (t === jwt(A1) ? A1 : null),
   dbFor: (t: string) => new PostgrestClient(URL_, { headers: { Authorization: `Bearer ${t}` } }) as unknown as Db,
-  env: { dataClass: 'synthetic' as const, ollamaUrl: OLLAMA, timeoutMs: 170_000 },
+  env: { dataClass: 'synthetic' as const, nvidiaKey: process.env.NVIDIA_API_KEY, ollamaUrl: OLLAMA, timeoutMs: 170_000 },
   rate: new RateLimiter(1000), breaker: new Breaker(),
 })
 async function ask(message: string) {

@@ -19,7 +19,7 @@ export async function judgeAnswer(i: JudgeInput, judgedModel: string, gw: Gatewa
       { role: 'system', content: SYSTEM },
       { role: 'user', content: JSON.stringify({ question: i.question, evidence: i.evidence.map((e) => ({ rows: e.rows, summary: e.summary ?? null, as_of: e.as_of })), answer: i.answer }) },
     ],
-    maxTokens: 120,
+    maxTokens: 800, // a judge model may think first; it runs in the background
   }, independent)
   if (!res.reply || !res.model) return { skipped: true, why: 'no independent judge model is available' }
   const m = res.reply.content.match(/\{[\s\S]*\}/)

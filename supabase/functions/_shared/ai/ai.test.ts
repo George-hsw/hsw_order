@@ -217,3 +217,18 @@ describe('an unapproved model never becomes the primary by default', () => {
     expect(r.degraded).toBe(true)
   })
 })
+
+describe('NVIDIA request shape', () => {
+  const sent = async (modelId: string) => {
+    let body: Record<string, unknown> = {}
+    const f = (async (_u: string, init: RequestInit) => { body = JSON.parse(String(init.body)); return new Response(JSON.stringify({ choices: [{ message: { content: 'ok' } }] })) }) as unknown as typeof fetch
+    await nvidiaProvider('k', f)({ alias: 'chat-primary', fallback_rank: 1, provider: 'nvidia', model_id: modelId } as never, { messages: [] }, new AbortController().signal)
+    return body
+  }
+  it('switches off thinking for Nemotron models, so a small token budget is not spent before the answer starts', async () => {
+    expect((await sent('nvidia/nemotron-3.5-lightning-30b-a3b')).chat_template_kwargs).toEqual({ enable_thinking: false })
+  })
+  it('leaves other models alone', async () => {
+    expect((await sent('minimaxai/minimax-m3.1-flash')).chat_template_kwargs).toBeUndefined()
+  })
+})

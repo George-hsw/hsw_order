@@ -202,7 +202,8 @@ async function* runChatInner(message: string, s: Session, d: Deps, now: () => nu
     }
     sig.path = 'model'
     const tModel = now()
-    const res = await callModel(agent.model_alias, { messages: [...messages, { role: 'tool', name: plan.tool, content: JSON.stringify(shown) }] }, d.gateway)
+    const res = await callModel(agent.model_alias, { messages: [...messages, { role: 'user', content: `Data returned by ${plan.tool} (use only this):
+${JSON.stringify(shown)}` }] }, d.gateway) // not a tool-role message: there was no model tool call, and hosted APIs reject a tool message without a matching call id
     if (!res.reply) {
       await d.audit({ traceId, agent: agent.agent, tool: '', outcome: 'error', detail: { degraded: true, errors: res.errors } })
       yield { type: 'error', message: 'The assistant is unavailable right now.' }

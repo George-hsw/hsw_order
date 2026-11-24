@@ -14,4 +14,5 @@ for i in $(seq 1 30); do curl -s -o /dev/null http://127.0.0.1:54330/ && break; 
 trap 'docker stop hsw_ai_rest >/dev/null 2>&1 || true; docker container rm hsw_ai_rest >/dev/null 2>&1 || true' EXIT
 echo "warming qwen3:8b (first load can take a minute)..."
 curl -s --max-time 300 http://127.0.0.1:11434/api/generate -d '{"model":"qwen3:8b","prompt":"hi","stream":false,"options":{"num_predict":1}}' >/dev/null || true
+[ -f .env.ai ] && { set -a; . ./.env.ai; set +a; } # the NVIDIA free-tier key (gitignored); synthetic data only
 AI_LIVE=1 AI_E2E_URL=http://127.0.0.1:54330 AI_E2E_SECRET="$SECRET" npx vitest run supabase/functions/_shared/ai/live.e2e.test.ts
