@@ -82,11 +82,36 @@ begin
   -- ---- Rollback by repointing: one active version per agent ----
   perform pg_temp.denied('two active versions of one agent are refused', $q$insert into ai_agents (agent, version, status) values ('sales', 2, 'active')$q$);
   insert into ai_agents (agent, version, status, allowed_roles, allowed_tools, prompt_version) values ('sales', 2, 'draft', '{manager}', '{get_sales_report}', '1.1.0');
+  -- the release gate holds for plain SQL too (migration 059), not only for ai_publish_agent
+  perform pg_temp.denied('a live version cannot be changed in place, even by SQL', $q$update ai_agents set prompt_version = '9.9.9' where agent = 'sales' and version = 1$q$);
+  perform pg_temp.denied('a live version cannot get new tools in place', $q$update ai_agents set allowed_tools = allowed_tools || '{draft_order}' where agent = 'sales' and version = 1$q$);
+  perform pg_temp.denied('a version cannot be inserted already live without a passing run', $q$insert into ai_agents (agent, version, status) values ('quotes', 7, 'active')$q$);
   update ai_agents set status = 'retired' where agent = 'sales' and version = 1;
-  update ai_agents set status = 'active' where agent = 'sales' and version = 2;
-  update ai_agents set status = 'retired' where agent = 'sales' and version = 2;
+  perform pg_temp.denied('a draft cannot be switched on by SQL without a passing run', $q$update ai_agents set status = 'active' where agent = 'sales' and version = 2$q$);
+  perform pg_temp.denied('a forged went_live_at does not pass a draft off as a rollback', $q$update ai_agents set went_live_at = now(), status = 'active' where agent = 'sales' and version = 2$q$);
+  update ai_agents set prompt_version = '1.1.1' where agent = 'sales' and version = 2; perform pg_temp.expect('a draft that was never live can still be edited', true);
   update ai_agents set status = 'active' where agent = 'sales' and version = 1;
+  select count(*) into n from ai_agents where agent = 'sales' and status = 'active' and version = 1; perform pg_temp.expect('a version that was live before can be switched back on (rollback)', n = 1);
   select count(*) into n from ai_agents where agent = 'sales' and status = 'active'; perform pg_temp.expect('rollback by repointing leaves exactly one active sales agent', n = 1);
+  -- ---- Shared per-minute limit and the cache's data version (059) ----
+  declare ok boolean; v1 text; v2 text;
+  begin
+    perform pg_temp.as_user(a1, 'a1@test.local');
+    select ai_rate_take(3) into ok; perform pg_temp.expect('rate: first request allowed', ok);
+    select ai_rate_take(3) into ok; select ai_rate_take(3) into ok; perform pg_temp.expect('rate: third request allowed', ok);
+    select ai_rate_take(3) into ok; perform pg_temp.expect('rate: the fourth in a minute is refused', not ok);
+    perform pg_temp.denied('a person cannot read or clear the rate counts', $q$delete from ai_rate_hits$q$);
+    select ai_data_version(A) into v1;   perform pg_temp.expect('the data version is a number', v1 ~ '^\d+$');
+    perform pg_temp.back();
+    perform pg_temp.as_user(b1, 'b1@test.local');
+    select ai_rate_take(3) into ok; perform pg_temp.expect('rate: another person has their own allowance', ok);
+    perform pg_temp.back();
+    insert into report_uploads (kind, fy, week, uploaded_at) values ('weekly', 2026, 46, now() + interval '1 hour');
+    perform pg_temp.as_user(a1, 'a1@test.local');
+    select ai_data_version(A) into v2;   perform pg_temp.expect('a sales upload changes the data version, so cached answers are not reused', v2 <> v1);
+    perform pg_temp.back();
+    delete from ai_rate_hits; delete from report_uploads where week = 46 and fy = 2026;
+  end;
   -- ---- Helpers the edge function relies on ----
   insert into ai_audit (user_id, email, store_id, outcome, tokens_in, tokens_out) values (a1, 'a1@test.local', A, 'ok', 100, 50);
   perform pg_temp.as_user(a1, 'a1@test.local');

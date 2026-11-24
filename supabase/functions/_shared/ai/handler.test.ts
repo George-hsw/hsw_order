@@ -75,6 +75,24 @@ describe('ai-chat handler', () => {
     expect((await handleChat(post({ message: 'sales last week' }), mk({ rpc: { ai_ok: false } }).deps)).status).toBe(403)
     expect((await handleChat(post({ message: 'sales last week' }, 'nostore'), mk().deps)).status).toBe(403)
   })
+  it('the shared per-minute count in the database can refuse a request (429), before any data is read', async () => {
+    const { deps, inserted } = mk({ rpc: { ai_rate_take: false } })
+    const res = await handleChat(post({ message: 'What were our sales last week?' }), deps)
+    expect(res.status).toBe(429)
+    expect(inserted).toHaveLength(0)
+    // suggestion chips are not counted
+    expect((await handleChat(post({ suggestions: true }), mk({ rpc: { ai_rate_take: false } }).deps)).status).toBe(200)
+  })
+  it('a new sync or upload (data version) means a cached lookup is not reused', async () => {
+    const { MemoryCache } = await import('./cache')
+    const cache = new MemoryCache()
+    const run = async (ver: string) => { const m = mk({ rpc: { ai_data_version: ver } }); m.deps.cache = cache; const ev = await events(await handleChat(post({ message: 'What were our sales last week?' }), m.deps)); return ev.find((e) => e.type === 'tool_end') }
+    await run('100')
+    const keys = () => [...(cache as unknown as { m: Map<string, unknown> }).m.keys()].filter((k) => k.startsWith('tool:'))
+    expect(keys()).toHaveLength(1)
+    await run('100'); expect(keys()).toHaveLength(1) // same data, same entry
+    await run('200'); expect(keys()).toHaveLength(2) // new data, a fresh lookup
+  })
   it('answers a simple question from a template with no model call, streams events, and writes audit rows as the caller', async () => {
     const { deps, inserted, calls } = mk()
     const res = await handleChat(post({ message: 'What were our sales last week?' }), deps)

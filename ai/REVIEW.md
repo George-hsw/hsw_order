@@ -14,12 +14,12 @@ Scope: everything on the `ai-agents` branch (migrations 045 to 058, the `ai-chat
 | Hallucination control | 8 | Figures, spelled-out figures, item codes, other stores' names, email addresses, manual citations and sentence support are all checked in code after the model answers; weak answers are held back by a code-computed confidence. 36 fabricated or faithful test answers, all handled. These are cases I wrote, so they are a floor, not a measure of real traffic. |
 | Calculations | 9 | No model does arithmetic. Orders use the Order screen's own rules (a test fails if the copy drifts); fit checks and measuring are plain code with tests. |
 | Writes | 9 | Alex cannot write an order. It prepares a draft; a person confirms; the existing `open_order` and `save_line` apply every existing check and audit row. |
-| Release control | 7 | The database refuses to publish an agent without a passing evaluation run. But a migration can still change a prompt version directly, which skips that gate (see fixes). |
+| Release control | 8 | The database refuses to publish an agent without a passing evaluation run, and since migration 059 also refuses changing a live version in place or switching one on by plain SQL. The golden set has not yet been run against prompts 1.1.0 and 1.2.0. |
 | Evaluation | 6 | Real machinery (golden sets, red-team, retrieval test, judge, calibration), but small and synthetic: about 20 routing and number questions, 11 manual questions, 36 red-team answers, 20 judge labels that are synthetic. The judge is not trusted yet. |
 | Observability | 7 | One trace per request with steps, tokens, cost, latency, tier; an admin dashboard; optional OpenTelemetry export. Alerts go to logs only, nobody is paged. |
 | Latency and cost | 7 | Benchmark built (p50, p95, p99, tokens, cost). First run: template p95 1.5 s, model p95 2.4 s, think p95 7.3 s on the free tier. Only 30 requests, and cost reads $0 because the free tier has no price set. |
-| Screens | 7 | Alex, sources, confidence, photo, measuring, draft card, rules and size import all driven in a browser. Tested on a mock backend and a desktop-width window; 390 px was checked earlier but not after the latest screens. |
-| Operational readiness | 5 | The functions had never been type-checked as Deno; they now pass `deno check` and boot. They have still never run against the real Supabase, with real auth, secrets or a scheduler. The rate limiter is per instance. |
+| Screens | 7 | Alex, sources, confidence, photo, measuring, draft card, rules and size import all driven in a browser. Tested on a mock backend; the Alex panel, draft card and admin screens measured at 390 px with no overflow (one bug fixed). Not yet seen on a real phone. |
+| Operational readiness | 5 | The functions had never been type-checked as Deno; they now pass `deno check` and boot. They have still never run against the real Supabase, with real auth, secrets or a scheduler. |
 
 ## Found and fixed in this review
 
@@ -43,13 +43,20 @@ Scope: everything on the `ai-agents` branch (migrations 045 to 058, the `ai-chat
 13. Every page load woke the assistant function for everyone. Alex now asks the database first (`ai_ok`) and only calls the function for people it is switched on for.
 14. The bundled prompts could drift from the files; a test now fails if they do.
 
+## Fixed after the review (migration 059)
+
+15. **Release gate now holds for plain SQL.** A trigger on `ai_agents` freezes any version that has been live (changes must be a new version), refuses switching a draft on without a passing evaluation run, and refuses inserting a version already live. Rollback goes only to a version that was live before; that mark cannot be written by hand. *(tests in `rls.sql`)*
+16. **Per-minute limit is shared.** `ai_rate_take` counts each person's requests in the database across every function instance (20 a minute; the in-memory limit stays as a backstop if the database cannot answer). Suggestion chips are not counted. *(tests in `rls.sql` and `handler.test.ts`)*
+17. **Cache follows new data at once.** `ai_data_version` (newest NAV sync or sales upload) is part of every cache key, so a sync or upload makes old entries unreadable with no change to the sync or upload code. `bumpStore` remains for manual use. *(tests in `rls.sql` and `handler.test.ts`)*
+18. **Ordering rules on a phone.** The twelve month buttons ran off the screen at 390 px (September to December could not be reached). They now wrap. The Alex panel, sources and draft card were measured at 390 px with no overflow.
+19. "1 smaller lines were left out" on the draft card now reads "1 smaller line was left out".
+20. The Deno boot smoke test gave a cold container 15 s to start and failed at random; it now waits up to 60 s and says so if the function never starts.
+
 ## Known gaps (not fixable by code alone)
 
 - **Never run on the real Supabase project**: real sign-in, edge-function secrets, the scheduler for the worker, and PostgREST row limits on large stores are unproven.
-- **Rate limiting is per function instance.** Daily and monthly caps are in the database and hold; the per-minute limit can be exceeded when several instances run. Move it to Redis or the database before opening to many users.
 - **Real data policy.** `AI_DATA_CLASS` is `synthetic`; the free NVIDIA tier may log prompts, so it must not see real data. Real data needs a paid, no-training provider in an approved region (APP 8) and the Redis cache region decided.
 - **Evaluation depth.** Needs real questions from staff, real manuals, 20 or more human-labelled answers for the judge, and a larger benchmark.
-- **A migration can set an agent's prompt version without a passing evaluation run.** The publish function enforces the gate; direct SQL does not. Treat prompt changes as releases: run the golden set first (see `RUNBOOK.md`).
 - **Alerts** are logs only.
 - **Photo recognition and OCR** are untested on real item photos; **measuring** is tested on synthetic photos only; **product sizes** import is untested on your real sheet.
 - **Order rules** are untested against real sales: start with small percentages and compare drafts with what a manager would order.

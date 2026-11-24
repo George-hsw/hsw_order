@@ -50,6 +50,8 @@ export interface Deps {
   rate: RateLimiter
   /** Optional. Repeated lookups and plan decisions are reused; see cache.ts for why this is safe. */
   cache?: Cache
+  /** The store's data version from the database (newest sync or upload). Part of every cache key, so new data is never hidden by old entries. */
+  dataVersion?: string
   /** Called for every answer that passed the output check and was written by a model (template answers are code, nothing to judge). */
   onAnswer?: (a: { traceId: string; agent: string; question: string; answer: string; evidence: ToolResult[]; model: string }) => void
   otherStores: string[]
@@ -125,7 +127,7 @@ async function* runChatInner(message: string, s: Session, d: Deps, now: () => nu
     yield { type: 'tool_start', tool: name }
     let out: ToolResult
     const tTool = now()
-    const key = d.cache && !tool.noCache ? toolKey(s, name, a.args, await storeVersion(d.cache, s.storeId ?? '')) : ''
+    const key = d.cache && !tool.noCache ? toolKey(s, name, a.args, `${d.dataVersion ?? '0'}.${await storeVersion(d.cache, s.storeId ?? '')}`) : ''
     const hit = d.cache && !tool.noCache ? parseResult(await d.cache.get(key)) : null
     if (hit) out = hit
     else {

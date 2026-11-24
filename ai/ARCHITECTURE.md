@@ -206,7 +206,7 @@ Built and verified locally: everything in sections 2 to 13. Not done, and why:
 - **Retrieval threshold:** 0.6 was tuned on 11 synthetic questions; re-measure on the real manuals before trusting it.
 - **OCR engine choice:** PaddleOCR (browser SDK) vs Tesseract is untested; needs 20 to 30 real label photos. OpenVINO only helps Intel hardware and only the local fallback, so it is parked.
 - **Item sizes:** the catalogue holds no dimensions; an admin must load `ai_item_sizes` before "will it fit" can answer real items.
-- **Cache bump:** `bumpStore()` exists but the NAV sync and sales upload do not call it yet (TTLs bound the staleness meanwhile).
+- **Cache bump:** every cache key holds the store's data version from the database (`ai_data_version`: newest NAV sync or sales upload, migration 059), so new data is picked up at once with no change to the sync or upload code. `bumpStore()` remains for clearing a store by hand.
 - **Alerts:** raised by the worker into logs; no email or chat delivery, no admin screen.
 - **Not run:** `ai-chat` and `ai-worker` under Deno/Supabase (none installed here); Upstash itself (a real Redis behind a shim was used); NVIDIA hosted models.
 - **OCR is imperfect:** a real browser run read `ANA0001` as `ANA00001`; the question shows the text it read so a person can correct it.

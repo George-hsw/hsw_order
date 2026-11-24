@@ -39,6 +39,7 @@ export interface HandlerDeps {
 
 const reply = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } })
 const MAX_BODY = 4000
+export const RATE_PER_MINUTE = 20
 
 export async function handleChat(req: Request, d: HandlerDeps): Promise<Response> {
   try { return await handleChatInner(req, d) } catch (e) {
@@ -82,11 +83,17 @@ async function handleChatInner(req: Request, d: HandlerDeps): Promise<Response> 
     return reply(200, { suggestions: suggestionsFor(active.filter((a: AgentRow) => (a.agent !== 'ops' || embed) && (a.agent !== 'analytics' || d.analytics)), session), photo: chainFor('vision', models, d.env.dataClass).length > 0 })
   }
 
-  const [models, agents, usage, others] = await Promise.all([
+  // One shared per-minute count across every function instance. If the database cannot answer, the in-memory limit still applies.
+  const turn = await db.rpc('ai_rate_take', { p_max: RATE_PER_MINUTE })
+  if (turn.error) console.error('[ai] rate check failed; using the in-memory limit only')
+  else if (turn.data === false) return reply(429, { error: 'Too many requests. Wait a moment and try again.' })
+
+  const [models, agents, usage, others, dataVersion] = await Promise.all([
     db.from('ai_models').select('*').then((r: { data: ModelRow[] }) => r.data ?? []),
     db.from('ai_agents').select('*').eq('status', 'active').then((r: { data: AgentRow[] }) => r.data ?? []),
     db.rpc('ai_usage', { p_store: session.storeId }).then((r) => (r.data?.[0] ?? { user_day: 0, store_month: 0, global_month: 0 }) as { user_day: number; store_month: number; global_month: number }),
     db.rpc('ai_other_store_names').then((r) => (r.data ?? []) as string[]),
+    db.rpc('ai_data_version', { p_store: session.storeId }).then((r) => (typeof r.data === 'string' ? r.data : '0')),
   ])
 
   // Ops needs an embedding model to search the manuals. Without one the agent is hidden rather than left to answer from memory.
@@ -124,7 +131,7 @@ async function handleChatInner(req: Request, d: HandlerDeps): Promise<Response> 
           gateway: { models, providers, dataClass: d.env.dataClass, timeoutMs: d.env.timeoutMs ?? 20_000, breaker: d.breaker, onFallback: (f) => d.onFallback?.(`${f.alias}: ${f.from} -> ${f.to ?? 'none'} (${f.reason})`) },
           agents: usable, tools: { ...buildTools(db, d.analytics), ...(embed ? ragTools(db, embed) : {}), ...spaceTools(db) }, prompt: (a) => PROMPTS[`${a.agent}@${a.prompt_version}`] ?? '',
           audit, usage: () => ({ request: 0, userDay: Number(usage.user_day), storeMonth: Number(usage.store_month), globalMonth: Number(usage.global_month) }), caps,
-          rate: d.rate, cache: d.cache, otherStores: others,
+          rate: d.rate, cache: d.cache, dataVersion, otherStores: others,
           // One trace per request, however it ended: written as the caller (row-level security ties it to them) and optionally sent on as OpenTelemetry.
           trace: (t, startedAt) => {
             try { d.onTrace?.(t) } catch { /* a reporting hook must never affect an answer */ }

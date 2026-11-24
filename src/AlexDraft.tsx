@@ -54,7 +54,7 @@ export default function AlexDraft({ meta, lines }: { meta: DraftMeta; lines: Dra
           </li>
         ))}
       </ul>
-      {meta.skipped > 0 && <p className="muted">{meta.skipped} smaller lines were left out to keep this short.</p>}
+      {meta.skipped > 0 && <p className="muted">{meta.skipped === 1 ? '1 smaller line was' : `${meta.skipped} smaller lines were`} left out to keep this short.</p>}
       <div className="actions">
         <button type="button" className="btn" disabled={state === 'busy'} onClick={() => { void mark('discarded'); setState('discarded') }}>Discard</button>
         <button type="button" className="btn primary" disabled={!picked.length || state === 'busy'} onClick={() => void add()}>{state === 'busy' ? 'Adding' : `Add ${picked.length} to my order`}</button>

@@ -115,7 +115,7 @@ export default function OrderRules() {
             <label>Change in weeks of cover (%)<small>-50 to +100. Positive orders more.</small><input inputMode="numeric" value={rule.boost_pct} onChange={(e) => setRule({ ...rule, boost_pct: e.target.value })} /></label>
             <label>Only items that sold in this many weeks (0 = any)<small>Out of the last 13. A good mover is 10 or more.</small><input inputMode="numeric" value={rule.min_sold_weeks} onChange={(e) => setRule({ ...rule, min_sold_weeks: e.target.value })} /></label>
           </div>
-          <fieldset className="segmented" aria-label="Months the rule applies"><legend className="muted">Months (none ticked = all year)</legend>
+          <fieldset className="segmented months" aria-label="Months the rule applies"><legend className="muted">Months (none ticked = all year)</legend>
             {MONTHS.map((m, i) => <button key={m} type="button" aria-pressed={rule.months.includes(i + 1)} onClick={() => setRule({ ...rule, months: rule.months.includes(i + 1) ? rule.months.filter((x) => x !== i + 1) : [...rule.months, i + 1].sort((a, b) => a - b) })}>{m}</button>)}
           </fieldset>
           <div className="actions"><button type="button" className="btn primary" onClick={() => void addRule()}>Save rule</button></div>
