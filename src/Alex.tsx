@@ -37,7 +37,8 @@ export default function Alex() {
   useEffect(() => {
     if (DEMO || !supabase) return
     let live = true
-    loadChips(api).then((s) => { if (live) setStart(s) })
+    // Ask the database first (a cheap call): only people the assistant is switched on for wake the assistant function at all.
+    Promise.resolve(supabase.rpc('ai_ok')).then((r) => (r.data === true ? loadChips(api) : null)).catch(() => null).then((s) => { if (live) setStart(s) })
     return () => { live = false; abort.current?.abort() }
   }, [])
   useEffect(() => { if (open) input.current?.focus() }, [open])

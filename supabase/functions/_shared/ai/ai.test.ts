@@ -232,3 +232,32 @@ describe('NVIDIA request shape', () => {
     expect((await sent('minimaxai/minimax-m3.1-flash')).chat_template_kwargs).toBeUndefined()
   })
 })
+
+describe('tool calls go out in a shape hosted APIs accept', () => {
+  it('an assistant turn that asked for a tool carries tool_calls with the same id the tool message answers', async () => {
+    let body: { messages: Record<string, unknown>[] } = { messages: [] }
+    const f = (async (_u: string, init: RequestInit) => { body = JSON.parse(String(init.body)); return new Response(JSON.stringify({ choices: [{ message: { content: 'ok' } }] })) }) as unknown as typeof fetch
+    await nvidiaProvider('k', f)({ alias: 'chat-primary', fallback_rank: 1, provider: 'nvidia', model_id: 'm' } as never, {
+      messages: [
+        { role: 'user', content: 'q' },
+        { role: 'assistant', content: '', toolCalls: [{ id: 'call-1', name: 'get_stock', args: { item_code: 'X1' } }] },
+        { role: 'tool', name: 'get_stock', tool_call_id: 'call-1', content: '{}' },
+      ],
+    }, new AbortController().signal)
+    const a = body.messages[1] as { tool_calls: { id: string; type: string; function: { name: string; arguments: string } }[]; toolCalls?: unknown }
+    expect(a.tool_calls).toEqual([{ id: 'call-1', type: 'function', function: { name: 'get_stock', arguments: '{"item_code":"X1"}' } }])
+    expect(a.toolCalls).toBeUndefined() // the internal field name is not sent
+    expect((body.messages[2] as { tool_call_id: string }).tool_call_id).toBe('call-1')
+  })
+})
+
+describe('tool arguments: numbers must be sensible', () => {
+  const def = { name: 't', params: { width_mm: { type: 'number' as const, max: 20000 } }, rowCap: 5 }
+  const s = { userId: 'u', email: 'e', roles: ['store' as const], storeIds: ['s'], storeId: 's', admin: false }
+  it('refuses a negative or non-finite number, and one over its limit', () => {
+    expect(checkToolArgs(def, { width_mm: -5 }, s).ok).toBe(false)
+    expect(checkToolArgs(def, { width_mm: Number.NaN }, s).ok).toBe(false)
+    expect(checkToolArgs(def, { width_mm: 30000 }, s).ok).toBe(false)
+    expect(checkToolArgs(def, { width_mm: 900 }, s).ok).toBe(true)
+  })
+})

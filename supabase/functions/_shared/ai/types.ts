@@ -20,6 +20,8 @@ export interface ChatMessage {
   content: string
   tool_call_id?: string
   name?: string
+  /** On an assistant message: the tools the model asked for. A later tool message must answer one of these by id, or a hosted API refuses the request. */
+  toolCalls?: ToolCall[]
 }
 export interface ToolCall { id: string; name: string; args: Record<string, unknown> }
 export interface ToolSpec { name: string; description: string; parameters: Record<string, unknown> }
@@ -57,7 +59,7 @@ export interface AgentRow {
 
 export type ProviderErrorKind = 'timeout' | 'rate_limit' | 'server' | 'bad_output' | 'client'
 export class ProviderError extends Error {
-  constructor(public kind: ProviderErrorKind, message = kind) { super(message) }
+  constructor(public kind: ProviderErrorKind, message: string = kind) { super(message) }
 }
 
 export type Provider = (model: ModelRow, req: ModelRequest, signal: AbortSignal) => Promise<ModelReply>

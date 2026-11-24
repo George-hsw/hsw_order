@@ -116,7 +116,11 @@ describe('session comes from the database', () => {
   it('builds roles and stores from rows, ignores an unauthorised requested store, refuses inactive or must-change-password users', async () => {
     const db = fakeDb(data)
     expect(await sessionFor(db, 'u1', 'a@b.c', B)).toMatchObject({ roles: ['manager'], storeIds: [A], storeId: A, admin: false })
-    expect(await sessionFor(db, 'u2', 'g@h.i', B)).toMatchObject({ admin: true, storeId: B, roles: expect.arrayContaining(['admin', 'ops']) })
+    const UUID = '11111111-2222-3333-4444-555555555555'
+    expect(await sessionFor(db, 'u2', 'g@h.i', UUID)).toMatchObject({ admin: true, storeId: UUID, roles: expect.arrayContaining(['admin', 'ops']) })
+    // A requested store that is not a uuid is never used, even for an admin: it would reach query filters as text.
+    const odd = await sessionFor(db, 'u2', 'g@h.i', 'x),store_id.is.null')
+    expect(odd?.storeId).not.toBe('x),store_id.is.null')
     expect(await sessionFor(db, 'u3', 'p@q.r', null)).toBeNull()
     expect(await sessionFor(db, 'nobody', 'n@o.p', null)).toBeNull()
   })

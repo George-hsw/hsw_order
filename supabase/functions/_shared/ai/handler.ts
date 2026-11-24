@@ -41,7 +41,17 @@ const reply = (status: number, body: unknown) => new Response(JSON.stringify(bod
 const MAX_BODY = 4000
 
 export async function handleChat(req: Request, d: HandlerDeps): Promise<Response> {
+  try { return await handleChatInner(req, d) } catch (e) {
+    console.error('[ai] unexpected', e instanceof Error ? e.message : 'error') // the person gets a plain message, never the error text
+    return reply(500, { error: 'Alex could not answer. Please try again.' })
+  }
+}
+
+async function handleChatInner(req: Request, d: HandlerDeps): Promise<Response> {
   if (req.method !== 'POST') return reply(405, { error: 'POST only' })
+  // Refuse a huge body before reading any of it into memory.
+  const declared = Number(req.headers.get('content-length') ?? 0)
+  if (declared > MAX_IMAGE_CHARS + MAX_BODY) return reply(413, { error: 'Too large' })
   const token = (req.headers.get('authorization') ?? '').replace(/^Bearer /i, '')
   const user = token ? await d.getUser(token) : null
   if (!user) return reply(401, { error: 'Not signed in' })
@@ -69,7 +79,7 @@ export async function handleChat(req: Request, d: HandlerDeps): Promise<Response
     const models = await db.from('ai_models').select('*').then((r: { data: ModelRow[] }) => r.data ?? [])
     const embed = d.env.ollamaUrl ? ollamaEmbed(d.env.ollamaUrl, models, d.fetchImpl) : null
     // photo: whether a vision model is usable for this data class, so the screen only sends a photo when it can be read.
-    return reply(200, { suggestions: suggestionsFor(active.filter((a) => (a.agent !== 'ops' || embed) && (a.agent !== 'analytics' || d.analytics)), session), photo: chainFor('vision', models, d.env.dataClass).length > 0 })
+    return reply(200, { suggestions: suggestionsFor(active.filter((a: AgentRow) => (a.agent !== 'ops' || embed) && (a.agent !== 'analytics' || d.analytics)), session), photo: chainFor('vision', models, d.env.dataClass).length > 0 })
   }
 
   const [models, agents, usage, others] = await Promise.all([
@@ -82,7 +92,7 @@ export async function handleChat(req: Request, d: HandlerDeps): Promise<Response
   // Ops needs an embedding model to search the manuals. Without one the agent is hidden rather than left to answer from memory.
   const embed = d.env.ollamaUrl ? ollamaEmbed(d.env.ollamaUrl, models, d.fetchImpl) : null
   // Likewise Analytics needs its module wired in: no module, no agent.
-  const usable = agents.filter((a) => (a.agent !== 'ops' || embed) && (a.agent !== 'analytics' || d.analytics))
+  const usable = agents.filter((a: AgentRow) => (a.agent !== 'ops' || embed) && (a.agent !== 'analytics' || d.analytics))
 
   const providers: Record<string, Provider> = { ollama: ollamaProvider(d.env.ollamaUrl, d.fetchImpl) }
   if (d.env.nvidiaKey) providers.nvidia = nvidiaProvider(d.env.nvidiaKey, d.fetchImpl)

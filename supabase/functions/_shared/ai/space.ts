@@ -102,7 +102,7 @@ export function spaceTools(db: Db, now: () => string = () => new Date().toISOStr
       const rows = r.rows as (FitRow & { width_mm: number; depth_mm: number; height_mm: number; status: string })[]
       if (!rows.length) return ''
       const s = r.summary ?? {}
-      const lines = rows.map((x) => (x.status === 'no size on record' ? `${x.code}: no size on record, so I cannot check it.` : x.status === 'too big' ? `${x.code}: too big for this space.` : x.status === 'too many' ? `${x.code}: ${x.qty} asked for, but only ${x.max_alone} fit.` : `${x.code}: ${x.qty} fit (up to ${x.max_alone}).`))
+      const lines = rows.map((x) => ((x.status as string) === 'no size on record' ? `${x.code}: no size on record, so I cannot check it.` : x.status === 'too big' ? `${x.code}: too big for this space.` : x.status === 'too many' ? `${x.code}: ${x.qty} asked for, but only ${x.max_alone} fit.` : `${x.code}: ${x.qty} fit (up to ${x.max_alone}).`))
       const verdict = s.items_unsized ? 'I could not check everything.' : s.all_fit === 1 ? 'Everything should fit together.' : 'Everything will not fit together.'
       const use = `Together they use about ${s.floor_used_pct}% of the floor and ${s.volume_used_pct}% of the volume.`
       const lv = (rows[0] as { levels?: number }).levels ?? 1

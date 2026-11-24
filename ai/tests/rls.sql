@@ -161,9 +161,12 @@ begin
     perform pg_temp.denied('a person cannot finish jobs', $q$select ai_finish_job(1, true)$q$);
     perform pg_temp.denied('a person cannot read health numbers', $q$select ai_health(24)$q$);
     select count(*) into n from ai_jobs;                                                 perform pg_temp.expect('a person cannot read the job queue', n = 0);
+    perform pg_temp.denied('a person cannot write a judge verdict (only the worker can)', $q$insert into ai_judgments (trace_id, grounded) values ('trace-1', true)$q$);
+    select count(*) into n from ai_judgments;                                            perform pg_temp.expect('and cannot read verdicts', n = 0);
+    perform pg_temp.back();
+    -- The worker writes with the service role, which skips these rules. Here an admin stands in for it.
+    perform pg_temp.as_user(adm, 'admin@test.local');
     insert into ai_judgments (trace_id, grounded) values ('trace-1', true);
-    perform pg_temp.expect('a person with the assistant on can store a judge verdict (the worker path)', true);
-    select count(*) into n from ai_judgments;                                            perform pg_temp.expect('but cannot read verdicts', n = 0);
     perform pg_temp.back();
     perform pg_temp.as_user(a2, 'a2@test.local');
     select count(*) into n from ai_feedback;                                             perform pg_temp.expect('a colleague cannot read someone else''s feedback', n = 0);

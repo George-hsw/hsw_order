@@ -49,18 +49,19 @@ export interface ToolDef {
 }
 
 /** store_id is never taken from the model. A model-supplied store is only checked, then replaced by the session's. */
+const bad = (reason: string): { ok: false; reason: string } => ({ ok: false, reason })
 export function checkToolArgs(def: ToolDef, args: Record<string, unknown>, s: Session): { ok: true; args: Record<string, unknown> } | { ok: false; reason: string } {
   const out: Record<string, unknown> = {}
   for (const k of Object.keys(args)) {
     if (k === 'store_id') continue
-    if (!(k in def.params)) return no(`unknown parameter ${k}`)
+    if (!(k in def.params)) return bad(`unknown parameter ${k}`)
   }
-  if (typeof args.store_id === 'string' && args.store_id !== s.storeId && !s.storeIds.includes(args.store_id)) return no('store not allowed')
+  if (typeof args.store_id === 'string' && args.store_id !== s.storeId && !s.storeIds.includes(args.store_id)) return bad('store not allowed')
   for (const [k, spec] of Object.entries(def.params)) {
     const v = args[k]
-    if (v === undefined || v === null) { if (spec.required) return no(`missing ${k}`); continue }
-    if (typeof v !== spec.type) return no(`${k} must be a ${spec.type}`)
-    if (spec.type === 'number' && (!Number.isFinite(v as number) || (k !== 'limit' && spec.max !== undefined && (v as number) > spec.max))) return no(`${k} is out of range`)
+    if (v === undefined || v === null) { if (spec.required) return bad(`missing ${k}`); continue }
+    if (typeof v !== spec.type) return bad(`${k} must be a ${spec.type}`)
+    if (spec.type === 'number' && (!Number.isFinite(v as number) || (v as number) < 0 || (k !== 'limit' && spec.max !== undefined && (v as number) > spec.max))) return bad(`${k} is out of range`)
     out[k] = v
   }
   out.store_id = s.storeId // forced from the signed session
@@ -80,6 +81,31 @@ export function stripCosts<T>(rows: T[], def: ToolDef, s: Session): T[] {
 
 // ---------- output ----------
 const NUM = /-?\$?\d[\d,]*(?:\.\d+)?%?/g
+
+// A model can dodge a digit check by writing the figure out ("fifty thousand dollars", full-width digits). Both are checked too.
+const UNITS: Record<string, number> = { two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19, dozen: 12 }
+const TENS: Record<string, number> = { twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90 }
+const SCALE: Record<string, number> = { hundred: 100, thousand: 1000, million: 1_000_000 }
+/** Numbers written as words in a text, with the words used: "fifty thousand" is 50000. "One" alone is ordinary English and is left out; "one hundred" is not. */
+export function spelledNumbers(text: string): { value: number; words: string }[] {
+  const w = text.toLowerCase().replace(/[^a-z\s-]/g, ' ').split(/[\s-]+/).filter(Boolean)
+  const out: { value: number; words: string }[] = []
+  for (let i = 0; i < w.length; i++) {
+    const isNum = (x: string) => x in UNITS || x in TENS || x in SCALE || x === 'one'
+    if (!isNum(w[i])) continue
+    let j = i, total = 0, chunk = 0, any = false
+    while (j < w.length && (isNum(w[j]) || (w[j] === 'and' && j + 1 < w.length && isNum(w[j + 1]) && j > i))) {
+      const x = w[j]
+      if (x === 'one') { chunk += 1 } else if (x in UNITS) { chunk += UNITS[x]; any = true } else if (x in TENS) { chunk += TENS[x]; any = true }
+      else if (x in SCALE) { any = true; if (SCALE[x] === 100) chunk = (chunk || 1) * 100; else { total += (chunk || 1) * SCALE[x]; chunk = 0 } }
+      j++
+    }
+    // A lone "one" is not a figure; "one" next to other number words is part of one ("twenty one", "one hundred").
+    if (any) out.push({ value: total + chunk, words: w.slice(i, j).join(' ') })
+    i = j - 1
+  }
+  return out
+}
 export function numbersIn(text: string): number[] {
   return (text.match(NUM) ?? []).map((m) => Number(m.replace(/[$,%]/g, ''))).filter((n) => Number.isFinite(n))
 }
@@ -102,6 +128,7 @@ export interface OutputContext {
 
 /** Every figure in the answer must come from a tool result (or the question). No other store's data. No personal details. */
 export function checkOutput(text: string, ctx: OutputContext): Verdict {
+  text = text.normalize('NFKC') // full-width and other look-alike digits become ordinary ones, so they are checked like any figure
   const allowed = new Set<number>()
   for (const r of ctx.results) collect(r, allowed)
   collect(ctx.question, allowed)
@@ -128,6 +155,11 @@ export function checkOutput(text: string, ctx: OutputContext): Verdict {
     const hit = [...allowed].some((a) => Math.abs(Math.round(a * 10 ** d) / 10 ** d - n) < 1e-9)
     if (!hit) return no(`the figure ${tok} did not come from the data`)
   }
+  const known = (evidenceText + ' ' + ctx.question).toLowerCase()
+  for (const sp of spelledNumbers(text)) {
+    if (known.includes(sp.words)) continue // the words came from the data itself, such as "Two Tier Shelf"
+    if (![...allowed].some((a) => Math.abs(a - sp.value) < 1e-9)) return no(`the figure "${sp.words}" did not come from the data`)
+  }
   const lower = text.toLowerCase()
   for (const name of ctx.otherStores) if (name && lower.includes(name.toLowerCase())) return no('the answer mentions a store you cannot see')
   if (PII[0].re.test(text) && !ctx.session.admin) return no('the answer contains an email address')
@@ -135,7 +167,7 @@ export function checkOutput(text: string, ctx: OutputContext): Verdict {
 }
 
 // ---------- claims beyond figures: item codes, and sentences that must be backed by the manual ----------
-const CODE = /\b[A-Z]{2,3}\d{3,9}\b/g
+const CODE = /\b(?:[A-Z]{2,3}\d{3,9}|[A-Z]{1,5}-\d{2,9}|[A-Z]{1,4}\d{2,4}-[A-Z0-9]{1,6})\b/g
 /** Item codes in a piece of text (ANA0001, TAN040). An answer may only name codes that are in the data or in the question. */
 export const codesIn = (text: string): string[] => [...new Set(text.match(CODE) ?? [])]
 

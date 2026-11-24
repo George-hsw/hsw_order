@@ -5,8 +5,13 @@ import type { ModelReply, ModelRequest, ModelRow, Provider } from './types.ts'
 
 /** Images go with the last user message as OpenAI-style content parts. A request with no images is sent unchanged. */
 function withImages(req: ModelRequest): unknown[] {
-  if (!req.images?.length) return req.messages
-  const msgs = [...req.messages] as unknown[]
+  // Messages go out in the OpenAI shape. An assistant turn that asked for tools carries them as tool_calls, so the tool results that follow match an id.
+  const plain = req.messages.map((m) => {
+    const { toolCalls, ...rest } = m
+    return toolCalls?.length ? { ...rest, tool_calls: toolCalls.map((c) => ({ id: c.id, type: 'function', function: { name: c.name, arguments: JSON.stringify(c.args) } })) } : rest
+  })
+  if (!req.images?.length) return plain
+  const msgs = [...plain] as unknown[]
   for (let i = msgs.length - 1; i >= 0; i--) {
     const m = msgs[i] as { role: string; content: string }
     if (m.role === 'user') { msgs[i] = { role: 'user', content: [{ type: 'text', text: m.content }, ...req.images.map((url) => ({ type: 'image_url', image_url: { url } }))] }; break }

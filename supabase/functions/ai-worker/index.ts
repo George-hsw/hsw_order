@@ -10,9 +10,17 @@ import type { ModelRow, Provider } from '../_shared/ai/types.ts'
 
 const breaker = new Breaker()
 
+/** Compares two secrets in time that does not depend on how many leading characters match. */
+function sameSecret(a: string, b: string): boolean {
+  const x = new TextEncoder().encode(a), y = new TextEncoder().encode(b)
+  let diff = x.length ^ y.length
+  for (let i = 0; i < Math.max(x.length, y.length); i++) diff |= (x[i] ?? 0) ^ (y[i] ?? 0)
+  return diff === 0
+}
+
 Deno.serve(async (req) => {
   const secret = Deno.env.get('AI_WORKER_SECRET')
-  if (!secret || req.headers.get('x-worker-secret') !== secret) return new Response('Not allowed', { status: 401 })
+  if (!secret || !sameSecret(req.headers.get('x-worker-secret') ?? '', secret)) return new Response('Not allowed', { status: 401 })
   const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } })
   const { data: models } = await db.from('ai_models').select('*')
   const providers: Record<string, Provider> = { ollama: ollamaProvider(Deno.env.get('OLLAMA_URL') || undefined) }

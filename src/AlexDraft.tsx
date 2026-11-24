@@ -31,6 +31,7 @@ export default function AlexDraft({ meta, lines }: { meta: DraftMeta; lines: Dra
         openOrder: (s, v) => api.openOrder(s, v, ''),
         saveLine: (orderId, input, base) => api.saveLine(orderId, '', input, base),
         items: async (codes) => { const r = await supabase!.from('items').select('*').in('code', codes); return (r.data ?? []) as ItemRow[] },
+        costs: async (storeId, codes) => { const r = await supabase!.from('store_stock').select('item_code,store_cost').eq('store_id', storeId).in('item_code', codes); return new Map(((r.data ?? []) as { item_code: string; store_cost: number }[]).map((x) => [x.item_code, Number(x.store_cost) || 0])) },
         isConflict: (e) => e instanceof ConflictError,
       })
       const n = r.added.length + r.changed.length

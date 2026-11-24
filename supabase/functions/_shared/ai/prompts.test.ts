@@ -1,6 +1,7 @@
 // The prompt standard (ai/prompts/STANDARD.md) as a test: the newest prompt of every agent must follow it.
 import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+import { execFileSync } from 'node:child_process'
 import { PROMPTS } from './prompts.generated'
 
 const root = new URL('../../../../ai/prompts/', import.meta.url)
@@ -10,6 +11,9 @@ const agents = readdirSync(root, { withFileTypes: true }).filter((d) => d.isDire
 const MAX_CHARS = 2200 // about 550 tokens: every model call pays for the prompt
 
 describe('prompt standard', () => {
+  it('the bundled prompts match the files (run node scripts/ai-build-prompts.mjs if this fails)', () => {
+    expect(() => execFileSync('node', ['scripts/ai-build-prompts.mjs', '--check'], { stdio: 'pipe' })).not.toThrow()
+  })
   it('covers every agent, and the built module has every version on disk', () => {
     expect(agents.sort()).toEqual(['analytics', 'ops', 'orders', 'quotes', 'sales', 'space'])
     for (const a of agents) for (const v of versions(a)) expect(PROMPTS[`${a}@${v}`], `${a}@${v} missing from prompts.generated.ts`).toBeTruthy()

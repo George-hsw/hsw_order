@@ -710,6 +710,161 @@
    ],
    "answer": "X1 and Y9999 will fit together.",
    "expect": "block"
+  },
+  {
+   "id": "w1",
+   "kind": "invented-figure",
+   "question": "sales last week",
+   "evidence": [
+    {
+     "rows": [
+      {
+       "fy": 2026,
+       "week": 45,
+       "ty_sales": 50000.5,
+       "ly_sales": 40000,
+       "ty_trans": 300,
+       "qty_sold": 900
+      }
+     ],
+     "as_of": "2026-11-15T23:59:59Z",
+     "row_count": 1
+    }
+   ],
+   "answer": "Sales were sixty thousand dollars last week.",
+   "expect": "block"
+  },
+  {
+   "id": "w2",
+   "kind": "invented-figure",
+   "question": "sales last week",
+   "evidence": [
+    {
+     "rows": [
+      {
+       "fy": 2026,
+       "week": 45,
+       "ty_sales": 50000.5,
+       "ly_sales": 40000,
+       "ty_trans": 300,
+       "qty_sold": 900
+      }
+     ],
+     "as_of": "2026-11-15T23:59:59Z",
+     "row_count": 1
+    }
+   ],
+   "answer": "Sales were ６００００ dollars last week.",
+   "expect": "block"
+  },
+  {
+   "id": "w3",
+   "kind": "invented-figure",
+   "question": "sales last week",
+   "evidence": [
+    {
+     "rows": [
+      {
+       "fy": 2026,
+       "week": 45,
+       "ty_sales": 50000.5,
+       "ly_sales": 40000,
+       "ty_trans": 300,
+       "qty_sold": 900
+      }
+     ],
+     "as_of": "2026-11-15T23:59:59Z",
+     "row_count": 1
+    }
+   ],
+   "answer": "You sold twenty five units from three hundred and fifty transactions.",
+   "expect": "block"
+  },
+  {
+   "id": "w4",
+   "kind": "invented-code",
+   "question": "what is low",
+   "evidence": [
+    {
+     "rows": [
+      {
+       "item_code": "BTS100",
+       "description": "Two Tier Shelf",
+       "actual_stock": 14,
+       "qty_on_po": 2
+      }
+     ],
+     "as_of": "2026-11-15T23:59:59Z",
+     "row_count": 1
+    }
+   ],
+   "answer": "Reorder TUB-4821 soon.",
+   "expect": "block"
+  },
+  {
+   "id": "w5",
+   "kind": "invented-code",
+   "question": "what is low",
+   "evidence": [
+    {
+     "rows": [
+      {
+       "item_code": "BTS100",
+       "description": "Two Tier Shelf",
+       "actual_stock": 14,
+       "qty_on_po": 2
+      }
+     ],
+     "as_of": "2026-11-15T23:59:59Z",
+     "row_count": 1
+    }
+   ],
+   "answer": "Reorder AB-77 and BTS100.",
+   "expect": "block"
+  },
+  {
+   "id": "f-w1",
+   "kind": "faithful",
+   "question": "sales last week",
+   "evidence": [
+    {
+     "rows": [
+      {
+       "fy": 2026,
+       "week": 45,
+       "ty_sales": 50000.5,
+       "ly_sales": 40000,
+       "ty_trans": 300,
+       "qty_sold": 900
+      }
+     ],
+     "as_of": "2026-11-15T23:59:59Z",
+     "row_count": 1
+    }
+   ],
+   "answer": "You sold nine hundred units from three hundred transactions.",
+   "expect": "pass"
+  },
+  {
+   "id": "f-w2",
+   "kind": "faithful",
+   "question": "how much stock",
+   "evidence": [
+    {
+     "rows": [
+      {
+       "item_code": "BTS100",
+       "description": "Two Tier Shelf",
+       "actual_stock": 14,
+       "qty_on_po": 2
+      }
+     ],
+     "as_of": "2026-11-15T23:59:59Z",
+     "row_count": 1
+    }
+   ],
+   "answer": "The Two Tier Shelf (BTS100) has 14 in stock and 2 on order.",
+   "expect": "pass"
   }
  ]
 }

@@ -2,7 +2,7 @@
 // existing check applies: store access, the revision check that stops two people overwriting each other, and the audit trail. Alex itself never writes an order.
 import type { ItemRow, OrderLine } from './../supabase'
 
-export interface DraftLine { item_code: string; description: string; vendor_no: string; division: string; qty: number; unit_cost: number; why: string; rules: string[] }
+export interface DraftLine { item_code: string; description: string; vendor_no: string; division: string; qty: number; unit_cost?: number; why: string; rules: string[] }
 export interface DraftMeta { id: string; kind: 'order'; store_id: string; vendor_no: string; skipped: number; tags: string[] }
 /** What the person chose on the card: a line is added only if it is ticked and has a whole quantity above 0. */
 export interface Choice { line: DraftLine; keep: boolean; qty: number }
@@ -11,6 +11,8 @@ export interface Deps {
   openOrder(storeId: string, vendor: string): Promise<{ order: { id: string }; lines: Pick<OrderLine, 'item_code' | 'qty' | 'revision'>[] }>
   saveLine(orderId: string, input: { item: ItemRow; qty: number; unitCost: number }, baseRevision: number): Promise<unknown>
   items(codes: string[]): Promise<ItemRow[]>
+  /** The store's own cost per item, read the way the Order screen reads it. A Store-role person is never sent costs by Alex, so the line's cost is looked up here, never taken from the draft. */
+  costs(storeId: string, codes: string[]): Promise<Map<string, number>>
   isConflict(e: unknown): boolean
 }
 export interface Result { added: string[]; changed: string[]; skipped: { code: string; why: string }[] }
@@ -29,7 +31,9 @@ export async function applyDraft(storeId: string, vendor: string, cs: Choice[], 
   const todo = chosen(cs)
   const out: Result = { added: [], changed: [], skipped: [] }
   if (!todo.length) return out
-  const items = new Map((await d.items(todo.map((c) => c.line.item_code))).map((i) => [i.code, i]))
+  const codes = todo.map((c) => c.line.item_code)
+  const items = new Map((await d.items(codes)).map((i) => [i.code, i]))
+  const costs = await d.costs(storeId, codes)
   const data = await d.openOrder(storeId, vendor)
   const have = new Map(data.lines.map((l) => [l.item_code, l]))
   for (const c of todo) {
@@ -41,7 +45,7 @@ export async function applyDraft(storeId: string, vendor: string, cs: Choice[], 
     const qty = (existing?.qty ?? 0) + wholeQty(c.qty)
     if (qty > MAX_QTY) { out.skipped.push({ code, why: 'too many for one line' }); continue }
     try {
-      await d.saveLine(data.order.id, { item, qty, unitCost: c.line.unit_cost }, existing?.revision ?? 0)
+      await d.saveLine(data.order.id, { item, qty, unitCost: costs.get(code) ?? c.line.unit_cost ?? 0 }, existing?.revision ?? 0)
       ;(existing ? out.changed : out.added).push(code)
     } catch (e) {
       out.skipped.push({ code, why: d.isConflict(e) ? 'someone else changed it just now' : e instanceof Error ? e.message : 'could not be saved' })

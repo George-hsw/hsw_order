@@ -245,7 +245,7 @@ ${JSON.stringify(shown)}` }] }, d.gateway) // not a tool-role message: there was
     tokensIn += res.reply.tokensIn; tokensOut += res.reply.tokensOut
     cost += costUsd(res.reply.tokensIn, res.reply.tokensOut, res.model!.cost_in_per_m, res.model!.cost_out_per_m)
     if (!res.reply.toolCalls.length) { yield* finish(res.reply.content, message); return }
-    messages.push({ role: 'assistant', content: res.reply.content })
+    messages.push({ role: 'assistant', content: res.reply.content, toolCalls: res.reply.toolCalls })
     for (const call of res.reply.toolCalls) {
       const full = yield* execTool(call.name, call.args)
       if (!full) return

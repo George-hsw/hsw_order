@@ -1,0 +1,54 @@
+# AI assistant runbook
+
+For whoever deploys, watches or switches off the assistant. Nothing here has been done yet: the assistant exists only on the `ai-agents` branch and a local scratch database.
+
+## Before anything leaves the branch
+
+1. `npm run build` and `npm test` (unit tests, including prompt, copy and red-team checks).
+2. `bash ai/tests/run-local.sh` (applies every migration to a throwaway Postgres and runs the isolation checks: expect `ALL CHECKS PASSED`).
+3. `bash ai/tests/run-e2e.sh` and `bash ai/tests/run-redis.sh` (needs Docker; Ollama with `nomic-embed-text` for the manual search).
+4. `bash scripts/ai-deno-check.sh` (type-checks and boots both edge functions under real Deno).
+5. `bash ai/tests/run-bench.sh` and read `ai/reports/bench-latest.md`.
+6. Remove `.env.ai` from any shared machine. Keys are never committed.
+
+## Deploying to the scratch Supabase project first
+
+1. Apply migrations 045 to 058 in order (`supabase db push`). They are additive: no existing table or function is changed.
+2. Set secrets (never in git): `supabase secrets set NVIDIA_API_KEY=... AI_WORKER_SECRET=<long random> AI_DATA_CLASS=synthetic`. Optional: `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`, `OLLAMA_URL`, `AI_MODEL_TIMEOUT_MS`, `OTEL_EXPORTER_OTLP_ENDPOINT`, `AI_MONTHLY_TOKEN_CAP`, `AI_PRIMARY_MODEL`.
+3. Add `ai-chat` and `ai-worker` to the function list in `.github/workflows/deploy-supabase.yml` (left out on purpose until merge) and deploy both. Both use `verify_jwt = false` and check the caller themselves.
+4. Schedule the worker every 5 minutes: an HTTP POST to the `ai-worker` URL with the header `x-worker-secret`.
+5. Load the manuals with the admin tool, enter store tags, themes and rules (Analytics > AI assistant), and upload product sizes.
+6. Switch on a small group: `update app_users set ai_enabled = true where email in (...)`. Admins are always on.
+
+## Smoke test after any deploy
+
+- Sign in as a pilot user: Alex appears, suggestions load, "What were our sales last week?" answers with Sources.
+- Sign in as a user who is not switched on: no Alex, and `ai-chat` returns 403 if called.
+- A store user asks about another store: refused or answered only from their own.
+- Analytics > AI assistant shows the numbers and no critical alert.
+
+## Switching it off
+
+- **One person:** `update app_users set ai_enabled = false where email = '...'`.
+- **Everyone:** `update app_users set ai_enabled = false` (admins stay on), or `update ai_agents set status = 'retired'`.
+- **One agent:** `update ai_agents set status = 'retired' where agent = '...'`.
+- **A bad prompt or model:** `select ai_rollback_agent('<agent>')` (an admin) makes the previous agent version the live one and returns its number; a model change is a row in `ai_models` (set `status` to `draft`).
+
+## Changing a prompt or a model (a release)
+
+1. Add the new prompt file (`ai/prompts/STANDARD.md` is the rule), run `node scripts/ai-build-prompts.mjs`.
+2. Run the golden set and red-team and record the run (`ai_record_eval`); the database refuses `ai_publish_agent` without a passing run for that exact agent and version.
+3. Do not set `prompt_version` by hand in a migration for a live agent: that skips the gate.
+
+## Watching it
+
+- The Analytics > AI assistant screen: held-back share, backup-model share, cache share, p50 and p95, tokens and cost, confidence mix, the latest questions and their steps, and "Needs a look" alerts.
+- Function logs: lines starting `[ai] ALERT` (stale stock sync, many held-back answers, backup model in use, token cap near) and `[ai] fallback`. Forward them to wherever you read logs.
+- `ai_traces` keep 90 days (`ai_prune`). Questions are stored (500 characters, screened for personal details); answers and data rows are not.
+
+## Keys and data
+
+- The NVIDIA key was pasted into a chat during the build. **Rotate it** and set the new one only as a function secret.
+- Free hosted models may log prompts: **synthetic data only** until a paid, no-training provider in an approved region is in the chain and `AI_DATA_CLASS=real` is set deliberately.
+- The Redis cache holds store data for minutes; choose its region the same way.
+- Bump the cache after a NAV sync or sales upload (`bumpStore`): not wired yet, so cached answers rely on their time limit (minutes).

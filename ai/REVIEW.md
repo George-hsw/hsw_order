@@ -1,0 +1,57 @@
+# AI assistant: full review, 25 November 2026
+
+Scope: everything on the `ai-agents` branch (migrations 045 to 058, the `ai-chat` and `ai-worker` edge functions, `_shared/ai`, the Alex screens, the admin screens, tests and scripts). Method: read the code, query the real local database for privileges and policies, run every test suite, type-check the edge functions under real Deno, drive the screens in a browser against a mock backend, and try to defeat the output guards with fabricated answers.
+
+## Verdict
+
+**Safe to pilot on the scratch project with synthetic data. Not yet ready for production use on real store data.** The code is in good shape; what is missing is things only the real environment can prove (below, "Before real data"). Nothing here is deployed, and `main` is untouched.
+
+## Ratings (out of 10, my judgement)
+
+| Area | Score | Why |
+|---|---|---|
+| Store and role isolation | 9 | Every query runs as the caller, so Row Level Security applies; the store comes from the signed session; the database, the tool guard and the end-to-end tests all agree. Not yet run on the real Supabase project. |
+| Hallucination control | 8 | Figures, spelled-out figures, item codes, other stores' names, email addresses, manual citations and sentence support are all checked in code after the model answers; weak answers are held back by a code-computed confidence. 36 fabricated or faithful test answers, all handled. These are cases I wrote, so they are a floor, not a measure of real traffic. |
+| Calculations | 9 | No model does arithmetic. Orders use the Order screen's own rules (a test fails if the copy drifts); fit checks and measuring are plain code with tests. |
+| Writes | 9 | Alex cannot write an order. It prepares a draft; a person confirms; the existing `open_order` and `save_line` apply every existing check and audit row. |
+| Release control | 7 | The database refuses to publish an agent without a passing evaluation run. But a migration can still change a prompt version directly, which skips that gate (see fixes). |
+| Evaluation | 6 | Real machinery (golden sets, red-team, retrieval test, judge, calibration), but small and synthetic: about 20 routing and number questions, 11 manual questions, 36 red-team answers, 20 judge labels that are synthetic. The judge is not trusted yet. |
+| Observability | 7 | One trace per request with steps, tokens, cost, latency, tier; an admin dashboard; optional OpenTelemetry export. Alerts go to logs only, nobody is paged. |
+| Latency and cost | 7 | Benchmark built (p50, p95, p99, tokens, cost). First run: template p95 1.5 s, model p95 2.4 s, think p95 7.3 s on the free tier. Only 30 requests, and cost reads $0 because the free tier has no price set. |
+| Screens | 7 | Alex, sources, confidence, photo, measuring, draft card, rules and size import all driven in a browser. Tested on a mock backend and a desktop-width window; 390 px was checked earlier but not after the latest screens. |
+| Operational readiness | 5 | The functions had never been type-checked as Deno; they now pass `deno check` and boot. They have still never run against the real Supabase, with real auth, secrets or a scheduler. The rate limiter is per instance. |
+
+## Found and fixed in this review
+
+**Security**
+1. **Judge verdicts could be forged.** Any person the assistant was on for could insert a judge verdict, skewing the "not grounded" counts and judge calibration. Now only the worker (service role) or an admin can. *(migration 058, test in `rls.sql`)*
+2. **Signed-out access.** New tables and functions are open to `anon` by default on Supabase. All `ai_` tables and functions are now closed to `anon` and `public`; the local-knowledge policies are for signed-in people only. *(058)*
+3. **Query-filter injection.** An admin could send a store id that was not a uuid, and it was placed into a query filter. A store id must now look like a uuid. *(test added)*
+4. **Worker secret** was compared with `!==`; now compared in constant time.
+5. **Large bodies** were read into memory before the size check; the declared length is checked first. Any unexpected error now returns a plain message, never an error text.
+
+**Hallucination holes**
+6. A model could write a figure out in words ("fifty thousand dollars", "twenty five units") or in full-width digits and slip past the digit check. Both are now checked against the data. Words that come from the data itself ("Two Tier Shelf") are allowed.
+7. Item codes written like `TUB-4821` or `AB-77` were not recognised as codes. They are now.
+8. Tool numbers may not be negative.
+
+**Correctness**
+9. **Tool-use loop sent an invalid request to hosted models.** When a model chose its own tools, the follow-up carried a tool result with no matching tool call, which hosted APIs reject. This only appeared against the real NVIDIA API. Fixed and tested.
+10. **Staff-role drafts could save at cost 0.** Alex hides costs from the Store role, but a draft line needed one to be saved. The cost is now read from the store's own stock record, as the Order screen does.
+11. **Edge functions did not type-check under Deno** (13 errors, including a wrong argument to the error class and a comparison that could never be true). The app's own `tsc` and Vitest do not look at those files. All fixed; `scripts/ai-deno-check.sh` now checks and boots both functions.
+12. "Mark draft applied" never ran because the query was not awaited. Fixed.
+13. Every page load woke the assistant function for everyone. Alex now asks the database first (`ai_ok`) and only calls the function for people it is switched on for.
+14. The bundled prompts could drift from the files; a test now fails if they do.
+
+## Known gaps (not fixable by code alone)
+
+- **Never run on the real Supabase project**: real sign-in, edge-function secrets, the scheduler for the worker, and PostgREST row limits on large stores are unproven.
+- **Rate limiting is per function instance.** Daily and monthly caps are in the database and hold; the per-minute limit can be exceeded when several instances run. Move it to Redis or the database before opening to many users.
+- **Real data policy.** `AI_DATA_CLASS` is `synthetic`; the free NVIDIA tier may log prompts, so it must not see real data. Real data needs a paid, no-training provider in an approved region (APP 8) and the Redis cache region decided.
+- **Evaluation depth.** Needs real questions from staff, real manuals, 20 or more human-labelled answers for the judge, and a larger benchmark.
+- **A migration can set an agent's prompt version without a passing evaluation run.** The publish function enforces the gate; direct SQL does not. Treat prompt changes as releases: run the golden set first (see `RUNBOOK.md`).
+- **Alerts** are logs only.
+- **Photo recognition and OCR** are untested on real item photos; **measuring** is tested on synthetic photos only; **product sizes** import is untested on your real sheet.
+- **Order rules** are untested against real sales: start with small percentages and compare drafts with what a manager would order.
+- Draft lines do not yet count **transfers out or stock held** beyond what the Order screen counts (they match the Order screen).
+- The Quote supporter, Sales analyst page, label maker, and reminders are not built.

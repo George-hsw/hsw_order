@@ -7,12 +7,13 @@ const line = (code: string, qty = 10): DraftLine => ({ item_code: code, descript
 const choice = (code: string, o: Partial<Choice> = {}): Choice => ({ line: line(code), keep: true, qty: 10, ...o })
 const item = (code: string, o: Partial<ItemRow> = {}): ItemRow => ({ code, description: code, vendor_no: 'V1', vendor_item_no: null, barcode: null, division: 'D', category: null, status: 'ACTIVE', price: null, sales_uom: null, base_uom: null, blocked: false, exclude_from_replen: false, ...o })
 
-function deps(o: { existing?: { item_code: string; qty: number; revision: number }[]; items?: ItemRow[]; fail?: Record<string, Error> } = {}) {
-  const saved: { orderId: string; code: string; qty: number; base: number }[] = []
+function deps(o: { costs?: Record<string, number>; existing?: { item_code: string; qty: number; revision: number }[]; items?: ItemRow[]; fail?: Record<string, Error> } = {}) {
+  const saved: { orderId: string; code: string; qty: number; base: number; cost?: number }[] = []
   const d: Deps = {
     openOrder: vi.fn(async () => ({ order: { id: 'o1' }, lines: o.existing ?? [] })),
-    saveLine: vi.fn(async (orderId, input, base) => { if (o.fail?.[input.item.code]) throw o.fail[input.item.code]; saved.push({ orderId, code: input.item.code, qty: input.qty, base }) }),
+    saveLine: vi.fn(async (orderId, input, base) => { if (o.fail?.[input.item.code]) throw o.fail[input.item.code]; saved.push({ orderId, code: input.item.code, qty: input.qty, base, cost: input.unitCost }) }),
     items: vi.fn(async (codes: string[]) => (o.items ?? codes.map((c: string) => item(c))).filter((i: ItemRow) => codes.includes(i.code))),
+    costs: vi.fn(async (_s: string, codes: string[]) => new Map(codes.filter((c) => o.costs?.[c] !== undefined).map((c) => [c, o.costs![c]]))),
     isConflict: (e) => e instanceof Error && e.message === 'conflict',
   }
   return { d, saved }
@@ -31,13 +32,13 @@ describe('adding a draft to the order', () => {
   it('adds new lines at revision 0 using the order screen functions, only for the lines chosen', async () => {
     const { d, saved } = deps()
     const r = await applyDraft('s1', 'V1', [choice('A', { qty: 12 }), choice('B', { keep: false })], d)
-    expect(saved).toEqual([{ orderId: 'o1', code: 'A', qty: 12, base: 0 }]); expect(r.added).toEqual(['A'])
+    expect(saved).toEqual([{ orderId: 'o1', code: 'A', qty: 12, base: 0, cost: 5 }]); expect(r.added).toEqual(['A'])
     expect(d.openOrder).toHaveBeenCalledWith('s1', 'V1')
   })
   it('adds to a line already in the order and sends its revision, so a change by someone else is noticed', async () => {
     const { d, saved } = deps({ existing: [{ item_code: 'A', qty: 4, revision: 3 }] })
     const r = await applyDraft('s1', 'V1', [choice('A', { qty: 6 })], d)
-    expect(saved).toEqual([{ orderId: 'o1', code: 'A', qty: 10, base: 3 }]); expect(r.changed).toEqual(['A'])
+    expect(saved).toEqual([{ orderId: 'o1', code: 'A', qty: 10, base: 3, cost: 5 }]); expect(r.changed).toEqual(['A'])
   })
   it('leaves out a line someone else changed meanwhile, and says so, without stopping the rest', async () => {
     const { d, saved } = deps({ fail: { A: new Error('conflict') } })
@@ -58,6 +59,13 @@ describe('adding a draft to the order', () => {
     const { d } = deps()
     const r = await applyDraft('s1', 'V1', [choice('A', { keep: false })], d)
     expect(d.openOrder).not.toHaveBeenCalled(); expect(r).toEqual({ added: [], changed: [], skipped: [] })
+  })
+  it('takes the cost from the store stock, so a Store-role person whose draft carried no cost does not save lines at cost 0', async () => {
+    const { d, saved } = deps({ costs: { A: 7.5 } })
+    const noCost = { ...choice('A'), line: { ...line('A'), unit_cost: undefined } }
+    await applyDraft('s1', 'V1', [noCost], d)
+    expect(saved[0].cost).toBe(7.5)
+    expect(d.costs).toHaveBeenCalledWith('s1', ['A'])
   })
   it('says what happened in one plain sentence', () => {
     expect(summary({ added: ['A', 'B'], changed: ['C'], skipped: [] })).toBe('3 lines added to your order.')

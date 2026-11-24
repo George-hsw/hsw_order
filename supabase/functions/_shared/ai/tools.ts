@@ -169,7 +169,7 @@ export function buildTools(db: Db, analytics?: AnalyticsFns): Record<string, Too
     whenEmpty: 'There is nothing to draft. Either that vendor needs nothing right now, or I need its number: say "draft an order for vendor" and then the number.',
     templateOnly: true,
     run: async (a): Promise<ToolResult> => {
-      const vendor = typeof a.vendor_no === 'string' ? a.vendor_no.trim() : ''
+      const vendor = typeof a.vendor_no === 'string' && /^[A-Za-z0-9-]{1,20}$/.test(a.vendor_no.trim()) ? a.vendor_no.trim() : ''
       const sync = await ok<Row[]>(db.from('sync_runs').select('finished_at').eq('store_id', a.store_id).eq('ok', true).order('finished_at', { ascending: false }).limit(1))
       const as_of = (sync[0]?.finished_at as string) ?? null
       if (!vendor) return { rows: [], as_of, row_count: 0 }
@@ -212,6 +212,8 @@ export async function sessionFor(db: Db, userId: string, email: string, requeste
   if (person.is_operations) roles.add('ops')
   if (person.is_admin) roles.add('admin')
   const storeIds = mine.map((m) => m.store_id as string)
-  const storeId = requestedStore && (person.is_admin || storeIds.includes(requestedStore)) ? requestedStore : storeIds[0] ?? null
+  // A requested store must look like a uuid before it is used: for an admin it goes straight into query filters.
+  const wanted = requestedStore && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(requestedStore) ? requestedStore : null
+  const storeId = wanted && (person.is_admin || storeIds.includes(wanted)) ? wanted : storeIds[0] ?? null
   return { userId, email, roles: [...roles], storeIds, storeId, admin: !!person.is_admin }
 }
