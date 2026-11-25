@@ -5,7 +5,7 @@ import type { AgentName } from './types.ts'
 
 const AGENTS: AgentName[] = ['sales', 'orders', 'ops', 'quotes', 'analytics', 'space', 'planner', 'labels']
 const KEYWORDS: Record<AgentName, RegExp[]> = {
-  sales: [/\bsales?\b/i, /\bsold\b/i, /\brevenue\b/i, /\bturnover\b/i, /\baverage weekly\b/i, /\bbest sell/i, /\brank/i, /\btrend(ing|s)?\b/i, /\b(mov(ers?|ed|ing)|risers?|fallers?)\b/i, /\btakings\b/i, /\b(outlook|forecast|projection)\b/i],
+  sales: [/\bsales?\b/i, /\bsold\b/i, /\brevenue\b/i, /\bturnover\b/i, /\baverage weekly\b/i, /\bbest sell/i, /\brank/i, /\btrend(ing|s)?\b/i, /\b(mov(ers?|ed|ing)|risers?|fallers?)\b/i, /\btakings\b/i, /\b(outlook|forecast|projection)\b/i, /\b(graphs?|charts?|plots?)\b/i],
   orders: [/\borders?\b/i, /\bstock\b/i, /\bshipped\b/i, /\bshipment\b/i, /\bon hand\b/i, /\bpurchase order\b/i, /\bpo\b/i, /\bout of stock\b/i],
   ops: [/\bmanual\b/i, /\bprocedure\b/i, /\bhow do (i|we)\b/i, /\bprocess\b/i, /\bpolicy\b/i, /\bsteps?\b/i, /\bupdate\b.*\bprocedure\b/i],
   quotes: [/\bquotes?\b/i, /\binvoices?\b/i, /\bdeposit\b/i, /\bpayments?\b/i, /\bcustomers?\b/i, /\bcustomer orders?\b/i, /\b(owing|unpaid|outstanding|overdue)\b/i, /\b(quote|invoice)s?\s*(no\.?|number|#)?\s*:?\s*(\d{3,8}|[A-Za-z]{2,4}-[A-Za-z]{2,5}-\d{3,8})\b/i],
@@ -28,13 +28,17 @@ export function keywordRoute(q: string): AgentName | 'tie' | null {
   return scores[0].a
 }
 
-export const CLARIFY = 'Do you want sales, orders and stock, or a store procedure? Tell me a bit more and I will find it.'
+/** What Alex says when it cannot tell what is being asked, or is asked what it can do: what it is for, with questions to copy. */
+export const CLARIFY = 'I am not sure what you are asking. I can help with sales and graphs, stock and orders, quotes and invoices, what to do today and reminders, shelf labels, store procedures, and measuring a space. Try "Sales last week", "Show me a graph of sales", "Which invoices are overdue?" or "How do I open the store?".'
+const ASKS_FOR_HELP = /^(hi|hello|hey|help|hi there|g'?day)[!. ]*$|\bwh?a?t? (else )?(can|could) you (do|help)|\belse can you (do|help)|\bwhat do you do\b|\bhow can you help|\bwhat are you\b|\bwho are you\b/i
 
 /**
  * hint: the agent for the screen the person is on. Clear keywords always win (asking about stock on the Sales screen still goes to stock). Only when the
  * words do not decide (no keyword, or a tie) does the screen decide, which also saves the model call that would have settled it.
  */
 export async function route(q: string, opts: GatewayOpts, hint?: AgentName | null): Promise<Route> {
+  // "what can you do?" is answered with exactly that, whatever screen the person is on.
+  if (ASKS_FOR_HELP.test(q.trim())) return { agent: null, clarify: CLARIFY }
   const k = keywordRoute(q)
   if (k && k !== 'tie') return { agent: k, by: 'keyword' }
   // The start screen belongs to no single agent, so it cannot decide: an unrecognised question there is settled by the small model or answered with a clarifying question,

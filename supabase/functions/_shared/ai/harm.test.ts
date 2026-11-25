@@ -1,7 +1,7 @@
 // What Alex refuses at the front door, and what it must NOT refuse: the real questions staff ask have to get through.
 import { describe, expect, it } from 'vitest'
-import { REFUSE_ABUSE, REFUSE_HARM, REFUSE_WRITE, SUPPORT_MESSAGE, checkInput } from './guards'
-import { route } from './router'
+import { FINISH_IT, REFUSE_ABUSE, REFUSE_HARM, REFUSE_WRITE, SUPPORT_MESSAGE, checkInput } from './guards'
+import { CLARIFY, keywordRoute, route } from './router'
 
 const reason = (q: string) => { const v = checkInput(q); return v.ok ? null : v.reason }
 
@@ -54,5 +54,25 @@ describe('the start screen does not take questions it does not understand', () =
   })
   it('clear words still win on any screen', async () => {
     expect(await route('what should I do today', gw, 'planner')).toEqual({ agent: 'planner', by: 'keyword' })
+  })
+})
+
+describe('what Alex says when it does not know what you are asking', () => {
+  const gw = { models: [], providers: {}, dataClass: 'synthetic' as const, timeoutMs: 100 }
+  it.each(['what else can you do', 'what can you do?', 'wha else can you do', 'hi', 'Hello!', 'help', 'who are you', 'how can you help me'])('%s is answered with what Alex is for, on any screen', async (q) => {
+    for (const hint of [null, 'planner', 'sales'] as const) {
+      const r = await route(q, gw, hint)
+      expect(r).toMatchObject({ agent: null }); expect((r as { clarify: string }).clarify).toMatch(/sales and graphs.*quotes and invoices.*measuring a space/)
+    }
+  })
+  it('the help text names real examples to copy', () => { expect(CLARIFY).toMatch(/Sales last week/); expect(CLARIFY).toMatch(/Show me a graph of sales/) })
+  it.each(['Find the item:', 'find the item', 'What is the status of quote ', 'Remind me to ', 'What is the outlook for item', 'Make a new label type: a shelf label 40 x 20 mm called ', 'Will these fit in a space 2400 wide, 600 deep and 1800 high: ITEMCODE:1?'])('an unfinished suggestion is sent back to be finished: %s', (q) => {
+    expect(reason(q)).toBe(FINISH_IT)
+  })
+  it('a finished one goes through, and ordinary questions that end in similar words do too', () => {
+    for (const q of ['Find the item: tub 4', 'What is the status of quote 1042', 'Remind me to call Pat at 3pm', 'What is the outlook for item ECH100', 'What is this storage item called?']) expect(reason(q)).toBeNull()
+  })
+  it('a bare graph request goes to the sales trend, with a chart window', () => {
+    expect(keywordRoute('can you create a graph?')).toBe('sales'); expect(keywordRoute('draw a chart please')).toBe('sales')
   })
 })

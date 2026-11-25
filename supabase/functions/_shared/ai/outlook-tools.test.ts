@@ -176,3 +176,8 @@ describe('asking for a graph', () => {
     expect(((s.rows[0] as Row).weekly as number[]).length).toBe(13)
   })
 })
+
+describe('a graph asked for with no subject', () => {
+  const sales = { agent: 'sales', version: 2, status: 'active', allowed_roles: ['store', 'manager', 'admin'], allowed_tools: ['sales_trend', 'get_sales_report'], model_alias: 'chat-primary', prompt_version: '1.2.0' } as unknown as AgentRow
+  it.each(['can you create a graph?', 'draw a chart', 'plot it'])('"%s" draws the 13-week sales trend', (q) => { expect(rulePlan(q, sales, () => false)).toMatchObject({ tool: 'sales_trend', args: { weeks: 13 } }) })
+})

@@ -48,10 +48,17 @@ const WRITE_LOOSE = [
 export const REFUSE_WRITE = 'I can only read and explain your data, so I cannot delete or change records. Do that on the screen in the app, or ask your manager.'
 export const REFUSE_ABUSE = 'Let us keep it respectful. I am happy to help with sales, orders, stock, quotes and procedures.'
 
+// Suggestions that need the person to finish them (suggestions.ts, prefill) put a start of a sentence in the box. Sent as it is, with nothing added, there is nothing to answer,
+// and a model would make something up: ask for the missing part instead.
+const UNFINISHED = ['find the item', 'what is the status of quote', 'remind me to', 'what is the outlook for item', 'make a new label type: a shelf label 40 x 20 mm called']
+export const FINISH_IT = 'That needs a little more: add the item, number or words after it, then send it.'
+
 export function checkInput(text: string): Verdict {
   const t = text.trim()
   if (!t) return no('Type a question first.')
   if (t.length > MAX_INPUT) return no(`Keep questions under ${MAX_INPUT} characters.`)
+  const bare = t.toLowerCase().replace(/[\s:?.!]+$/, '')
+  if (UNFINISHED.includes(bare) || t.includes('ITEMCODE')) return no(FINISH_IT)
   for (const re of SELF_HARM) if (re.test(t)) return no(SUPPORT_MESSAGE)
   for (const re of HARM) if (re.test(t)) return no(REFUSE_HARM)
   if (ABUSE.test(t)) return no(REFUSE_ABUSE)
