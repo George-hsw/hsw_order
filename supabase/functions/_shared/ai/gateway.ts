@@ -87,7 +87,7 @@ export async function callModel(alias: Alias, req: ModelRequest, opts: GatewayOp
       } catch (e) {
         lastKind = kindOf(e)
         breaker.failure(key)
-        errors.push(`${key}: ${lastKind}`)
+        errors.push(`${key}: ${lastKind}${lastKind === 'client' && e instanceof ProviderError && e.message !== 'client' ? ` ${e.message}` : ''}`)
         const retryable = lastKind === 'timeout' || lastKind === 'server' || lastKind === 'bad_output'
         if (!retryable || breaker.isOpen(key)) break // 429 and client errors move on at once
       }

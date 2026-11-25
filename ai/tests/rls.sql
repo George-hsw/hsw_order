@@ -491,9 +491,13 @@ begin
   -- the model registry (migration 068): real data can always be routed, and a free model can never be marked safe for it
   declare mv int;
   begin
-    select count(*) into mv from unnest(array['chat-primary','router-small','think','vision','spatial','judge']) as k(kind)
+    -- think and judge ship with approved real-data models; the rest ship with a real-data model that an admin still has to approve (migration 075), so real data is refused until then
+    select count(*) into mv from unnest(array['think','judge']) as k(kind)
       where not exists (select 1 from ai_models m where m.alias = k.kind and m.status = 'active' and m.data_class = 'real' and m.approved);
-    perform pg_temp.expect('every kind of work has an approved model that may see real data', mv = 0);
+    perform pg_temp.expect('thinking and judging have an approved model that may see real data', mv = 0);
+    select count(*) into mv from unnest(array['chat-primary','router-small','vision','spatial']) as k(kind)
+      where not exists (select 1 from ai_models m where m.alias = k.kind and m.status = 'active' and m.data_class = 'real');
+    perform pg_temp.expect('every other kind of work has a real-data model waiting for approval', mv = 0);
     select count(*) into mv from ai_models where model_id like '%:free' and data_class = 'real';
     perform pg_temp.expect('no free model is marked as safe for real data', mv = 0);
     perform pg_temp.denied('a free model cannot be marked real, even by an admin or by SQL', $q$insert into ai_models (alias, fallback_rank, provider, model_id, data_class, status) values ('chat-primary', 5, 'openrouter', 'some/model:free', 'real', 'draft')$q$);
@@ -691,6 +695,15 @@ begin
     update order_settings set value = 0 where key = 'safety_z';
     delete from sales_item_week where item_code in ('ZL1', 'ZS1'); delete from sales_weeks where fy = 2099;
     delete from store_stock where item_code in ('ZL1', 'ZS1'); delete from items where code in ('ZL1', 'ZS1');
+  end;
+
+  -- zero-retention models (migration 075): no real-data row names a model that has no zero-retention endpoint, and the replacements start unapproved
+  declare zr int;
+  begin
+    select count(*) into zr from ai_models where data_class = 'real' and provider = 'openrouter' and model_id like 'google/gemini-2.5%';
+    perform pg_temp.expect('no real-data row uses a Gemini 2.5 model (none has a zero-retention endpoint)', zr = 0);
+    select count(*) into zr from ai_models where model_id in ('openai/gpt-6-luna', 'nvidia/nemotron-3.5-lightning', 'nvidia/nemotron-3.5-super-vl', 'google/gemini-3.5-flash', 'google/gemini-3.1-pro-preview') and approved;
+    perform pg_temp.expect('the replacement rows are not approved until an admin approves them', zr = 0);
   end;
 
   raise notice 'ALL CHECKS PASSED';

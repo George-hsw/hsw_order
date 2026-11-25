@@ -56,11 +56,11 @@ One key, a different model for each kind of work. `ai_agents.model_alias` says w
 
 | Alias | Work | Rank 1 (synthetic data) | Rank 2 (may see real data) |
 |---|---|---|---|
-| router-small | picking a tool, cheap background | `nvidia/nemotron-3.5-lightning:free` | `google/gemini-2.5-flash-lite` |
-| chat-primary | everyday answers | `nvidia/nemotron-3-ultra-550b-a55b:free` | `google/gemini-2.5-flash-lite` |
+| router-small | picking a tool, cheap background | `nvidia/nemotron-3.5-lightning:free` | `nvidia/nemotron-3.5-lightning` (migration 075; was gemini-2.5-flash-lite, which has no zero-retention endpoint) |
+| chat-primary | everyday answers | `nvidia/nemotron-3-ultra-550b-a55b:free` | `openai/gpt-6-luna` (migration 075) |
 | think | reasoning, comparing | `deepseek/deepseek-v4.1-flash` | `anthropic/claude-sonnet-5.5` |
-| vision | reading photos and labels (OCR) | `nvidia/nemotron-3.5-super-vl:free` | `google/gemini-2.5-flash` |
-| spatial | measuring from the camera | `google/gemini-2.5-flash` | `google/gemini-2.5-pro` |
+| vision | reading photos and labels (OCR) | `nvidia/nemotron-3.5-super-vl:free` | `nvidia/nemotron-3.5-super-vl` (migration 075) |
+| spatial | measuring from the camera | `google/gemini-3.5-flash` (075) | `google/gemini-3.1-pro-preview` (075) |
 | judge | grading answers in the background | `anthropic/claude-haiku-5.5` | |
 | embed | searching procedures | Supabase `gte-small` (inside Supabase, free) | |
 
@@ -133,4 +133,6 @@ Method: map the database attack surface from the schema (row security, grants, p
 **Decisions that are the owner's, not the code's.** OpenRouter routes through the United States and other regions: Australian Privacy Principle 8 (sending personal information overseas) is the owner's call. The current design keeps customer names and contact details out of what is sent, which is what keeps that risk small; adding a tool that sends them would need a fresh decision. Your OpenRouter account setting for Zero Data Retention (account or guardrail level) applies on top of the per-request flag and is worth turning on in the OpenRouter dashboard.
 
 **Candidates to be tested before use.** GPT-6 Luna (OpenAI, served by OpenAI and Amazon Bedrock) for `router-small` and `chat-primary`: check both providers meet rule 3, compare accuracy against Gemini 2.5 Flash-Lite, then decide. Not added to the registry yet.
+
+**Live finding, 2026-11-25 (pilot), and how to re-check.** With real-data mode on, `google/gemini-2.5-flash-lite` was refused by OpenRouter: *404 No endpoints found matching your data policy (Zero data retention)*. The strict request worked exactly as intended (it fails closed rather than send data to a provider that retains it). OpenRouter publishes the list of models that have a zero-retention endpoint at `https://openrouter.ai/api/v1/endpoints/zdr` (a public list; no key). Migration 075 moved every real-data row onto models that are on it, and left the new rows **not approved**: an admin approves each (`ai_models.approved`) after reading the model's OpenRouter page. The list changes when providers change policy (OpenRouter removed 125 endpoints from it in November 2026), so before approving a row, and now and then after, fetch the list and confirm the model still appears. The error text of a refused request is now recorded in `ai_audit.detail` (`errors`), so a refusal is explained, not guessed at.
 

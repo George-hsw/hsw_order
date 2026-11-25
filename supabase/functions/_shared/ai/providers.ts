@@ -49,7 +49,10 @@ function openAiCompatible(baseUrl: string, apiKey?: string, fetchImpl: typeof fe
     }
     if (res.status === 429) throw new ProviderError('rate_limit')
     if (res.status >= 500) throw new ProviderError('server', String(res.status))
-    if (!res.ok) throw new ProviderError('client', String(res.status))
+    if (!res.ok) { // say why, in the provider's own words (a policy or model problem, never our data), so a refused request can be fixed rather than guessed at
+      const why = await res.json().then((b: { error?: { message?: unknown } }) => (typeof b?.error?.message === 'string' ? b.error.message : '')).catch(() => '')
+      throw new ProviderError('client', `${res.status}${why ? ` ${why.replace(/\s+/g, ' ').slice(0, 200)}` : ''}`)
+    }
     const j = await res.json().catch(() => null) as { choices?: { message?: { content?: string; tool_calls?: { id: string; function: { name: string; arguments: string } }[] } }[]; usage?: { prompt_tokens?: number; completion_tokens?: number } } | null
     const msg = j?.choices?.[0]?.message
     if (!msg) throw new ProviderError('bad_output', 'no message')
