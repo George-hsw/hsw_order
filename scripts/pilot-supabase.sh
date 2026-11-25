@@ -3,7 +3,7 @@
 # Secrets come from .env.supabase (git-ignored; start from ai/pilot/supabase.env.example). Nothing here ever prints a secret.
 #
 #   bash scripts/pilot-supabase.sh push      apply every migration in supabase/migrations to the pilot database, byte for byte
-#   bash scripts/pilot-supabase.sh deploy    deploy ai-chat, ai-worker and manage-user
+#   bash scripts/pilot-supabase.sh deploy    deploy ai-chat, ai-ingest, ai-worker and manage-user
 #   bash scripts/pilot-supabase.sh secrets   set the function secrets (NVIDIA key, worker secret, data class) from .env.supabase
 #
 # Needs Docker. The first run downloads the CLI inside the container, which takes a minute.
@@ -29,7 +29,7 @@ case "${1:-}" in
     ;;
   deploy)
     : "${SUPABASE_ACCESS_TOKEN:?SUPABASE_ACCESS_TOKEN is missing in .env.supabase}"
-    for f in ai-chat ai-worker manage-user; do
+    for f in ai-chat ai-ingest ai-worker manage-user; do
       echo "Deploying $f"
       cli functions deploy "$f" --project-ref "$PROJECT_REF" --no-verify-jwt --use-api --yes
     done

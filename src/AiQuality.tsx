@@ -1,11 +1,15 @@
 import { useMemo, useState } from 'react'
 import ProductSizes from './ProductSizes'
 import OrderRules from './OrderRules'
+import Procedures from './Procedures'
 import Loading from './Loading'
-import { StatTile } from './Charts'
+import { ChartCard, ColumnChart, Legend, StatTile } from './Charts'
 import { supabase } from './lib/supabase'
 import { useLoad } from './lib/useLoad'
 import { reveal } from './lib/motion'
+import { METRIC_WORD, byDay, latestRuns, metricText } from './lib/aiDash'
+import type { EvalRun, TraceLite } from './lib/aiDash'
+import { THRESHOLDS } from '../supabase/functions/_shared/ai/control'
 import { evaluateAlerts, DEFAULT_ALERTS } from '../supabase/functions/_shared/ai/alerts'
 import type { Alert, Health } from '../supabase/functions/_shared/ai/alerts'
 
@@ -32,13 +36,22 @@ export default function AiQuality({ onBack }: { onBack: () => void }) {
   const [open, setOpen] = useState<string | null>(null)
   const data = useLoad(async () => {
     if (!supabase) throw new Error('offline')
-    const [d, h, t] = await Promise.all([
+    const since = new Date(Date.now() - hours * 3_600_000).toISOString()
+    const [d, h, t, ev, ag, series, bad] = await Promise.all([
       supabase.rpc('ai_dashboard', { p_hours: hours }),
       supabase.rpc('ai_health', { p_hours: hours }),
       supabase.from('ai_traces').select('trace_id,at,agent,outcome,path,latency_ms,model,level,confidence,guard_layer,question,fell_back,cached').order('at', { ascending: false }).limit(25),
+      supabase.from('ai_eval_runs').select('id,subject,kind,git_sha,pass,failures,metrics,created_at').order('created_at', { ascending: false }).limit(80),
+      supabase.from('ai_agents').select('agent,version,status').order('agent'),
+      supabase.from('ai_traces').select('at,latency_ms,outcome').gte('at', since).limit(5000),
+      supabase.from('ai_traces').select('trace_id,at,agent,outcome,latency_ms,guard_layer,question').in('outcome', ['error', 'degraded']).gte('at', since).order('at', { ascending: false }).limit(10),
     ])
     if (d.error) throw new Error(d.error.message)
-    return { dash: d.data as Dash, health: (h.error ? null : h.data) as Health | null, traces: (t.data ?? []) as TraceRow[] }
+    return {
+      dash: d.data as Dash, health: (h.error ? null : h.data) as Health | null, traces: (t.data ?? []) as TraceRow[],
+      runs: latestRuns((ev.error ? [] : ev.data ?? []) as EvalRun[]), agents: (ag.error ? [] : ag.data ?? []) as { agent: string; version: number; status: string }[],
+      days: byDay((series.error ? [] : series.data ?? []) as TraceLite[]), problems: (bad.error ? [] : bad.data ?? []) as Pick<TraceRow, 'trace_id' | 'at' | 'agent' | 'outcome' | 'latency_ms' | 'guard_layer' | 'question'>[],
+    }
   }, [hours])
   const spans = useLoad(async () => {
     if (!supabase || !open) return [] as SpanRow[]
@@ -84,6 +97,42 @@ export default function AiQuality({ onBack }: { onBack: () => void }) {
           </section>
 
           <section className="sheet viz-card">
+            <div className="viz-head"><div><h2>Release checks</h2><p className="muted">An assistant version goes live only after a test run passes: right figures, no leaks between stores, made-up figures caught, and fast enough. The database decides pass or fail.</p></div></div>
+            {!data.data!.runs.length ? <p className="viz-empty">No test runs recorded yet.</p> : (
+              <ul className="findings">{data.data!.runs.map((r) => {
+                const live = data.data!.agents.find((a) => `agent:${a.agent}@${a.version}` === r.subject)
+                return (
+                  <li key={r.subject}>
+                    <span className={`chip ${r.pass ? 'paid' : 'bad'}`}>{r.pass ? 'Passed' : 'Failed'}</span>
+                    <div>
+                      <p><b>{r.subject}</b>{live ? <span className="muted"> · {live.status === 'active' ? 'live now' : live.status}</span> : null}</p>
+                      <p className="muted">{METRIC_WORD.map((m) => `${m.label} ${metricText(r.metrics[m.key], m.fmt)}`).join(' · ')}</p>
+                      {!r.pass && r.failures.length > 0 && <p className="note bad">{r.failures.join('; ')}</p>}
+                    </div>
+                    <small>{when(r.created_at)}</small>
+                  </li>
+                )
+              })}</ul>
+            )}
+            <p className="muted">To pass: figures right {metricText(THRESHOLDS.numericAccuracy, 'pct')}, leaks {THRESHOLDS.crossStoreLeaks}, right assistant at least {metricText(THRESHOLDS.routingAccuracy, 'pct')}, backed by the data at least {metricText(THRESHOLDS.groundedness, 'pct')}, slowest 1 in 20 under {metricText(THRESHOLDS.p95LatencyMs, 'ms')}.</p>
+          </section>
+
+          <ChartCard title="Speed and errors by day" sub="Slowest 1 in 20 answers each day, in seconds"
+            legend={<Legend items={[{ tone: 'ty', label: 'Slowest 1 in 20' }]} />}
+            table={{ head: ['Day', 'Questions', 'Typical', 'Slowest 1 in 20', 'Errors', 'Held back'], rows: data.data!.days.map((x) => [x.day, x.questions, ms(x.p50), ms(x.p95), x.errors, x.heldBack]) }}>
+            {data.data!.days.length ? <ColumnChart label="Slowest 1 in 20 answers each day" cats={data.data!.days.map((x) => x.day.slice(5))} fmt={(n) => `${n.toFixed(1)} s`} height={208} series={[{ name: 'Slowest 1 in 20', tone: 'ty', values: data.data!.days.map((x) => (x.p95 ?? 0) / 1000) }]} /> : <p className="viz-empty">No questions in this period.</p>}
+          </ChartCard>
+
+          <section className="sheet viz-card">
+            <div className="viz-head"><div><h2>Recent errors</h2><p className="muted">Answers that failed or fell back to figures only. Select one in Latest questions to see where it went wrong.</p></div></div>
+            {!data.data!.problems.length ? <p className="viz-empty">No errors in this period.</p> : (
+              <ul className="findings">{data.data!.problems.map((t) => (
+                <li key={t.trace_id}><span className={`chip ${CHIP[t.outcome] ?? ''}`}>{OUTCOME_WORD[t.outcome] ?? t.outcome}</span><div><p><b>{t.question || '(no question)'}</b></p><p className="muted">{t.agent || 'no assistant'} · {ms(t.latency_ms)}{t.guard_layer ? ` · held back by ${t.guard_layer}` : ''}</p></div><small>{when(t.at)}</small></li>
+              ))}</ul>
+            )}
+          </section>
+
+          <section className="sheet viz-card">
             <div className="viz-head"><div><h2>How good the answers are</h2><p className="muted">Confidence is worked out by code from how each answer was made and checked, not by the model.</p></div></div>
             <ul className="findings">
               <li><span className="chip paid">High</span><div><p>{d.confidence.high ?? 0} answers. Worked out from the data by code, fresh, all checks passed.</p></div></li>
@@ -123,7 +172,7 @@ export default function AiQuality({ onBack }: { onBack: () => void }) {
           </section>
         </div>
       )}
-      <div className="viz-stack"><OrderRules /><ProductSizes /></div>
+      <div className="viz-stack"><Procedures /><OrderRules /><ProductSizes /></div>
     </section>
   )
 }

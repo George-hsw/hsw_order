@@ -1,5 +1,6 @@
 // Ops assistant: manuals and update notes. Chunking, embedding, loading, and the two read-only search tools.
 // Search runs as the caller (ai_match_chunks_hybrid is security invoker), so a document limited to certain roles is never returned to anyone else.
+import { chunkMarkdown } from './chunk.ts'
 import { ollamaBase } from './providers.ts'
 import type { Tool } from './orchestrator.ts'
 import type { Db } from './tools.ts'
@@ -10,53 +11,59 @@ export const EMBED_DIMS = 768
  *  Ops retrieval set (ai/golden/ops-retrieval.json): right answers scored 0.69 to 0.89, unrelated questions 0.40 to 0.53. Re-measure on the real manuals. */
 export const MIN_SIMILARITY = 0.6
 
-export type Embed = (text: string) => Promise<number[]>
+/** minSimilarity: how similar a passage must be to count as a match. It depends on the model, so it travels with the function. model: which model made the numbers. */
+export type Embed = ((text: string) => Promise<number[]>) & { minSimilarity?: number; model?: string }
 
 /** Embeds with the model the `embed` alias points at (Ollama in the free phase). The model id comes from the ai_models row, not code. */
 export function ollamaEmbed(baseUrl: string, models: ModelRow[], f: typeof fetch = fetch): Embed | null {
   const row = models.filter((m) => m.alias === 'embed' && m.provider === 'ollama' && m.status === 'active').sort((a, b) => a.fallback_rank - b.fallback_rank)[0]
   if (!row) return null
-  return async (text) => {
+  const fn: Embed = async (text) => {
     const r = await f(`${ollamaBase(baseUrl)}/api/embeddings`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ model: row.model_id, prompt: text }), signal: AbortSignal.timeout(20_000) })
     if (!r.ok) throw new Error(`embedding ${r.status}`)
     const v = ((await r.json()) as { embedding?: number[] }).embedding
     if (!Array.isArray(v) || v.length !== EMBED_DIMS) throw new Error('unexpected embedding size')
     return v
   }
+  fn.model = row.model_id
+  return fn
 }
-const vec = (v: number[]) => `[${v.join(',')}]`
+
+/** gte-small scores run higher than nomic's. Measured on the pilot with the synthetic documents in ai/tests/docs and 12 questions (ai/RUNBOOK.md): the right passage scored 0.876 to 0.945 and was
+ *  ranked first every time; questions the documents do not cover scored 0.745 to 0.807 at best. 0.84 sits between the two. A small, synthetic sample: measure again on the real procedures. */
+export const SUPABASE_MIN_SIMILARITY = 0.84
+
+/**
+ * The embedding model built into Supabase's own edge runtime (gte-small, 384 numbers): free, and the text never leaves Supabase. Its vectors are padded with zeros to the
+ * table's 768: a zero changes neither a dot product nor a length, so the cosine similarity is exactly what the 384 real numbers give. `runtime` is the `Supabase` global.
+ */
+export function supabaseEmbed(models: ModelRow[], runtime: unknown = (globalThis as { Supabase?: unknown }).Supabase): Embed | null {
+  const row = models.filter((m) => m.alias === 'embed' && m.provider === 'supabase' && m.status === 'active').sort((a, b) => a.fallback_rank - b.fallback_rank)[0]
+  const ai = (runtime as { ai?: { Session: new (model: string) => { run(text: string, opts: Record<string, unknown>): Promise<ArrayLike<number>> } } } | undefined)?.ai
+  if (!row || !ai) return null
+  const session = new ai.Session(row.model_id)
+  const fn: Embed = async (text) => {
+    const v = Array.from(await session.run(text.slice(0, 4000), { mean_pool: true, normalize: true }))
+    if (v.length === 0 || v.length > EMBED_DIMS || v.some((x) => !Number.isFinite(x))) throw new Error('unexpected embedding size')
+    return v.length === EMBED_DIMS ? v : [...v, ...Array<number>(EMBED_DIMS - v.length).fill(0)]
+  }
+  fn.minSimilarity = SUPABASE_MIN_SIMILARITY; fn.model = row.model_id
+  return fn
+}
+
+/** Which embedding model to use: the local Ollama one when this build has one (development), otherwise Supabase's own. null: none, so the manuals cannot be searched. */
+export function embedFor(models: ModelRow[], ollamaUrl: string | undefined, f: typeof fetch = fetch): Embed | null {
+  return (ollamaUrl ? ollamaEmbed(ollamaUrl, models, f) : null) ?? supabaseEmbed(models)
+}
+export const vec = (v: number[]) => `[${v.join(',')}]`
 
 // ---------- chunking ----------
-export interface Chunk { ord: number; heading: string; body: string }
-
-/** Splits Markdown at headings, then at paragraphs so no piece is longer than `max`. Each chunk keeps its heading path for citing. */
-export function chunkMarkdown(md: string, max = 900): Chunk[] {
-  const out: Chunk[] = []
-  const path: string[] = []
-  let buf: string[] = []
-  const flush = () => {
-    const text = buf.join('\n').trim(); buf = []
-    if (!text) return
-    const heading = path.filter(Boolean).join(' > ')
-    let cur = ''
-    for (const para of text.split(/\n{2,}/)) {
-      if (cur && cur.length + para.length + 2 > max) { out.push({ ord: out.length, heading, body: cur.trim() }); cur = '' }
-      if (para.length > max) { // one huge paragraph: cut on sentence ends
-        for (const s of para.match(/[^.!?\n]+[.!?]*\s*/g) ?? [para]) { if (cur && cur.length + s.length > max) { out.push({ ord: out.length, heading, body: cur.trim() }); cur = '' } cur += s }
-      } else cur += (cur ? '\n\n' : '') + para
-    }
-    if (cur.trim()) out.push({ ord: out.length, heading, body: cur.trim() })
-  }
-  for (const line of md.split(/\r?\n/)) {
-    const h = line.match(/^(#{1,4})\s+(.+?)\s*$/)
-    if (h) { flush(); path.length = h[1].length - 1; path[h[1].length - 1] = h[2] } else buf.push(line)
-  }
-  flush()
-  return out
-}
+// (lives in chunk.ts so the admin screen can use it too)
+export { chunkMarkdown } from './chunk.ts'
+export type { Chunk } from './chunk.ts'
 
 // ---------- loading (admin) ----------
-export interface DocInput { kind: 'manual' | 'update'; title: string; version: string; roles?: string[]; markdown: string; publishedAt?: string }
+export interface DocInput { kind: 'manual' | 'update'; title: string; version: string; roles?: string[]; markdown: string; publishedAt?: string; embedModel?: string }
 
 /** Loads one document version: older versions of the same title are marked superseded only after the new one is safely in. */
 export async function ingestDoc(db: Db, embed: Embed, d: DocInput): Promise<{ docId: number; chunks: number }> {
@@ -64,7 +71,7 @@ export async function ingestDoc(db: Db, embed: Embed, d: DocInput): Promise<{ do
   if (chunks.length === 0) throw new Error('document is empty')
   const embedded = []
   for (const c of chunks) embedded.push({ ...c, embedding: vec(await embed(`${c.heading}\n${c.body}`)) }) // embed first: a failure leaves nothing half loaded
-  const doc = await db.from('ai_docs').insert({ kind: d.kind, title: d.title, version: d.version, roles: d.roles ?? [], ...(d.publishedAt ? { published_at: d.publishedAt } : {}) }).select('id').single()
+  const doc = await db.from('ai_docs').insert({ kind: d.kind, title: d.title, version: d.version, roles: d.roles ?? [], embed_model: d.embedModel ?? '', ...(d.publishedAt ? { published_at: d.publishedAt } : {}) }).select('id').single()
   if (doc.error) throw new Error(doc.error.message)
   const docId = doc.data.id as number
   const ins = await db.from('ai_chunks').insert(embedded.map((c) => ({ doc_id: docId, ord: c.ord, heading: c.heading, body: c.body, roles: d.roles ?? [], embedding: c.embedding })))
@@ -88,7 +95,8 @@ export function ragTools(db: Db, embed: Embed, now: () => string = () => new Dat
       // Vector search plus keyword search, merged in the database (codes and exact names are found by the keyword half).
       const res = await db.rpc('ai_match_chunks_hybrid', { q: vec(await embed(q)), q_text: q, n: 5, p_kind: kind })
       if (res.error) throw new Error(res.error.message)
-      const rows = (res.data as Match[]).filter((m) => m.similarity >= MIN_SIMILARITY || m.keyword_hit === true).map((m, i) => ({ n: i + 1, doc_title: m.doc_title, version: m.version, heading: m.heading, body: m.body, published_at: m.published_at, similarity: Math.round(m.similarity * 100) / 100 }))
+      const bar = embed.minSimilarity ?? MIN_SIMILARITY
+      const rows = (res.data as Match[]).filter((m) => m.similarity >= bar || m.keyword_hit === true).map((m, i) => ({ n: i + 1, doc_title: m.doc_title, version: m.version, heading: m.heading, body: m.body, published_at: m.published_at, similarity: Math.round(m.similarity * 100) / 100 }))
       // The index is read live, so it is as of now; the version and publish date travel with each passage.
       return { rows, as_of: now(), row_count: rows.length }
     },

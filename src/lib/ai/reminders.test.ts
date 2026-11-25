@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { checkReminder, dueReminders, finishReminder, fromLocalInput, saveReminder, toLocalInput } from './reminders'
-
-const NOW = new Date(2026, 10, 25, 10, 15).getTime() // 25 Nov 2026, 10:15 in whatever zone the test runs in
+const NOW = Date.now() // the code under test reads the real clock, so the test clock is the real one too
 const later = (h: number) => new Date(NOW + h * 3600_000)
 
 describe('the datetime box', () => {

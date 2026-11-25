@@ -50,6 +50,12 @@ Migration 064 adds two outlook tools to the **sales 2 draft**: `item_outlook` (o
 
 Before publishing the Label maker, print one label of each design at a custom size and look at it: the tests prove the marks stay inside the cell, not that it looks right.
 
+## Procedures and documents (search in the cloud)
+
+Admin > Analytics > AI assistant > **Procedures and documents** uploads text or Markdown (`#` headings mark sections; save Word and PDF files as text first). The `ai-ingest` function checks the caller is an active admin, cuts the text at its headings, embeds each section and stores it in `ai_docs` / `ai_chunks` (pgvector) as that admin, so row-level security is the lock. In the cloud the embedding model is Supabase's own `gte-small` (migration 066; free, the text never leaves Supabase, padded with zeros to the table's 768 numbers, which leaves cosine similarity unchanged). A local build with `OLLAMA_URL` uses `nomic-embed-text` instead. **A document keeps the model that made its numbers** (shown on the screen): after changing the embedding model, upload the documents again.
+
+The match bar for `gte-small` is 0.84 (`SUPABASE_MIN_SIMILARITY`). Measured on 2026-11-25 on the pilot with the four synthetic documents in `ai/tests/docs` and 12 questions: the right passage scored 0.876 to 0.945 and ranked first every time; questions the documents do not cover scored at most 0.807. That is a small synthetic sample. When the real procedures are loaded, measure again with questions staff really ask and move the bar if needed.
+
 ## Watching it
 
 - The Analytics > AI assistant screen: held-back share, backup-model share, cache share, p50 and p95, tokens and cost, confidence mix, the latest questions and their steps, and "Needs a look" alerts.

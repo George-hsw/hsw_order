@@ -13,7 +13,7 @@ import { isAgentName } from './router.ts'
 import { exportOtlp } from './trace.ts'
 import { MAX_IMAGE_CHARS, describePhoto, validImage, withPhoto } from './photo.ts'
 import { spaceTools } from './space.ts'
-import { ollamaEmbed, ragTools } from './rag.ts'
+import { embedFor, ragTools } from './rag.ts'
 import { suggestionsFor } from './suggestions.ts'
 import { TurnRecorder, isUuid, memoryFrom } from './chats.ts'
 import { buildTools, sessionFor } from './tools.ts'
@@ -99,7 +99,7 @@ async function handleChatInner(req: Request, d: HandlerDeps): Promise<Response> 
   if (wantsChips) {
     const active = await activeAgents()
     const models = await db.from('ai_models').select('*').then((r: { data: ModelRow[] }) => r.data ?? [])
-    const embed = d.env.ollamaUrl ? ollamaEmbed(d.env.ollamaUrl, models, d.fetchImpl) : null
+    const embed = embedFor(models, d.env.ollamaUrl, d.fetchImpl)
     // photo: whether a vision model is usable for this data class, so the screen only sends a photo when it can be read.
     return reply(200, { ...(session.stores && session.stores.length > 1 ? { stores: session.stores, store_id: session.storeId } : {}), suggestions: suggestionsFor(active.filter((a: AgentRow) => (a.agent !== 'ops' || embed) && (a.agent !== 'analytics' || d.analytics)), session, 10, pageAgent), photo: chainFor('vision', models, d.env.dataClass).length > 0 })
   }
@@ -126,7 +126,7 @@ async function handleChatInner(req: Request, d: HandlerDeps): Promise<Response> 
   ])
 
   // Ops needs an embedding model to search the manuals. Without one the agent is hidden rather than left to answer from memory.
-  const embed = d.env.ollamaUrl ? ollamaEmbed(d.env.ollamaUrl, models, d.fetchImpl) : null
+  const embed = embedFor(models, d.env.ollamaUrl, d.fetchImpl)
   // Likewise Analytics needs its module wired in: no module, no agent.
   const usable = agents.filter((a: AgentRow) => (a.agent !== 'ops' || embed) && (a.agent !== 'analytics' || d.analytics))
 
