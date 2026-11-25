@@ -1143,13 +1143,13 @@ label.btn[aria-disabled="true"] { opacity: 0.5; pointer-events: none; }
 .alex-launch svg { width: 100%; height: 100%; filter: drop-shadow(0 2px 5px var(--color-shade)); }
 .alex-dock.on .alex-launch svg { transform: rotate(22.5deg) scale(1.06); }
 .alex-launch:focus-visible, .alex-x:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.alex-peek { display: flex; flex-direction: column-reverse; align-items: flex-end; gap: var(--space-xs); max-height: min(22rem, 55svh); overflow-y: auto; overscroll-behavior: contain; scroll-snap-type: y proximity; padding: var(--space-3xs) var(--space-3xs) 0; visibility: hidden; -webkit-mask-image: linear-gradient(to bottom, transparent, var(--color-ink) var(--space-lg)); mask-image: linear-gradient(to bottom, transparent, var(--color-ink) var(--space-lg)); }
+.alex-peek { display: flex; flex-direction: column-reverse; align-items: flex-end; gap: var(--space-2xs); padding: 0 var(--space-3xs); visibility: hidden; }
 .alex-dock.on .alex-peek { visibility: visible; }
-.alex-peek-item { flex: none; scroll-snap-align: end; max-width: 100%; min-height: var(--hit); padding: 0 var(--space-md); border: var(--rule-hair) solid var(--color-field); border-radius: var(--radius-card); background: var(--color-paper-2); color: var(--color-ink); font-weight: 600; text-align: left; box-shadow: var(--shadow-lift); opacity: 0; transform: translateY(var(--space-md)) scale(0.96); transform-origin: bottom right; cursor: pointer; }
+.alex-peek-item { flex: none; max-width: 100%; min-height: 2.25rem; padding: 0 var(--space-sm); border: var(--rule-hair) solid color-mix(in srgb, var(--color-ink) 16%, transparent); border-radius: var(--radius-pill); background: color-mix(in srgb, var(--color-paper-2) 68%, transparent); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); color: var(--color-ink-2); font-size: var(--text-sm); font-weight: 500; text-align: left; opacity: 0; transform: translateY(var(--space-sm)); transform-origin: bottom right; cursor: pointer; }
 .alex-peek-own { color: var(--color-accent-edge); }
 .alex-dock.on .alex-peek-item { opacity: 1; transform: none; }
 .alex-peek-item:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-@media (hover: hover) { .alex-peek-item:hover { background: var(--color-paper-3); } }
+@media (hover: hover) { .alex-peek-item:hover { background: color-mix(in srgb, var(--color-paper-2) 92%, transparent); color: var(--color-ink); } }
 @media (prefers-reduced-motion: no-preference) {
   .alex-launch svg { transition: transform var(--dur-short) var(--ease-out); }
   .alex-peek { transition: visibility 0s linear var(--dur-short); }

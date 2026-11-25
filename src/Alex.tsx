@@ -195,9 +195,9 @@ export default function Alex({ page }: { page?: string }) {
         <div ref={dock} className={`alex-dock${peek ? ' on' : ''}`}>
           <button ref={launcher} type="button" className="alex-launch" aria-label="Ask Alex" aria-expanded={peek} aria-controls="alex-peek" onClick={() => setPeek((p) => !p)}><AlexStar /></button>
           <div id="alex-peek" className="alex-peek" role="group" aria-label="Suggestions">
-            <button type="button" className="alex-peek-item alex-peek-own" style={{ '--i': 0 } as CSSProperties} onClick={enter}>Type your own question</button>
-            {chips.map((c, i) => <button key={c.id} type="button" className="alex-peek-item" style={{ '--i': i + 1 } as CSSProperties} onClick={() => { enter(); pick(c) }}>{c.label}</button>)}
-            {chips.some((c) => c.id === 'space-fit') && <button type="button" className="alex-peek-item" style={{ '--i': chips.length + 1 } as CSSProperties} onClick={() => { enter(); setMeasuring(true) }}>Measure a space from a photo</button>}
+            {/* Two quick questions and a way to type: the same few pills most assistants show, so the corner stays light. The rest are inside the chat. */}
+            <button type="button" className="alex-peek-item alex-peek-own" style={{ '--i': 0 } as CSSProperties} onClick={enter}>Ask anything</button>
+            {chips.filter((c) => !c.prefill).slice(0, 2).map((c, i) => <button key={c.id} type="button" className="alex-peek-item" style={{ '--i': i + 1 } as CSSProperties} onClick={() => { enter(); pick(c) }}>{c.label}</button>)}
           </div>
         </div>
       )}
