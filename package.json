@@ -20,6 +20,8 @@
     "gsap": "^3.15.1",
     "jspdf": "^4.2.1",
     "jspdf-autotable": "^5.0.9",
+    "mammoth": "1.13.0",
+    "pdfjs-dist": "5.4.149",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "tesseract.js": "^7.0.0"

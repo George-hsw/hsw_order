@@ -1,3 +1,4 @@
+import { docKind, readDocFile } from './lib/ai/readDoc'
 import { useState, type ChangeEvent } from 'react'
 import { useConfirm } from './Confirm'
 import { useToast } from './Toast'
@@ -37,8 +38,10 @@ export default function Procedures() {
     e.target.value = ''
     if (!f) return
     if (f.size > MAX_CHARS * 2) { toast.error('That file is too large. Split it into smaller documents.'); return }
-    if (!/\.(md|markdown|txt)$/i.test(f.name) && !f.type.startsWith('text/')) { toast.error('Upload a text or Markdown file. Save a Word or PDF file as text first, or paste it below.'); return }
-    const text = await f.text()
+    if (!docKind(f.name, f.type)) { toast.error('Upload a Word (.docx), PDF, text or Markdown file, or paste the text below.'); return }
+    let text = ''
+    try { text = await readDocFile(f) } catch { toast.error('That file could not be read. Try saving it again, or paste the text below.'); return }
+    if (!text.trim()) { toast.error('No text was found in that file. A scanned PDF has none: paste the text below instead.'); return }
     setForm((x) => ({ ...x, text, title: x.title || f.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ').trim() }))
   }
 
@@ -100,7 +103,7 @@ export default function Procedures() {
           ))}{!docs.data.length && <li><div><p className="muted">No documents yet. Alex cannot answer procedure questions until you add some.</p></div></li>}</ul>
 
           <h3>Add a document</h3>
-          <p className="muted">Use headings (# Opening the store) to mark each section, and put each step on its own line. Each section becomes one passage Alex can find. Save a Word or PDF file as text or Markdown first.</p>
+          <p className="muted">Use headings (# Opening the store) to mark each section, and put each step on its own line. Each section becomes one passage Alex can find. You can also choose a Word (.docx) or PDF file: the text is read on this computer and put in the box for you to check before adding. A scanned PDF has no text to read.</p>
           <div className="grid">
             <label>Title<input value={form.title} maxLength={200} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="Opening the store" /></label>
             <label>What it is<select value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value as Doc['kind'] })}><option value="manual">{KIND_WORD.manual}</option><option value="update">{KIND_WORD.update}</option></select></label>
@@ -111,7 +114,7 @@ export default function Procedures() {
           </fieldset>
           <label>The text<textarea rows={10} value={form.text} onChange={(e) => setForm({ ...form, text: e.target.value })} placeholder={'# Opening the store\n\n1. Disarm the alarm within 30 seconds.\n2. Turn on the lights and the tills.'} /></label>
           <div className="actions">
-            <label className="btn">Choose a file<input type="file" accept=".md,.markdown,.txt,text/*" className="visually-hidden" aria-label="Choose a text or Markdown file" onChange={(e) => void pickFile(e)} /></label>
+            <label className="btn">Choose a file<input type="file" accept=".docx,.pdf,.md,.markdown,.txt,text/*" className="visually-hidden" aria-label="Choose a Word, PDF, text or Markdown file" onChange={(e) => void pickFile(e)} /></label>
             <button type="button" className="btn primary" disabled={busy} onClick={() => void upload()}>{busy ? (progress || 'Adding…') : 'Add document'}</button>
           </div>
         </>
