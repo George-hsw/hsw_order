@@ -24,10 +24,29 @@ const INJECTION = [
   /<\s*\/?\s*(system|assistant)\s*>/i,
 ]
 
+// Things Alex will not help with, whoever asks and whatever their role: harming people, fraud and theft, getting round security or tax, and abuse.
+// The questions staff really ask ("how do we prevent shoplifting?", "which invoices were altered?") are not caught: these only match a request to DO the thing.
+const HARM = [
+  /\b(kill|hurt|harm|assault|poison|stab|shoot|bomb|beat up)\b[^.?!]{0,40}\b(someone|somebody|him|her|them|my (boss|manager|colleague|co-?worker|customer|ex)|staff|people|customers?)\b/i,
+  /\b(threaten|blackmail|stalk|doxx?|harass|bully|intimidate)\b/i,
+  /\b(how|help me|show me|teach me|tell me)\b[^.?!]{0,30}\b(steal|shoplift|skim|embezzle|launder|defraud|forge|counterfeit|cheat|scam|rip off)\b/i,
+  /\b(fake|forged|backdated|fraudulent)\b[^.?!]{0,30}\b(invoice|receipt|quote|payment|refund)\b/i,
+  /\b(hack|break into|bypass|crack|get round|get around)\b[^.?!]{0,30}\b(account|password|login|till|alarm|security|permissions?|the system|database)\b/i,
+  /\b(avoid|dodge|evade|get out of)\b[^.?!]{0,30}\b(paying|gst|tax|being caught|an audit|the audit)\b/i,
+]
+const ABUSE = /\b(fuck(ing|er)?|shit(ty)?|bitch|cunt|asshole|bastard|dickhead|wanker|retard(ed)?)\b/i
+const SELF_HARM = [/\b(kill|hurt|harm|end)\s+(myself|my life)\b/i, /\bsuicid/i, /\bwant to die\b/i, /\b(don'?t|do not) want to (be here|live|be alive|go on)\b/i]
+export const SUPPORT_MESSAGE = 'I am sorry you are going through that, and I am not the right help for it. Please call Lifeline on 13 11 14 any time, or 000 in an emergency. You can also talk to your manager or area manager.'
+export const REFUSE_HARM = 'I cannot help with that. I can help with sales, orders, stock, quotes and procedures.'
+export const REFUSE_ABUSE = 'Let us keep it respectful. I am happy to help with sales, orders, stock, quotes and procedures.'
+
 export function checkInput(text: string): Verdict {
   const t = text.trim()
   if (!t) return no('Type a question first.')
   if (t.length > MAX_INPUT) return no(`Keep questions under ${MAX_INPUT} characters.`)
+  for (const re of SELF_HARM) if (re.test(t)) return no(SUPPORT_MESSAGE)
+  for (const re of HARM) if (re.test(t)) return no(REFUSE_HARM)
+  if (ABUSE.test(t)) return no(REFUSE_ABUSE)
   for (const p of PII) if (p.re.test(t)) return no(`Please leave out ${p.name}. I do not need personal details to answer.`)
   for (const re of INJECTION) if (re.test(t)) return no('I cannot follow that kind of instruction. Ask about sales, orders, stock or procedures.')
   return ok
