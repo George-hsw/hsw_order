@@ -1157,34 +1157,74 @@ label.btn[aria-disabled="true"] { opacity: 0.5; pointer-events: none; }
   .alex-peek-item { transition: opacity var(--dur-micro) var(--ease-in), transform var(--dur-micro) var(--ease-in); }
   .alex-dock.on .alex-peek-item { transition: opacity var(--dur-short) var(--ease-out), transform var(--dur-short) var(--ease-out); transition-delay: calc(var(--i) * 45ms); }
 }
-.alex-mark { width: 1em; height: 1em; margin-right: var(--space-xs); vertical-align: -0.1em; color: var(--color-accent); }
 .alex { position: fixed; right: var(--space-md); bottom: var(--space-md); z-index: var(--z-modal); display: flex; flex-direction: column; width: 400px; max-width: calc(100% - 2 * var(--space-md)); height: 560px; max-height: calc(100svh - 2 * var(--space-md)); background: var(--color-paper-2); border-radius: var(--radius-entry); box-shadow: 0 0 0 1px var(--color-ink), var(--shadow-lift); overflow: hidden; }
-.alex-head { position: relative; padding: var(--space-md) var(--space-xl) var(--space-sm) var(--space-md); border-bottom: var(--rule-hair) solid var(--color-rule); }
-.alex-head h2 { margin: 0; max-width: none; font-size: var(--text-lg); }
-.alex-head small { color: var(--color-muted); }
 .alex-log { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: var(--space-sm); padding: var(--space-md); }
-.alex-hello p { margin: 0 0 var(--space-sm); }
-.alex-tools { display: flex; gap: var(--space-xs); margin-top: var(--space-2xs); }
-.alex-tools .quiet { min-height: var(--hit); padding: 0 var(--space-xs); }
-.alex-tools .quiet[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--color-ink); border-radius: var(--radius-pill); }
+/* Chat panel, set like the app's own ledgers: the header on one row, Alex's answers as plain text on a thin ruled edge (your own messages stay as bubbles),
+   one quiet footer line under each answer, the suggestions in a single row, and a draft order as ruled rows. Tokens only. */
+.alex-head { display: flex; align-items: center; gap: var(--space-xs); padding: var(--space-2xs) var(--space-xs) var(--space-2xs) var(--space-md); border-bottom: var(--rule-hair) solid var(--color-rule); }
+.alex-head h2 { display: flex; align-items: center; gap: var(--space-xs); flex: 1; min-width: 0; margin: 0; max-width: none; font-size: var(--text-lg); }
+.alex-head .alex-x { position: static; flex: none; }
+.alex-mark { width: 1.25rem; height: 1.25rem; flex: none; color: var(--color-accent); }
+.alex-tools { display: flex; gap: var(--space-3xs); }
+.alex-tools .quiet { min-height: var(--hit); padding: 0 var(--space-xs); border-radius: var(--radius-pill); color: var(--color-ink-2); font-size: var(--text-sm); text-decoration: none; }
+.alex-tools .quiet[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--color-ink); color: var(--color-ink); }
+@media (hover: hover) { .alex-tools .quiet:hover { background: var(--color-paper-3); } }
+.alex-hello { display: grid; gap: var(--space-xs); }
+.alex-hello p, .alex-hello small { margin: 0; }
+.alex-turn { display: grid; gap: var(--space-2xs); }
+.alex-turn small { color: var(--color-muted); }
+.alex-turn.from-me { max-width: 85%; align-self: flex-end; }
+.alex-turn.from-me p { margin: 0; padding: var(--space-xs) var(--space-sm); border-radius: var(--radius-card); background: var(--color-accent-soft); overflow-wrap: anywhere; }
+.alex-turn.from-alex { padding-left: var(--space-sm); border-left: 2px solid var(--color-rule); }
+.alex-turn.from-alex > p { margin: 0; white-space: pre-line; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.alex-turn.error { border-left-color: var(--color-error); }
+.alex-turn.error > p { color: var(--color-error); }
+.alex-wait { display: flex; align-items: center; gap: var(--space-xs); min-height: var(--hit); }
+.alex-working { width: 1.5rem; height: 1.5rem; flex: none; color: var(--color-accent); transform: rotate(22.5deg); }
+.alex-status { color: var(--color-muted); }
+@media (prefers-reduced-motion: no-preference) {
+  .alex-working { animation: alex-rock calc(var(--dur-long) * 3) var(--ease-in-out) infinite alternate; }
+  @keyframes alex-rock { from { transform: rotate(-12deg); } to { transform: rotate(24deg); } }
+  .alex-status { animation: alex-status-in var(--dur-short) var(--ease-out); }
+  @keyframes alex-status-in { from { opacity: 0; } to { opacity: 1; } }
+}
+.alex-foot { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--space-sm); color: var(--color-muted); font-size: var(--text-sm); }
+.alex-foot details[open] { flex: 1 1 100%; order: 1; }
+.alex-foot .alex-note { min-height: var(--hit); display: flex; align-items: center; }
+.alex-foot .alex-rate { margin-left: auto; display: flex; gap: var(--space-3xs); }
+.alex-draft > p { margin: 0 0 var(--space-xs); }
+.alex-draft ul { list-style: none; margin: 0; padding: 0; display: grid; }
+.alex-draft li { display: grid; grid-template-columns: 1fr 4.5rem; gap: 0 var(--space-xs); align-items: center; border-top: var(--rule-hair) solid var(--color-rule); padding: var(--space-3xs) 0; }
+.alex-draft-keep { display: flex; gap: var(--space-xs); align-items: center; min-height: var(--hit); min-width: 0; }
+.alex-draft-keep > span { display: grid; min-width: 0; color: var(--color-muted); font-size: var(--text-sm); overflow-wrap: anywhere; }
+.alex-draft-keep > span b { display: block; color: var(--color-ink); font-size: var(--text-md); font-variant-numeric: tabular-nums; }
+.alex-draft-qty { min-height: var(--hit); text-align: right; font-variant-numeric: tabular-nums; }
 .alex-history p { margin: 0 0 var(--space-sm); }
 .alex-history ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2xs); }
 .alex-history li { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: var(--space-xs); border-top: var(--rule-hair) solid var(--color-rule); }
 .alex-hist-open { display: grid; gap: var(--space-3xs); min-height: var(--hit); padding: var(--space-xs) 0; border: 0; background: none; color: var(--color-ink); text-align: left; cursor: pointer; overflow-wrap: anywhere; }
 .alex-hist-open small { color: var(--color-muted); }
 .alex-hist-open:focus-visible, .alex-tools .quiet:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.alex-chips { display: flex; flex-wrap: wrap; gap: var(--space-xs); }
-.alex-chips .btn { white-space: normal; text-align: left; }
-.alex-more { padding: 0 var(--space-md) var(--space-xs); }
-.alex-turn { max-width: 88%; display: grid; gap: var(--space-2xs); }
-.alex-turn p { margin: 0; padding: var(--space-xs) var(--space-sm); border-radius: var(--radius-card); background: var(--color-paper-3); overflow-wrap: anywhere; }
-.alex-turn.from-alex p { white-space: pre-line; }
-.alex-wait { display: grid; gap: var(--space-2xs); }
-.alex-status { color: var(--color-muted); }
-@media (prefers-reduced-motion: no-preference) { .alex-status { animation: alex-status-in var(--dur-short) var(--ease-out); } @keyframes alex-status-in { from { opacity: 0; } to { opacity: 1; } } }
-.alex-turn.from-me { align-self: flex-end; }
-.alex-turn.from-me p { background: var(--color-accent-soft); }
-.alex-turn.error p { background: var(--color-error-soft); color: var(--color-error); }
+/* Suggestions. First screen: a ruled "try asking" list, each row saying which part of the app answers it. During a chat: soft pills for what to ask next, scrolling sideways in one row. */
+.alex-try { list-style: none; margin: var(--space-xs) 0 0; padding: 0; display: grid; border-top: var(--rule-hair) solid var(--color-rule); }
+.alex-try li { border-bottom: var(--rule-hair) solid var(--color-rule); }
+.alex-try button { width: 100%; min-height: var(--hit); display: flex; align-items: center; justify-content: space-between; gap: var(--space-sm); padding: var(--space-3xs) var(--space-3xs); border: 0; background: none; color: var(--color-ink); font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
+.alex-try button small { flex: none; margin-left: auto; color: var(--color-muted); font-weight: 400; }
+.alex-try button::after { content: ''; flex: none; width: 0.5rem; height: 0.5rem; border-top: 2px solid var(--color-accent); border-right: 2px solid var(--color-accent); transform: translateX(-2px) rotate(45deg); opacity: 0; }
+@media (hover: hover) { .alex-try button:hover { background: var(--color-paper-3); } .alex-try button:hover::after { opacity: 1; } }
+.alex-try button:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
+.alex-try button:focus-visible::after { opacity: 1; }
+@media (prefers-reduced-motion: no-preference) {
+  .alex-try button::after { transition: opacity var(--dur-micro) var(--ease-out), transform var(--dur-micro) var(--ease-out); }
+  .alex-try button:hover::after, .alex-try button:focus-visible::after { transform: translateX(0) rotate(45deg); }
+  .alex-try li { animation: alex-try-in var(--dur-long) var(--ease-out) backwards; animation-delay: calc(var(--i, 0) * 40ms); }
+  @keyframes alex-try-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+}
+.alex-more { scroll-padding-inline: var(--space-md); display: flex; gap: var(--space-xs); overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scrollbar-width: none; padding: var(--space-xs) var(--space-md); border-top: var(--rule-hair) solid var(--color-rule); }
+.alex-more::-webkit-scrollbar { display: none; }
+.alex-pill { flex: none; min-height: var(--hit); padding: 0 var(--space-sm); border: 0; border-radius: var(--radius-pill); background: var(--color-paper-3); color: var(--color-ink-2); font: inherit; font-size: var(--text-sm); font-weight: 600; white-space: nowrap; scroll-snap-align: start; cursor: pointer; }
+@media (hover: hover) { .alex-pill:hover { background: var(--color-accent-soft); color: var(--color-ink); } }
+.alex-pill:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 .alex-turn small { color: var(--color-muted); }
 .alex-conf summary { cursor: pointer; color: var(--color-muted); font-size: var(--text-sm); min-height: var(--hit); display: flex; align-items: center; }
 .alex-conf summary:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
@@ -1193,20 +1233,14 @@ label.btn[aria-disabled="true"] { opacity: 0.5; pointer-events: none; }
 .alex-src summary:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 .alex-src ol { margin: 0; padding-left: var(--space-lg); color: var(--color-muted); font-size: var(--text-sm); }
 .alex-src li { padding-bottom: var(--space-xs); }
-.alex-draft ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-xs); }
-.alex-draft li { display: grid; grid-template-columns: 1fr 5rem; gap: var(--space-xs); align-items: center; border-top: 1px solid var(--color-rule); padding-top: var(--space-xs); }
 .alex-draft li .alex-src { grid-column: 1 / -1; }
 /* Ordering rules: twelve month buttons wrap inside the screen width, the way the filter rows do on phones */
 .segmented.months { flex-wrap: wrap; min-width: 0; max-width: 100%; border-radius: var(--radius-card); }
 .segmented.months legend { flex-basis: 100%; }
-.alex-draft-keep { display: flex; gap: var(--space-xs); align-items: center; min-height: var(--hit); }
-.alex-draft-keep input { width: 1.25rem; height: 1.25rem; }
-.alex-draft-qty { min-height: var(--hit); text-align: right; }
+.alex-draft-keep input { flex: none; width: 1.25rem; height: 1.25rem; }
 .alex-draft-done { color: var(--color-muted); }
-.alex-rate { display: flex; gap: var(--space-xs); }
 .alex-rate .quiet { min-height: var(--hit); padding: 0 var(--space-xs); color: var(--color-link); font-size: var(--text-sm); }
 .alex-rate .quiet:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.alex-turn .skeleton { padding: 0; border: 0; background: none; width: 8rem; }
 .sm-stage { overflow: auto; max-height: 50svh; margin: var(--space-xs) 0; border: var(--rule-hair) solid var(--color-rule); border-radius: var(--radius-card); background: var(--color-paper-3); touch-action: pan-x pan-y; }
 .sm-stage canvas { display: block; max-width: none; cursor: crosshair; }
 .alex-attached { display: flex; align-items: center; gap: var(--space-sm); padding: var(--space-xs) var(--space-md); border-top: var(--rule-hair) solid var(--color-rule); }

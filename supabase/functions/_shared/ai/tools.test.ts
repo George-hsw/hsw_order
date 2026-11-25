@@ -141,7 +141,7 @@ describe('whole pipeline on the real tools', () => {
   it('sales last week: answered from the template with no model call', async () => {
     let calls = 0
     const ev = await ask('what were our sales last week?', async () => { calls++; return { content: '', toolCalls: [], tokensIn: 0, tokensOut: 0 } })
-    expect(calls).toBe(0); expect(text(ev)).toContain('$50000.5')
+    expect(calls).toBe(0); expect(text(ev)).toContain('$50,000.50')
   })
   it('stock question without an item code: many rows, so no template and exactly one model call', async () => {
     let calls = 0

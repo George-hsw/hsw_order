@@ -103,7 +103,7 @@ describe('ai-chat handler', () => {
     expect(res.headers.get('content-type')).toBe('text/event-stream')
     const ev = await events(res)
     expect(ev.map((e) => e.type)).toEqual(['start', 'start', 'tool_start', 'tool_end', 'token', 'sources', 'confidence', 'end'])
-    expect(ev.find((e) => e.type === 'token')!.data.text).toContain('$50000.5')
+    expect(ev.find((e) => e.type === 'token')!.data.text).toContain('$50,000.50')
     expect(calls).toHaveLength(0)
     expect(inserted.length).toBeGreaterThanOrEqual(2)
     expect(inserted.filter((r) => r.table === 'ai_audit').every((r) => r.store_id === A)).toBe(true)
@@ -118,7 +118,7 @@ describe('ai-chat handler', () => {
     const { deps, calls } = mk()
     const ev = await events(await handleChat(post({ message: 'how are my sales going' }), deps))
     expect(calls.length).toBe(2) // router-small plan, then one chat call over the minimised data
-    expect(ev.find((e) => e.type === 'token')!.data.text).toBe('Sales were $50000.5.')
+    expect(ev.find((e) => e.type === 'token')!.data.text).toBe('Sales were $50,000.50.')
     expect(ev.at(-1)!.data.model).toBe('ollama:qwen3:8b')
   })
   it('a model that is not approved is never used as a fallback', async () => {
@@ -158,7 +158,7 @@ describe('ai-chat handler', () => {
       return new Response(JSON.stringify({ choices: [{ message: { content } }], usage: { prompt_tokens: 10, completion_tokens: 5 } }), { status: 200 })
     }) as unknown as typeof fetch
     const ev = await events(await handleChat(post({ message: 'how are my sales going' }), m.deps))
-    expect(ev.find((e) => e.type === 'token')!.data.text).toBe('Sales were $50000.5.')
+    expect(ev.find((e) => e.type === 'token')!.data.text).toBe('Sales were $50,000.50.')
   })
   describe('stored chats and follow-up memory', () => {
     const MINE = '11111111-1111-4111-8111-111111111111', OTHER_STORE = '22222222-2222-4222-8222-222222222222', NEW = '33333333-3333-4333-8333-333333333333'
@@ -180,7 +180,7 @@ describe('ai-chat handler', () => {
       const rewrite = calls.find((c) => c.includes('<latest>'))!
       expect(rewrite).toContain('What were our sales last week?')
       expect(rewrite).not.toContain('SECRET earlier answer')
-      expect(ev.find((e) => e.type === 'token')!.data.text).toContain('$50000.5')
+      expect(ev.find((e) => e.type === 'token')!.data.text).toContain('$50,000.50')
     })
     it('the turn is saved as the caller and the browser is told the chat id, before the end', async () => {
       const { deps, rpcCalls } = withSpy()
@@ -188,7 +188,7 @@ describe('ai-chat handler', () => {
       const save = rpcCalls.find((c) => c.fn === 'ai_session_append')!
       expect(save.args).toMatchObject({ p_id: MINE, p_store: A, p_title: 'What were our sales last week?' })
       expect((save.args.p_turn as { q: string; a: string; agent: string }).agent).toBe('sales')
-      expect((save.args.p_turn as { a: string }).a).toContain('$50000.5')
+      expect((save.args.p_turn as { a: string }).a).toContain('$50,000.50')
       const types = ev.map((e) => e.type)
       expect(ev.find((e) => e.type === 'chat')!.data.chatId).toBe(NEW)
       expect(types.indexOf('chat')).toBeLessThan(types.indexOf('end'))

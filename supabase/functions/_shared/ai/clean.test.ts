@@ -52,9 +52,23 @@ describe('cleanAnswer: the text the person reads', () => {
   it('removes markdown marks, fences, tags, filler openers and sign-offs, and touches no figure', () => {
     const raw = 'Sure! **Sales** were `$50000.5` last week.\n\n\n\n## Detail\n* Up on last year\n```\nx\n```\nLet me know if you need anything else.'
     const out = cleanAnswer(raw)
-    expect(out).toBe('Sales were $50000.5 last week.\n\nDetail\n- Up on last year\nx')
+    expect(out).toBe('Sales were $50,000.50 last week.\n\nDetail\n- Up on last year\nx')
   })
-  it('removes reasoning that a model left in', () => { expect(cleanAnswer('<think>hmm</think>Sales were $50000.5.')).toBe('Sales were $50000.5.') })
-  it('leaves a clean answer exactly as it is', () => { const t = 'Sales were $50000.5 against $40000 last year.'; expect(cleanAnswer(t)).toBe(t) })
+  it('removes reasoning that a model left in', () => { expect(cleanAnswer('<think>hmm</think>Sales were $50000.5.')).toBe('Sales were $50,000.50.') })
+  it('leaves a clean answer exactly as it is', () => { const t = 'Sales were $50,000.50 against $40,000 last year.'; expect(cleanAnswer(t)).toBe(t) })
   it('never returns an empty answer', () => { expect(cleanAnswer('**')).toBe('**') })
+})
+
+describe('amounts read the same everywhere', () => {
+  it.each([
+    ['Sales were $33440.', 'Sales were $33,440.'], ['Total $1250.5 owing.', 'Total $1,250.50 owing.'], ['It cost $12000 and $999.', 'It cost $12,000 and $999.'],
+    ['Already $4,350 and $1,250.50.', 'Already $4,350 and $1,250.50.'], ['Big $1234567.89 here.', 'Big $1,234,567.89 here.'], ['Percent 11.1% and week 45 and 2026 are untouched.', 'Percent 11.1% and week 45 and 2026 are untouched.'],
+    ['Odd $1234.567 stays exact.', 'Odd $1,234.567 stays exact.'],
+  ])('%s', (raw, shown) => { expect(cleanAnswer(raw)).toBe(shown) })
+  it('only the layout changes: the figure is the same number, so the output check still holds', () => {
+    const before = checkOutput('Sales were $50000.5 against $40000.', ctx)
+    const shown = cleanAnswer('Sales were $50000.5 against $40000.')
+    expect(before.ok).toBe(true); expect(shown).toBe('Sales were $50,000.50 against $40,000.')
+    expect(checkOutput(shown, ctx).ok).toBe(true) // the displayed text is still every figure from the data
+  })
 })

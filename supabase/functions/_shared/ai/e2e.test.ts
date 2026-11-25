@@ -104,7 +104,7 @@ describe.skipIf(!process.env.AI_E2E)('end to end on the local database', () => {
     expect(id, 'the browser is told the chat id').toBeTruthy()
     const row1 = (await mine.from('ai_sessions').select('store_id,title,turns').eq('id', id!).single()).data as { store_id: string; title: string; turns: { q: string; a: string; agent: string }[] }
     expect(row1).toMatchObject({ store_id: A, title: 'What were our sales last week?' })
-    expect(row1.turns).toHaveLength(1); expect(row1.turns[0]).toMatchObject({ q: 'What were our sales last week?', agent: 'sales' }); expect(row1.turns[0].a).toContain('50000.5')
+    expect(row1.turns).toHaveLength(1); expect(row1.turns[0]).toMatchObject({ q: 'What were our sales last week?', agent: 'sales' }); expect(row1.turns[0].a).toContain('50,000.50')
 
     // a follow-up that means nothing alone is understood from the stored question, and answered for the same store
     const follow = await (await ask('a1', 'and the previous week?', { chat_id: id })).text()

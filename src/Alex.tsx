@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ChangeEvent, type CSSProperties, type FormEvent } from 'react'
 import AlexStar from './AlexStar'
 import Reveal from './Reveal'
+import { byTime, nextChips, AGENT_LABEL } from './lib/ai/chips'
 import { statusFor } from './lib/ai/stream'
 import { agentForPage } from './lib/ai/page'
 import { supabase, DEMO } from './lib/supabase'
@@ -18,10 +19,11 @@ import { useConfirm } from './Confirm'
 import { deleteChat, listChats, openChat, toShown } from './lib/ai/history'
 import type { ChatSummary } from './lib/ai/history'
 
-interface Turn { id: number; who: 'me' | 'alex'; text: string; restored?: boolean; status?: string; note?: string; conf?: { level: 'high' | 'medium' | 'low'; reasons: string[] }; sources?: Source[]; draft?: { meta: DraftMeta; lines: DraftLine[] }; reminder?: ReminderDraft; labelType?: LabelTypeDraft; failed?: boolean; trace?: string; question?: string; rated?: boolean; photo?: string }
+interface Turn { agent?: string; id: number; who: 'me' | 'alex'; text: string; restored?: boolean; status?: string; note?: string; conf?: { level: 'high' | 'medium' | 'low'; reasons: string[] }; sources?: Source[]; draft?: { meta: DraftMeta; lines: DraftLine[] }; reminder?: ReminderDraft; labelType?: LabelTypeDraft; failed?: boolean; trace?: string; question?: string; rated?: boolean; photo?: string }
 interface Attached { url: string; dataUrl: string; line: Promise<string> } // line: label codes read in the browser (the photo itself stays on the device for this)
 interface Request { text: string; image?: string; line: string }
 
+const CONFIDENCE = { high: 'High confidence', medium: 'Medium confidence', low: 'Low confidence' } as const
 const URL_ = `${(import.meta.env.VITE_SUPABASE_URL as string | undefined) ?? ''}/functions/v1/ai-chat`
 // The earlier-chats helpers only need select, delete and equality, so they take a small shape instead of the whole client type.
 const history = supabase as unknown as Parameters<typeof listChats>[0]
@@ -85,7 +87,8 @@ export default function Alex({ page }: { page?: string }) {
   useEffect(() => () => { if (attached) URL.revokeObjectURL(attached.url) }, [attached])
 
   if (start === null) return null
-  const chips = start.chips
+  const chips = byTime(start.chips, new Date(), hint)
+  const follow = nextChips(chips, turns.flatMap((t) => (t.who === 'me' ? [t.text] : [])), [...turns].reverse().find((t) => t.who === 'alex' && t.agent)?.agent)
 
   const close = () => setOpen(false)
   const enter = () => { setPeek(false); setOpen(true) }
@@ -134,10 +137,10 @@ export default function Alex({ page }: { page?: string }) {
       const status = statusFor(e)
       if (status) patch((t) => (t.text ? t : { ...t, status }))
       if (e.type === 'chat') chatId.current = e.chatId
-      else if (e.type === 'start' && e.traceId) patch((t) => ({ ...t, trace: e.traceId, question: shown }))
+      else if (e.type === 'start' && e.traceId) patch((t) => ({ ...t, trace: e.traceId, question: shown, agent: e.agent }))
       else if (e.type === 'token') patch((t) => ({ ...t, text: t.text ? `${t.text} ${e.text}` : e.text }))
       else if (e.type === 'tool_end' && e.result.draft && Array.isArray(e.result.rows)) patch((t) => ({ ...t, draft: { meta: e.result.draft!, lines: e.result.rows as DraftLine[] } }))
-      else if (e.type === 'tool_end' && e.result.as_of) patch((t) => ({ ...t, note: `Data as at ${new Date(e.result.as_of!).toLocaleString('en-AU', { dateStyle: 'medium', timeStyle: 'short' })}` }))
+      else if (e.type === 'tool_end' && e.result.as_of) patch((t) => ({ ...t, note: `As at ${new Date(e.result.as_of!).toLocaleString('en-AU', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}` }))
       else if (e.type === 'sources') patch((t) => ({ ...t, sources: e.items }))
       else if (e.type === 'confidence') patch((t) => ({ ...t, conf: { level: e.level, reasons: e.reasons } }))
       // A held-back answer is followed by its own plain-words text, so that block says nothing on screen; every other block is the message itself.
@@ -189,11 +192,14 @@ export default function Alex({ page }: { page?: string }) {
       )}
       {open && (
         <section className="alex" role="dialog" aria-label="Alex, your assistant" onKeyDown={(e) => { if (e.key === 'Escape' && !measuring) close() }}>
-          <header className="alex-head"><div><h2><AlexStar className="alex-mark" />Alex</h2><small>Answers only from what you can see in this app</small>
+          <header className="alex-head">
+            <h2><AlexStar className="alex-mark" /><span>Alex</span></h2>
             <div className="alex-tools">
               <button type="button" className="quiet" aria-pressed={view === 'history'} onClick={() => (view === 'history' ? setView('chat') : void showHistory())}>History</button>
               {turns.length > 0 && <button type="button" className="quiet" disabled={busy} onClick={newChat}>New chat</button>}
-            </div></div><button type="button" className="modal-x alex-x" aria-label="Close Alex" onClick={close}>×</button></header>
+            </div>
+            <button type="button" className="modal-x alex-x" aria-label="Close Alex" onClick={close}>×</button>
+          </header>
           <div className="alex-log" ref={log} role="log" aria-live="polite">
             {view === 'history' ? (
               <div className="alex-history">
@@ -210,37 +216,45 @@ export default function Alex({ page }: { page?: string }) {
             ) : <>
             {turns.length === 0 && (
               <div className="alex-hello">
-                <p>Hi, I'm Alex. Ask me something, pick one of these, or attach a photo of an item or its label.</p>
+                <p>Ask about your store's sales, stock, orders and quotes, or attach a photo of an item or its label.</p>
+                <small className="muted">Answers only from what you can see in this app.</small>
                 {chips.length === 0 ? <p>There are no quick questions for your account yet. Type your own below.</p>
-                  : <div className="alex-chips">{chips.map((c) => <button key={c.id} type="button" className="btn" onClick={() => pick(c)}>{c.label}</button>)}{chips.some((c) => c.id === 'space-fit') && <button type="button" className="btn" onClick={() => setMeasuring(true)}>Measure a space from a photo</button>}</div>}
+                  : <ul className="alex-try" aria-label="Suggested questions">
+                    {chips.map((c) => <li key={c.id} style={{ "--i": chips.indexOf(c) } as CSSProperties}><button type="button" onClick={() => pick(c)}><span>{c.label}{c.prefill ? '…' : ''}</span><small>{AGENT_LABEL[c.agent] ?? ''}</small></button></li>)}
+                    {chips.some((c) => c.id === 'space-fit') && <li><button type="button" onClick={() => setMeasuring(true)}><span>Measure a space from a photo</span><small>Space</small></button></li>}
+                  </ul>}
               </div>
             )}
             {turns.map((t) => (
               <div key={t.id} className={`alex-turn from-${t.who}${t.failed ? ' error' : ''}`}>
-                {t.who === 'alex' && !t.text && busy ? <div className="alex-wait"><div className="skeleton" aria-label="Alex is working"><i /></div>{t.status && <small className="alex-status" aria-hidden="true">{t.status}</small>}</div>
+                {t.who === 'alex' && !t.text && busy ? <div className="alex-wait" role="status" aria-label="Alex is working"><AlexStar className="alex-working" />{t.status && <small className="alex-status" aria-hidden="true">{t.status}</small>}</div>
                   : t.who === 'alex' && t.text && !t.restored ? <Reveal text={t.text} onGrow={() => log.current?.scrollTo({ top: log.current.scrollHeight })} /> : <p>{t.text}</p>}
                 {t.photo && <small>{t.photo}</small>}
-                {t.note && <small>{t.note}</small>}
                 {t.draft && <AlexDraft key={t.draft.meta.id} meta={t.draft.meta} lines={t.draft.lines} />}
                 {t.reminder && <AlexReminder draft={t.reminder} />}
                 {t.labelType && <AlexLabelType draft={t.labelType} />}
-                {t.sources && t.text && !t.failed && (
-                  <details className="alex-src"><summary>Sources ({t.sources.length})</summary>
-                    <ol>{t.sources.map((s) => <li key={s.n}>{s.label}{s.as_of ? `, data as at ${new Date(s.as_of).toLocaleString('en-AU', { dateStyle: 'medium', timeStyle: 'short' })}` : ''}{s.detail.map((d) => <div key={d}>{d}</div>)}</li>)}</ol>
-                  </details>
-                )}
-                {t.conf && t.text && !t.failed && <details className="alex-conf"><summary>Confidence: {t.conf.level}</summary><small>{t.conf.reasons.join(' ')}</small></details>}
-                {t.who === 'alex' && t.trace && t.text && !t.failed && !busy && (
-                  <div className="alex-rate">
-                    {t.rated ? <small>Feedback sent</small> : <><button type="button" className="quiet" onClick={() => void rate(t, 1)}>Helpful</button><button type="button" className="quiet" onClick={() => void rate(t, -1)}>Not helpful</button></>}
-                  </div>
+                {t.who === 'alex' && t.text && !t.failed && (t.note || t.sources || t.conf || (t.trace && !busy)) && (
+                  <footer className="alex-foot">
+                    {t.note && <small className="alex-note">{t.note}</small>}
+                    {t.conf && <details className="alex-conf"><summary>{CONFIDENCE[t.conf.level]}</summary><small>{t.conf.reasons.join(' ')}</small></details>}
+                    {t.sources && (
+                      <details className="alex-src"><summary>Sources ({t.sources.length})</summary>
+                        <ol>{t.sources.map((s) => <li key={s.n}>{s.label}{s.as_of ? `, data as at ${new Date(s.as_of).toLocaleString('en-AU', { dateStyle: 'medium', timeStyle: 'short' })}` : ''}{s.detail.map((d) => <div key={d}>{d}</div>)}</li>)}</ol>
+                      </details>
+                    )}
+                    {t.trace && !busy && (
+                      <span className="alex-rate">
+                        {t.rated ? <small>Feedback sent</small> : <><button type="button" className="quiet" onClick={() => void rate(t, 1)}>Helpful</button><button type="button" className="quiet" onClick={() => void rate(t, -1)}>Not helpful</button></>}
+                      </span>
+                    )}
+                  </footer>
                 )}
                 {t.failed && <div className="actions"><button type="button" className="btn" onClick={retry}>Try again</button></div>}
               </div>
             ))}
             </>}
           </div>
-          {view === 'chat' && turns.length > 0 && chips.length > 0 && !busy && <div className="alex-chips alex-more">{chips.slice(0, 3).map((c) => <button key={c.id} type="button" className="btn" onClick={() => pick(c)}>{c.label}</button>)}{chips.some((c) => c.id === 'space-fit') && <button type="button" className="btn" onClick={() => setMeasuring(true)}>Measure a space from a photo</button>}</div>}
+          {view === 'chat' && turns.length > 0 && follow.length > 0 && !busy && <div className="alex-more" role="group" aria-label="What next">{follow.map((c) => <button key={c.id} type="button" className="alex-pill" onClick={() => pick(c)}>{c.label}{c.prefill ? '…' : ''}</button>)}{chips.some((c) => c.id === 'space-fit') && <button type="button" className="alex-pill" onClick={() => setMeasuring(true)}>Measure a space</button>}</div>}
           {(attached || preparing) && (
             <div className="alex-attached">
               {attached ? <img src={attached.url} alt="The photo you attached" /> : <span className="skeleton"><i /></span>}
