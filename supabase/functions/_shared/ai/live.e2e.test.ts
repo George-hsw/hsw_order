@@ -33,7 +33,7 @@ describe.skipIf(!process.env.AI_LIVE)('live: real local model, real database', (
   it('a plain lookup is answered by code with no model at all', async () => {
     const r = await ask('What were our sales last week?')
     console.log('LIVE template:', r.ms, 'ms', JSON.stringify(r.answer))
-    expect(r.answer).toContain('50000.5'); expect(r.answer).not.toContain('99999')
+    expect(r.answer).toContain('50,000.50'); expect(r.answer).not.toContain('99999')
   })
   it('an open question: the real model plans the tool, the real model narrates, and the output guard holds it to the data', async () => {
     const r = await ask('how are my sales going')

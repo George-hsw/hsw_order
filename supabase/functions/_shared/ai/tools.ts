@@ -6,6 +6,7 @@ import type { Session, ToolResult } from './types.ts'
 import { MAX_LINES, planOrder } from './order/context.ts'
 import type { Candidate, Rule } from './order/context.ts'
 import { compareWeeks, itemMovers, salesTrend } from './analyst.ts'
+import { DEFAULT_COVER, itemOutlook, storeOutlook } from './outlook.ts'
 import { QUOTE_TYPES, STATUSES, enrich, lineCodes, stockCheck, summariseDocs } from './quotes.ts'
 import type { DocRow } from './quotes.ts'
 import { briefText, buildBrief } from './planner.ts'
@@ -248,6 +249,68 @@ export function buildTools(db: Db, analytics?: AnalyticsFns): Record<string, Too
       const slim = (rs: Row[]) => rs.map((r) => ({ item_code: String(r.item_code), description: String(r.description ?? ''), qty: num(r.qty), net_sales: num(r.net_sales) }))
       const m = itemMovers(slim(now), slim(prev))
       return { rows: m.rows, as_of: await salesAsOf(w[0]), row_count: m.rows.length, summary: { ...m.summary, week: num(w[0].week), prev_week: num(w[1].week) } }
+    },
+  }
+
+  // ---------- Sales outlook: what to expect over the next 13 weeks. A flat carry-forward of the recent rate (no seasonal lift: only 26 weeks are loaded). ----------
+  const money0 = (n: number) => Math.round(n).toLocaleString('en-AU')
+  const item_outlook: Tool = {
+    def: { name: 'item_outlook', params: { item_code: { type: 'string' } }, rowCap: 1, modelFields: ['item_code', 'description', 'weeks_of_history', 'recent_weeks', 'horizon_weeks', 'rate_per_week', 'recent_rate_per_week', 'trend', 'next_13_weeks', 'in_stock', 'on_order', 'stock_lasts_weeks', 'cover_target_weeks', 'suggested_order', 'moq'], modelRows: 1 },
+    spec: { name: 'item_outlook', description: 'The outlook for ONE item at the store (needs item_code): units a week, units expected over the next 13 weeks, how many weeks the stock lasts, and what to order to reach the store\'s cover target. A flat outlook from recent weeks, no seasonal lift.', parameters: { type: 'object', properties: { item_code: { type: 'string' } }, required: ['item_code'] } },
+    freshness: 'sales',
+    whenEmpty: 'I do not have enough weeks of sales for that item to give an outlook yet (it needs at least 4).',
+    run: async (a): Promise<ToolResult> => {
+      const code = typeof a.item_code === 'string' && /^[A-Za-z0-9._-]{1,30}$/.test(a.item_code.trim()) ? a.item_code.trim() : ''
+      if (!code) return { rows: [], as_of: null, row_count: 0 }
+      const cal = await weekRows(a.store_id, 26) // the weeks this store has results for, newest first
+      if (!cal.length) return { rows: [], as_of: null, row_count: 0 }
+      const first = await ok<Row[]>(db.from('sales_item_week').select('fy,week').eq('store_id', a.store_id).order('fy', { ascending: true }).order('week', { ascending: true }).limit(1))
+      const rows = await ok<Row[]>(db.from('sales_item_week').select('fy,week,qty').eq('store_id', a.store_id).eq('item_code', code).order('fy', { ascending: false }).order('week', { ascending: false }).limit(26))
+      const from = first[0] ? num(first[0].fy) * 100 + num(first[0].week) : 0
+      const qty = new Map(rows.map((r) => [num(r.fy) * 100 + num(r.week), num(r.qty)]))
+      // Every loaded week counts, so a week with no row is a week with nothing sold; weeks before item sales were loaded are left out.
+      const history = [...cal].reverse().filter((w) => num(w.fy) * 100 + num(w.week) >= from).map((w) => qty.get(num(w.fy) * 100 + num(w.week)) ?? 0)
+      const [stock, item, prefs, sync] = await Promise.all([
+        ok<Row[]>(db.from('store_stock').select('inventory,qty_sold_not_posted,qty_on_po,transfer_in,moq').eq('store_id', a.store_id).eq('item_code', code).limit(1)),
+        ok<Row[]>(db.from('items').select('description').eq('code', code).limit(1)),
+        ok<Row[]>(db.from('store_prefs').select('cover_weeks').eq('store_id', a.store_id).limit(1)),
+        ok<Row[]>(db.from('sync_runs').select('finished_at').eq('store_id', a.store_id).eq('ok', true).order('finished_at', { ascending: false }).limit(1)),
+      ])
+      if (!stock[0]) return { rows: [], as_of: null, row_count: 0 }
+      const s0 = stock[0]
+      const o = itemOutlook({ code, description: String(item[0]?.description ?? ''), history, inventory: num(s0.inventory) - Math.abs(num(s0.qty_sold_not_posted)), on_order: num(s0.qty_on_po), transfer_in: num(s0.transfer_in), moq: num(s0.moq) || 1, cover_target: num(prefs[0]?.cover_weeks) || DEFAULT_COVER })
+      if (!o) return { rows: [], as_of: null, row_count: 0 }
+      // the older of the two sources is how fresh the whole answer is
+      const salesAt = await salesAsOf(cal[0]); const stockAt = (sync[0]?.finished_at as string) ?? null
+      const asOf = salesAt && stockAt ? (salesAt < stockAt ? salesAt : stockAt) : salesAt ?? stockAt
+      return { rows: [o.row], as_of: asOf, row_count: 1, summary: o.summary }
+    },
+    template: (r) => {
+      const x = r.rows[0] as Row | undefined
+      if (!x) return 'I do not have enough weeks of sales for that item to give an outlook yet (it needs at least 4).'
+      const lasts = x.stock_lasts_weeks === null ? 'It is not selling, so the stock does not run down.' : `With ${num(x.in_stock)} in stock and ${num(x.on_order)} on order, that lasts about ${x.stock_lasts_weeks} ${x.stock_lasts_weeks === 1 ? 'week' : 'weeks'}.`
+      const order = num(x.suggested_order) > 0 ? `To hold ${x.cover_target_weeks} weeks you would order ${x.suggested_order} (it comes in boxes of ${x.moq}).` : `That already covers your target of ${x.cover_target_weeks} weeks, so nothing needs ordering.`
+      const trend = x.trend === 'up' ? ` The last 4 weeks are running higher, at ${x.recent_rate_per_week} a week.` : x.trend === 'down' ? ` The last 4 weeks are running lower, at ${x.recent_rate_per_week} a week.` : ''
+      return `${x.item_code}${x.description ? `, ${x.description}` : ''}: expect about ${x.rate_per_week} sales a week (the average of the last ${x.weeks_of_history} weeks), so about ${x.next_13_weeks} sold over the next 13 weeks.${trend} ${lasts} ${order} This carries the recent rate forward with no seasonal lift. Data as of ${r.as_of}.`
+    },
+  }
+
+  const sales_outlook: Tool = {
+    def: { name: 'sales_outlook', params: {}, rowCap: 1, modelFields: ['weeks_of_history', 'recent_weeks', 'horizon_weeks', 'average_weekly_sales', 'recent_average_weekly_sales', 'trend', 'next_13_weeks_sales'], modelRows: 1 },
+    spec: { name: 'sales_outlook', description: 'The store\'s sales outlook for the next 13 weeks: the recent weekly average carried forward, and whether the last 4 weeks run above or below it. Flat, no seasonal lift.', parameters: { type: 'object', properties: {} } },
+    freshness: 'sales',
+    whenEmpty: 'I do not have enough weeks of sales loaded to give an outlook yet (it needs at least 4).',
+    run: async (a): Promise<ToolResult> => {
+      const weeks = await weekRows(a.store_id, 13)
+      const o = storeOutlook(weeks as never)
+      if (!o) return { rows: [], as_of: null, row_count: 0 }
+      return { rows: o.rows, as_of: await salesAsOf(weeks[0]), row_count: 1, summary: o.summary }
+    },
+    template: (r) => {
+      const x = r.rows[0] as Row | undefined
+      if (!x) return 'I do not have enough weeks of sales loaded to give an outlook yet (it needs at least 4).'
+      const t = x.trend === 'up' ? ' The last 4 weeks are running above that average.' : x.trend === 'down' ? ' The last 4 weeks are running below that average.' : ''
+      return `Your sales have averaged $${money0(num(x.average_weekly_sales))} a week over the last ${x.weeks_of_history} weeks, so about $${money0(num(x.next_13_weeks_sales))} over the next 13 weeks if that continues.${t} This carries the recent average forward with no seasonal lift. Data as of ${r.as_of}.`
     },
   }
 
@@ -495,7 +558,7 @@ export function buildTools(db: Db, analytics?: AnalyticsFns): Record<string, Too
     },
   }
 
-  return { list_label_types, draft_label_type, get_sales_report, avg_sales, get_item_sales, compare_weeks, sales_trend, item_movers, get_orders, get_stock, find_items, draft_order, find_quotes, get_quote, quote_summary, check_quote_stock, daily_brief, my_reminders, draft_reminder, flagged_logins, analytics_by_store }
+  return { list_label_types, draft_label_type, get_sales_report, avg_sales, get_item_sales, compare_weeks, sales_trend, item_movers, item_outlook, sales_outlook, get_orders, get_stock, find_items, draft_order, find_quotes, get_quote, quote_summary, check_quote_stock, daily_brief, my_reminders, draft_reminder, flagged_logins, analytics_by_store }
 }
 
 /** Reads everything the edge function needs to know about the caller from the database, never from the request body. */

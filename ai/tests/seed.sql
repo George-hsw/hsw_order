@@ -105,3 +105,19 @@ insert into public.payments (document_id, store_id, kind, amount_cents, paid_on)
   ('d0c00000-0000-4000-8000-000000000003', 'ffffffff-0000-0000-0000-000000000006', 'deposit', 30000, current_date - 15),
   ('d0c00000-0000-4000-8000-000000000001', 'ffffffff-0000-0000-0000-000000000006', 'deposit', 20000, current_date - 8),
   ('d0c00000-0000-4000-8000-000000000009', 'aaaaaaaa-0000-0000-0000-000000000001', 'deposit', 777700, current_date);
+
+-- Sales outlook: Foxtrot has 12 loaded weeks (34 to 45) so the outlook has a history to work from. Sales: $10,000 a week, then $15,000 for the last three.
+-- FOX100 sold 6 a week, then 10 for the last three: average (9 x 6 + 3 x 10) / 12 = 7 a week, 91 over 13 weeks, last 4 weeks average 9 (running higher).
+-- Stock 20 less 2 not posted = 18, plus 6 on order = 24, which lasts 3 weeks; to hold 4 weeks (28) it needs 4, so one box of 6.
+insert into public.stores (id, name, code) values ('ffffffff-0000-0000-0000-000000000007', 'Foxtrot Store', 'FOXS') on conflict do nothing;
+insert into auth.users (id, email) values ('f1f1f1f1-0000-0000-0000-000000000015', 'f1@test.local') on conflict do nothing;
+insert into public.app_users (user_id, email, full_name, is_admin, ai_enabled) values ('f1f1f1f1-0000-0000-0000-000000000015', 'f1@test.local', 'F One', false, true) on conflict do nothing;
+insert into public.store_members (user_id, store_id, role) values ('f1f1f1f1-0000-0000-0000-000000000015', 'ffffffff-0000-0000-0000-000000000007', 'manager') on conflict do nothing;
+insert into public.sync_runs (store_id, ok, rows, finished_at) values ('ffffffff-0000-0000-0000-000000000007', true, 1, now());
+insert into public.store_week (fy, week, store_name, co_fran, store_id, ty_sales, ly_sales, ty_trans, qty_sold, basket, gp_ty)
+  select 2026, w, 'Foxtrot Store', 'Company', 'ffffffff-0000-0000-0000-000000000007', case when w >= 43 then 15000 else 10000 end, 9000, 250, 800, 50, 4000 from generate_series(34, 45) w on conflict do nothing;
+insert into public.items (code, description, category, division) values ('FOX100', 'Fox shelf', 'Shelves', 'Home') on conflict do nothing;
+insert into public.sales_item_week (fy, week, store_id, item_code, qty, net_sales)
+  select 2026, w, 'ffffffff-0000-0000-0000-000000000007', 'FOX100', case when w >= 43 then 10 else 6 end, 100 from generate_series(34, 45) w on conflict do nothing;
+insert into public.store_stock (store_id, item_code, inventory, qty_on_po, moq, store_cost, vendor_no, qty_sold_not_posted)
+  values ('ffffffff-0000-0000-0000-000000000007', 'FOX100', 20, 6, 6, 10, 'V9', -2) on conflict do nothing;

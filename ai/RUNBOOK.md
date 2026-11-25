@@ -44,6 +44,8 @@ For whoever deploys, watches or switches off the assistant. Nothing here has bee
 
 Migrations 061, 062 and 063 add `sales` 2, `quotes` 2, `planner` 1 and `labels` 1 as **drafts**. Nobody is switched onto them until an admin publishes them, which the database allows only after a passing evaluation run for that exact version (`ai_record_eval`, then `ai_publish_agent('sales', 2)`, `('quotes', 2)`, `('planner', 1)` and `('labels', 1)`). The end-to-end test (`ai/tests/run-e2e.sh`) shows the whole loop on the scratch database; for your real project, run the golden questions against it first (the handler accepts `useVersions` so a draft can be evaluated without being live), read the answers yourself for a few real weeks, and then publish. `ai_rollback_agent('sales')` returns to version 1 at once.
 
+Migration 064 adds two outlook tools to the **sales 2 draft**: `item_outlook` (one item: weekly rate, 13-week units, how long the stock lasts, what to order to reach the store's cover target) and `sales_outlook` (the store's sales for the next 13 weeks). Both are a flat carry-forward of the recent rate worked out in code (`_shared/ai/outlook.ts`, held to the Order screen's arithmetic by a test), answered from a template, with no seasonal lift until a year of sales is loaded. The release loop must be run on a **freshly rebuilt** scratch database each time (`bash ai/tests/run-local.sh`, then `bash ai/tests/run-e2e.sh`): the suite publishes agents, so a second run on the same database fails for that reason alone.
+
 Before publishing the Label maker, print one label of each design at a custom size and look at it: the tests prove the marks stay inside the cell, not that it looks right.
 
 ## Watching it

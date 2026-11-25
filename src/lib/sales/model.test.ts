@@ -115,7 +115,7 @@ describe('topSellers', () => {
   })
 })
 
-import { combineLeague, combineWeeks, periodText, resolvePeriod, type StoreWeek, type WeekDates } from './model'
+import { combineLeague, combineWeeks, periodText, resolvePeriod, retailMonth, type StoreWeek, type WeekDates } from './model'
 
 describe('periods', () => {
   const wk = (fy: number, week: number, end: string): WeekDates => ({ fy, week, week_start: end.slice(0, 8) + '01', week_end: end })
@@ -123,7 +123,7 @@ describe('periods', () => {
   it('picks the newest weeks, a month, the year to date and the last year', () => {
     const k = (ws: WeekDates[]) => ws.map((w) => w.fy * 100 + w.week)
     expect(k(resolvePeriod('last4', weeks))).toEqual([2703, 2704, 2705, 2706])
-    expect(k(resolvePeriod('month', weeks))).toEqual([2706, 2705].reverse()) // newest ends in August: weeks 5 and 6
+    expect(k(resolvePeriod('month', weeks))).toEqual([2706, 2705].reverse()) // newest is week 6, in the second retail month (weeks 5 to 8)
     expect(k(resolvePeriod('lastmonth', weeks))).toEqual([2701, 2702, 2703, 2704])
     expect(k(resolvePeriod('fytd', weeks))).toEqual([2701, 2702, 2703, 2704, 2705, 2706])
     expect(k(resolvePeriod('lastfy', weeks))).toEqual([2650])
@@ -189,5 +189,25 @@ describe('periods and totals', () => {
   it('a change too small to show has no sign', () => {
     expect(pctText(-0.00001)).toBe('0.0%')
     expect(pctText(0.00004)).toBe('0.0%')
+  })
+})
+
+describe('retail months, 4-4-5', () => {
+  const m = (week: number, fy = 27) => retailMonth({ fy, week })
+  it('puts 4, 4 and 5 weeks in each quarter and starts again every 13 weeks', () => {
+    const idx = (w: number) => m(w) % 100
+    expect([1, 4, 5, 8, 9, 13].map(idx)).toEqual([0, 0, 1, 1, 2, 2])
+    expect([14, 17, 18, 21, 22, 26].map(idx)).toEqual([3, 3, 4, 4, 5, 5])
+    expect([40, 43, 44, 47, 48, 52].map(idx)).toEqual([9, 9, 10, 10, 11, 11])
+    const sizes = new Map<number, number>(); for (let w = 1; w <= 52; w++) sizes.set(idx(w), (sizes.get(idx(w)) ?? 0) + 1)
+    expect([...sizes.values()]).toEqual([4, 4, 5, 4, 4, 5, 4, 4, 5, 4, 4, 5])
+  })
+  it('week 53 joins the last month', () => { expect(m(53)).toBe(m(52)) })
+  it('last month wraps to the end of the year before', () => {
+    const wk = (fy: number, week: number): WeekDates => ({ fy, week, week_start: '2026-07-01', week_end: '2026-07-07' })
+    const all = [wk(26, 49), wk(26, 52), wk(27, 1), wk(27, 3)]
+    const k = (ws: WeekDates[]) => ws.map((w) => w.fy * 100 + w.week)
+    expect(k(resolvePeriod('month', all))).toEqual([2701, 2703])
+    expect(k(resolvePeriod('lastmonth', all))).toEqual([2649, 2652])
   })
 })

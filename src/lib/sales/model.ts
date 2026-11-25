@@ -234,12 +234,20 @@ export const PERIOD_LABEL: Record<PeriodKey, string> = {
 }
 export const PERIODS: PeriodKey[] = ['week', 'last4', 'last13', 'month', 'lastmonth', 'fytd', 'lastfy', 'custom']
 
-const monthOf = (w: WeekDates) => w.week_end.slice(0, 7) // yyyy-mm
-const monthBefore = (ym: string) => { const [y, m] = ym.split('-').map(Number); return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}` }
+/**
+ * Retail months, 4-4-5: each 13-week quarter of the financial year is a 4-week month, a 4-week month and a 5-week month, so months hold whole weeks
+ * and compare cleanly. Week 53, when there is one, belongs to the last month. Returns 0 to 11 (July is 0) as a key with the year: fy * 100 + index.
+ */
+export function retailMonth(w: WeekRef): number {
+  const wk = Math.min(Math.max(w.week, 1), 52) - 1
+  const within = (wk % 13) + 1
+  return w.fy * 100 + Math.floor(wk / 13) * 3 + (within <= 4 ? 0 : within <= 8 ? 1 : 2)
+}
+const monthBefore = (m: number) => (m % 100 === 0 ? (Math.floor(m / 100) - 1) * 100 + 11 : m - 1)
 
 /**
- * The loaded weeks that fall in a period, oldest first. "This month" is the month of the newest week loaded (reports arrive after the week ends),
- * and a week belongs to the month it ends in. Year to date is the newest week's financial year up to that week. `one` is the week picked for 'week'.
+ * The loaded weeks that fall in a period, oldest first. "This month" is the retail month (4-4-5, see retailMonth) of the newest week loaded
+ * (reports arrive after the week ends). Year to date is the newest week's financial year up to that week. `one` is the week picked for 'week'.
  */
 export function resolvePeriod(key: PeriodKey, weeks: WeekDates[], opts: { one?: WeekRef | null; from?: number; to?: number } = {}): WeekDates[] {
   const asc = [...weeks].sort((a, b) => weekKey(a) - weekKey(b))
@@ -249,8 +257,8 @@ export function resolvePeriod(key: PeriodKey, weeks: WeekDates[], opts: { one?: 
     case 'week': { const w = asc.find((x) => sameWeek(x, opts.one)) ?? newest; return [w] }
     case 'last4': return asc.slice(-4)
     case 'last13': return asc.slice(-13)
-    case 'month': return asc.filter((w) => w.week_end && monthOf(w) === monthOf(newest))
-    case 'lastmonth': return asc.filter((w) => w.week_end && monthOf(w) === monthBefore(monthOf(newest)))
+    case 'month': return asc.filter((w) => retailMonth(w) === retailMonth(newest))
+    case 'lastmonth': return asc.filter((w) => retailMonth(w) === monthBefore(retailMonth(newest)))
     case 'fytd': return asc.filter((w) => w.fy === newest.fy)
     case 'lastfy': return asc.filter((w) => w.fy === newest.fy - 1)
     case 'custom': { const lo = Math.min(opts.from ?? weekKey(newest), opts.to ?? weekKey(newest)); const hi = Math.max(opts.from ?? weekKey(newest), opts.to ?? weekKey(newest)); return asc.filter((w) => weekKey(w) >= lo && weekKey(w) <= hi) }

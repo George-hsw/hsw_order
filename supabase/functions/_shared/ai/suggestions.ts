@@ -14,6 +14,8 @@ const CATALOGUE: Entry[] = [
   { id: 'sales-average', agent: 'sales', tool: 'avg_sales', label: 'Average weekly sales', question: 'What is our average weekly sales?' },
   { id: 'sales-compare', agent: 'sales', tool: 'compare_weeks', label: 'Why did sales change?', question: 'Compare our sales last week with the week before and last year' },
   { id: 'sales-trend', agent: 'sales', tool: 'sales_trend', label: 'Sales trend', question: 'What is the trend in our sales over the last 8 weeks?' },
+  { id: 'sales-outlook', agent: 'sales', tool: 'sales_outlook', label: 'Next 13 weeks', question: 'What is our sales outlook for the next 13 weeks?' },
+  { id: 'item-outlook', agent: 'sales', tool: 'item_outlook', label: 'Will an item last?', question: 'What is the outlook for item ', prefill: true },
   { id: 'sales-movers', agent: 'sales', tool: 'item_movers', label: 'Items that moved', question: 'Which items moved the most compared with the week before?' },
   { id: 'quotes-open', agent: 'quotes', tool: 'quote_summary', label: 'Quotes and invoices', question: 'Give me a summary of our quotes and invoices' },
   { id: 'quotes-overdue', agent: 'quotes', tool: 'find_quotes', label: 'Overdue invoices', question: 'Which invoices are overdue?' },
