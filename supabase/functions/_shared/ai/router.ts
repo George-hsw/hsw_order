@@ -37,7 +37,9 @@ export const CLARIFY = 'Do you want sales, orders and stock, or a store procedur
 export async function route(q: string, opts: GatewayOpts, hint?: AgentName | null): Promise<Route> {
   const k = keywordRoute(q)
   if (k && k !== 'tie') return { agent: k, by: 'keyword' }
-  if (hint) return { agent: hint, by: 'page' }
+  // The start screen belongs to no single agent, so it cannot decide: an unrecognised question there is settled by the small model or answered with a clarifying question,
+  // never handed to the day plan.
+  if (hint && hint !== 'planner') return { agent: hint, by: 'page' }
   const res = await callModel('router-small', {
     messages: [
       { role: 'system', content: `Pick the one best agent for the question. Reply with JSON only: {"agent":"${AGENTS.join('|')}|none"}.` },

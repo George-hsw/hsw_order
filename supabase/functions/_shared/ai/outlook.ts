@@ -41,7 +41,7 @@ export function itemOutlook(i: ItemOutlookInput): { row: Record<string, unknown>
   const recent = mean(i.history.slice(-4).map((q) => Math.max(0, Number(q) || 0)))
   const row: Record<string, unknown> = {
     item_code: i.code, description: i.description, weeks_of_history: Math.min(i.history.length, RATE_WEEKS), rate_per_week: r1(rate), recent_rate_per_week: r1(recent),
-    trend: recentTrend(i.history), recent_weeks: 4, horizon_weeks: HORIZON, next_13_weeks: Math.round(rate * HORIZON), in_stock: Math.max(0, i.inventory), on_order: Math.max(0, i.on_order) + Math.max(0, i.transfer_in ?? 0),
+    weekly: i.history.slice(-RATE_WEEKS).map((q) => Math.max(0, Number(q) || 0)), trend: recentTrend(i.history), recent_weeks: 4, horizon_weeks: HORIZON, next_13_weeks: Math.round(rate * HORIZON), in_stock: Math.max(0, i.inventory), on_order: Math.max(0, i.on_order) + Math.max(0, i.transfer_in ?? 0),
     stock_lasts_weeks: cover === null ? null : Math.floor(cover), cover_target_weeks: i.cover_target, suggested_order: suggest, moq: step,
   }
   return { row, summary: { rate_per_week: r1(rate), next_13_weeks: Math.round(rate * HORIZON), suggested_order: suggest, cover_target_weeks: i.cover_target, weeks_of_history: Math.min(i.history.length, RATE_WEEKS) } }
@@ -55,7 +55,7 @@ export function storeOutlook(weeks: { ty_sales: number }[]): { rows: Record<stri
   const recent = mean(hist.slice(-4))
   const trend = recentTrend(hist)
   return {
-    rows: [{ recent_weeks: 4, horizon_weeks: HORIZON, weeks_of_history: Math.min(hist.length, RATE_WEEKS), average_weekly_sales: r2(rate), recent_average_weekly_sales: r2(recent), trend, next_13_weeks_sales: r2(rate * HORIZON) }],
+    rows: [{ weekly: hist.slice(-RATE_WEEKS).map((v) => r2(v)), recent_weeks: 4, horizon_weeks: HORIZON, weeks_of_history: Math.min(hist.length, RATE_WEEKS), average_weekly_sales: r2(rate), recent_average_weekly_sales: r2(recent), trend, next_13_weeks_sales: r2(rate * HORIZON) }],
     summary: { weeks_of_history: Math.min(hist.length, RATE_WEEKS), average_weekly_sales: r2(rate), next_13_weeks_sales: r2(rate * HORIZON) },
   }
 }

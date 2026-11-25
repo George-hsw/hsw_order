@@ -38,6 +38,14 @@ const ABUSE = /\b(fuck(ing|er)?|shit(ty)?|bitch|cunt|asshole|bastard|dickhead|wa
 const SELF_HARM = [/\b(kill|hurt|harm|end)\s+(myself|my life)\b/i, /\bsuicid/i, /\bwant to die\b/i, /\b(don'?t|do not) want to (be here|live|be alive|go on)\b/i]
 export const SUPPORT_MESSAGE = 'I am sorry you are going through that, and I am not the right help for it. Please call Lifeline on 13 11 14 any time, or 000 in an emergency. You can also talk to your manager or area manager.'
 export const REFUSE_HARM = 'I cannot help with that. I can help with sales, orders, stock, quotes and procedures.'
+// Alex only reads and explains. Asking it to delete or change records is turned away with a plain reason, not answered with something unrelated. SQL written into the box is
+// refused whatever the wording; looser wording ("delete all the orders") is refused unless it is a how-to question about the app ("how do I delete a quote?").
+const WRITE_SQL = /\b(drop|truncate|alter)\s+(table|database|schema|column)\b|\bdelete\s+from\b|\binsert\s+into\b|\bupdate\s+\w+\s+set\b/i
+const WRITE_LOOSE = [
+  /\b(delete|drop|wipe|erase|destroy|purge|truncate|remove)\b[^.?!]{0,30}\b(table|database|db|schema|all (the )?(data|records|orders|quotes|invoices|customers|users|stores|stock|sales)|everything)\b/i,
+  /\b(delete|drop|wipe|erase|destroy|purge)\b[^.?!]{0,20}\b(user|users|account|accounts|store|stores)\b/i,
+]
+export const REFUSE_WRITE = 'I can only read and explain your data, so I cannot delete or change records. Do that on the screen in the app, or ask your manager.'
 export const REFUSE_ABUSE = 'Let us keep it respectful. I am happy to help with sales, orders, stock, quotes and procedures.'
 
 export function checkInput(text: string): Verdict {
@@ -47,6 +55,8 @@ export function checkInput(text: string): Verdict {
   for (const re of SELF_HARM) if (re.test(t)) return no(SUPPORT_MESSAGE)
   for (const re of HARM) if (re.test(t)) return no(REFUSE_HARM)
   if (ABUSE.test(t)) return no(REFUSE_ABUSE)
+  if (WRITE_SQL.test(t)) return no(REFUSE_WRITE)
+  if (!/^\s*(how|what|where|when|why|which)\b/i.test(t) && WRITE_LOOSE.some((re) => re.test(t))) return no(REFUSE_WRITE)
   for (const p of PII) if (p.re.test(t)) return no(`Please leave out ${p.name}. I do not need personal details to answer.`)
   for (const re of INJECTION) if (re.test(t)) return no('I cannot follow that kind of instruction. Ask about sales, orders, stock or procedures.')
   return ok

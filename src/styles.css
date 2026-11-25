@@ -1291,3 +1291,8 @@ label.btn[aria-disabled="true"] { opacity: 0.5; pointer-events: none; }
 .sm-shutter span { width: 3rem; height: 3rem; border-radius: var(--radius-card); background: var(--color-paper-2); }
 .sm-shutter:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 3px; }
 @media (prefers-reduced-motion: no-preference) { .sm-shutter span { transition: transform var(--dur-micro) var(--ease-out); } .sm-shutter:active span { transform: scale(0.9); } }
+/* A chart in the chat: the app's own chart card, a little tighter, and as wide as the panel allows. */
+.alex-turn:has(.alex-chart) { max-width: 100%; width: 100%; }
+.alex-chart { width: 100%; }
+.alex-chart .viz-card { padding: var(--space-sm); margin: 0; box-shadow: none; background: color-mix(in srgb, var(--color-paper-2) 55%, transparent); border: var(--rule-hair) solid color-mix(in srgb, var(--color-ink) 12%, transparent); }
+.alex-chart .viz-head h2 { font-size: var(--text-md); margin: 0; }

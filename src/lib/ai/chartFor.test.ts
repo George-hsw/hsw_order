@@ -1,0 +1,46 @@
+import { describe, expect, it } from 'vitest'
+import { chartFor, dollars } from './chartFor'
+
+describe('chartFor: every bar is a number from the rows', () => {
+  const trend = [{ fy: 2026, week: 45, ty_sales: 33440, ly_sales: 31100 }, { fy: 2026, week: 44, ty_sales: 39900, ly_sales: 35000 }, { fy: 2026, week: 43, ty_sales: 38000, ly_sales: 0 }]
+  it('sales_trend: oldest week first, this year beside last year, with a table that matches', () => {
+    const c = chartFor('sales_trend', { rows: trend })!
+    expect(c.kind).toBe('columns')
+    if (c.kind !== 'columns') return
+    expect(c.cats).toEqual(['W43', 'W44', 'W45']); expect(c.series.map((s) => s.name)).toEqual(['This year', 'Last year'])
+    expect(c.series[0].values).toEqual([38000, 39900, 33440]); expect(c.series[1].values).toEqual([0, 35000, 31100])
+    expect(c.table.rows[2]).toEqual(['Week 45', '$33,440', '$31,100'])
+  })
+  it('sales_trend with no last-year figures draws one series only; one week or none is no chart', () => {
+    const c = chartFor('sales_trend', { rows: trend.map((r) => ({ ...r, ly_sales: 0 })) })!
+    expect(c.kind === 'columns' && c.series).toHaveLength(1)
+    expect(chartFor('sales_trend', { rows: [trend[0]] })).toBeNull(); expect(chartFor('sales_trend', { rows: [] })).toBeNull()
+  })
+  it('compare_weeks: last year, the week before and this week, leaving out what is missing', () => {
+    const c = chartFor('compare_weeks', { rows: [{ ty_sales: 33440, prev_sales: 39900, ly_sales: 31100 }] })!
+    expect(c.kind === 'columns' && [c.cats, c.series[0].values]).toEqual([['Same week last year', 'Week before', 'This week'], [31100, 39900, 33440]])
+    const some = chartFor('compare_weeks', { rows: [{ ty_sales: 100 }] })
+    expect(some).toBeNull() // a single bar is not a comparison
+  })
+  it('item_movers: bars by size of change, rises and falls told apart by tone and sign', () => {
+    const c = chartFor('item_movers', { rows: [{ item_code: 'Z1', description: 'Zed tub', sales_change: 600 }, { item_code: 'Z2', description: 'Zee crate', sales_change: -500 }] })!
+    expect(c.kind === 'bars' && c.rows.map((r) => [r.label, r.value, r.text, r.tone])).toEqual([['Z1', 600, '+$600', 'ty'], ['Z2', 500, '−$500', 'ly']])
+  })
+  it('outlook: the weeks so far, then 13 expected weeks at the recent average, in units for an item and dollars for the store', () => {
+    const item = chartFor('item_outlook', { rows: [{ item_code: 'ECH100', rate_per_week: 7.2, weekly: [6, 6, 6, 6, 6, 6, 6, 6, 6, 10, 10, 10, 10] }] })!
+    expect(item.kind === 'columns' && [item.cats.length, item.cats[12], item.cats[13], item.series[1].values.slice(13, 16), item.money]).toEqual([26, 'now', '+1', [7.2, 7.2, 7.2], false])
+    const store = chartFor('sales_outlook', { rows: [{ average_weekly_sales: 11538.46, weekly: [10000, 10000, 10000, 15000] }] })!
+    expect(store.kind === 'columns' && store.money).toBe(true)
+    expect(chartFor('sales_outlook', { rows: [{ average_weekly_sales: 5, weekly: [1, 2] }] })).toBeNull() // too little history to draw
+  })
+  it('quote_summary: counts by type and state, skipping empty ones', () => {
+    const c = chartFor('quote_summary', { rows: [{ doc_type: 'Quote', status: 'open', count: 3 }, { doc_type: 'Tax Invoice', status: 'overdue', count: 0 }, { doc_type: 'Tax Invoice', status: 'unpaid', count: 2 }] })!
+    expect(c.kind === 'bars' && c.rows.map((r) => [r.label, r.sub, r.value])).toEqual([['Quote', 'open', 3], ['Tax Invoice', 'unpaid', 2]])
+  })
+  it('a tool with nothing worth drawing, and rows with bad numbers, never make a chart or a NaN', () => {
+    expect(chartFor('get_stock', { rows: [{ item_code: 'A' }] })).toBeNull()
+    const c = chartFor('sales_trend', { rows: [{ week: 2, ty_sales: 'oops' }, { week: 3, ty_sales: 10 }] })!
+    expect(c.kind === 'columns' && c.series[0].values).toEqual([10, 0])
+  })
+  it('dollars are whole dollars with separators', () => { expect(dollars(1234567.6)).toBe('$1,234,568'); expect(dollars(-500)).toBe('−$500') })
+})

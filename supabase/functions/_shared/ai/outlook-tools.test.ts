@@ -161,3 +161,18 @@ describe('what is private to a person is never put in the shared cache', () => {
     for (const name of ['my_reminders', 'daily_brief', 'draft_reminder'] as const) expect(t[name].noCache, name).toBe(true)
   })
 })
+
+describe('asking for a graph', () => {
+  const sales: AgentRow = { agent: 'sales', version: 2, status: 'active', allowed_roles: ['store', 'manager', 'admin'], allowed_tools: ['sales_trend', 'compare_weeks', 'get_sales_report'], model_alias: 'chat-primary', prompt_version: '1.2.0' } as unknown as AgentRow
+  const plan = (q: string) => rulePlan(q, sales, () => false)
+  it.each([
+    ['Show me a graph of our sales', { weeks: 13 }], ['chart the sales for the last 8 weeks', { weeks: 8 }], ['Can you plot revenue over 20 weeks', { weeks: 20 }],
+    ['visualise the sales trend', { weeks: 13 }], ['sales graph please', { weeks: 13 }],
+  ])('"%s" fetches the trend with a window to draw', (q, args) => { expect(plan(q)).toMatchObject({ tool: 'sales_trend', args }) })
+  it('the weekly figures behind an outlook come with it, so a chart can be drawn from the data', async () => {
+    const r = await tools().item_outlook.run({ store_id: A, item_code: 'ECH100' }, sess)
+    expect((r.rows[0] as Row).weekly).toEqual([6, 6, 6, 6, 6, 6, 6, 6, 6, 10, 10, 10, 10])
+    const s = await tools().sales_outlook.run({ store_id: A }, sess)
+    expect(((s.rows[0] as Row).weekly as number[]).length).toBe(13)
+  })
+})

@@ -1,0 +1,70 @@
+// Charts in the chat. Alex's tools already return the exact rows an answer is worked from; the browser draws a chart straight from those rows, so every bar is a number
+// from the data. The model writes no number and draws nothing. A tool with nothing worth drawing returns null and the answer stays text.
+import type { TableData } from '../../Charts'
+
+export interface ChartColumns { kind: 'columns'; title: string; sub?: string; cats: string[]; series: { name: string; tone: 'ty' | 'ly'; values: number[] }[]; money: boolean; label: string; table: TableData }
+export interface ChartBars { kind: 'bars'; title: string; sub?: string; rows: { key: string; label: string; sub?: string; value: number; text: string; tone?: 'ty' | 'ly' }[]; table: TableData }
+export type ChartSpec = ChartColumns | ChartBars
+
+type Row = Record<string, unknown>
+const num = (v: unknown): number => { const n = Number(v); return Number.isFinite(n) ? n : 0 }
+const rowsOf = (r: { rows?: unknown[] }): Row[] => (Array.isArray(r.rows) ? (r.rows as Row[]) : [])
+export const dollars = (n: number) => `${n < 0 ? '−' : ''}$${Math.round(Math.abs(n)).toLocaleString('en-AU')}`
+const signed = (n: number) => `${n > 0 ? '+' : n < 0 ? '−' : ''}$${Math.round(Math.abs(n)).toLocaleString('en-AU')}`
+
+export function chartFor(tool: string, result: { rows?: unknown[] }): ChartSpec | null {
+  const rows = rowsOf(result)
+  if (!rows.length) return null
+
+  if (tool === 'sales_trend') {
+    const weeks = [...rows].reverse() // the tool lists newest first; a trend reads left to right
+    if (weeks.length < 2) return null
+    const ty = weeks.map((w) => num(w.ty_sales)), ly = weeks.map((w) => num(w.ly_sales))
+    const hasLy = ly.some((v) => v > 0)
+    return {
+      kind: 'columns', title: 'Weekly sales', sub: hasLy ? 'This year beside the same week last year' : undefined, money: true, label: 'Weekly sales',
+      cats: weeks.map((w) => `W${num(w.week)}`),
+      series: [{ name: 'This year', tone: 'ty', values: ty }, ...(hasLy ? [{ name: 'Last year', tone: 'ly' as const, values: ly }] : [])],
+      table: { head: ['Week', 'This year', ...(hasLy ? ['Last year'] : [])], rows: weeks.map((w, i) => [`Week ${num(w.week)}`, dollars(ty[i]), ...(hasLy ? [dollars(ly[i])] : [])]) },
+    }
+  }
+
+  if (tool === 'compare_weeks') {
+    const r = rows[0]
+    const pts: [string, number][] = []
+    if (r.ly_sales != null && num(r.ly_sales) > 0) pts.push(['Same week last year', num(r.ly_sales)])
+    if (r.prev_sales != null) pts.push(['Week before', num(r.prev_sales)])
+    pts.push(['This week', num(r.ty_sales)])
+    if (pts.length < 2) return null
+    return { kind: 'columns', title: 'Sales compared', money: true, label: 'Sales this week, the week before and last year', cats: pts.map((p) => p[0]), series: [{ name: 'Sales', tone: 'ty', values: pts.map((p) => p[1]) }], table: { head: ['Week', 'Sales'], rows: pts.map((p) => [p[0], dollars(p[1])]) } }
+  }
+
+  if (tool === 'item_movers') {
+    const bars = rows.slice(0, 10).map((r, i) => ({ key: `${String(r.item_code)}${i}`, label: String(r.item_code ?? ''), sub: String(r.description ?? ''), value: Math.abs(num(r.sales_change)), text: signed(num(r.sales_change)), tone: (num(r.sales_change) >= 0 ? 'ty' : 'ly') as 'ty' | 'ly' }))
+    return { kind: 'bars', title: 'Items that moved', sub: 'Change in sales on the week before', rows: bars, table: { head: ['Item', 'Change in sales'], rows: bars.map((b) => [`${b.label} ${b.sub}`.trim(), b.text]) } }
+  }
+
+  if (tool === 'sales_outlook' || tool === 'item_outlook') {
+    const r = rows[0]
+    const weekly = Array.isArray(r.weekly) ? (r.weekly as unknown[]).map(num) : []
+    if (weekly.length < 4) return null
+    const isItem = tool === 'item_outlook'
+    const rate = isItem ? num(r.rate_per_week) : num(r.average_weekly_sales)
+    const ahead = 13
+    const past = weekly.map((_, i) => `${i - weekly.length + 1 === 0 ? 'now' : i - weekly.length + 1}`)
+    const cats = [...past, ...Array.from({ length: ahead }, (_, i) => `+${i + 1}`)]
+    const fmt = (n: number) => (isItem ? `${Math.round(n * 10) / 10}` : dollars(n))
+    return {
+      kind: 'columns', title: isItem ? `${String(r.item_code ?? 'Item')}: sold and expected` : 'Sales: so far and expected', sub: 'Weeks so far, then 13 weeks if the recent average carries on (no seasonal lift)', money: !isItem, label: 'Weekly figures so far and the expected weeks',
+      cats, series: [{ name: 'So far', tone: 'ty', values: [...weekly, ...Array(ahead).fill(0)] }, { name: 'If it carries on', tone: 'ly', values: [...Array(weekly.length).fill(0), ...Array(ahead).fill(rate)] }],
+      table: { head: ['Week', isItem ? 'Units' : 'Sales'], rows: [...weekly.map((v, i) => [`${past[i]}`, fmt(v)]), ...Array.from({ length: ahead }, (_, i) => [`+${i + 1}`, fmt(rate)])] },
+    }
+  }
+
+  if (tool === 'quote_summary') {
+    const bars = rows.slice(0, 12).map((r, i) => ({ key: `${String(r.doc_type)}${String(r.status)}${i}`, label: `${String(r.doc_type ?? '')}`, sub: String(r.status ?? ''), value: num(r.count), text: String(num(r.count)) })).filter((b) => b.value > 0)
+    if (!bars.length) return null
+    return { kind: 'bars', title: 'Quotes and invoices', sub: 'How many in each state', rows: bars, table: { head: ['Type', 'State', 'Count'], rows: bars.map((b) => [b.label, b.sub ?? '', b.text]) } }
+  }
+  return null
+}

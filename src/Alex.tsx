@@ -13,6 +13,8 @@ import type { AlexEvent, Source, Start } from './lib/ai/chat'
 import { isImageFile, prepareImage } from './lib/ai/image'
 import { readLabel } from './lib/ai/ocr'
 import SpaceMeasure from './SpaceMeasure'
+import AlexChart from './AlexChart'
+import { chartFor, type ChartSpec } from './lib/ai/chartFor'
 import AlexDraft from './AlexDraft'
 import AlexReminder, { type ReminderDraft } from './AlexReminder'
 import AlexLabelType, { type LabelTypeDraft } from './AlexLabelType'
@@ -21,7 +23,7 @@ import { useConfirm } from './Confirm'
 import { deleteChat, listChats, openChat, toShown } from './lib/ai/history'
 import type { ChatSummary } from './lib/ai/history'
 
-interface Turn { revealed?: boolean; at?: number; agent?: string; id: number; who: 'me' | 'alex'; text: string; restored?: boolean; status?: string; note?: string; conf?: { level: 'high' | 'medium' | 'low'; reasons: string[] }; sources?: Source[]; draft?: { meta: DraftMeta; lines: DraftLine[] }; reminder?: ReminderDraft; labelType?: LabelTypeDraft; failed?: boolean; trace?: string; question?: string; rated?: boolean; photo?: string }
+interface Turn { chart?: ChartSpec; revealed?: boolean; at?: number; agent?: string; id: number; who: 'me' | 'alex'; text: string; restored?: boolean; status?: string; note?: string; conf?: { level: 'high' | 'medium' | 'low'; reasons: string[] }; sources?: Source[]; draft?: { meta: DraftMeta; lines: DraftLine[] }; reminder?: ReminderDraft; labelType?: LabelTypeDraft; failed?: boolean; trace?: string; question?: string; rated?: boolean; photo?: string }
 interface Attached { url: string; dataUrl: string; line: Promise<string> } // line: label codes read in the browser (the photo itself stays on the device for this)
 interface Request { text: string; image?: string; line: string }
 
@@ -166,6 +168,7 @@ export default function Alex({ page }: { page?: string }) {
       if (e.type === 'chat') chatId.current = e.chatId
       else if (e.type === 'start' && e.traceId) patch((t) => ({ ...t, trace: e.traceId, question: shown, agent: e.agent }))
       else if (e.type === 'token') patch((t) => ({ ...t, text: t.text ? `${t.text} ${e.text}` : e.text }))
+      else if (e.type === 'tool_end' && !e.result.draft && chartFor(e.tool, e.result)) patch((t) => ({ ...t, chart: chartFor(e.tool, e.result) ?? t.chart }))
       else if (e.type === 'tool_end' && e.result.draft && Array.isArray(e.result.rows)) patch((t) => ({ ...t, draft: { meta: e.result.draft!, lines: e.result.rows as DraftLine[] } }))
       else if (e.type === 'tool_end' && e.result.as_of) patch((t) => ({ ...t, note: staleNote(e.result.as_of) ?? t.note }))
       else if (e.type === 'sources') patch((t) => ({ ...t, sources: e.items }))
@@ -263,6 +266,7 @@ export default function Alex({ page }: { page?: string }) {
                 {t.who === 'alex' && !t.text && busy ? <div className="alex-wait" role="status" aria-label="Alex is working"><AlexStar className="alex-working" />{t.status && <small className="alex-status" aria-hidden="true">{t.status}</small>}</div>
                   : t.who === 'alex' && t.text && !t.restored && !t.revealed ? <Reveal text={t.text} final={!busy} onDone={() => setTurns((all) => all.map((x) => (x.id === t.id ? { ...x, revealed: true } : x)))} onGrow={() => log.current?.scrollTo({ top: log.current.scrollHeight })} /> : <p>{t.text}</p>}
                 {t.photo && <small>{t.photo}</small>}
+                {t.chart && <AlexChart spec={t.chart} />}
                 {t.draft && <AlexDraft key={t.draft.meta.id} meta={t.draft.meta} lines={t.draft.lines} />}
                 {t.reminder && <AlexReminder draft={t.reminder} />}
                 {t.labelType && <AlexLabelType draft={t.labelType} />}
