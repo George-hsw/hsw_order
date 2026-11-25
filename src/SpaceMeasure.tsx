@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type PointerEvent } from 'react'
+import { createPortal } from 'react-dom'
 import Modal from './Modal'
 import { useToast } from './Toast'
 import { MAX_SIDE, isImageFile } from './lib/ai/image'
@@ -23,6 +24,33 @@ export default function SpaceMeasure({ onUse, onClose }: { onUse: (question: str
   const [custom, setCustom] = useState({ w: '', h: '' })
   const [depth, setDepth] = useState('')
   const [levels, setLevels] = useState('1')
+  // The camera opens as soon as this screen does, like a measuring app. If the browser or the person says no, the phone's own camera app takes the photo instead.
+  const [cam, setCam] = useState(false)
+  const video = useRef<HTMLVideoElement>(null)
+  const stream = useRef<MediaStream | null>(null)
+  const phoneCamera = useRef<HTMLInputElement>(null)
+  const stopStream = () => { stream.current?.getTracks().forEach((t) => t.stop()); stream.current = null }
+  const closeCamera = () => { stopStream(); setCam(false) }
+  async function openCamera() {
+    if (stream.current) return
+    if (!navigator.mediaDevices?.getUserMedia) { phoneCamera.current?.click(); return }
+    try {
+      stream.current = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 2560 }, height: { ideal: 1440 } }, audio: false })
+      setCam(true)
+    } catch { phoneCamera.current?.click() }
+  }
+  useEffect(() => { void openCamera(); return stopStream }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (cam && video.current && stream.current) { video.current.srcObject = stream.current; void video.current.play().catch(() => undefined) }
+  }, [cam])
+  function snap() {
+    const v = video.current
+    if (!v || !v.videoWidth) return
+    const c = document.createElement('canvas')
+    c.width = v.videoWidth; c.height = v.videoHeight
+    c.getContext('2d')!.drawImage(v, 0, 0)
+    createImageBitmap(c).then((b) => { bmp.current?.close(); bmp.current = b; setTaps([]); setLoaded(true); setZoom(1); closeCamera() }).catch(() => toast.error('That photo could not be taken.'))
+  }
 
   const size = useMemo(() => {
     if (preset === 'custom') return { w: Number(custom.w), h: Number(custom.h) }
@@ -102,10 +130,12 @@ export default function SpaceMeasure({ onUse, onClose }: { onUse: (question: str
         </div>
 
         <div className="actions">
+          <button type="button" className="btn primary" onClick={() => void openCamera()}>{loaded ? 'Take another photo' : 'Open camera'}</button>
           <label className="btn">
-            {loaded ? 'Choose another photo' : 'Choose a photo'}
+            Choose a photo
             <input type="file" accept="image/*" className="visually-hidden" aria-label="Choose the photo to measure" onChange={(e) => void pick(e)} />
           </label>
+          <input ref={phoneCamera} type="file" accept="image/*" capture="environment" className="visually-hidden" tabIndex={-1} aria-hidden="true" onChange={(e) => void pick(e)} />
         </div>
 
         {loaded && (
@@ -139,6 +169,17 @@ export default function SpaceMeasure({ onUse, onClose }: { onUse: (question: str
           <button type="button" className="btn primary" disabled={!canUse} onClick={() => onUse(spaceQuestion(result!.ok!, d, lv))}>Use in Alex</button>
         </div>
       </div>
+      {cam && createPortal(
+        <div className="sm-cam" role="dialog" aria-label="Camera" onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); closeCamera() } }}>
+          <video ref={video} playsInline muted aria-label="Live camera" />
+          <div className="sm-guide" aria-hidden="true" />
+          <p className="sm-hint">Stand square to the front. Hold the sheet flat against the opening so both fit in the frame.</p>
+          <div className="sm-bar">
+            <button type="button" className="btn" onClick={closeCamera}>Cancel</button>
+            <button type="button" className="sm-shutter" aria-label="Take the photo" onClick={snap} autoFocus><span /></button>
+            <span className="sm-bar-gap" />
+          </div>
+        </div>, document.body)}
     </Modal>
   )
 }
