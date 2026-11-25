@@ -5,6 +5,7 @@
 // passed the golden set. Chain exhausted -> degraded mode (the caller shows the tool data with no narrative).
 import { ProviderError } from './types.ts'
 import type { Alias, DataClass, ModelReply, ModelRequest, ModelRow, Provider } from './types.ts'
+import type { ModelFailure } from './errors.ts'
 
 export class Breaker {
   private fails = new Map<string, number[]>()
@@ -41,6 +42,8 @@ export interface GatewayResult {
   fellBack: boolean
   degraded: boolean
   errors: string[]
+  /** The same failures as `errors`, one object each (model, kind, the provider's own reason when it gave one), for errors.ts to classify. */
+  failures: ModelFailure[]
 }
 
 export const modelKey = (m: ModelRow) => `${m.provider}:${m.model_id}`
@@ -69,25 +72,28 @@ export async function callModel(alias: Alias, req: ModelRequest, opts: GatewayOp
   const breaker = opts.breaker ?? new Breaker()
   const chain = chainFor(alias, opts.models, opts.dataClass)
   const errors: string[] = []
+  const failures: ModelFailure[] = []
   let first: ModelRow | undefined
   for (let i = 0; i < chain.length; i++) {
     const m = chain[i]
     const key = modelKey(m)
     const provider = opts.providers[m.provider]
-    if (!provider) { errors.push(`${key}: no provider`); continue } // a row whose provider has no key is not a route at all, so it is neither tried nor counted as the primary
+    if (!provider) { errors.push(`${key}: no provider`); failures.push({ model: key, kind: 'no provider' }); continue } // a row whose provider has no key is not a route at all, so it is neither tried nor counted as the primary
     first ??= m
-    if (req.tools?.length && !m.supports_tools) { errors.push(`${key}: no tool support`); continue }
-    if (breaker.isOpen(key)) { errors.push(`${key}: breaker open`); continue }
+    if (req.tools?.length && !m.supports_tools) { errors.push(`${key}: no tool support`); failures.push({ model: key, kind: 'no tool support' }); continue }
+    if (breaker.isOpen(key)) { errors.push(`${key}: breaker open`); failures.push({ model: key, kind: 'breaker open' }); continue }
     let lastKind: ProviderError['kind'] | null = null
     for (let attempt = 1; attempt <= 2; attempt++) {
       try {
         const reply = await withTimeout((s) => provider(m, req, s), opts.timeoutMs)
         breaker.success(key)
-        return { reply, model: m, fellBack: m !== first, degraded: false, errors }
+        return { reply, model: m, fellBack: m !== first, degraded: false, errors, failures }
       } catch (e) {
         lastKind = kindOf(e)
         breaker.failure(key)
-        errors.push(`${key}: ${lastKind}${lastKind === 'client' && e instanceof ProviderError && e.message !== 'client' ? ` ${e.message}` : ''}`)
+        const why = lastKind === 'client' && e instanceof ProviderError && e.message !== 'client' ? e.message : ''
+        errors.push(`${key}: ${lastKind}${why ? ` ${why}` : ''}`)
+        failures.push({ model: key, kind: lastKind, ...(why ? { message: why } : {}) })
         const retryable = lastKind === 'timeout' || lastKind === 'server' || lastKind === 'bad_output'
         if (!retryable || breaker.isOpen(key)) break // 429 and client errors move on at once
       }
@@ -95,5 +101,5 @@ export async function callModel(alias: Alias, req: ModelRequest, opts: GatewayOp
     const next = chain.slice(i + 1).find((c) => !breaker.isOpen(modelKey(c)))
     opts.onFallback?.({ alias, from: key, to: next ? modelKey(next) : null, reason: lastKind ?? 'unknown' })
   }
-  return { reply: null, model: null, fellBack: false, degraded: true, errors }
+  return { reply: null, model: null, fellBack: false, degraded: true, errors, failures }
 }

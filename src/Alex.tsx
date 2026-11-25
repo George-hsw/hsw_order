@@ -23,7 +23,7 @@ import { useConfirm } from './Confirm'
 import { deleteChat, listChats, openChat, toShown } from './lib/ai/history'
 import type { ChatSummary } from './lib/ai/history'
 
-interface Turn { chart?: ChartSpec; revealed?: boolean; at?: number; agent?: string; id: number; who: 'me' | 'alex'; text: string; restored?: boolean; status?: string; note?: string; conf?: { level: 'high' | 'medium' | 'low'; reasons: string[] }; sources?: Source[]; draft?: { meta: DraftMeta; lines: DraftLine[] }; reminder?: ReminderDraft; labelType?: LabelTypeDraft; failed?: boolean; trace?: string; question?: string; rated?: boolean; photo?: string }
+interface Turn { noRetry?: boolean; chart?: ChartSpec; revealed?: boolean; at?: number; agent?: string; id: number; who: 'me' | 'alex'; text: string; restored?: boolean; status?: string; note?: string; conf?: { level: 'high' | 'medium' | 'low'; reasons: string[] }; sources?: Source[]; draft?: { meta: DraftMeta; lines: DraftLine[] }; reminder?: ReminderDraft; labelType?: LabelTypeDraft; failed?: boolean; trace?: string; question?: string; rated?: boolean; photo?: string }
 interface Attached { url: string; dataUrl: string; line: Promise<string> } // line: label codes read in the browser (the photo itself stays on the device for this)
 interface Request { text: string; image?: string; line: string }
 
@@ -175,7 +175,7 @@ export default function Alex({ page }: { page?: string }) {
       else if (e.type === 'confidence') patch((t) => ({ ...t, conf: { level: e.level, reasons: e.reasons } }))
       // A held-back answer is followed by its own plain-words text, so that block says nothing on screen; every other block is the message itself.
       else if ((e.type === 'guardrail_block' && e.layer !== 'output') || e.type === 'breakpoint') patch((t) => ({ ...t, text: e.reason }))
-      else if (e.type === 'error') patch((t) => ({ ...t, text: e.message, failed: true }))
+      else if (e.type === 'error') patch((t) => ({ ...t, text: e.message, failed: true, noRetry: e.retryable === false })) // asking again cannot help when the setup is wrong or the request was refused
       else if (e.type === 'end' && e.degraded) patch((t) => ({ ...t, note: t.note ? `${t.note}. Showing figures only, the assistant is busy.` : 'Showing figures only, the assistant is busy.' }))
     }
     const message = [req.text, req.line].filter(Boolean).join('\n')
@@ -287,7 +287,7 @@ export default function Alex({ page }: { page?: string }) {
                     )}
                   </footer>
                 )}
-                {t.failed && <div className="actions"><button type="button" className="btn" onClick={retry}>Try again</button></div>}
+                {t.failed && !t.noRetry && <div className="actions"><button type="button" className="btn" onClick={retry}>Try again</button></div>}
               </div>
             ))}
             </>}

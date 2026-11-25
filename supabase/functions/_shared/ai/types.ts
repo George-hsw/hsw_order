@@ -80,4 +80,4 @@ export type ChatEvent =
   | { type: 'confidence'; value: number; level: 'high' | 'medium' | 'low'; reasons: string[] }
   | { type: 'end'; traceId: string; tokensIn: number; tokensOut: number; costUsd: number; latencyMs: number; model: string; degraded: boolean }
   | { type: 'chat'; chatId: string }
-  | { type: 'error'; message: string }
+  | { type: 'error'; message: string; category: 'input' | 'permission' | 'tool' | 'provider' | 'config' | 'timeout' | 'internal'; code: string; retryable: boolean } // see errors.ts

@@ -55,10 +55,12 @@ export function rulePlan(q: string, agent: AgentRow, hasTemplate: (tool: string)
 }
 
 /** Small model plans from the question only. Its answer is validated: only this agent's own tools, only simple string/number parameters. */
-export async function modelPlan(q: string, agent: AgentRow, gw: GatewayOpts, hasTemplate: (tool: string) => boolean): Promise<Plan | null> {
+export async function modelPlan(q: string, agent: AgentRow, gw: GatewayOpts, hasTemplate: (tool: string) => boolean, paramsOf?: (tool: string) => Record<string, { type?: string }>): Promise<Plan | null> {
+  // Each tool is listed with the parameters it has, so a small model does not borrow another tool's (live test 2026-11-25: sales_trend asked for week and status)
+  const toolList = agent.allowed_tools.map((t) => { const ps = Object.keys(paramsOf?.(t) ?? {}); return ps.length ? `${t}(${ps.join(', ')})` : t }).join(', ')
   const res = await callModel('router-small', {
     messages: [
-      { role: 'system', content: `Choose one tool for the question. Tools: ${agent.allowed_tools.join(', ')}. Reply with JSON only: {"tool":"<name>","args":{}}. Use week "latest" or "previous", status "open", "copied", "ordered" or "received" when relevant (shipped means ordered). For check_space give width_mm, depth_mm and height_mm in millimetres (convert metres and centimetres) and items as "CODE:qty,CODE:qty". Add levels for the number of shelves in a shelf unit or cupboard, and uncertainty_pct only when the question says the size was measured from a photo. For find_items or the manuals give a short query. No other text.` },
+      { role: 'system', content: `Choose one tool for the question. Tools: ${toolList}. Use only the parameters listed for the tool you choose. Reply with JSON only: {"tool":"<name>","args":{}}. Use week "latest" or "previous", status "open", "copied", "ordered" or "received" when relevant (shipped means ordered). For check_space give width_mm, depth_mm and height_mm in millimetres (convert metres and centimetres) and items as "CODE:qty,CODE:qty". Add levels for the number of shelves in a shelf unit or cupboard, and uncertainty_pct only when the question says the size was measured from a photo. For find_items or the manuals give a short query. No other text.` },
       { role: 'user', content: q },
     ],
     maxTokens: 60,
@@ -70,7 +72,13 @@ export async function modelPlan(q: string, agent: AgentRow, gw: GatewayOpts, has
     const j = JSON.parse(m[0]) as { tool?: unknown; args?: unknown }
     if (typeof j.tool !== 'string' || !agent.allowed_tools.includes(j.tool)) return null
     const args: Record<string, unknown> = {}
-    for (const [k, v] of Object.entries((j.args && typeof j.args === 'object' ? j.args : {}) as Record<string, unknown>)) if (typeof v === 'string' || typeof v === 'number') args[k] = v
+    const own = paramsOf?.(j.tool) // what the chosen tool actually takes: anything else the model added is dropped, and a value of the wrong kind is converted or dropped (it can only narrow the call, never widen it)
+    for (const [k, v] of Object.entries((j.args && typeof j.args === 'object' ? j.args : {}) as Record<string, unknown>)) {
+      if (typeof v !== 'string' && typeof v !== 'number') continue
+      if (!own) { args[k] = v; continue }
+      if (!(k in own)) continue
+      if (own[k].type === 'number') { const n = typeof v === 'number' ? v : /^\s*\d+(\.\d+)?\s*$/.test(v) ? Number(v) : NaN; if (Number.isFinite(n)) args[k] = n } else args[k] = String(v)
+    }
     return { tool: j.tool, args, narrate: 'model', by: 'model' }
   } catch { return null }
 }

@@ -18,7 +18,7 @@ export type AlexEvent =
   | { type: 'confidence'; value: number; level: 'high' | 'medium' | 'low'; reasons: string[] }
   | { type: 'end'; degraded: boolean; model: string }
   | { type: 'chat'; chatId: string }
-  | { type: 'error'; message: string }
+  | { type: 'error'; message: string; category?: 'input' | 'permission' | 'tool' | 'provider' | 'config' | 'timeout' | 'internal'; code?: string; retryable?: boolean }
 
 /** Splits a text buffer into whole events plus whatever is left of a half-received one. */
 export function parseSse(buffer: string): { events: AlexEvent[]; rest: string } {

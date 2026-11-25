@@ -1,6 +1,7 @@
 // The nine-step request path. Security checks (input, policy, tool, output) run in code, never in the model.
 // One agent per request. Agents never call each other. v1 is read-only: no tool here writes.
 import { callModel } from './gateway.ts'
+import { aiError, errorDetail, errorEvent, providerError } from './errors.ts'
 import type { GatewayOpts } from './gateway.ts'
 import { resolveFollowUp } from './followup.ts'
 import { cautionFor } from './quotes.ts'
@@ -160,8 +161,9 @@ async function* runChatInner(message: string, s: Session, d: Deps, now: () => nu
         const run = () => withTimeout(tool.run(a.args, s), agent!.limits.tool_timeout_s * 1000)
         try { out = await run() } catch { out = await run() } // one retry, reads only
       } catch {
-        await d.audit({ traceId, agent: agent!.agent, tool: name, outcome: 'error' })
-        yield { type: 'error', message: `That data is unavailable right now (${name}).` }
+        const err = aiError('tool_failed', { tool: name })
+        await d.audit({ traceId, agent: agent!.agent, tool: name, outcome: 'error', detail: errorDetail(err) })
+        yield errorEvent(err)
         return null
       }
       // Stored only when fresh, so the cache never holds a result that would be refused anyway.
@@ -216,7 +218,7 @@ async function* runChatInner(message: string, s: Session, d: Deps, now: () => nu
     const cached = d.cache ? await d.cache.get(pk) : null
     if (cached) { try { const c = JSON.parse(cached) as { tool: string; args: Record<string, unknown> }; if (agent.allowed_tools.includes(c.tool)) plan = { tool: c.tool, args: c.args, narrate: 'model', by: 'model' } } catch { /* a damaged entry is a miss */ } }
     if (!plan) {
-      plan = await modelPlan(asked, agent, d.gateway, hasTemplate)
+      plan = await modelPlan(asked, agent, d.gateway, hasTemplate, (t) => d.tools[t]?.def.params ?? {})
       if (plan && d.cache) await d.cache.set(pk, JSON.stringify({ tool: plan.tool, args: plan.args }), 6 * 3600)
     }
   }
@@ -241,8 +243,9 @@ async function* runChatInner(message: string, s: Session, d: Deps, now: () => nu
     const res = await callModel(choice.tier === 'think' ? choice.alias : agent.model_alias, { maxTokens: choice.maxTokens, messages: [...messages, { role: 'user', content: `Data returned by ${plan.tool} (use only this):
 ${JSON.stringify(shown)}` }] }, d.gateway) // not a tool-role message: there was no model tool call, and hosted APIs reject a tool message without a matching call id
     if (!res.reply) {
-      await d.audit({ traceId, agent: agent.agent, tool: '', outcome: 'error', detail: { degraded: true, errors: res.errors } })
-      yield { type: 'error', message: 'The assistant is unavailable right now.' }
+      const err = providerError(res.failures)
+      await d.audit({ traceId, agent: agent.agent, tool: '', outcome: 'error', detail: { degraded: true, errors: res.errors, ...errorDetail(err) } })
+      yield errorEvent(err)
       yield end(true)
       return
     }
@@ -257,15 +260,16 @@ ${JSON.stringify(shown)}` }] }, d.gateway) // not a tool-role message: there was
 
   // No plan: let the model ask for tools itself, still seeing only minimised results.
   while (true) {
-    if (now() > deadline) { yield { type: 'error', message: 'That took too long. Try a narrower question.' }; return }
+    if (now() > deadline) { yield errorEvent(aiError('question_timeout')); return }
     const tModel = now()
     const res = await callModel(agent.model_alias, { messages, tools: specs }, d.gateway)
     rec.span('model', tModel, { alias: agent.model_alias, model: res.model ? `${res.model.provider}:${res.model.model_id}` : '', fell_back: res.fellBack }, res.reply ? 'ok' : 'error')
     if (res.fellBack) rec.meta.fell_back = true
     if (res.model) modelUsed = `${res.model.provider}:${res.model.model_id}`
     if (!res.reply) {
-      await d.audit({ traceId, agent: agent.agent, tool: '', outcome: 'error', detail: { degraded: true, errors: res.errors } })
-      yield { type: 'error', message: 'The assistant is unavailable right now.' }
+      const err = providerError(res.failures)
+      await d.audit({ traceId, agent: agent.agent, tool: '', outcome: 'error', detail: { degraded: true, errors: res.errors, ...errorDetail(err) } })
+      yield errorEvent(err)
       yield end(true)
       return
     }

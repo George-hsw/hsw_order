@@ -7,6 +7,7 @@ import { keywordRoute, route } from './router'
 import { abReady, approveFallbacks, assignArm, canAB, canPublish, gate, judgeAgreement, judgeIsIndependent, rollback } from './control'
 import type { EvalMetrics } from './control'
 import { nvidiaProvider } from './providers'
+import { providerError } from './errors'
 import { ProviderError } from './types'
 import type { AgentRow, ChatEvent, ModelRow, Provider, Session, ToolResult } from './types'
 
@@ -41,6 +42,14 @@ describe('gateway fallback', () => {
     const slow: Provider = () => new Promise(() => {})
     const r2 = await callModel('chat-primary', { messages: [] }, { models: two, providers: { a: slow, b: async () => reply('B') }, dataClass: 'synthetic', timeoutMs: 10 })
     expect(r2.reply?.content).toBe('B')
+  })
+  it('reports each failed attempt as an object, with the reason given for a refusal, so the failure can be classified', async () => {
+    const refuse = vi.fn<Provider>().mockRejectedValue(new ProviderError('client', '404 No endpoints found matching your data policy (Zero data retention)'))
+    const r = await callModel('chat-primary', { messages: [] }, { models: [model()], providers: { a: refuse }, dataClass: 'synthetic', timeoutMs: 100 })
+    expect(r.failures).toEqual([{ model: 'a:m1', kind: 'client', message: '404 No endpoints found matching your data policy (Zero data retention)' }])
+    expect(providerError(r.failures)).toMatchObject({ category: 'config', code: 'provider_policy', retryable: false })
+    const none = await callModel('chat-primary', { messages: [] }, { models: [model()], providers: {}, dataClass: 'real', timeoutMs: 100 }) // real data and no approved real row
+    expect(none.failures).toEqual([]); expect(providerError(none.failures).code).toBe('no_model_route')
   })
   it('goes degraded when the chain is exhausted', async () => {
     const dead: Provider = async () => { throw new ProviderError('server') }

@@ -17,6 +17,7 @@ import { embedFor, ragTools } from './rag.ts'
 import { measureFromPhoto } from './measure.ts'
 import { toneBlock } from './tone.ts'
 import { suggestionsFor } from './suggestions.ts'
+import { aiError, errorEvent } from './errors.ts'
 import { TurnRecorder, isUuid, memoryFrom } from './chats.ts'
 import { buildTools, sessionFor } from './tools.ts'
 import type { AnalyticsFns, Db } from './tools.ts'
@@ -209,7 +210,7 @@ async function handleChatInner(req: Request, d: HandlerDeps): Promise<Response> 
           onAnswer: (a) => { if (shouldSample(a.traceId, d.judgeRate ?? 0.05)) auditRows.push(Promise.resolve(db.from('ai_jobs').insert({ kind: 'judge', payload: { trace_id: a.traceId, agent: a.agent, question: a.question, answer: a.answer, evidence: a.evidence, judged: a.model } })).catch(() => {})) },
         })) { recorder.feed(e); if (e.type === 'end') await saveTurn(); send(e) }
       } catch {
-        send({ type: 'error', message: 'Something went wrong. Please try again.' })
+        send(errorEvent(aiError('internal')))
       } finally {
         await Promise.allSettled(auditRows)
         controller.close()
