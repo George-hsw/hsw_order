@@ -657,5 +657,41 @@ begin
     perform pg_temp.back();
   end;
 
+  -- safety stock (migration 074): z = 0 changes nothing; an uneven item gets a buffer and a steady one does not; the same numbers as src/lib/suggest.test.ts
+  declare u bigint; st uuid[] := array['aaaaaaaa-0000-0000-0000-000000000001']::uuid[]; z0 numeric;
+          a1 uuid := 'a1a1a1a1-0000-0000-0000-000000000001'; adm uuid := '99999999-0000-0000-0000-000000000009';
+  begin
+    insert into items (code, description, vendor_no, status) values ('ZL1', 'lumpy', 'VZ9', 'ACTIVE'), ('ZS1', 'steady', 'VZ9', 'ACTIVE');
+    insert into store_stock (store_id, item_code, inventory, qty_on_po, transfer_in, qty_sold_not_posted, vendor_no, moq) values (st[1], 'ZL1', 0, 0, 0, 0, 'VZ9', 1), (st[1], 'ZS1', 0, 0, 0, 0, 'VZ9', 1);
+    insert into sales_weeks (fy, week) select 2099, g from generate_series(1, 13) g;
+    insert into sales_item_week (fy, week, store_id, item_code, qty) select 2099, g, st[1], 'ZL1', (array[0,0,8,0,0,7,0,0,9,0,0,8,0])[g] from generate_series(1, 13) g;
+    insert into sales_item_week (fy, week, store_id, item_code, qty) select 2099, g, st[1], 'ZS1', 2.5 from generate_series(1, 13) g;
+    select coalesce(sum(units), 0) into u from order_needs(st) where vendor_no = 'VZ9';
+    perform pg_temp.expect('the setting starts at 0 and the quantities are the plain ones (19)', safety_z() = 0 and u = 19);
+    update order_settings set value = 1.04 where key = 'safety_z';
+    select coalesce(sum(units), 0) into u from order_needs(st) where vendor_no = 'VZ9';
+    perform pg_temp.expect('z = 1.04: the lumpy item is ordered more, the steady one is not (19 becomes 23)', u = 23);
+    update order_settings set value = 3 where key = 'safety_z';
+    select coalesce(sum(units), 0) into u from order_needs(st) where vendor_no = 'VZ9';
+    perform pg_temp.expect('a very high z cannot add more than half again (the cap): still 23', u = 23);
+    update order_settings set value = 0 where key = 'safety_z';
+    perform pg_temp.as_user(a1, 'a1@test.local');
+    select value into z0 from order_settings where key = 'safety_z';
+    perform pg_temp.expect('anyone signed in can read the setting', z0 = 0);
+    update order_settings set value = 3 where key = 'safety_z';
+    select value into z0 from order_settings where key = 'safety_z';
+    perform pg_temp.expect('a store manager cannot change it', z0 = 0);
+    perform pg_temp.back();
+    perform pg_temp.as_user(adm, 'admin@test.local');
+    perform pg_temp.denied('and nobody can set it above 3', $q$update order_settings set value = 9 where key = 'safety_z'$q$);
+    update order_settings set value = 1.28 where key = 'safety_z';
+    select value into z0 from order_settings where key = 'safety_z';
+    perform pg_temp.expect('an admin can change it', z0 = 1.28);
+    perform pg_temp.back();
+    update order_settings set value = 0 where key = 'safety_z';
+    delete from sales_item_week where item_code in ('ZL1', 'ZS1'); delete from sales_weeks where fy = 2099;
+    delete from store_stock where item_code in ('ZL1', 'ZS1'); delete from items where code in ('ZL1', 'ZS1');
+  end;
+
   raise notice 'ALL CHECKS PASSED';
 end $$;

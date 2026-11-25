@@ -276,6 +276,13 @@ export const supabaseApi: OrdersApi = {
     return Number.isFinite(w) && w > 0 ? w : null
   },
 
+  async safetyZ() {
+    const { data, error } = await db().from('order_settings').select('value').eq('key', 'safety_z').maybeSingle()
+    if (error) return 0 // before migration 074 is deployed there is no table: no buffer
+    const z = Number((data as { value: number } | null)?.value)
+    return Number.isFinite(z) && z > 0 ? z : 0
+  },
+
   async setCoverTarget(storeId, weeks, email) {
     const { error } = await db().from('store_prefs').upsert({ store_id: storeId, cover_weeks: weeks, updated_by: email, updated_at: new Date().toISOString() }, { onConflict: 'store_id' })
     if (error) throw new Error(error.message)

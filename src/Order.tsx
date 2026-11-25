@@ -78,6 +78,7 @@ export default function Order({ email, isAdmin = false, multi, stores, names, on
   const [storeTarget, setStoreTarget] = useState(DEFAULT_COVER) // weeks of stock this store aims to hold
   const [vendorWeeks, setVendorWeeks] = useState<number | null>(null) // weeks head office set for this vendor (its lead time): it wins over the store's own target
   const target = vendorWeeks ?? storeTarget
+  const [safetyZ, setSafetyZ] = useState(0) // the chain-wide safety stock setting (0 = no buffer)
   const [needs, setNeeds] = useState<CustomerOrderNeed[]>([]) // customer orders still to order
   const [needsAttempt, setNeedsAttempt] = useState(0)
   const [filling, setFilling] = useState(false) // the suggested quantities are being filled in or taken out
@@ -116,6 +117,7 @@ export default function Order({ email, isAdmin = false, multi, stores, names, on
 
   // How fast each item sells here, and the store's cover target. Both are extras: if they fail, ordering still works.
   useEffect(() => { setRates(null) }, [storeId]) // another store has other sales
+  useEffect(() => { let live = true; api.safetyZ().then((z) => live && setSafetyZ(z)).catch(() => {}); return () => { live = false } }, [])
   useEffect(() => {
     if (!storeId) return
     let live = true
@@ -257,11 +259,11 @@ export default function Order({ email, isAdmin = false, multi, stores, names, on
       const code = p.item.code
       m.set(code, suggestLine({
         series: rates.series.get(code) ?? none, storeUnits: rates.storeUnits, inventory: p.stock?.inventory ?? 0, onOrder: p.stock?.qty_on_po ?? 0, transferIn: p.stock?.transfer_in ?? 0,
-        inOrder: lineOf.get(code)?.qty ?? 0, waiting: (waiting.get(code) ?? []).reduce((a, w) => a + w.qty, 0), moq: p.stock?.moq ?? 1, weeks: target,
+        inOrder: lineOf.get(code)?.qty ?? 0, waiting: (waiting.get(code) ?? []).reduce((a, w) => a + w.qty, 0), moq: p.stock?.moq ?? 1, weeks: target, safetyZ,
       }))
     }
     return m
-  }, [range, rates, enough, target, lineOf, waiting]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [range, rates, enough, target, safetyZ, lineOf, waiting]) // eslint-disable-line react-hooks/exhaustive-deps
   // The prepared order: every item the rules say to order that is not already in the order, the ones to decide last.
   const holdOf = useMemo(() => new Map(holdRows.map((h) => [h.item_code, h.min_qty])), [holdRows])
   const prepLines = useMemo<PrepLine[]>(() => range.flatMap((p) => {

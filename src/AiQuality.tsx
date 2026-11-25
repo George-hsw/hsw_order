@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import ProductSizes from './ProductSizes'
 import OrderRules from './OrderRules'
+import SafetyStock from './SafetyStock'
 import Procedures from './Procedures'
 import AiTone from './AiTone'
 import Loading from './Loading'
@@ -173,7 +174,7 @@ export default function AiQuality({ onBack }: { onBack: () => void }) {
           </section>
         </div>
       )}
-      <div className="viz-stack"><Procedures /><AiTone /><OrderRules /><ProductSizes /></div>
+      <div className="viz-stack"><Procedures /><AiTone /><OrderRules /><SafetyStock /><ProductSizes /></div>
     </section>
   )
 }

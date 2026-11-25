@@ -192,6 +192,7 @@ export const demoApi: OrdersApi = {
   dismissals: () => wait(new Map([...hiddenNotices].filter(([, u]) => u > new Date().toISOString()))),
   async dismiss(keys, until) { for (const k of keys) hiddenNotices.set(k, until); await wait(null) },
   coverTarget: (storeId) => wait(covers.get(storeId) ?? DEFAULT_COVER),
+  safetyZ: () => wait(0),
   vendorCover: () => wait(null),
   async setCoverTarget(storeId, weeks) { covers.set(storeId, weeks); await wait(null) },
   async blockedItems(storeId) {

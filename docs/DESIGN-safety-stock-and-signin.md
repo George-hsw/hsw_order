@@ -1,6 +1,6 @@
 # Design: safety stock, and stronger sign-in
 
-Status: design only, nothing built. Two separate pieces of work; either can go first.
+Status: both built, both switched off by default (migrations 073 and 074). Safety stock is in the Order screen, Alex's draft orders, the Needs list and closures; the low-stock bell's "Low" flag is unchanged. The back-test and shadow mode below are still to do before the setting is raised above 0.
 
 ---
 
@@ -23,7 +23,7 @@ safety = z x sigma x sqrt(cover weeks)          (units)
 wanted = rate x cover + safety + waiting
 ```
 
-- **sigma** = standard deviation of the item's weekly units over the loaded weeks (13 now, 26 are stored), with each week limited to 3 sigma from the mean first so one freak week does not create a huge buffer. Use the same weekly grid the rate already uses.
+- **sigma** = standard deviation of the item's weekly units over the 13 weeks the rate uses, after the same cap the rate uses (a week counts for at most 2.5 x the item's average, or 3 units), so one freak week cannot create a huge buffer. (Built this way, not the 3-sigma limit first proposed, so the buffer and the rate are measured on exactly the same numbers.)
 - **z** = how sure you want to be of not running out: 0.84 (80%), 1.04 (85%), 1.28 (90%), 1.64 (95%). One chain-wide setting for now, set by an admin; later it can differ by division or by vendor.
 - **sqrt(cover)** because longer cover means more weeks of ups and downs, but they partly cancel out.
 - **Guards** so it cannot do harm:

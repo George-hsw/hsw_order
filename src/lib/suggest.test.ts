@@ -104,3 +104,33 @@ describe('the working shows whole numbers only', () => {
     }
   })
 })
+
+describe('safety stock', () => {
+  const uneven = [0, 0, 8, 0, 0, 7, 0, 0, 9, 0, 0, 8, 0] // sells about 2.5 a week, in lumps
+  const steady = Array(13).fill(2.5)
+  const inp = (series: number[], over: Partial<SuggestIn> = {}): SuggestIn => ({ series, storeUnits: Array(13).fill(1000), inventory: 0, onOrder: 0, transferIn: 0, inOrder: 0, waiting: 0, moq: 1, weeks: 4, ...over })
+  it('z = 0, or not given, changes nothing', () => {
+    expect(suggestLine(inp(uneven)).buffer).toBe(0)
+    expect(suggestLine(inp(uneven, { safetyZ: 0 })).qty).toBe(suggestLine(inp(uneven)).qty)
+  })
+  it('an uneven seller gets a buffer, a steady one does not', () => {
+    const lumpy = suggestLine(inp(uneven, { safetyZ: 1.04 })), flat = suggestLine(inp(steady, { safetyZ: 1.04 }))
+    expect(lumpy.buffer).toBeGreaterThan(0); expect(lumpy.qty).toBeGreaterThan(suggestLine(inp(uneven)).qty)
+    expect(flat.buffer).toBe(0)
+    expect(lumpy.why).toContain('spare because its sales are uneven')
+  })
+  it('never adds more than half of rate x cover, and a higher z never gives a smaller buffer', () => {
+    const a = suggestLine(inp(uneven, { safetyZ: 0.84 })), b = suggestLine(inp(uneven, { safetyZ: 1.64 })), huge = suggestLine(inp(uneven, { safetyZ: 3 }))
+    expect(b.buffer).toBeGreaterThanOrEqual(a.buffer)
+    expect(huge.buffer).toBeLessThanOrEqual(0.5 * huge.rate * 4 + 1e-9)
+  })
+  it('no buffer for a slow seller or with under 8 weeks of sales', () => {
+    expect(suggestLine(inp([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3], { safetyZ: 1.64 })).buffer).toBe(0) // slow
+    expect(suggestLine(inp([0, 9, 0, 9, 0, 9, 0], { safetyZ: 1.64 })).buffer).toBe(0) // 7 weeks
+  })
+  it('gives the same quantities as the database (ai/tests/rls.sql): 19 with no buffer, 23 with z = 1.04, the cap holding at z = 3', () => {
+    const lumpy = [0, 0, 8, 0, 0, 7, 0, 0, 9, 0, 0, 8, 0], tot = lumpy.map((x) => x + 2.5)
+    const qty = (series: number[], z: number) => suggestLine(inp(series, { storeUnits: tot, safetyZ: z })).qty
+    for (const [z, want] of [[0, 19], [1.04, 23], [3, 23]] as const) expect(qty(lumpy, z) + qty(Array(13).fill(2.5), z)).toBe(want)
+  })
+})

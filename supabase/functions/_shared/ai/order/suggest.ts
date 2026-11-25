@@ -18,6 +18,9 @@ export const SLOW_RATE = 0.5
 /** A suggestion whose minimum order lasts longer than this many weeks of sales is left for the person to decide. */
 export const MAX_MOQ_WEEKS = 26
 
+/** Safety stock: only for an item with at least this many weeks of sales, never more than this share of rate x cover (the database uses the same two numbers). */
+export const SAFETY = { minWeeks: 8, maxShare: 0.5 }
+
 const mean = (a: number[]) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0)
 const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x))
 
@@ -34,6 +37,20 @@ export function demandOf(series: number[], storeUnits: number[]): Demand {
   return { rate: (DEMAND.recentWeight * recent + (1 - DEMAND.recentWeight) * long) * trend, recent, long, trend }
 }
 
+/**
+ * Safety stock in units: a buffer for an item whose weekly sales jump around, z x the spread of its (capped) weekly sales x the square root of the cover weeks,
+ * never more than half of rate x cover. 0 when z is 0 (the default), for a slow seller, or with fewer than 8 weeks of sales to judge the spread from.
+ */
+export function safetyOf(series: number[], rate: number, weeks: number, z: number): number {
+  const s = series.slice(-DEMAND.longWeeks)
+  if (!(z > 0) || s.length < SAFETY.minWeeks || rate < SLOW_RATE || weeks <= 0) return 0
+  const ceiling = Math.max(DEMAND.capK * mean(s), DEMAND.capFloor)
+  const c = s.map((x) => Math.min(x, ceiling))
+  const m = mean(c)
+  const sd = Math.sqrt(c.reduce((a, x) => a + (x - m) ** 2, 0) / (c.length - 1))
+  return Math.min(z * sd * Math.sqrt(weeks), SAFETY.maxShare * rate * weeks)
+}
+
 /** What one vendor needs ordering at one store, added up (the database computes it with the same rules): the lines to order, their units and cost, and the lines left for the person to decide. */
 export interface OrderNeed { store_id: string; vendor_no: string; items: number; units: number; cost: number; held: number; customers: number }
 
@@ -48,8 +65,10 @@ export interface SuggestIn {
   waiting: number // units customers are waiting on (customer orders not yet ordered)
   moq: number
   weeks: number // weeks of stock the store aims to hold
+  safetyZ?: number // how sure to be of not running out (0 = no buffer, the default); see safetyOf
 }
 export interface Suggestion extends Demand {
+  buffer: number // safety stock included in the quantity wanted (0 when off)
   qty: number // what to order, in multiples of the MOQ; 0 = nothing needed
   fill: boolean // false when it is only shown for the person to decide
   hold: Hold
@@ -71,7 +90,8 @@ export function suggestLine(i: SuggestIn): Suggestion {
   const step = Math.max(1, Math.round(i.moq || 1))
   const slow = d.rate < SLOW_RATE
   // A slow seller is not stocked up: only when it is gone (counting what customers are waiting for) and it has really sold.
-  const wanted = slow ? (have - i.waiting <= 0 && units >= 2 ? 1 : 0) + i.waiting : d.rate * i.weeks + i.waiting
+  const buffer = slow ? 0 : safetyOf(i.series, d.rate, i.weeks, i.safetyZ ?? 0)
+  const wanted = slow ? (have - i.waiting <= 0 && units >= 2 ? 1 : 0) + i.waiting : d.rate * i.weeks + buffer + i.waiting
   const need = wanted - have
   const qty = need > 0 ? Math.ceil(need / step) * step : 0
   const hold: Hold = qty > 0 && d.rate > 0 && qty / d.rate > MAX_MOQ_WEEKS ? 'moq' : null
@@ -88,12 +108,12 @@ export function suggestLine(i: SuggestIn): Suggestion {
     `${facts}.`,
     onOrder > 0 ? `On order is ${parts.join(' + ')}, so it is not ordered twice.` : '',
     i.waiting > 0 ? `${i.waiting} wanted by customers.` : '',
-    slow ? 'A slow seller, so it is suggested only when it is out.' : `To hold ${i.weeks} ${i.weeks === 1 ? 'week' : 'weeks'} of sales it needs ${Math.ceil(wanted)}; it has ${have}.`,
+    slow ? 'A slow seller, so it is suggested only when it is out.' : `To hold ${i.weeks} ${i.weeks === 1 ? 'week' : 'weeks'} of sales${buffer > 0 ? `, plus ${Math.ceil(buffer)} spare because its sales are uneven,` : ''} it needs ${Math.ceil(wanted)}; it has ${have}.`,
     qty > 0 ? `Order ${qty}${step > 1 ? ` (MOQ ${step})` : ''}.` : need > 0 ? '' : 'Nothing needed.',
     hold === 'moq' ? `One MOQ lasts about ${Math.round(qty / d.rate)} weeks of sales, so it is your call.` : '',
   ].filter(Boolean).join(' ')
   const brief = `${facts}${i.waiting > 0 ? `, ${i.waiting} for customers` : ''}`
-  return { ...d, qty, fill: qty > 0 && hold === null, hold, have, need: Math.max(0, need), inventory, onOrder, sold, soldWeeks, why: working, brief }
+  return { ...d, buffer, qty, fill: qty > 0 && hold === null, hold, have, need: Math.max(0, need), inventory, onOrder, sold, soldWeeks, why: working, brief }
 }
 
 /**

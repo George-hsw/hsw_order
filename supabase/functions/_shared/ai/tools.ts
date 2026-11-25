@@ -183,9 +183,10 @@ export function buildTools(db: Db, analytics?: AnalyticsFns): Record<string, Too
       if (!vendor) return { rows: [], as_of, row_count: 0 }
       const inputs = await ok<Row[]>(db.rpc('ai_order_inputs', { p_store: a.store_id, p_vendor: vendor }))
       if (!inputs.length) return { rows: [], as_of, row_count: 0 }
-      const [ctx, themeRows, ruleRows] = await Promise.all([
+      const [ctx, themeRows, zRows, ruleRows] = await Promise.all([
         ok<Row[]>(db.from('ai_store_context').select('tags').eq('store_id', a.store_id).limit(1)),
         ok<Row[]>(db.from('ai_item_themes').select('match_kind,match_value,theme').limit(2000)),
+        ok<Row[]>(db.from('order_settings').select('value').eq('key', 'safety_z').limit(1)).catch(() => [] as Row[]), // 0 (no buffer) if the setting is not there yet
         ok<Row[]>(db.from('ai_order_rules').select('id,name,store_tag,theme,boost_pct,months,min_sold_weeks,active,store_id').eq('active', true).or(`store_id.is.null,store_id.eq.${a.store_id}`).limit(200)),
       ])
       const tags = ((ctx[0]?.tags as string[] | undefined) ?? []).map(String)
@@ -197,7 +198,7 @@ export function buildTools(db: Db, analytics?: AnalyticsFns): Record<string, Too
         inventory: num(r.inventory), onOrder: num(r.on_order), transferIn: num(r.transfer_in), inOrder: num(r.in_order), waiting: num(r.waiting), moq: num(r.moq) || 1, unitCost: num(r.store_cost),
         themes: themesOf(String(r.item_code), String(r.category ?? ''), String(r.division ?? '')),
       }))
-      const { lines, skipped } = planOrder(cands, { weeks: num(inputs[0].cover_weeks) || 4, storeTags: tags, month: new Date().getMonth() + 1 }, rules)
+      const { lines, skipped } = planOrder(cands, { weeks: num(inputs[0].cover_weeks) || 4, storeTags: tags, month: new Date().getMonth() + 1, safetyZ: num(zRows[0]?.value) }, rules)
       if (!lines.length) return { rows: [], as_of, row_count: 0 }
       const saved = await ok<Row[]>(db.from('ai_drafts').insert({ store_id: a.store_id, kind: 'order', payload: { vendor_no: vendor, lines, skipped, tags } }).select('id'))
       const units = lines.reduce((t, l) => t + l.qty, 0)
