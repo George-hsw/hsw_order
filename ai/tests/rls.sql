@@ -235,6 +235,7 @@ begin
   end;
   -- ---- Helpers the edge function relies on ----
   insert into ai_audit (user_id, email, store_id, outcome, tokens_in, tokens_out) values (a1, 'a1@test.local', A, 'ok', 100, 50);
+  insert into ai_usage_log (user_id, store_id, tokens) values (a1, A, 150); -- what the caps count (migration 070): written here as the server would
   perform pg_temp.as_user(a1, 'a1@test.local');
   select count(*) into n from ai_other_store_names() x where x = 'Bravo Store';  perform pg_temp.expect('A is told Bravo is a store it cannot see', n = 1);
   select count(*) into n from ai_other_store_names() x where x = 'Alpha Store';  perform pg_temp.expect('A is not told its own store is off limits', n = 0);
@@ -514,6 +515,41 @@ begin
     perform pg_temp.as_user(noai, 'noai@test.local');
     select count(*) into st from ai_settings;                                           perform pg_temp.expect('a person the assistant is off for cannot read it', st = 0);
     perform pg_temp.back();
+  end;
+
+  -- usage the caps count cannot be forged (migration 070), and other stores' figures are not readable
+  declare us boolean; ut bigint; sv_a bigint; tok text := 'usage-token-usage-token-usage-token-0123456789'; tok2 text := 'another-token-another-token-another-token-0123456789';
+  begin
+    perform pg_temp.as_user(a1, 'a1@test.local');
+    perform pg_temp.denied('a person cannot write a negative token count to the audit record', $q$insert into ai_audit (user_id, email, store_id, tool, outcome, tokens_in) values ('a1a1a1a1-0000-0000-0000-000000000001', 'a1@test.local', 'aaaaaaaa-0000-0000-0000-000000000001', 'x', 'ok', -2000000000)$q$);
+    perform pg_temp.denied('nor an absurdly large one', $q$insert into ai_audit (user_id, email, store_id, tool, outcome, tokens_in) values ('a1a1a1a1-0000-0000-0000-000000000001', 'a1@test.local', 'aaaaaaaa-0000-0000-0000-000000000001', 'x', 'ok', 2147483647)$q$);
+    perform pg_temp.denied('the usage log cannot be written directly', $q$insert into ai_usage_log (user_id, tokens) values ('a1a1a1a1-0000-0000-0000-000000000001', -5)$q$);
+    perform pg_temp.denied('nor read directly', $q$select count(*) from ai_usage_log$q$);
+    perform pg_temp.denied('usage cannot be written before the server token has been recorded', format($q$select ai_usage_write(%L, 'aaaaaaaa-0000-0000-0000-000000000001', 10, 0)$q$, tok));
+    select ai_usage_init(tok) into us;                                                  perform pg_temp.expect('a store manager cannot record the server token', us = false);
+    perform pg_temp.back();
+    perform pg_temp.as_user(adm, 'admin@test.local');
+    select ai_usage_init(tok) into us;                                                  perform pg_temp.expect('an admin recording it works', us = true);
+    select ai_usage_init(tok2) into us;                                                 perform pg_temp.expect('and a second token never replaces the first', us = true);
+    perform pg_temp.back();
+    perform pg_temp.as_user(a1, 'a1@test.local');
+    perform pg_temp.denied('a wrong token is refused', format($q$select ai_usage_write(%L, 'aaaaaaaa-0000-0000-0000-000000000001', 10, 0)$q$, tok2));
+    perform ai_usage_write(tok, 'aaaaaaaa-0000-0000-0000-000000000001', 150, 0.01);
+    perform ai_usage_write(tok, 'aaaaaaaa-0000-0000-0000-000000000001', -999999, -5);    -- a negative is clamped to zero
+    perform ai_usage_write(tok, 'aaaaaaaa-0000-0000-0000-000000000001', 9000000000, 9999); -- an absurd one is clamped to the per-row limit
+    perform pg_temp.denied('usage cannot be written for a store the person cannot use', format($q$select ai_usage_write(%L, 'bbbbbbbb-0000-0000-0000-000000000002', 10, 0)$q$, tok));
+    select user_day, store_month into ut, sv_a from ai_usage('aaaaaaaa-0000-0000-0000-000000000001');
+    perform pg_temp.expect('usage adds up the clamped figures: 150 + 0 + 1,000,000 (plus the 150 already logged)', ut = 1000300 and sv_a = 1000300);
+    insert into ai_audit (user_id, email, store_id, tool, outcome, tokens_in) values ('a1a1a1a1-0000-0000-0000-000000000001', 'a1@test.local', 'aaaaaaaa-0000-0000-0000-000000000001', 'x', 'ok', 2000000);
+    select user_day into ut from ai_usage('aaaaaaaa-0000-0000-0000-000000000001');
+    perform pg_temp.expect('rows a person writes to the audit record do not count towards the caps', ut = 1000300);
+    select store_month into sv_a from ai_usage('bbbbbbbb-0000-0000-0000-000000000002');  perform pg_temp.expect('another store''s monthly usage reads as zero', sv_a = 0);
+    perform pg_temp.expect('and its data stamp reads as 0', ai_data_version('bbbbbbbb-0000-0000-0000-000000000002') = '0');
+    perform pg_temp.back();
+    perform pg_temp.as_user(noai, 'noai@test.local');
+    perform pg_temp.denied('a person the assistant is off for cannot write usage', format($q$select ai_usage_write(%L, null, 10, 0)$q$, tok));
+    perform pg_temp.back();
+    delete from ai_usage_log; delete from ai_usage_secret; delete from ai_audit where tool = 'x'; -- leave nothing behind for the end-to-end run that follows
   end;
 
   raise notice 'ALL CHECKS PASSED';

@@ -31,6 +31,7 @@ Deno.serve(async (req) => {
     env: {
       nvidiaKey: Deno.env.get('NVIDIA_API_KEY') || undefined,
       openrouterKey: Deno.env.get('OPENROUTER_API_KEY') || undefined,
+      usageSecret: Deno.env.get('AI_WORKER_SECRET') || undefined, // already set for the worker; the database only ever sees a hash derived from it
       ollamaUrl: Deno.env.get('OLLAMA_URL') || undefined,
       dataClass: Deno.env.get('AI_DATA_CLASS') === 'real' ? 'real' : 'synthetic',
       // Hosted models answer in a few seconds; a small local model on a laptop GPU can need much longer. Set AI_MODEL_TIMEOUT_MS for local runs.

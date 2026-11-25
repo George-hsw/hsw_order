@@ -121,6 +121,43 @@ describe('ai-chat handler', () => {
     expect(ev.find((e) => e.type === 'token')!.data.text).toBe('Sales were $50,000.50.')
     expect(ev.at(-1)!.data.model).toBe('ollama:qwen3:8b')
   })
+  describe('token usage for the caps', () => {
+    const SECRET = 'worker-secret-worker-secret-worker-secret-0123456789'
+    const run = async (message: string, opts: { secret?: string; admin?: boolean } = {}) => {
+      const m = mk(); const f = fakeDb(); const rpcs: { fn: string; args: Record<string, unknown> }[] = []
+      m.deps.env = { ...m.deps.env, ...(opts.secret ? { usageSecret: opts.secret } : {}) }
+      if (opts.admin) m.deps.getUser = async (t) => (t === 'good' ? { id: 'adm', email: 'adm@b.c' } : null)
+      m.deps.dbFor = () => ({
+        ...f.db,
+        rpc: (fn: string, args?: Record<string, unknown>) => { rpcs.push({ fn, args: args ?? {} }); return f.db.rpc(fn, args) },
+        from: (n: string) => (opts.admin && n === 'app_users' ? { select: () => ({ eq: () => ({ limit: () => Promise.resolve({ data: [{ active: true, is_admin: true, sees_all_sales: false, is_operations: false, must_change_password: false }], error: null }) }) }) } : n === 'store_members' && opts.admin ? { select: () => ({ eq: () => Promise.resolve({ data: [{ store_id: A, role: 'manager' }], error: null }) }) } : f.db.from(n)),
+      }) as Db
+      await events(await handleChat(post({ message }), m.deps))
+      return rpcs
+    }
+    const hex = async (t: string) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))].map((b) => b.toString(16).padStart(2, '0')).join('')
+    it('usage is recorded through the checked function, with the model tokens, for the callers own store, and the secret itself is never sent', async () => {
+      const rpcs = await run('how are my sales going', { secret: SECRET })
+      const writes = rpcs.filter((r) => r.fn === 'ai_usage_write')
+      expect(writes.length).toBeGreaterThan(0)
+      expect(writes.every((w) => w.args.p_token === 'x')).toBe(false)
+      expect(writes[0].args).toMatchObject({ p_token: await hex(`usage:${SECRET}`), p_store: A })
+      expect(Number(writes[0].args.p_tokens)).toBeGreaterThan(0)
+      expect(JSON.stringify(rpcs)).not.toContain(SECRET) // only a hash derived from it travels
+    })
+    it('an answer worked out by code (no model, no tokens) records nothing', async () => {
+      expect((await run('What were our sales last week?', { secret: SECRET })).filter((r) => r.fn === 'ai_usage_write')).toHaveLength(0)
+    })
+    it('with no secret configured nothing is written and nothing breaks', async () => {
+      const rpcs = await run('how are my sales going')
+      expect(rpcs.filter((r) => r.fn === 'ai_usage_write' || r.fn === 'ai_usage_init')).toHaveLength(0)
+    })
+    it('only a request from an admin records the token with the database', async () => {
+      expect((await run('how are my sales going', { secret: SECRET })).filter((r) => r.fn === 'ai_usage_init')).toHaveLength(0)
+      const admin = await run('how are my sales going', { secret: SECRET, admin: true })
+      expect(admin.filter((r) => r.fn === 'ai_usage_init')[0]?.args).toEqual({ p_token: await hex(`usage:${SECRET}`) })
+    })
+  })
   describe('the style note', () => {
     const withTone = (value: unknown) => {
       const m = mk(); const rows = tables(); const f = fakeDb()

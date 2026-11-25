@@ -28,7 +28,7 @@ export interface HandlerDeps {
   getUser(token: string): Promise<{ id: string; email: string } | null>
   /** A database client that sends the CALLER's token, so Row Level Security applies to everything the AI does. */
   dbFor(token: string): Db
-  env: { /** Requests a person may make a minute (counted in the database). Default 20; a test run raises it. */ ratePerMinute?: number; nvidiaKey?: string; openrouterKey?: string; ollamaUrl?: string; dataClass: DataClass; caps?: Caps; timeoutMs?: number; /** OpenTelemetry collector (optional): Phoenix, Langfuse, Grafana Tempo... */ otlpEndpoint?: string; otlpHeaders?: Record<string, string> }
+  env: { /** Requests a person may make a minute (counted in the database). Default 20; a test run raises it. */ ratePerMinute?: number; nvidiaKey?: string; openrouterKey?: string; /** A secret only this function holds. Token usage for the caps is recorded with a token derived from it, so a person cannot write or forge usage themselves. */ usageSecret?: string; ollamaUrl?: string; dataClass: DataClass; caps?: Caps; timeoutMs?: number; /** OpenTelemetry collector (optional): Phoenix, Langfuse, Grafana Tempo... */ otlpEndpoint?: string; otlpHeaders?: Record<string, string> }
   rate: RateLimiter
   breaker: Breaker
   cache?: Cache
@@ -45,6 +45,10 @@ export interface HandlerDeps {
   fetchImpl?: typeof fetch
   onFallback?: (m: string) => void
 }
+
+// The token the database checks usage writes against: a hash of the secret, so the secret itself is never sent anywhere.
+const sha256Hex = async (text: string) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)))].map((b) => b.toString(16).padStart(2, '0')).join('')
+const usageReady = new Set<string>() // tokens the database has already accepted, so the first admin request is the only one that has to set it up
 
 const reply = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } })
 const MAX_BODY = 4000
@@ -140,8 +144,13 @@ async function handleChatInner(req: Request, d: HandlerDeps): Promise<Response> 
   if (d.env.nvidiaKey) providers.nvidia = nvidiaProvider(d.env.nvidiaKey, d.fetchImpl)
   if (d.env.openrouterKey) providers.openrouter = openrouterProvider(d.env.openrouterKey, d.fetchImpl)
 
+  const usageToken = d.env.usageSecret ? await sha256Hex(`usage:${d.env.usageSecret}`) : ''
+  // The first request an admin makes records the token with the database (it refuses everyone else, and never replaces one it has).
+  if (usageToken && session.admin && !usageReady.has(usageToken)) { const r = await db.rpc('ai_usage_init', { p_token: usageToken }); if (r.data === true) usageReady.add(usageToken) }
   const auditRows: Promise<unknown>[] = []
   const audit = (r: AuditRow) => {
+    const tokens = (r.tokensIn ?? 0) + (r.tokensOut ?? 0)
+    if (usageToken && tokens > 0) auditRows.push(Promise.resolve(db.rpc('ai_usage_write', { p_token: usageToken, p_store: session.storeId, p_tokens: tokens, p_cost: r.costUsd ?? 0 })).catch(() => {})) // what the caps count
     auditRows.push(Promise.resolve(db.from('ai_audit').insert({
       store_id: session.storeId, trace_id: r.traceId, agent: r.agent, tool: r.tool, outcome: r.outcome, row_count: r.rowCount ?? null,
       tokens_in: r.tokensIn ?? null, tokens_out: r.tokensOut ?? null, cost_usd: r.costUsd ?? null, detail: r.detail ?? {},

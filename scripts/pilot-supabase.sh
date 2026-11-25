@@ -35,8 +35,11 @@ case "${1:-}" in
     done
     ;;
   secrets)
+    # The pilot holds only made-up data, so it can be put in the real-data setting to test exactly the models and privacy settings production would use:
+    #   AI_DATA_CLASS=real bash scripts/pilot-supabase.sh secrets      (and a plain run puts it back to synthetic)
+    DATA_CLASS="${AI_DATA_CLASS:-synthetic}"; [ "$DATA_CLASS" = "real" ] || [ "$DATA_CLASS" = "synthetic" ] || { echo "AI_DATA_CLASS must be synthetic or real." >&2; exit 2; }
     : "${SUPABASE_ACCESS_TOKEN:?SUPABASE_ACCESS_TOKEN is missing in .env.supabase}" "${NVIDIA_API_KEY:?NVIDIA_API_KEY is missing in .env.supabase}" "${AI_WORKER_SECRET:?AI_WORKER_SECRET is missing in .env.supabase}"
-    cli secrets set --project-ref "$PROJECT_REF" "NVIDIA_API_KEY=$NVIDIA_API_KEY" "AI_WORKER_SECRET=$AI_WORKER_SECRET" "AI_DATA_CLASS=synthetic"
+    cli secrets set --project-ref "$PROJECT_REF" "NVIDIA_API_KEY=$NVIDIA_API_KEY" "AI_WORKER_SECRET=$AI_WORKER_SECRET" "AI_DATA_CLASS=$DATA_CLASS"
     # OpenRouter is optional until it is chosen: when the key is in .env.supabase it is set too (never printed)
     if [ -n "${OPENROUTER_API_KEY:-}" ]; then cli secrets set --project-ref "$PROJECT_REF" "OPENROUTER_API_KEY=$OPENROUTER_API_KEY"; fi
     ;;
