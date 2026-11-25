@@ -102,3 +102,20 @@ Method: map the database attack surface from the schema (row security, grants, p
 - The Redis cache holds store data for minutes; choose its region the same way.
 - Cached answers follow new data on their own: the newest NAV sync or sales upload time (`ai_data_version`) is part of every cache key. `bumpStore` is only needed to clear a store by hand.
 - The per-minute limit (20 per person) is counted in the database (`ai_rate_hits`, pruned on each request) and shared by every function instance.
+
+## Rolling out to the real project (checked 2026-11-25; not done yet)
+
+**What the schema dry run showed.** Migrations 001 to 044 on this branch are byte-for-byte the ones on `main`; 045 to 074 are new files. The local test database builds all 74 from empty and passes every database test (`ai/tests/run-local.sh`). Reading 045 to 074 for anything that touches existing data: none of them alters, drops or rewrites a table that exists today. They create AI tables and settings, and change the definitions of existing functions (`is_admin`, `is_owner`, `is_operations`, `is_area_manager`, `order_needs`, `low_stock_by_vendor`, `closure_need`) in ways that behave as before while their switches are off: two-step sign-in (`auth_settings.mfa_mode` = off), safety stock (`order_settings.safety_z` = 0), vendor cover weeks (only when a vendor has weeks set). The `update ... ai_agents / ai_models` statements only touch AI rows these migrations create. Migration 071 moves the pgvector extension to the `extensions` schema and revokes four trigger functions from the public API.
+
+**What it did not show.** Real data. The one thing a copy of the real database would add is a check that the changed functions give the same Needs and bell numbers as today on real sales and stock (compare `order_needs` and `low_stock_by_vendor` before and after on the copy), and the safety stock replay. That needs a read-only copy, which has to be made by someone with the real project's database password.
+
+**Order of steps, each one stopped on a failed check**
+1. Copy the real database to a scratch project or the local Docker database; apply 045 to 074 there; run `ai/tests/rls.sql`; compare `order_needs` and `low_stock_by_vendor` for every store before and after (they must match with every switch off).
+2. Take a backup of the real project (Supabase dashboard, Database, Backups) and note the time.
+3. Apply 045 to 074 to the real project with the Supabase CLI against the real ref. Never reuse `scripts/pilot-supabase.sh`: it refuses any ref but the pilot, on purpose.
+4. Deploy `ai-chat`, `ai-ingest`, `ai-worker`, and the changed `manage-user`, `record-payment`, `send-document`. Set the secrets (`AI_WORKER_SECRET`, and the model provider keys only when the real-data models are approved). Schedule the worker.
+5. Check: every `app_users.ai_enabled` is false; an unsigned call to each AI function is refused; Alex is hidden for staff; `select public.mfa_mode(), public.safety_z()` gives `off` and `0`.
+6. Switch on `ai_enabled` for the owner only. Try sales, outlook, quotes and procedures on real data. Add people one at a time on the Users screen.
+
+**Undo.** Per person: switch `ai_enabled` off. All: `update app_users set ai_enabled = false`. Two-step sign-in: the owner sets it to off (or, if locked out, an admin with database access runs `update auth_settings set value = 'off' where key = 'mfa_mode'`). Safety stock: set it to "No buffer". The migrations themselves are additive and are not undone; restore from the step 2 backup only as a last resort.
+
