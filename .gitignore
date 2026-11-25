@@ -8,3 +8,7 @@ dist
 # local tooling, not part of the app
 .claude/
 .hallmark/
+
+# Pilot files that contain a secret
+ai/pilot/*.local.sql
+supabase/.temp/
