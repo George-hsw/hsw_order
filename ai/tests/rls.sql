@@ -7,6 +7,11 @@ begin
   execute 'set local role authenticated';
 end $$;
 create or replace function pg_temp.back() returns void language plpgsql as $$ begin execute 'reset role'; end $$;
+create or replace function pg_temp.as_user_aal(uid uuid, mail text, aal text) returns void language plpgsql as $$
+begin
+  perform set_config('request.jwt.claims', json_build_object('sub', uid, 'email', mail, 'role', 'authenticated', 'aal', aal)::text, true);
+  execute 'set local role authenticated';
+end $$;
 create or replace function pg_temp.expect(name text, ok boolean) returns void language plpgsql as $$
 begin if not ok then raise exception 'FAILED: %', name; end if; raise notice 'ok  %', name; end $$;
 create or replace function pg_temp.denied(name text, stmt text) returns void language plpgsql as $$
@@ -584,6 +589,72 @@ begin
     delete from vendor_cover where vendor_no = 'VZVC';
     delete from sales_item_week where item_code = 'ZVC1'; delete from sales_weeks where fy = 2099;
     delete from store_stock where item_code = 'ZVC1'; delete from items where code = 'ZVC1';
+  end;
+
+  -- two-step sign-in (migration 073): off changes nothing; on needs the app code for the powerful rights; nobody is locked out of their store
+  declare mm text; ok boolean; nd text; own uuid := 'dddddddd-0000-0000-0000-0000000000aa'; own_mail text := 'george.mridun@hsw.com.au';
+          a1 uuid := 'a1a1a1a1-0000-0000-0000-000000000001'; a2 uuid := 'a2a2a2a2-0000-0000-0000-000000000003'; adm uuid := '99999999-0000-0000-0000-000000000009'; sa uuid := 'aaaaaaaa-0000-0000-0000-000000000001';
+  begin
+    perform pg_temp.expect('the setting starts off', (select value from auth_settings where key = 'mfa_mode') = 'off');
+    perform pg_temp.as_user_aal(adm, 'admin@test.local', 'aal1');
+    perform pg_temp.expect('off: an admin on a password-only session is still an admin', is_admin());
+    perform pg_temp.expect('off: nobody is asked for anything', mfa_needed() = 'none');
+    perform pg_temp.denied('nobody can read or change the setting table directly', $q$select * from auth_settings$q$);
+    perform pg_temp.back();
+    update app_users set is_operations = true where user_id = a1;
+    update auth_settings set value = 'on' where key = 'mfa_mode';
+    perform pg_temp.as_user_aal(adm, 'admin@test.local', 'aal1');
+    perform pg_temp.expect('on: an admin without the app code is not an admin', not is_admin());
+    perform pg_temp.expect('on: and is told to set it up', mfa_needed() = 'enrol');
+    perform pg_temp.back();
+    insert into auth.mfa_factors (user_id, status) values (adm, 'verified');
+    perform pg_temp.as_user_aal(adm, 'admin@test.local', 'aal1');
+    perform pg_temp.expect('on: once set up, a password-only session is asked for the code', mfa_needed() = 'challenge' and not is_admin());
+    perform pg_temp.back();
+    perform pg_temp.as_user_aal(adm, 'admin@test.local', 'aal2');
+    perform pg_temp.expect('on: with the code the admin is an admin and nothing more is asked', is_admin() and mfa_needed() = 'none');
+    perform pg_temp.expect('on: an admin sees who has set it up', (select count(*) from mfa_overview()) >= 1);
+    perform pg_temp.back();
+    perform pg_temp.as_user_aal(a1, 'a1@test.local', 'aal1');
+    perform pg_temp.expect('on: an operations person without the code does not get operations rights', not is_operations() and mfa_needed() = 'enrol');
+    perform pg_temp.expect('on: but still works in their own store', can_use_store(sa));
+    perform pg_temp.expect('on: and cannot see the overview', (select count(*) from mfa_overview()) = 0);
+    perform pg_temp.back();
+    perform pg_temp.as_user_aal(a2, 'a2@test.local', 'aal1');
+    perform pg_temp.expect('on: an ordinary store person is asked for nothing', mfa_needed() = 'none' and can_use_store(sa));
+    perform pg_temp.back();
+    -- the owner: exempt while nothing is set up, then protected, and strict needs it regardless
+    perform pg_temp.as_user_aal(own, own_mail, 'aal1');
+    perform pg_temp.expect('on: the owner with nothing set up keeps full rights (so they can set it up)', is_owner() and is_admin());
+    perform pg_temp.expect('the owner cannot turn it on or off without the code: the change is refused', set_mfa_mode('strict') = false);
+    perform pg_temp.back();
+    insert into auth.mfa_factors (user_id, status) values (own, 'verified');
+    perform pg_temp.as_user_aal(own, own_mail, 'aal1');
+    perform pg_temp.expect('on: an owner who has set it up must use it', not is_owner() and mfa_needed() = 'challenge');
+    perform pg_temp.back();
+    perform pg_temp.as_user_aal(own, own_mail, 'aal2');
+    select set_mfa_mode('strict') into ok;
+    perform pg_temp.expect('with the code the owner may change the setting', ok);
+    select mfa_policy() into mm;
+    perform pg_temp.expect('and it takes effect', mm = 'strict');
+    perform pg_temp.back();
+    perform pg_temp.as_user_aal(adm, 'admin@test.local', 'aal2');
+    select set_mfa_mode('off') into ok;
+    select mfa_policy() into mm;
+    perform pg_temp.expect('an admin who is not the owner cannot change it', ok = false and mm = 'strict');
+    perform pg_temp.denied('and a made-up mode is refused', $q$select set_mfa_mode('banana')$q$);
+    perform pg_temp.back();
+    delete from auth.mfa_factors where user_id = own;
+    perform pg_temp.as_user_aal(own, own_mail, 'aal1');
+    perform pg_temp.expect('strict: the owner needs the code too, and is asked to set it up', not is_owner() and mfa_needed() = 'enrol');
+    perform pg_temp.back();
+    -- put everything back
+    update auth_settings set value = 'off' where key = 'mfa_mode';
+    delete from auth.mfa_factors;
+    update app_users set is_operations = false where user_id = a1;
+    perform pg_temp.as_user_aal(adm, 'admin@test.local', 'aal1');
+    perform pg_temp.expect('back to off: everything as before', is_admin() and mfa_needed() = 'none');
+    perform pg_temp.back();
   end;
 
   raise notice 'ALL CHECKS PASSED';

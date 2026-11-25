@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { useConfirm } from './Confirm'
 import Modal from './Modal'
 import PasswordDialog from './PasswordDialog'
+import TwoStep from './TwoStep'
 import { useToast } from './Toast'
 import { ADMIN_EMAIL, DEMO, ROLE_LABEL, supabase, type AppUser, type Member, type StoreRow } from './lib/supabase'
 
@@ -71,6 +72,8 @@ export default function Users({ stores, people, members, isOwner, onChanged }: P
           <button type="button" className="btn primary" onClick={() => setOpenId('new')}>Add user</button>
         </div>
       </div>
+
+      {!DEMO && <TwoStep isOwner={isOwner} />}
 
       <div className="filters">
         <input type="search" name="userSearch" aria-label="Search people" placeholder="Search by name or email" value={q} onChange={(e) => setQ(e.target.value)} />
@@ -275,6 +278,11 @@ function Person({ p, stores, members, isOwner, onClose, onChanged }: { p: AppUse
     if (await run({ action: 'delete', user_id: p.user_id }, `${p.full_name} deleted.`)) onClose()
   }
 
+  const resetTwoStep = async () => {
+    if (!(await ask({ title: `Reset two-step sign-in for ${p.full_name}?`, body: <p>Their authenticator app is removed. If two-step sign-in is on, they set it up again at their next sign-in, and until then they only have their ordinary store access. Do this for a lost or replaced phone, once you are sure it is really them asking.</p>, confirmLabel: 'Reset it' }))) return
+    await run({ action: 'reset_mfa', user_id: p.user_id }, `Two-step sign-in reset for ${p.full_name}.`)
+  }
+
   return (
     <Modal labelledBy="person-title" onClose={() => { if (!busy) onClose() }}>
       <div className="modalbox wide panel">
@@ -357,6 +365,7 @@ function Person({ p, stores, members, isOwner, onClose, onChanged }: { p: AppUse
           <h3 id="login-title">Login</h3>
           <div className="actions quick">
             <button type="button" className="btn" disabled={busy || !canChange} onClick={() => setResetting(true)}>Reset password</button>
+            <button type="button" className="btn" disabled={busy || !canChange} onClick={() => void resetTwoStep()}>Reset two-step sign-in</button>
             <button type="button" className="btn" disabled={busy || !canChange} onClick={() => void setActive(!p.active)}>{p.active ? 'Turn off' : 'Turn on'}</button>
             <button type="button" className="btn danger" disabled={busy || !canChange} onClick={() => void remove()}>Delete user</button>
           </div>

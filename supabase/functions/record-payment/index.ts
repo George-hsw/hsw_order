@@ -3,7 +3,7 @@
 // Needs secrets: RESEND_API_KEY, MAIL_FROM (e.g. "HSW Quotes <quotes@hsw.com.au>")
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { cors, json } from '../_shared/cors.ts'
-import { accessOf, canTakePayment, managerEmails } from '../_shared/access.ts'
+import { accessOf, canTakePayment, managerEmails, aalOf } from '../_shared/access.ts'
 
 const aud = (cents: number) =>
   '$' + (cents / 100).toLocaleString('en-AU', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
@@ -32,7 +32,7 @@ Deno.serve(async (req) => {
     const { data: doc } = await admin.from('documents').select('*, stores(*)').eq('id', b.document_id).single()
     if (!doc) return json({ error: 'Document not found' }, 404)
     const store = doc.stores
-    if (!canTakePayment(await accessOf(admin, u.user?.id, callerEmail), doc))
+    if (!canTakePayment(await accessOf(admin, u.user?.id, callerEmail, aalOf(token)), doc))
       return json({ error: 'Not allowed for this document' }, 403)
     if (doc.status === 'void') return json({ error: 'This document is void' }, 400)
     const what = doc.doc_type === 'Quote' ? 'Quote' : doc.doc_type === 'Customer Order' ? 'Customer order' : 'Invoice'

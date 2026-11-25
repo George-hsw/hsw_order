@@ -1296,3 +1296,6 @@ label.btn[aria-disabled="true"] { opacity: 0.5; pointer-events: none; }
 .alex-chart { width: 100%; }
 .alex-chart .viz-card { padding: var(--space-sm); margin: 0; box-shadow: none; background: color-mix(in srgb, var(--color-paper-2) 55%, transparent); border: var(--rule-hair) solid color-mix(in srgb, var(--color-ink) 12%, transparent); }
 .alex-chart .viz-head h2 { font-size: var(--text-md); margin: 0; }
+
+/* Two-step sign-in: the picture to scan sits on near-white paper with a quiet edge so a phone camera can read it in either theme */
+.mfa-qr { display: block; background: var(--color-paper-2); padding: var(--space-xs); border: var(--rule-hair) solid var(--color-rule); border-radius: var(--radius-card); max-width: 100%; height: auto; }

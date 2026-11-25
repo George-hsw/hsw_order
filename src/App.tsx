@@ -5,6 +5,7 @@ import Analytics from './Analytics'
 import Home from './Home'
 import ChangePassword from './ChangePassword'
 import Login from './Login'
+import MfaStep, { type MfaNeed } from './MfaStep'
 import Notifications from './Notifications'
 import Order from './Order'
 import Orders from './Orders'
@@ -59,6 +60,15 @@ export default function App() {
       .then(({ data }) => setMustChange(data?.must_change_password === true))
   }, [userId])
 
+  // Two-step sign-in: once the owner turns it on, admins, operations and area managers are asked for the code from their authenticator app (or to set one up). Nothing is asked while it is off.
+  const [mfaNeed, setMfaNeed] = useState<'none' | MfaNeed | undefined>(undefined) // undefined = still checking
+  const [mfaTick, setMfaTick] = useState(0)
+  const token = session?.access_token
+  useEffect(() => {
+    if (DEMO || !supabase || !userId) { setMfaNeed(undefined); return }
+    supabase.rpc('mfa_needed').then(({ data, error }) => setMfaNeed(error ? 'none' : data === 'enrol' || data === 'challenge' ? data : 'none')) // an error (the setting is not installed yet) asks for nothing
+  }, [userId, token, mfaTick])
+
   if (DEMO && location.search.includes('login')) return <Login /> // preview the sign-in screen
   if (DEMO) { const as = new URLSearchParams(location.search).get('as'); return <Shell session={{ user: { email: as ? `${as}@hsw.com.au` : ADMIN_EMAIL } } as Session} /> } // ?as=priya: see the demo as a store manager, not the admin
   if (!supabase) {
@@ -73,6 +83,8 @@ export default function App() {
   if (!session) return <Login />
   if (mustChange === undefined) return <main className="container page"><Loading /></main>
   if (mustChange) return <ChangePassword />
+  if (mfaNeed === undefined) return <main className="container page"><Loading /></main>
+  if (mfaNeed !== 'none') return <MfaStep need={mfaNeed} onDone={() => setMfaTick((t) => t + 1)} />
   return <Shell session={session} />
 }
 

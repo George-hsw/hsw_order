@@ -6,6 +6,7 @@
 //   update          { user_id, full_name?, active? }                  turn their login on or off, rename
 //   delete          { user_id }                                       remove the login and every membership
 //   reset_password  { user_id, password? }
+//   reset_mfa       { user_id }                                      remove their authenticator app (a lost phone); they set it up again at their next sign-in. Another admin's is the main admin's to reset.
 //   set_admin       see below; the main admin only
 //   set_area        see below; any admin
 //   set_operations  see below; any admin
@@ -14,7 +15,7 @@
 // ONCE, to hand over. Supabase Auth hashes and stores it; this function never keeps or logs it.
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { ADMIN_EMAIL, cors, json } from '../_shared/cors.ts'
-import { accessOf } from '../_shared/access.ts'
+import { accessOf, aalOf } from '../_shared/access.ts'
 import { checkPassword, generatePassword } from '../_shared/password.ts'
 
 const EMAIL = /^[^@\s,;<>]+@[^@\s,;<>]+\.[^@\s,;<>]+$/
@@ -32,7 +33,7 @@ Deno.serve(async (req) => {
     const { data: u } = await admin.auth.getUser(token)
     const callerEmail = u.user?.email?.toLowerCase()
     if (!callerEmail) return json({ error: 'Not signed in' }, 401)
-    const me = await accessOf(admin, u.user?.id, callerEmail)
+    const me = await accessOf(admin, u.user?.id, callerEmail, aalOf(token))
     if (!me?.admin) return json({ error: 'Only an admin can manage users' }, 403)
     const owner = callerEmail === ADMIN_EMAIL // the main admin: the only one who adds or removes admins
 
@@ -244,6 +245,22 @@ Deno.serve(async (req) => {
       if (error) throw error
       await tempPassword(person.user_id) // the person must choose their own at the next sign-in; until then the database gives them no access
       return json({ ok: true, generated: pw.generated, password: pw.generated ? pw.password : undefined })
+    }
+
+    if (b.action === 'reset_mfa') {
+      const blocked = await guardAdmin(b.user_id)
+      if (blocked) return blocked
+      const { data: person } = await admin.from('app_users').select('user_id').eq('user_id', b.user_id).maybeSingle()
+      if (!person) return json({ error: 'User not found' }, 404)
+      const { data: list, error: listError } = await admin.auth.admin.mfa.listFactors({ userId: person.user_id })
+      if (listError) throw listError
+      let removed = 0
+      for (const f of list?.factors ?? []) {
+        const { error } = await admin.auth.admin.mfa.deleteFactor({ id: f.id, userId: person.user_id })
+        if (error) throw error
+        removed++
+      }
+      return json({ ok: true, removed })
     }
 
     return json({ error: 'Unknown action' }, 400)
