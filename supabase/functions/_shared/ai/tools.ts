@@ -439,6 +439,7 @@ export function buildTools(db: Db, analytics?: AnalyticsFns): Record<string, Too
   const daily_brief: Tool = {
     def: { name: 'daily_brief', params: {}, rowCap: 10, modelFields: ['area', 'priority', 'text'], modelRows: 10 },
     spec: { name: 'daily_brief', description: 'What needs attention today for this person and store: overdue invoices, reminders that are due, customer orders to order, quotes past or near their valid-until date, stock orders left open, items with no stock, and a notable change in sales. Chosen and worded by code.', parameters: { type: 'object', properties: {} } },
+    noCache: true, // reads this person's private reminders: the shared cache key has no user in it, so nothing here may be cached
     freshness: 'orders',
     templateOnly: true,
     run: async (a): Promise<ToolResult> => {
@@ -487,6 +488,7 @@ export function buildTools(db: Db, analytics?: AnalyticsFns): Record<string, Too
   const my_reminders: Tool = {
     def: { name: 'my_reminders', params: {}, rowCap: 20, modelFields: ['text', 'due', 'overdue'], modelRows: 20 },
     spec: { name: 'my_reminders', description: 'The person\'s own open reminders, earliest first, with when each is due and whether it is late.', parameters: { type: 'object', properties: {} } },
+    noCache: true, // reads this person's private reminders: the shared cache key has no user in it, so nothing here may be cached
     freshness: 'orders',
     templateOnly: true,
     whenEmpty: 'You have no open reminders.',

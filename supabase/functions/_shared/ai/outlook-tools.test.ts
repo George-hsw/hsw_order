@@ -154,3 +154,10 @@ describe('the answer is checked against only what the model-facing fields carry'
     for (const q of ['What is the outlook for FOX100?', 'give me a forecast', 'sales projection please']) expect(keywordRoute(q)).toBe('sales')
   })
 })
+
+describe('what is private to a person is never put in the shared cache', () => {
+  it('the tools that read a person\'s own reminders opt out of the cache, whose key has no user in it', () => {
+    const t = tools()
+    for (const name of ['my_reminders', 'daily_brief', 'draft_reminder'] as const) expect(t[name].noCache, name).toBe(true)
+  })
+})
