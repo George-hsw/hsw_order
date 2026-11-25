@@ -66,5 +66,36 @@ export function chartFor(tool: string, result: { rows?: unknown[] }): ChartSpec 
     if (!bars.length) return null
     return { kind: 'bars', title: 'Quotes and invoices', sub: 'How many in each state', rows: bars, table: { head: ['Type', 'State', 'Count'], rows: bars.map((b) => [b.label, b.sub ?? '', b.text]) } }
   }
+
+  // Plain bars for a ranked list: only when there are at least two to compare and something is above zero.
+  const ranked = (title: string, sub: string, head: [string, string], list: { key: string; label: string; sub?: string; value: number; text: string }[]): ChartBars | null => {
+    const bars = list.filter((b) => b.value > 0)
+    if (bars.length < 2) return null
+    return { kind: 'bars', title, sub, rows: bars, table: { head, rows: bars.map((b) => [`${b.label} ${b.sub ?? ''}`.trim(), b.text]) } }
+  }
+  const whole = (n: number) => Math.round(n).toLocaleString('en-AU')
+
+  if (tool === 'get_stock') { // the lowest-stock items, or one item (no chart)
+    return ranked('Stock on hand', 'Items with the least stock', ['Item', 'On hand'], rows.slice(0, 20).map((r, i) => ({ key: `${String(r.item_code)}${i}`, label: String(r.item_code ?? ''), sub: r.description ? String(r.description) : undefined, value: Math.max(num(r.actual_stock), 0), text: whole(num(r.actual_stock)) })))
+  }
+
+  if (tool === 'get_item_sales') {
+    return ranked('Top items', 'Units sold in the latest week', ['Item', 'Units'], rows.slice(0, 10).map((r, i) => ({ key: `${String(r.item_code)}${i}`, label: String(r.item_code ?? ''), sub: String(r.description ?? ''), value: num(r.qty), text: whole(num(r.qty)) })))
+  }
+
+  if (tool === 'get_orders') {
+    return ranked('Stock orders', 'Units on each order, newest first', ['Order', 'Units'], rows.slice(0, 12).map((r, i) => ({ key: `${String(r.nav_ref ?? r.created_at)}${i}`, label: String(r.nav_ref || String(r.created_at ?? '').slice(0, 10) || 'Order'), sub: String(r.status ?? ''), value: num(r.units), text: whole(num(r.units)) })))
+  }
+
+  if (tool === 'analytics_by_store') {
+    return ranked('App use by store', 'Events in the period', ['Store', 'Events'], rows.slice(0, 15).map((r, i) => ({ key: `${String(r.store)}${i}`, label: String(r.store ?? ''), value: num(r.events), text: whole(num(r.events)) })))
+  }
+
+  if (tool === 'avg_sales') {
+    const weeks = [...rows].sort((a, b) => num(a.fy) * 100 + num(a.week) - (num(b.fy) * 100 + num(b.week)))
+    if (weeks.length < 2) return null
+    const ty = weeks.map((w) => num(w.ty_sales))
+    return { kind: 'columns', title: 'Weekly sales', money: true, label: 'Weekly sales', cats: weeks.map((w) => `W${num(w.week)}`), series: [{ name: 'Sales', tone: 'ty', values: ty }], table: { head: ['Week', 'Sales'], rows: weeks.map((w, i) => [`Week ${num(w.week)}`, dollars(ty[i])]) } }
+  }
   return null
 }

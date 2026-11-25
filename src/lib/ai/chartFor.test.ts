@@ -42,5 +42,20 @@ describe('chartFor: every bar is a number from the rows', () => {
     const c = chartFor('sales_trend', { rows: [{ week: 2, ty_sales: 'oops' }, { week: 3, ty_sales: 10 }] })!
     expect(c.kind === 'columns' && c.series[0].values).toEqual([10, 0])
   })
+  it('stock, top items, orders and store usage: ranked bars from the rows, only when there are two or more to compare', () => {
+    const stock = chartFor('get_stock', { rows: [{ item_code: 'A1', actual_stock: 2 }, { item_code: 'B2', actual_stock: 0 }, { item_code: 'C3', actual_stock: 9 }] })!
+    expect(stock.kind === 'bars' && stock.rows.map((r) => [r.label, r.value, r.text])).toEqual([['A1', 2, '2'], ['C3', 9, '9']]) // zero is left out
+    expect(chartFor('get_stock', { rows: [{ item_code: 'A1', actual_stock: 5 }] })).toBeNull()
+    const items = chartFor('get_item_sales', { rows: [{ item_code: 'Z1', description: 'Zed', qty: 1234 }, { item_code: 'Z2', description: 'Zee', qty: 12 }] })!
+    expect(items.kind === 'bars' && items.rows.map((r) => r.text)).toEqual(['1,234', '12'])
+    const orders = chartFor('get_orders', { rows: [{ nav_ref: 'PO1', status: 'open', units: 40 }, { nav_ref: '', created_at: '2026-11-20T01:00:00Z', status: 'copied', units: 5 }] })!
+    expect(orders.kind === 'bars' && orders.rows.map((r) => [r.label, r.sub, r.value])).toEqual([['PO1', 'open', 40], ['2026-11-20', 'copied', 5]])
+    const use = chartFor('analytics_by_store', { rows: [{ store: 'Artarmon', events: 90 }, { store: 'Bondi', events: 'x' }] })
+    expect(use).toBeNull() // one real bar is not a comparison, and a bad number is never a NaN
+  })
+  it('avg_sales: weeks drawn oldest first whatever order the tool lists them in', () => {
+    const c = chartFor('avg_sales', { rows: [{ fy: 2026, week: 45, ty_sales: 3 }, { fy: 2026, week: 43, ty_sales: 1 }, { fy: 2026, week: 44, ty_sales: 2 }] })!
+    expect(c.kind === 'columns' && [c.cats, c.series[0].values]).toEqual([['W43', 'W44', 'W45'], [1, 2, 3]])
+  })
   it('dollars are whole dollars with separators', () => { expect(dollars(1234567.6)).toBe('$1,234,568'); expect(dollars(-500)).toBe('−$500') })
 })
