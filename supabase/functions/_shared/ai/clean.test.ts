@@ -72,3 +72,12 @@ describe('amounts read the same everywhere', () => {
     expect(checkOutput(shown, ctx).ok).toBe(true) // the displayed text is still every figure from the data
   })
 })
+
+describe('a raw timestamp is not shown inside an answer', () => {
+  it.each([
+    ['Sales were $33,440. Data as of 2026-11-23T23:59:59.000Z.', 'Sales were $33,440.'],
+    ['You have 2 open quotes. Data as at 2026-11-25T02:11:00Z', 'You have 2 open quotes.'],
+    ['Week 45: sales were $50,000.50 against $40,000 the year before. Data as of 2026-11-15T23:59:59Z. Next line.', 'Week 45: sales were $50,000.50 against $40,000 the year before. Next line.'],
+  ])('%s', (raw, shown) => { expect(cleanAnswer(raw)).toBe(shown) })
+  it('leaves an ordinary mention of data alone', () => { expect(cleanAnswer('The data as of last week is in.')).toBe('The data as of last week is in.') })
+})

@@ -31,6 +31,7 @@ const CATALOGUE: Entry[] = [
   { id: 'find-item', agent: 'orders', tool: 'find_items', label: 'Find an item', question: 'Find the item: ', prefill: true },
   { id: 'ops-procedure', agent: 'ops', tool: 'latest_manual', label: 'Find a procedure', question: 'What is the procedure for opening the store?' },
   { id: 'ops-updates', agent: 'ops', tool: 'latest_update', label: 'Latest updates', question: 'What are the latest updates?' },
+  { id: 'analytics-stores', agent: 'analytics', tool: 'analytics_by_store', label: 'Use by store', question: 'Which stores used the app most this week?' },
   { id: 'analytics-flagged', agent: 'analytics', tool: 'flagged_logins', label: 'Flagged logins', question: 'Show flagged logins this week' },
 ]
 
@@ -44,6 +45,9 @@ export function suggestionsFor(agents: AgentRow[], s: Session, max = 10, page?: 
   const out: Suggestion[] = []
   // On a screen that belongs to an agent, its own chips come first (up to four), so the suggestions fit what the person is doing.
   const own = page ? byAgent.get(page) ?? [] : []
+  // On a screen that belongs to one agent (Quotes, Orders, Sales, Stocktake, Admin analytics) only that agent's questions are offered. The start screen
+  // (the planner) is the one place that mixes every agent, with the day's plan first.
+  if (page && page !== 'planner' && own.length > 0) return own.slice(0, max)
   out.push(...own.slice(0, 4))
   const lists = [...byAgent.entries()].map(([a, l]) => (a === page ? l.slice(4) : l))
   for (let round = 0; out.length < max && lists.some((l) => l.length > round); round++) for (const l of lists) if (l[round] && out.length < max) out.push(l[round])

@@ -1157,13 +1157,15 @@ label.btn[aria-disabled="true"] { opacity: 0.5; pointer-events: none; }
   .alex-peek-item { transition: opacity var(--dur-micro) var(--ease-in), transform var(--dur-micro) var(--ease-in); }
   .alex-dock.on .alex-peek-item { transition: opacity var(--dur-short) var(--ease-out), transform var(--dur-short) var(--ease-out); transition-delay: calc(var(--i) * 45ms); }
 }
-.alex { position: fixed; right: var(--space-md); bottom: var(--space-md); z-index: var(--z-modal); display: flex; flex-direction: column; width: 400px; max-width: calc(100% - 2 * var(--space-md)); height: 560px; max-height: calc(100svh - 2 * var(--space-md)); background: var(--color-paper-2); border-radius: var(--radius-entry); box-shadow: 0 0 0 1px var(--color-ink), var(--shadow-lift); overflow: hidden; }
+.alex { position: fixed; right: var(--space-md); bottom: var(--space-md); z-index: var(--z-modal); display: flex; flex-direction: column; width: 400px; max-width: calc(100% - 2 * var(--space-md)); height: 560px; max-height: calc(100svh - 2 * var(--space-md)); background: color-mix(in srgb, var(--color-paper-2) 78%, transparent); -webkit-backdrop-filter: blur(20px) saturate(1.2); backdrop-filter: blur(20px) saturate(1.2); border-radius: var(--radius-entry); box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-ink) 20%, transparent), var(--shadow-lift); overflow: hidden; }
 .alex-log { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: var(--space-sm); padding: var(--space-md); }
 /* Chat panel, set like the app's own ledgers: the header on one row, Alex's answers as plain text on a thin ruled edge (your own messages stay as bubbles),
    one quiet footer line under each answer, the suggestions in a single row, and a draft order as ruled rows. Tokens only. */
-.alex-head { display: flex; align-items: center; gap: var(--space-xs); padding: var(--space-2xs) var(--space-xs) var(--space-2xs) var(--space-md); border-bottom: var(--rule-hair) solid var(--color-rule); }
+.alex-head { display: flex; align-items: center; gap: var(--space-xs); padding: var(--space-2xs) var(--space-xs) var(--space-2xs) var(--space-md); border-bottom: var(--rule-hair) solid color-mix(in srgb, var(--color-ink) 8%, transparent); }
 .alex-head h2 { display: flex; align-items: center; gap: var(--space-xs); flex: 1; min-width: 0; margin: 0; max-width: none; font-size: var(--text-lg); }
 .alex-head .alex-x { position: static; flex: none; }
+.alex-store { display: flex; align-items: center; gap: var(--space-xs); padding: var(--space-2xs) var(--space-md); border-bottom: var(--rule-hair) solid var(--color-rule); color: var(--color-muted); font-size: var(--text-sm); }
+.alex-store select { flex: 1; min-width: 0; min-height: 2.25rem; font-size: var(--text-sm); }
 .alex-mark { width: 1.25rem; height: 1.25rem; flex: none; color: var(--color-accent); }
 .alex-tools { display: flex; gap: var(--space-3xs); }
 .alex-tools .quiet { min-height: var(--hit); padding: 0 var(--space-xs); border-radius: var(--radius-pill); color: var(--color-ink-2); font-size: var(--text-sm); text-decoration: none; }
@@ -1171,14 +1173,6 @@ label.btn[aria-disabled="true"] { opacity: 0.5; pointer-events: none; }
 @media (hover: hover) { .alex-tools .quiet:hover { background: var(--color-paper-3); } }
 .alex-hello { display: grid; gap: var(--space-xs); }
 .alex-hello p, .alex-hello small { margin: 0; }
-.alex-turn { display: grid; gap: var(--space-2xs); }
-.alex-turn small { color: var(--color-muted); }
-.alex-turn.from-me { max-width: 85%; align-self: flex-end; }
-.alex-turn.from-me p { margin: 0; padding: var(--space-xs) var(--space-sm); border-radius: var(--radius-card); background: var(--color-accent-soft); overflow-wrap: anywhere; }
-.alex-turn.from-alex { padding-left: var(--space-sm); border-left: 2px solid var(--color-rule); }
-.alex-turn.from-alex > p { margin: 0; white-space: pre-line; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
-.alex-turn.error { border-left-color: var(--color-error); }
-.alex-turn.error > p { color: var(--color-error); }
 .alex-wait { display: flex; align-items: center; gap: var(--space-xs); min-height: var(--hit); }
 .alex-working { width: 1.5rem; height: 1.5rem; flex: none; color: var(--color-accent); transform: rotate(22.5deg); }
 .alex-status { color: var(--color-muted); }
@@ -1220,12 +1214,11 @@ label.btn[aria-disabled="true"] { opacity: 0.5; pointer-events: none; }
   .alex-try li { animation: alex-try-in var(--dur-long) var(--ease-out) backwards; animation-delay: calc(var(--i, 0) * 40ms); }
   @keyframes alex-try-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 }
-.alex-more { scroll-padding-inline: var(--space-md); display: flex; gap: var(--space-xs); overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scrollbar-width: none; padding: var(--space-xs) var(--space-md); border-top: var(--rule-hair) solid var(--color-rule); }
+.alex-more { scroll-padding-inline: var(--space-md); display: flex; gap: var(--space-xs); overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scrollbar-width: none; padding: var(--space-xs) var(--space-md); border-top: var(--rule-hair) solid color-mix(in srgb, var(--color-ink) 8%, transparent); }
 .alex-more::-webkit-scrollbar { display: none; }
-.alex-pill { flex: none; min-height: var(--hit); padding: 0 var(--space-sm); border: 0; border-radius: var(--radius-pill); background: var(--color-paper-3); color: var(--color-ink-2); font: inherit; font-size: var(--text-sm); font-weight: 600; white-space: nowrap; scroll-snap-align: start; cursor: pointer; }
-@media (hover: hover) { .alex-pill:hover { background: var(--color-accent-soft); color: var(--color-ink); } }
+.alex-pill { flex: none; min-height: var(--hit); padding: 0 var(--space-sm); border: var(--rule-hair) solid color-mix(in srgb, var(--color-ink) 16%, transparent); border-radius: var(--radius-pill); background: transparent; color: var(--color-ink-2); font: inherit; font-size: var(--text-sm); font-weight: 600; white-space: nowrap; scroll-snap-align: start; cursor: pointer; }
+@media (hover: hover) { .alex-pill:hover { background: color-mix(in srgb, var(--color-accent-soft) 70%, transparent); color: var(--color-ink); } }
 .alex-pill:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.alex-turn small { color: var(--color-muted); }
 .alex-conf summary { cursor: pointer; color: var(--color-muted); font-size: var(--text-sm); min-height: var(--hit); display: flex; align-items: center; }
 .alex-conf summary:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 .alex-conf small { display: block; color: var(--color-muted); padding-bottom: var(--space-xs); }
@@ -1239,18 +1232,39 @@ label.btn[aria-disabled="true"] { opacity: 0.5; pointer-events: none; }
 .segmented.months legend { flex-basis: 100%; }
 .alex-draft-keep input { flex: none; width: 1.25rem; height: 1.25rem; }
 .alex-draft-done { color: var(--color-muted); }
-.alex-rate .quiet { min-height: var(--hit); padding: 0 var(--space-xs); color: var(--color-link); font-size: var(--text-sm); }
+.alex-rate .quiet { min-height: var(--hit); padding: 0 var(--space-xs); color: var(--color-muted); font-size: var(--text-sm); font-weight: 500; text-decoration: none; }
+@media (hover: hover) { .alex-rate .quiet:hover { color: var(--color-ink); text-decoration: underline; text-underline-offset: 0.2em; } }
 .alex-rate .quiet:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 .sm-stage { overflow: auto; max-height: 50svh; margin: var(--space-xs) 0; border: var(--rule-hair) solid var(--color-rule); border-radius: var(--radius-card); background: var(--color-paper-3); touch-action: pan-x pan-y; }
 .sm-stage canvas { display: block; max-width: none; cursor: crosshair; }
 .alex-attached { display: flex; align-items: center; gap: var(--space-sm); padding: var(--space-xs) var(--space-md); border-top: var(--rule-hair) solid var(--color-rule); }
+/* The chat itself, set like the support chats people already know: soft grey bubbles for Alex, a filled bubble for you, the name and time under the answer, and a rounded
+   composer with an icon to attach and a send button. Corners and colours are the design system's own. Only what matters is shown under an answer. */
+.alex-turn { display: grid; gap: var(--space-3xs); max-width: 88%; justify-items: start; }
+.alex-turn > p { margin: 0; padding: var(--space-sm) var(--space-md); border-radius: var(--radius-entry); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.alex-turn.from-alex > p { background: color-mix(in srgb, var(--color-paper-3) 62%, transparent); white-space: pre-line; }
+.alex-turn.from-me { align-self: flex-end; justify-items: end; }
+.alex-turn.from-me > p { background: var(--color-accent); color: var(--color-accent-ink); }
+.alex-turn.error > p { background: var(--color-error-soft); color: var(--color-error); }
+.alex-turn small { color: var(--color-muted); }
+.alex-turn > :not(p):not(.alex-draft):not(.alex-card) { padding-inline: var(--space-3xs); }
+.alex-meta { font-size: var(--text-sm); }
+.alex-form { display: grid; gap: var(--space-2xs); margin: var(--space-sm) var(--space-md) var(--space-md); padding: var(--space-xs) var(--space-xs) var(--space-xs) var(--space-sm); border: var(--rule-hair) solid color-mix(in srgb, var(--color-ink) 18%, transparent); border-radius: var(--radius-entry); background: color-mix(in srgb, var(--color-paper-2) 55%, transparent); }
+.alex-form:focus-within { border-color: var(--color-accent-edge); box-shadow: 0 0 0 1px var(--color-accent-edge); }
+.alex-form input#alex-q { width: 100%; min-height: var(--hit); padding: 0; border: 0; background: none; box-shadow: none; outline: none; color: var(--color-ink); }
+.alex-form-row { display: flex; align-items: center; justify-content: space-between; }
+.alex-attach { display: grid; place-items: center; width: var(--hit); height: var(--hit); border-radius: var(--radius-card); background: none; color: var(--color-ink-2); cursor: pointer; }
+.alex-attach svg, .alex-send svg { width: 1.25rem; height: 1.25rem; }
+.alex-attach[aria-disabled="true"] { opacity: 0.4; cursor: default; }
+.alex-attach:focus-within { outline: 2px solid var(--color-focus); outline-offset: -2px; }
+.alex-send { display: grid; place-items: center; width: var(--hit); height: var(--hit); padding: 0; border: 0; border-radius: var(--radius-card); background: var(--color-accent); color: var(--color-accent-ink); cursor: pointer; }
+.alex-send:disabled { background: none; color: var(--color-muted); opacity: 0.55; cursor: default; }
+.alex-send:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+@media (hover: hover) { .alex-attach:hover { background: color-mix(in srgb, var(--color-ink) 7%, transparent); } .alex-send:not(:disabled):hover { filter: brightness(0.94); } }
 .alex-attached img { width: 48px; height: 48px; object-fit: cover; border-radius: var(--radius-pill); border: var(--rule-hair) solid var(--color-rule); }
 .alex-attached small { flex: 1; color: var(--color-muted); }
 .alex-attached .quiet { min-height: var(--hit); padding: 0 var(--space-xs); color: var(--color-link); }
 .alex-attached .quiet:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.alex-attach { width: var(--hit); padding: 0; flex: none; font-size: var(--text-lg); }
-.alex-form { display: flex; gap: var(--space-xs); padding: var(--space-sm) var(--space-md); border-top: var(--rule-hair) solid var(--color-rule); }
-.alex-form input { flex: 1; min-width: 0; }
 @media (max-width: 40rem) {
   .alex { inset: 0; width: auto; max-width: none; height: auto; max-height: none; border-radius: 0; }
 }

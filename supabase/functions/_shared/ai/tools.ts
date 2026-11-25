@@ -574,8 +574,12 @@ export async function sessionFor(db: Db, userId: string, email: string, requeste
   if (person.is_operations) roles.add('ops')
   if (person.is_admin) roles.add('admin')
   const storeIds = mine.map((m) => m.store_id as string)
+  // An admin, an operations person and an area manager see every store (Row Level Security still decides what each table lets them read), so they may pick any store.
+  const wide = !!(person.is_admin || person.sees_all_sales || person.is_operations)
+  const stores = wide ? (await ok<Row[]>(db.from('stores').select('id,name').eq('active', true).order('name').limit(300)).catch(() => [] as Row[])).map((r) => ({ id: String(r.id), name: String(r.name ?? '') })) : []
+  if (wide) for (const st of stores) if (!storeIds.includes(st.id)) storeIds.push(st.id)
   // A requested store must look like a uuid before it is used: for an admin it goes straight into query filters.
   const wanted = requestedStore && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(requestedStore) ? requestedStore : null
-  const storeId = wanted && (person.is_admin || storeIds.includes(wanted)) ? wanted : storeIds[0] ?? null
-  return { userId, email, roles: [...roles], storeIds, storeId, admin: !!person.is_admin }
+  const storeId = wanted && (person.is_admin || storeIds.includes(wanted)) ? wanted : mine[0]?.store_id ? String(mine[0].store_id) : storeIds[0] ?? null
+  return { userId, email, roles: [...roles], storeIds, storeId, admin: !!person.is_admin, ...(wide ? { stores } : {}) }
 }

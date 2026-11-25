@@ -101,7 +101,7 @@ async function handleChatInner(req: Request, d: HandlerDeps): Promise<Response> 
     const models = await db.from('ai_models').select('*').then((r: { data: ModelRow[] }) => r.data ?? [])
     const embed = d.env.ollamaUrl ? ollamaEmbed(d.env.ollamaUrl, models, d.fetchImpl) : null
     // photo: whether a vision model is usable for this data class, so the screen only sends a photo when it can be read.
-    return reply(200, { suggestions: suggestionsFor(active.filter((a: AgentRow) => (a.agent !== 'ops' || embed) && (a.agent !== 'analytics' || d.analytics)), session, 10, pageAgent), photo: chainFor('vision', models, d.env.dataClass).length > 0 })
+    return reply(200, { ...(session.stores && session.stores.length > 1 ? { stores: session.stores, store_id: session.storeId } : {}), suggestions: suggestionsFor(active.filter((a: AgentRow) => (a.agent !== 'ops' || embed) && (a.agent !== 'analytics' || d.analytics)), session, 10, pageAgent), photo: chainFor('vision', models, d.env.dataClass).length > 0 })
   }
 
   // The earlier questions of this chat, read from the person's own stored chat (Row Level Security: only theirs) and only when it is for this store.

@@ -73,3 +73,23 @@ describe('ask with a photo', () => {
     await expect(ask(api, 'x', () => {}, undefined, off, 'data:image/jpeg;base64,AAAA')).rejects.toThrow('Photo search is not available')
   })
 })
+
+describe('choosing a store', () => {
+  const stores = [{ id: 'a', name: 'Alpha' }, { id: 'b', name: 'Bravo' }]
+  it('the chosen store travels with the suggestions request and the question, and the list comes back for the picker', async () => {
+    const bodies: Record<string, unknown>[] = []
+    const f = (async (_u: string, init: { body: string }) => { bodies.push(JSON.parse(init.body)); return new Response(JSON.stringify({ suggestions: [], photo: false, stores, store_id: 'b' }), { status: 200 }) }) as unknown as typeof fetch
+    const start = await loadChips(api, f, 'sales', 'b')
+    expect(bodies[0]).toMatchObject({ suggestions: true, page: 'sales', store_id: 'b' })
+    expect(start).toEqual({ chips: [], photo: false, stores, storeId: 'b' })
+    const g = (async (_u: string, init: { body: string }) => { bodies.push(JSON.parse(init.body)); return new Response(sse({ type: 'end' }), { status: 200 }) }) as unknown as typeof fetch
+    await ask(api, 'hello', () => undefined, undefined, g, undefined, undefined, 'sales', 'b')
+    expect(bodies[1]).toMatchObject({ message: 'hello', page: 'sales', store_id: 'b' })
+  })
+  it('a person with one store gets no picker, and no store is sent when none was chosen', async () => {
+    const bodies: Record<string, unknown>[] = []
+    const f = (async (_u: string, init: { body: string }) => { bodies.push(JSON.parse(init.body)); return new Response(JSON.stringify({ suggestions: [], photo: false }), { status: 200 }) }) as unknown as typeof fetch
+    expect(await loadChips(api, f)).toEqual({ chips: [], photo: false })
+    expect(bodies[0]).not.toHaveProperty('store_id')
+  })
+})

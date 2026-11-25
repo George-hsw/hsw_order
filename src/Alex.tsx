@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ChangeEvent, type CSSProperties, type
 import AlexStar from './AlexStar'
 import Reveal from './Reveal'
 import { byTime, nextChips, AGENT_LABEL } from './lib/ai/chips'
+import { staleNote } from './lib/ai/fresh'
 import { ALEX_ASK, setAlexAvailable } from './lib/ai/ask'
 import { statusFor } from './lib/ai/stream'
 import { agentForPage } from './lib/ai/page'
@@ -20,20 +21,26 @@ import { useConfirm } from './Confirm'
 import { deleteChat, listChats, openChat, toShown } from './lib/ai/history'
 import type { ChatSummary } from './lib/ai/history'
 
-interface Turn { agent?: string; id: number; who: 'me' | 'alex'; text: string; restored?: boolean; status?: string; note?: string; conf?: { level: 'high' | 'medium' | 'low'; reasons: string[] }; sources?: Source[]; draft?: { meta: DraftMeta; lines: DraftLine[] }; reminder?: ReminderDraft; labelType?: LabelTypeDraft; failed?: boolean; trace?: string; question?: string; rated?: boolean; photo?: string }
+interface Turn { at?: number; agent?: string; id: number; who: 'me' | 'alex'; text: string; restored?: boolean; status?: string; note?: string; conf?: { level: 'high' | 'medium' | 'low'; reasons: string[] }; sources?: Source[]; draft?: { meta: DraftMeta; lines: DraftLine[] }; reminder?: ReminderDraft; labelType?: LabelTypeDraft; failed?: boolean; trace?: string; question?: string; rated?: boolean; photo?: string }
 interface Attached { url: string; dataUrl: string; line: Promise<string> } // line: label codes read in the browser (the photo itself stays on the device for this)
 interface Request { text: string; image?: string; line: string }
 
-const CONFIDENCE = { high: 'High confidence', medium: 'Medium confidence', low: 'Low confidence' } as const
+// Only an answer Alex is not sure about says so; a confident one needs no label.
+const UNSURE = { medium: 'Fairly sure', low: 'Not sure, please check' } as const
 const URL_ = `${(import.meta.env.VITE_SUPABASE_URL as string | undefined) ?? ''}/functions/v1/ai-chat`
 // The earlier-chats helpers only need select, delete and equality, so they take a small shape instead of the whole client type.
 const history = supabase as unknown as Parameters<typeof listChats>[0]
 const api = { url: URL_, token: async () => (await supabase?.auth.getSession())?.data.session?.access_token ?? null }
 
 /** Alex, the assistant. The launcher only appears when the server says it is switched on for this person; the chips come from the server too. */
+const STORE_KEY = 'hsw.alex.store'
+
 export default function Alex({ page }: { page?: string }) {
   const hint = agentForPage(page) // the agent for the screen the person is on
   const [start, setStart] = useState<Start | null>(null) // null: not available, so nothing shows
+  // The store being asked about. Only people who see every store (admin, operations, area managers) are offered a choice; the server checks it again.
+  const [storeSel, setStoreSel] = useState<string | undefined>(() => { try { return localStorage.getItem(STORE_KEY) || undefined } catch { return undefined } })
+  const store = start?.stores?.some((x) => x.id === storeSel) ? storeSel : start?.storeId
   const [open, setOpen] = useState(false)
   const [peek, setPeek] = useState(false) // the star is tapped and its suggestions are showing
   const [turns, setTurns] = useState<Turn[]>([])
@@ -59,7 +66,7 @@ export default function Alex({ page }: { page?: string }) {
     if (DEMO || !supabase) return
     let live = true
     // Ask the database first (a cheap call): only people the assistant is switched on for wake the assistant function at all.
-    Promise.resolve(supabase.rpc('ai_ok')).then((r) => (r.data === true ? loadChips(api, fetch, hint) : null)).catch(() => null).then((s) => { if (live) setStart(s) })
+    Promise.resolve(supabase.rpc('ai_ok')).then((r) => (r.data === true ? loadChips(api, fetch, hint, storeSel) : null)).catch(() => null).then((s) => { if (live) setStart(s) })
     return () => { live = false; abort.current?.abort() }
   }, [])
   useEffect(() => { if (open) input.current?.focus() }, [open])
@@ -79,7 +86,7 @@ export default function Alex({ page }: { page?: string }) {
     shownFor.current = hint
     if (start === null) return
     let live = true
-    loadChips(api, fetch, hint).then((s) => { if (live && s) setStart(s) }).catch(() => undefined)
+    loadChips(api, fetch, hint, store).then((s) => { if (live && s) setStart(s) }).catch(() => undefined)
     return () => { live = false }
   }, [hint]) // eslint-disable-line react-hooks/exhaustive-deps
   // Closing the chat puts focus back on the star (it is not on screen while the chat is open, so this waits for it to return).
@@ -98,12 +105,22 @@ export default function Alex({ page }: { page?: string }) {
 
   if (start === null) return null
   const chips = byTime(start.chips, new Date(), hint)
+  const lastAlex = [...turns].reverse().find((x) => x.who === 'alex' && x.text)?.id // the rating buttons belong to the newest answer only
   const follow = nextChips(chips, turns.flatMap((t) => (t.who === 'me' ? [t.text] : [])), [...turns].reverse().find((t) => t.who === 'alex' && t.agent)?.agent)
 
   const close = () => setOpen(false)
   const enter = () => { setPeek(false); setOpen(true) }
 
   const newChat = () => { if (busy) return; setTurns([]); chatId.current = null; last.current = null; setView('chat'); input.current?.focus() }
+  // Another store is another set of figures, so the conversation starts again and the suggestions are fetched for it.
+  function changeStore(id: string) {
+    if (busy || id === store) return
+    setStoreSel(id)
+    try { localStorage.setItem(STORE_KEY, id) } catch { /* the choice just is not remembered */ }
+    setTurns([]); chatId.current = null; last.current = null; setView('chat')
+    loadChips(api, fetch, hint, id).then((s) => { if (s) setStart(s) }).catch(() => undefined)
+    toast.info(`Alex now answers for ${start?.stores?.find((x) => x.id === id)?.name ?? 'that store'}.`)
+  }
   async function showHistory() { setView('history'); setChats(null); setChats(await listChats(history)) }
   async function reopen(c: ChatSummary) {
     if (busy) return
@@ -137,7 +154,7 @@ export default function Alex({ page }: { page?: string }) {
     setView('chat')
     setBusy(true)
     const shown = req.text || 'What is this item?'
-    setTurns((t) => [...t, { id, who: 'me', text: shown, photo: req.image ? 'Photo attached' : req.line ? 'Label read from photo' : undefined }, { id: id + 0.5, who: 'alex', text: '' }])
+    setTurns((t) => [...t, { id, who: 'me', text: shown, photo: req.image ? 'Photo attached' : req.line ? 'Label read from photo' : undefined }, { id: id + 0.5, who: 'alex', text: '', at: Date.now() }])
     const patch = (f: (t: Turn) => Turn) => setTurns((all) => all.map((t) => (t.id === id + 0.5 ? f(t) : t)))
     abort.current = new AbortController()
     const onEvent = (e: AlexEvent) => {
@@ -150,7 +167,7 @@ export default function Alex({ page }: { page?: string }) {
       else if (e.type === 'start' && e.traceId) patch((t) => ({ ...t, trace: e.traceId, question: shown, agent: e.agent }))
       else if (e.type === 'token') patch((t) => ({ ...t, text: t.text ? `${t.text} ${e.text}` : e.text }))
       else if (e.type === 'tool_end' && e.result.draft && Array.isArray(e.result.rows)) patch((t) => ({ ...t, draft: { meta: e.result.draft!, lines: e.result.rows as DraftLine[] } }))
-      else if (e.type === 'tool_end' && e.result.as_of) patch((t) => ({ ...t, note: `As at ${new Date(e.result.as_of!).toLocaleString('en-AU', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}` }))
+      else if (e.type === 'tool_end' && e.result.as_of) patch((t) => ({ ...t, note: staleNote(e.result.as_of) ?? t.note }))
       else if (e.type === 'sources') patch((t) => ({ ...t, sources: e.items }))
       else if (e.type === 'confidence') patch((t) => ({ ...t, conf: { level: e.level, reasons: e.reasons } }))
       // A held-back answer is followed by its own plain-words text, so that block says nothing on screen; every other block is the message itself.
@@ -159,7 +176,7 @@ export default function Alex({ page }: { page?: string }) {
       else if (e.type === 'end' && e.degraded) patch((t) => ({ ...t, note: t.note ? `${t.note}. Showing figures only, the assistant is busy.` : 'Showing figures only, the assistant is busy.' }))
     }
     const message = [req.text, req.line].filter(Boolean).join('\n')
-    try { await ask(api, message, onEvent, abort.current.signal, fetch, req.image, chatId.current ?? undefined, hint) }
+    try { await ask(api, message, onEvent, abort.current.signal, fetch, req.image, chatId.current ?? undefined, hint, store) }
     catch (err) { if (!abort.current.signal.aborted) patch((t) => ({ ...t, text: err instanceof Error ? err.message : 'Alex could not answer. Please try again.', failed: true })) }
     finally { setBusy(false); input.current?.focus() }
   }
@@ -211,6 +228,11 @@ export default function Alex({ page }: { page?: string }) {
             </div>
             <button type="button" className="modal-x alex-x" aria-label="Close Alex" onClick={close}>×</button>
           </header>
+          {start.stores && (
+            <label className="alex-store"><span>Store</span>
+              <select name="alexStore" value={store ?? ''} disabled={busy} onChange={(e) => changeStore(e.target.value)}>{start.stores.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
+            </label>
+          )}
           <div className="alex-log" ref={log} role="log" aria-live="polite">
             {view === 'history' ? (
               <div className="alex-history">
@@ -244,18 +266,19 @@ export default function Alex({ page }: { page?: string }) {
                 {t.draft && <AlexDraft key={t.draft.meta.id} meta={t.draft.meta} lines={t.draft.lines} />}
                 {t.reminder && <AlexReminder draft={t.reminder} />}
                 {t.labelType && <AlexLabelType draft={t.labelType} />}
-                {t.who === 'alex' && t.text && !t.failed && (t.note || t.sources || t.conf || (t.trace && !busy)) && (
+                {t.who === 'alex' && t.text && !t.failed && (t.at || t.note || (t.conf && t.conf.level !== 'high') || (t.sources && t.agent === 'ops') || (t.trace && t.id === lastAlex && !busy)) && (
                   <footer className="alex-foot">
+                    {t.at && <small className="alex-meta">Alex · {new Date(t.at).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' })}</small>}
                     {t.note && <small className="alex-note">{t.note}</small>}
-                    {t.conf && <details className="alex-conf"><summary>{CONFIDENCE[t.conf.level]}</summary><small>{t.conf.reasons.join(' ')}</small></details>}
-                    {t.sources && (
-                      <details className="alex-src"><summary>Sources ({t.sources.length})</summary>
-                        <ol>{t.sources.map((s) => <li key={s.n}>{s.label}{s.as_of ? `, data as at ${new Date(s.as_of).toLocaleString('en-AU', { dateStyle: 'medium', timeStyle: 'short' })}` : ''}{s.detail.map((d) => <div key={d}>{d}</div>)}</li>)}</ol>
+                    {t.conf && t.conf.level !== 'high' && <details className="alex-conf"><summary>{UNSURE[t.conf.level]}</summary><small>{t.conf.reasons.join(' ')}</small></details>}
+                    {t.sources && t.agent === 'ops' && (
+                      <details className="alex-src"><summary>Sources</summary>
+                        <ol>{t.sources.map((s) => <li key={s.n}>{s.label}{s.detail.map((d) => <div key={d}>{d}</div>)}</li>)}</ol>
                       </details>
                     )}
-                    {t.trace && !busy && (
+                    {t.trace && t.id === lastAlex && !busy && (
                       <span className="alex-rate">
-                        {t.rated ? <small>Feedback sent</small> : <><button type="button" className="quiet" onClick={() => void rate(t, 1)}>Helpful</button><button type="button" className="quiet" onClick={() => void rate(t, -1)}>Not helpful</button></>}
+                        {t.rated ? <small>Thanks</small> : <><button type="button" className="quiet" onClick={() => void rate(t, 1)}>Helpful</button><button type="button" className="quiet" onClick={() => void rate(t, -1)}>Not helpful</button></>}
                       </span>
                     )}
                   </footer>
@@ -276,12 +299,16 @@ export default function Alex({ page }: { page?: string }) {
           {measuring && <SpaceMeasure onClose={() => setMeasuring(false)} onUse={(q) => { setMeasuring(false); setText(q); input.current?.focus() }} />}
           <form className="alex-form" onSubmit={submit}>
             <label className="visually-hidden" htmlFor="alex-q">Your question</label>
-            <label className="btn alex-attach" aria-label="Attach a photo" aria-disabled={busy || preparing}>
-              <span aria-hidden="true">+</span>
-              <input type="file" accept="image/*" className="visually-hidden" onChange={(e) => void attach(e)} disabled={busy || preparing} />
-            </label>
-            <input id="alex-q" ref={input} value={text} maxLength={500} autoComplete="off" placeholder="Ask Alex" onChange={(e) => setText(e.target.value)} disabled={busy} />
-            <button type="submit" className="btn primary" disabled={busy || preparing || (!text.trim() && !attached)}>Send</button>
+            <input id="alex-q" ref={input} value={text} maxLength={500} autoComplete="off" placeholder="Message Alex" onChange={(e) => setText(e.target.value)} disabled={busy} />
+            <div className="alex-form-row">
+              <label className="alex-attach" aria-label="Attach a photo" aria-disabled={busy || preparing}>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48" /></svg>
+                <input type="file" accept="image/*" className="visually-hidden" onChange={(e) => void attach(e)} disabled={busy || preparing} />
+              </label>
+              <button type="submit" className="alex-send" aria-label="Send" disabled={busy || preparing || (!text.trim() && !attached)}>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7" /></svg>
+              </button>
+            </div>
           </form>
           {confirmDialog}
         </section>

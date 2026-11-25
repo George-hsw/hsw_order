@@ -94,6 +94,18 @@ describe.skipIf(!process.env.AI_E2E)('end to end on the local database', () => {
     expect(spans.map((x) => x.name)).toEqual(['route', 'plan', 'tool', 'guard'])
     expect(((await (asDb(jwt(USERS.a1)) as unknown as PostgrestClient).from('ai_traces').select('trace_id')).data as unknown[])).toEqual([]) // a person cannot read traces
   })
+  it('an admin picks the store to ask about and sees only that store; a store manager cannot pick another store; only the admin is offered the picker', async () => {
+    const as = async (who: keyof typeof USERS, store?: string) => (await ask(who, 'What were our sales last week?', store ? { store_id: store } : {})).text()
+    const forA = await as('admin', A), forB = await as('admin', B)
+    expect(forA).toContain('50000.5'); expect(forA).not.toContain('99999')
+    expect(forB).toContain('99999'); expect(forB).not.toContain('50000.5')
+    const manager = await as('a1', B) // asks for Bravo, is answered for Alpha
+    expect(manager).toContain('50000.5'); expect(manager).not.toContain('99999')
+    const chips = async (who: keyof typeof USERS) => (await (await handleChat(new Request('http://x/ai-chat', { method: 'POST', headers: { authorization: `Bearer ${jwt(USERS[who])}` }, body: JSON.stringify({ suggestions: true }) }), deps())).json()) as { stores?: { id: string; name: string }[]; store_id?: string }
+    const adminStart = await chips('admin')
+    expect(adminStart.stores!.map((x) => x.id)).toEqual(expect.arrayContaining([A, B])); expect(adminStart.store_id).toBeTruthy()
+    expect((await chips('a1')).stores).toBeUndefined() // one store: no picker
+  })
   it('Bravo\'s manager gets Bravo\'s figures', async () => {
     const text = await (await ask('b1', 'What were our sales last week?')).text()
     expect(text).toContain('99999'); expect(text).not.toContain('50000.5')

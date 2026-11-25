@@ -276,14 +276,17 @@ describe('page awareness: the screen is a hint, never an override', () => {
     for (const ok of ['sales', 'quotes', 'orders', 'ops', 'analytics', 'space']) expect(isAgentName(ok)).toBe(true)
     for (const bad of ['', 'admin', '__proto__', 'sales; drop table', 5, null, undefined, ['sales']]) expect(isAgentName(bad)).toBe(false)
   })
-  it('chips: the own chips of the screen come first, up to four, and the others still appear', () => {
+  it('chips: a screen that belongs to one agent offers only that agent\'s questions; the start screen mixes every agent with the day\'s plan first', () => {
     const s: Session = { ...sess, roles: ['manager'] }
-    const all = [agent('sales', ['get_sales_report', 'avg_sales', 'get_item_sales', 'compare_weeks', 'sales_trend', 'item_movers']), agent('quotes', ['find_quotes', 'get_quote', 'quote_summary']), agent('orders', ['get_orders', 'get_stock', 'find_items'])]
-    const onSales = suggestionsFor(all, s, 10, 'sales')
-    expect(onSales.slice(0, 4).map((c) => c.agent)).toEqual(['sales', 'sales', 'sales', 'sales'])
-    expect(new Set(onSales.map((c) => c.agent))).toEqual(new Set(['sales', 'quotes', 'orders']))
-    expect(onSales).toHaveLength(new Set(onSales.map((c) => c.id)).size) // nothing twice
-    expect(suggestionsFor(all, s, 10, 'quotes').slice(0, 3).map((c) => c.agent)).toEqual(['quotes', 'quotes', 'quotes'])
+    const planner = agent('planner', ['daily_brief', 'my_reminders', 'draft_reminder'])
+    const all = [agent('sales', ['get_sales_report', 'avg_sales', 'get_item_sales', 'compare_weeks', 'sales_trend', 'item_movers']), agent('quotes', ['find_quotes', 'get_quote', 'quote_summary']), agent('orders', ['get_orders', 'get_stock', 'find_items']), planner]
+    expect(new Set(suggestionsFor(all, s, 10, 'sales').map((c) => c.agent))).toEqual(new Set(['sales']))
+    expect(new Set(suggestionsFor(all, s, 10, 'quotes').map((c) => c.agent))).toEqual(new Set(['quotes']))
+    expect(new Set(suggestionsFor(all, s, 10, 'orders').map((c) => c.agent))).toEqual(new Set(['orders']))
+    const home = suggestionsFor(all, s, 10, 'planner')
+    expect(home[0].id).toBe('planner-today')
+    expect(new Set(home.map((c) => c.agent))).toEqual(new Set(['planner', 'sales', 'quotes', 'orders']))
+    expect(home).toHaveLength(new Set(home.map((c) => c.id)).size) // nothing twice
     expect(suggestionsFor(all, s, 10)).toEqual(suggestionsFor(all, s, 10, null)) // no screen: as before
     expect(suggestionsFor(all, s, 10, 'ops')).toEqual(suggestionsFor(all, s, 10)) // a screen whose agent this person cannot use changes nothing
   })

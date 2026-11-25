@@ -3,7 +3,8 @@
 import type { DraftMeta } from './draft'
 export interface Chip { id: string; label: string; question: string; agent: string; prefill?: boolean }
 export interface Source { n: number; label: string; as_of: string | null; rows: number; detail: string[] }
-export interface Start { chips: Chip[]; photo: boolean }
+export interface Store { id: string; name: string }
+export interface Start { chips: Chip[]; photo: boolean; stores?: Store[]; storeId?: string }
 
 export type AlexEvent =
   | { type: 'start'; traceId: string; agent?: string }
@@ -41,23 +42,23 @@ const headers = async (api: AlexApi) => {
 }
 
 /** null means Alex is not switched on for this person (or they are signed out): the launcher stays hidden. photo: a vision model is available. */
-export async function loadChips(api: AlexApi, f: typeof fetch = fetch, page?: string): Promise<Start | null> {
+export async function loadChips(api: AlexApi, f: typeof fetch = fetch, page?: string, storeId?: string): Promise<Start | null> {
   const h = await headers(api)
   if (!h) return null
   try {
-    const r = await f(api.url, { method: 'POST', headers: h, body: JSON.stringify({ suggestions: true, ...(page ? { page } : {}) }) })
+    const r = await f(api.url, { method: 'POST', headers: h, body: JSON.stringify({ suggestions: true, ...(page ? { page } : {}), ...(storeId ? { store_id: storeId } : {}) }) })
     if (!r.ok) return null
-    const j = (await r.json()) as { suggestions?: Chip[]; photo?: boolean }
-    return { chips: Array.isArray(j.suggestions) ? j.suggestions : [], photo: j.photo === true }
+    const j = (await r.json()) as { suggestions?: Chip[]; photo?: boolean; stores?: Store[]; store_id?: string }
+    return { chips: Array.isArray(j.suggestions) ? j.suggestions : [], photo: j.photo === true, ...(Array.isArray(j.stores) && j.stores.length > 1 ? { stores: j.stores, storeId: j.store_id } : {}) }
   } catch { return null }
 }
 
 /** Streams one answer. Throws only for a failed request; guardrail and error events arrive as events. */
-export async function ask(api: AlexApi, message: string, onEvent: (e: AlexEvent) => void, signal?: AbortSignal, f: typeof fetch = fetch, image?: string, chatId?: string, page?: string): Promise<void> {
+export async function ask(api: AlexApi, message: string, onEvent: (e: AlexEvent) => void, signal?: AbortSignal, f: typeof fetch = fetch, image?: string, chatId?: string, page?: string, storeId?: string): Promise<void> {
   const h = await headers(api)
   if (!h) throw new Error('Please sign in again.')
   // Only the chat's id travels: the server reads the earlier questions itself, from the person's own stored chat.
-  const r = await f(api.url, { method: 'POST', headers: h, body: JSON.stringify({ message, ...(image ? { image } : {}), ...(chatId ? { chat_id: chatId } : {}), ...(page ? { page } : {}) }), signal })
+  const r = await f(api.url, { method: 'POST', headers: h, body: JSON.stringify({ message, ...(image ? { image } : {}), ...(chatId ? { chat_id: chatId } : {}), ...(page ? { page } : {}), ...(storeId ? { store_id: storeId } : {}) }), signal })
   if (!r.ok || !r.body) throw new Error(r.status === 429 ? 'Too many questions. Wait a moment.' : r.status === 503 ? await photoMessage(r) : r.status === 403 ? 'Alex is not switched on for you.' : 'Alex could not answer. Please try again.')
   const reader = r.body.getReader(); const dec = new TextDecoder(); let buf = ''
   for (;;) {

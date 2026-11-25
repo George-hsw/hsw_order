@@ -40,7 +40,7 @@ describe('Analytics agent uses the same rules as the Analytics screen', () => {
   })
   it('only admins are offered the Analytics chip', () => {
     const agent: AgentRow = { agent: 'analytics', version: 1, status: 'active', allowed_roles: ['admin'], allowed_tools: ['flagged_logins', 'analytics_by_store'], model_alias: 'chat-primary', prompt_version: '1.0.0', limits: { max_tool_calls: 6, deadline_s: 30, tool_timeout_s: 10 } }
-    expect(suggestionsFor([agent], admin).map((s) => s.id)).toEqual(['analytics-flagged'])
+    expect(suggestionsFor([agent], admin).map((s) => s.id)).toEqual(['analytics-stores', 'analytics-flagged'])
     expect(suggestionsFor([agent], { ...admin, roles: ['manager'], admin: false })).toEqual([])
   })
   it('the copied analytics code matches the app source (run node scripts/ai-build-analytics.mjs if this fails)', () => {

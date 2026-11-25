@@ -13,6 +13,7 @@ export interface Session {
   storeIds: string[] // every store this person may see (RLS enforces the same set)
   storeId: string | null // the store this conversation is bound to
   admin: boolean
+  stores?: { id: string; name: string }[] // set only for people who see every store: what the store picker offers
 }
 
 export interface ChatMessage {
