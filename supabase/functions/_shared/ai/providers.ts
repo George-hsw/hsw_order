@@ -68,12 +68,12 @@ export const ollamaBase = (u = 'http://localhost:11434') => u.replace(/\/+$/, ''
 export const ollamaProvider = (baseUrl?: string, fetchImpl?: typeof fetch) => openAiCompatible(`${ollamaBase(baseUrl)}/v1`, undefined, fetchImpl, (m) => (isReasoningFamily(m.model_id) ? { reasoning_effort: 'none' } : {}))
 
 /**
- * OpenRouter: one key, many models, each named in the ai_models row. A row marked real data is sent with data_collection: "deny", so OpenRouter only routes it to
- * providers that do not store or train on prompts; if no such provider serves that model the call fails and the next row in the chain is tried (the answer is never
+ * OpenRouter: one key, many models, each named in the ai_models row. A row marked real data is sent with data_collection: "deny" (no storing or training on prompts) and
+ * zdr: true (only endpoints that do not retain prompts at all), so OpenRouter only routes it to providers that meet both; if none serves that model the call fails and the next row in the chain is tried (the answer is never
  * sent somewhere less private). Free (:free) models are synthetic-data only and carry no such promise. Thinking is switched off for every alias except `think`,
  * so a short answer is not swallowed by hidden reasoning.
  */
 export const openrouterProvider = (apiKey: string, fetchImpl?: typeof fetch) => openAiCompatible('https://openrouter.ai/api/v1', apiKey, fetchImpl, (m) => ({
-  ...(m.data_class === 'real' ? { provider: { data_collection: 'deny' } } : {}),
+  ...(m.data_class === 'real' ? { provider: { data_collection: 'deny', zdr: true } } : {}),
   ...(m.alias === 'think' ? {} : { reasoning: { enabled: false } }),
 }))

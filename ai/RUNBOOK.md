@@ -119,3 +119,18 @@ Method: map the database attack surface from the schema (row security, grants, p
 
 **Undo.** Per person: switch `ai_enabled` off. All: `update app_users set ai_enabled = false`. Two-step sign-in: the owner sets it to off (or, if locked out, an admin with database access runs `update auth_settings set value = 'off' where key = 'mfa_mode'`). Safety stock: set it to "No buffer". The migrations themselves are additive and are not undone; restore from the step 2 backup only as a last resort.
 
+## Keeping data safe when choosing a model (the rule for every model, now and later)
+
+**What reaches a model.** The person's question (screened first for email addresses, phone numbers and card numbers, and refused if it has one); the rows a tool returned for that person's own store and role (quote tools give numbers, dates and status only: no customer name, email or phone; cost fields are removed for staff); and the agent's rules. Not sent: passwords, keys, other stores' data, anyone else's role's fields, or uploaded files. Questions are kept 90 days in traces (500 characters, personal details screened out); answers and data rows are not kept there.
+
+**A model may be used with real data only if all of these are true.** Each is enforced by the database or the code, not by good intentions.
+1. It is a **paid** model (a `:free` model is refused for real data by a database check; free models can see made-up data only).
+2. Its row is marked `data_class = 'real'` by an admin deliberately; the default is synthetic.
+3. The request carries `provider: { data_collection: "deny", zdr: true }` (`providers.ts`): OpenRouter must route only to providers that do not store or train on prompts and keep none. If no provider qualifies the call fails and the next row is tried; it is never sent somewhere less private. A model that has no such provider simply cannot answer with real data, however good or cheap it is: pick another.
+4. Before adding any new model, read its OpenRouter page for the providers that serve it and what each says about retention, and check where they process data. This is the part a person has to do: the code cannot know a provider's promises are true.
+5. The new model passes the accuracy check (golden set) against the one it replaces, and its cost per answer is recorded.
+
+**Decisions that are the owner's, not the code's.** OpenRouter routes through the United States and other regions: Australian Privacy Principle 8 (sending personal information overseas) is the owner's call. The current design keeps customer names and contact details out of what is sent, which is what keeps that risk small; adding a tool that sends them would need a fresh decision. Your OpenRouter account setting for Zero Data Retention (account or guardrail level) applies on top of the per-request flag and is worth turning on in the OpenRouter dashboard.
+
+**Candidates to be tested before use.** GPT-6 Luna (OpenAI, served by OpenAI and Amazon Bedrock) for `router-small` and `chat-primary`: check both providers meet rule 3, compare accuracy against Gemini 2.5 Flash-Lite, then decide. Not added to the registry yet.
+

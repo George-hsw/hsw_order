@@ -17,8 +17,8 @@ describe('the OpenRouter adapter', () => {
     expect(seen.url).toBe('https://openrouter.ai/api/v1/chat/completions'); expect(seen.headers.authorization).toBe('Bearer sk-or-test'); expect(seen.body.model).toBe('google/gemini-2.5-flash-lite')
     expect(reply).toMatchObject({ content: 'ok', tokensIn: 3, tokensOut: 1 })
   })
-  it('a row for real data is only sent to providers that do not store or train on prompts', async () => {
-    expect((await capture(row({ alias: 'chat-primary', fallback_rank: 2, model_id: 'google/gemini-2.5-flash-lite', data_class: 'real' }))).seen.body.provider).toEqual({ data_collection: 'deny' })
+  it('a row for real data is only sent to providers that do not store, train on or retain prompts', async () => {
+    expect((await capture(row({ alias: 'chat-primary', fallback_rank: 2, model_id: 'google/gemini-2.5-flash-lite', data_class: 'real' }))).seen.body.provider).toEqual({ data_collection: 'deny', zdr: true })
   })
   it('a synthetic-only row (a free model) makes no such promise and does not ask for one', async () => {
     expect((await capture(row({ alias: 'chat-primary', fallback_rank: 1, model_id: 'nvidia/nemotron-3-ultra-550b-a55b:free' }))).seen.body).not.toHaveProperty('provider')
