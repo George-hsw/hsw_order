@@ -274,4 +274,29 @@ describe('ai-chat handler', () => {
     expect(bodies.slice(1).every((b) => !b.includes('image_url') && !b.includes('/9j/4AAQ'))).toBe(true) // ...and nowhere else
     expect(ev.find((e) => e.type === 'guardrail_block')!.data.layer).toBe('input') // text read out of the picture is held to the same input guard
   })
+  it('measuring from the camera: needs a photo, no model is a clear 503, and a checked size comes back without the photo going anywhere else', async () => {
+    const img = 'data:image/jpeg;base64,/9j/4AAQSkZJRg=='
+    expect((await handleChat(post({ measure: true }), mk().deps)).status).toBe(400)
+    expect((await handleChat(post({ measure: true, image: 'https://evil.example/x.jpg' }), mk().deps)).status).toBe(400)
+    const none = await handleChat(post({ measure: true, image: img }), mk().deps)
+    expect(none.status).toBe(503); expect((await none.json() as { error: string }).error).toContain('tape measure')
+
+    const bodies: string[] = []
+    const m = mk()
+    const base = tables()
+    const f = fakeDb() // one database for the whole request, so what it records can be looked at
+    base.ai_models.push({ alias: 'spatial', fallback_rank: 1, provider: 'ollama', model_id: 'spatial-x', data_class: 'synthetic', supports_tools: false, cost_in_per_m: 0, cost_out_per_m: 0, status: 'active', approved: true })
+    m.deps.dbFor = () => ({ ...f.db, from: (n: string) => (n === 'ai_models' ? { select: () => Promise.resolve({ data: base.ai_models, error: null }) } : f.db.from(n)) }) as Db
+    m.deps.fetchImpl = (async (_u: unknown, init: { body: string }) => {
+      bodies.push(init.body)
+      return new Response(JSON.stringify({ choices: [{ message: { content: '{"subject":"shelf","width_mm":912,"height_mm":1804,"depth_mm":null,"reference":"a door","confidence":"high","uncertainty_pct":0.1}' } }], usage: { prompt_tokens: 800, completion_tokens: 40 } }), { status: 200 })
+    }) as unknown as typeof fetch
+    const res = await handleChat(post({ measure: true, image: img }), m.deps)
+    expect(res.status).toBe(200)
+    const out = (await res.json() as { measure: { width_mm: number; height_mm: number; uncertainty_pct: number; model: string } }).measure
+    expect(out).toMatchObject({ width_mm: 910, height_mm: 1800, uncertainty_pct: 10 }) // rounded, and the error is the code's own, not the model's 0.1
+    expect(bodies).toHaveLength(1); expect(bodies[0]).toContain('image_url')
+    expect(f.inserted.some((r) => r.table === 'ai_audit' && r.tool === 'measure')).toBe(true) // audited as the person, with no photo in it
+    expect(JSON.stringify(f.inserted)).not.toContain('/9j/4AAQ')
+  })
 })

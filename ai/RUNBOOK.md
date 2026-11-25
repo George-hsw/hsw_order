@@ -50,6 +50,26 @@ Migration 064 adds two outlook tools to the **sales 2 draft**: `item_outlook` (o
 
 Before publishing the Label maker, print one label of each design at a custom size and look at it: the tests prove the marks stay inside the cell, not that it looks right.
 
+## Models: the registry on OpenRouter (migration 068)
+
+One key, a different model for each kind of work. `ai_agents.model_alias` says what kind of work an agent does; a question that asks why, compares or asks what to do moves to `think` (`tier.ts`). Each alias is a chain tried in rank order; for real data the chain is cut to rows marked `data_class = 'real'`, which are paid models sent with `data_collection: "deny"` so OpenRouter only routes them to providers that do not store or train on prompts. A free (`:free`) model can never be marked real: a database check refuses it.
+
+| Alias | Work | Rank 1 (synthetic data) | Rank 2 (may see real data) |
+|---|---|---|---|
+| router-small | picking a tool, cheap background | `nvidia/nemotron-3.5-lightning:free` | `google/gemini-2.5-flash-lite` |
+| chat-primary | everyday answers | `nvidia/nemotron-3-ultra-550b-a55b:free` | `google/gemini-2.5-flash-lite` |
+| think | reasoning, comparing | `deepseek/deepseek-v4.1-flash` | `anthropic/claude-sonnet-5.5` |
+| vision | reading photos and labels (OCR) | `nvidia/nemotron-3.5-super-vl:free` | `google/gemini-2.5-flash` |
+| spatial | measuring from the camera | `google/gemini-2.5-flash` | `google/gemini-2.5-pro` |
+| judge | grading answers in the background | `anthropic/claude-haiku-5.5` | |
+| embed | searching procedures | Supabase `gte-small` (inside Supabase, free) | |
+
+IDs were checked against OpenRouter's public catalogue on 2026-11-25 (`claude-sonnet-5.5` is newer and cheaper than the `4.6` first listed). Flux image generation and the OpenRouter embedding models were left out: nothing in the app uses them. **Set the key** by adding `OPENROUTER_API_KEY=` to the git-ignored `.env.supabase` and running `bash scripts/pilot-supabase.sh secrets` (never paste a key into a chat or a file in git). Until it is set these rows are skipped, and nothing changes. With real data and no OpenRouter key there is no allowed model, so answers worked out by code still work and anything that needs a model shows figures only. `reasoning: {enabled: false}` and `data_collection` were written from OpenRouter's documentation and **have not been run against the live API yet**: try one question per alias once the key is set.
+
+## Measuring from the camera
+
+Admin > Alex > Measure a space opens the camera, takes one photo and sends it to the `spatial` model, which estimates the width and height from what is in the picture (a door, a power point, a sheet of paper). Code checks the reply, rounds to 10 mm and quotes the error (10, 15 or 30 percent for high, medium or low confidence): the model's own error figure is ignored. **It is an estimate.** One photo cannot give an exact scale without a known-size object, the model can be wrong, and the screen says so and tells the person to check with a tape. Accuracy has not been measured against real shelves yet: do that with a dozen real openings and a tape before staff rely on it. The earlier reference-sheet method (tap four corners of an A4 sheet) was removed at the request of the user; a depth model (Apple Depth Pro) or WebXR on Android are the routes to better accuracy.
+
 ## Procedures and documents (search in the cloud)
 
 Admin > Analytics > AI assistant > **Procedures and documents** uploads text or Markdown (`#` headings mark sections; save Word and PDF files as text first). The `ai-ingest` function checks the caller is an active admin, cuts the text at its headings, embeds each section and stores it in `ai_docs` / `ai_chunks` (pgvector) as that admin, so row-level security is the lock. In the cloud the embedding model is Supabase's own `gte-small` (migration 066; free, the text never leaves Supabase, padded with zeros to the table's 768 numbers, which leaves cosine similarity unchanged). A local build with `OLLAMA_URL` uses `nomic-embed-text` instead. **A document keeps the model that made its numbers** (shown on the screen): after changing the embedding model, upload the documents again.

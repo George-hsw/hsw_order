@@ -481,5 +481,20 @@ begin
   perform pg_temp.back();
   end;
 
+  -- the model registry (migration 068): real data can always be routed, and a free model can never be marked safe for it
+  declare mv int;
+  begin
+    select count(*) into mv from unnest(array['chat-primary','router-small','think','vision','spatial','judge']) as k(kind)
+      where not exists (select 1 from ai_models m where m.alias = k.kind and m.status = 'active' and m.data_class = 'real' and m.approved);
+    perform pg_temp.expect('every kind of work has an approved model that may see real data', mv = 0);
+    select count(*) into mv from ai_models where model_id like '%:free' and data_class = 'real';
+    perform pg_temp.expect('no free model is marked as safe for real data', mv = 0);
+    perform pg_temp.denied('a free model cannot be marked real, even by an admin or by SQL', $q$insert into ai_models (alias, fallback_rank, provider, model_id, data_class, status) values ('chat-primary', 5, 'openrouter', 'some/model:free', 'real', 'draft')$q$);
+    select count(*) into mv from ai_models where provider = 'openrouter' and status = 'active';
+    perform pg_temp.expect('the OpenRouter registry is in place', mv = 11);
+    select count(*) into mv from ai_models m where provider in ('nvidia', 'ollama') and alias in ('chat-primary','router-small','think','vision','judge') and fallback_rank <= 2;
+    perform pg_temp.expect('the direct NVIDIA and Ollama rows moved down behind the OpenRouter ones', mv = 0);
+  end;
+
   raise notice 'ALL CHECKS PASSED';
 end $$;

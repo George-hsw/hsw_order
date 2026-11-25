@@ -72,10 +72,10 @@ export async function callModel(alias: Alias, req: ModelRequest, opts: GatewayOp
   let first: ModelRow | undefined
   for (let i = 0; i < chain.length; i++) {
     const m = chain[i]
-    first ??= m
     const key = modelKey(m)
     const provider = opts.providers[m.provider]
-    if (!provider) { errors.push(`${key}: no provider`); continue }
+    if (!provider) { errors.push(`${key}: no provider`); continue } // a row whose provider has no key is not a route at all, so it is neither tried nor counted as the primary
+    first ??= m
     if (req.tools?.length && !m.supports_tools) { errors.push(`${key}: no tool support`); continue }
     if (breaker.isOpen(key)) { errors.push(`${key}: breaker open`); continue }
     let lastKind: ProviderError['kind'] | null = null

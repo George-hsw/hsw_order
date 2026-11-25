@@ -1,6 +1,7 @@
 // Browser side of Alex: reads the server-sent events from the ai-chat function and fetches the suggestion chips.
 // Nothing here decides what a person may see. The server builds the chips and answers from the person's own sign-in.
 import type { DraftMeta } from './draft'
+import type { Measured } from './measure'
 export interface Chip { id: string; label: string; question: string; agent: string; prefill?: boolean }
 export interface Source { n: number; label: string; as_of: string | null; rows: number; detail: string[] }
 export interface Store { id: string; name: string }
@@ -80,4 +81,18 @@ export async function sendFeedback(
     const { error } = await sb.from('ai_feedback').insert({ trace_id: trace, rating, ...(review ? { question: review.question.slice(0, 500), answer: review.answer.slice(0, 2000) } : {}) })
     return !error
   } catch { return false }
+}
+
+/** Sends one camera photo to be measured. The photo is shrunk on the device first and is not kept by the server. Throws with a plain message. */
+export async function measurePhoto(api: AlexApi, image: string, storeId?: string, f: typeof fetch = fetch): Promise<Measured> {
+  const h = await headers(api)
+  if (!h) throw new Error('Please sign in again.')
+  let r: Response
+  try { r = await f(api.url, { method: 'POST', headers: h, body: JSON.stringify({ measure: true, image, ...(storeId ? { store_id: storeId } : {}) }) }) } catch { throw new Error('Measuring needs a connection. Check it and try again.') }
+  if (r.status === 429) throw new Error('Too many requests. Wait a moment.')
+  if (r.status === 403) throw new Error('Alex is not switched on for you.')
+  if (!r.ok) throw new Error(await photoMessage(r))
+  const j = (await r.json().catch(() => null)) as { measure?: Measured } | null
+  if (!j?.measure) throw new Error('That could not be measured. Try again, or use a tape measure.')
+  return j.measure
 }

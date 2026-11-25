@@ -4,7 +4,7 @@
 #
 #   bash scripts/pilot-supabase.sh push      apply every migration in supabase/migrations to the pilot database, byte for byte
 #   bash scripts/pilot-supabase.sh deploy    deploy ai-chat, ai-ingest, ai-worker and manage-user
-#   bash scripts/pilot-supabase.sh secrets   set the function secrets (NVIDIA key, worker secret, data class) from .env.supabase
+#   bash scripts/pilot-supabase.sh secrets   set the function secrets (NVIDIA key, OpenRouter key if given, worker secret, data class) from .env.supabase
 #
 # Needs Docker. The first run downloads the CLI inside the container, which takes a minute.
 set -euo pipefail
@@ -37,6 +37,8 @@ case "${1:-}" in
   secrets)
     : "${SUPABASE_ACCESS_TOKEN:?SUPABASE_ACCESS_TOKEN is missing in .env.supabase}" "${NVIDIA_API_KEY:?NVIDIA_API_KEY is missing in .env.supabase}" "${AI_WORKER_SECRET:?AI_WORKER_SECRET is missing in .env.supabase}"
     cli secrets set --project-ref "$PROJECT_REF" "NVIDIA_API_KEY=$NVIDIA_API_KEY" "AI_WORKER_SECRET=$AI_WORKER_SECRET" "AI_DATA_CLASS=synthetic"
+    # OpenRouter is optional until it is chosen: when the key is in .env.supabase it is set too (never printed)
+    if [ -n "${OPENROUTER_API_KEY:-}" ]; then cli secrets set --project-ref "$PROJECT_REF" "OPENROUTER_API_KEY=$OPENROUTER_API_KEY"; fi
     ;;
   *)
     echo "Usage: bash scripts/pilot-supabase.sh push | deploy | secrets" >&2; exit 2

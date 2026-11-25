@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ask, loadChips, parseSse } from './chat'
+import { ask, loadChips, measurePhoto, parseSse } from './chat'
 import type { AlexEvent } from './chat'
 
 const sse = (...e: object[]) => e.map((x) => `event: x\ndata: ${JSON.stringify(x)}\n\n`).join('')
@@ -91,5 +91,28 @@ describe('choosing a store', () => {
     const f = (async (_u: string, init: { body: string }) => { bodies.push(JSON.parse(init.body)); return new Response(JSON.stringify({ suggestions: [], photo: false }), { status: 200 }) }) as unknown as typeof fetch
     expect(await loadChips(api, f)).toEqual({ chips: [], photo: false })
     expect(bodies[0]).not.toHaveProperty('store_id')
+  })
+})
+
+describe('measurePhoto', () => {
+  const ok = { measure: { subject: 'shelf', width_mm: 910, height_mm: 1800, depth_mm: null, confidence: 'medium', uncertainty_pct: 15, reference: 'a door', warnings: [] } }
+  const reply = (status: number, body: unknown) => (async () => new Response(JSON.stringify(body), { status })) as unknown as typeof fetch
+  it('sends the photo with the store and returns the checked measurement', async () => {
+    const bodies: Record<string, unknown>[] = []
+    const f = (async (_u: string, init: { body: string }) => { bodies.push(JSON.parse(init.body)); return new Response(JSON.stringify(ok), { status: 200 }) }) as unknown as typeof fetch
+    expect(await measurePhoto(api, 'data:image/jpeg;base64,AAAA', 'store-1', f)).toEqual(ok.measure)
+    expect(bodies[0]).toEqual({ measure: true, image: 'data:image/jpeg;base64,AAAA', store_id: 'store-1' })
+  })
+  it.each([[429, /Too many/], [403, /not switched on/], [503, /Use a tape measure/]])('a %i reply becomes a plain message', async (status, msg) => {
+    await expect(measurePhoto(api, 'x', undefined, reply(status, { error: 'Measuring is not available right now. Use a tape measure.' }))).rejects.toThrow(msg)
+  })
+  it('a dropped connection and a reply with no measurement both give a plain message', async () => {
+    await expect(measurePhoto(api, 'x', undefined, (async () => { throw new Error('boom') }) as unknown as typeof fetch)).rejects.toThrow(/needs a connection/)
+    await expect(measurePhoto(api, 'x', undefined, reply(200, {}))).rejects.toThrow(/could not be measured/)
+  })
+  it('signed out means asking to sign in again, without any request', async () => {
+    let called = 0
+    await expect(measurePhoto({ ...api, token: async () => null }, 'x', undefined, (async () => { called++; return new Response('{}') }) as unknown as typeof fetch)).rejects.toThrow(/sign in/)
+    expect(called).toBe(0)
   })
 })

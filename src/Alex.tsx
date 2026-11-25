@@ -8,7 +8,7 @@ import { statusFor } from './lib/ai/stream'
 import { agentForPage } from './lib/ai/page'
 import { supabase, DEMO } from './lib/supabase'
 import { useToast } from './Toast'
-import { ask, loadChips, sendFeedback } from './lib/ai/chat'
+import { ask, loadChips, measurePhoto, sendFeedback } from './lib/ai/chat'
 import type { AlexEvent, Source, Start } from './lib/ai/chat'
 import { isImageFile, prepareImage } from './lib/ai/image'
 import { readLabel } from './lib/ai/ocr'
@@ -296,7 +296,7 @@ export default function Alex({ page }: { page?: string }) {
               {attached && <button type="button" className="quiet" onClick={() => setAttached(null)}>Remove</button>}
             </div>
           )}
-          {measuring && <SpaceMeasure onClose={() => setMeasuring(false)} onUse={(q) => { setMeasuring(false); setText(q); input.current?.focus() }} />}
+          {measuring && <SpaceMeasure onMeasure={(photo) => measurePhoto(api, photo, store)} onClose={() => setMeasuring(false)} onUse={(q) => { setMeasuring(false); setText(q); input.current?.focus() }} />}
           <form className="alex-form" onSubmit={submit}>
             <label className="visually-hidden" htmlFor="alex-q">Your question</label>
             <input id="alex-q" ref={input} value={text} maxLength={500} autoComplete="off" placeholder="Message Alex" onChange={(e) => setText(e.target.value)} disabled={busy} />

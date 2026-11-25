@@ -1,6 +1,6 @@
 // Shared types for the AI layer. No Deno or Node imports, so the same code runs in an edge function and in Vitest.
 
-export type Alias = 'chat-primary' | 'router-small' | 'judge' | 'embed' | 'vision' | 'think'
+export type Alias = 'chat-primary' | 'router-small' | 'judge' | 'embed' | 'vision' | 'think' | 'spatial'
 export type DataClass = 'synthetic' | 'real'
 export type Role = 'store' | 'manager' | 'area' | 'ops' | 'admin'
 export type AgentName = 'sales' | 'orders' | 'ops' | 'quotes' | 'analytics' | 'space' | 'planner' | 'labels'

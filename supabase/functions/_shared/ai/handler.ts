@@ -4,7 +4,7 @@ import { Breaker, chainFor } from './gateway.ts'
 import type { Cache } from './cache.ts'
 import { runChat } from './orchestrator.ts'
 import type { AuditRow } from './orchestrator.ts'
-import { nvidiaProvider, ollamaProvider } from './providers.ts'
+import { nvidiaProvider, ollamaProvider, openrouterProvider } from './providers.ts'
 import { PROMPTS } from './prompts.generated.ts'
 import { RateLimiter } from './policy.ts'
 import type { Caps } from './policy.ts'
@@ -14,6 +14,7 @@ import { exportOtlp } from './trace.ts'
 import { MAX_IMAGE_CHARS, describePhoto, validImage, withPhoto } from './photo.ts'
 import { spaceTools } from './space.ts'
 import { embedFor, ragTools } from './rag.ts'
+import { measureFromPhoto } from './measure.ts'
 import { suggestionsFor } from './suggestions.ts'
 import { TurnRecorder, isUuid, memoryFrom } from './chats.ts'
 import { buildTools, sessionFor } from './tools.ts'
@@ -26,7 +27,7 @@ export interface HandlerDeps {
   getUser(token: string): Promise<{ id: string; email: string } | null>
   /** A database client that sends the CALLER's token, so Row Level Security applies to everything the AI does. */
   dbFor(token: string): Db
-  env: { /** Requests a person may make a minute (counted in the database). Default 20; a test run raises it. */ ratePerMinute?: number; nvidiaKey?: string; ollamaUrl?: string; dataClass: DataClass; caps?: Caps; timeoutMs?: number; /** OpenTelemetry collector (optional): Phoenix, Langfuse, Grafana Tempo... */ otlpEndpoint?: string; otlpHeaders?: Record<string, string> }
+  env: { /** Requests a person may make a minute (counted in the database). Default 20; a test run raises it. */ ratePerMinute?: number; nvidiaKey?: string; openrouterKey?: string; ollamaUrl?: string; dataClass: DataClass; caps?: Caps; timeoutMs?: number; /** OpenTelemetry collector (optional): Phoenix, Langfuse, Grafana Tempo... */ otlpEndpoint?: string; otlpHeaders?: Record<string, string> }
   rate: RateLimiter
   breaker: Breaker
   cache?: Cache
@@ -66,14 +67,16 @@ async function handleChatInner(req: Request, d: HandlerDeps): Promise<Response> 
 
   const raw = await req.text()
   if (raw.length > MAX_IMAGE_CHARS + MAX_BODY) return reply(413, { error: 'Too large' })
-  let body: { message?: unknown; store_id?: unknown; suggestions?: unknown; image?: unknown; chat_id?: unknown; page?: unknown }
+  let body: { message?: unknown; store_id?: unknown; suggestions?: unknown; image?: unknown; chat_id?: unknown; page?: unknown; measure?: unknown }
   try { body = JSON.parse(raw) } catch { return reply(raw.length > MAX_BODY ? 413 : 400, { error: raw.length > MAX_BODY ? 'Too large' : 'Bad request' }) }
   const wantsChips = body.suggestions === true
+  const wantsMeasure = body.measure === true // a camera photo to measure: no question, one photo
   // Which screen the person is on, as the name of that screen's agent. It is a hint only; anything that is not a real agent name is ignored.
   const pageAgent = isAgentName(body.page) ? body.page : undefined
-  if (!wantsChips && typeof body.message !== 'string') return reply(400, { error: 'Bad request' })
+  if (!wantsChips && !wantsMeasure && typeof body.message !== 'string') return reply(400, { error: 'Bad request' })
+  if (wantsMeasure && typeof body.image !== 'string') return reply(400, { error: 'Take a photo to measure.' })
   // Only a photo may make the request big: the words are always short.
-  if (!wantsChips && (body.message as string).length > MAX_BODY) return reply(413, { error: 'Too large' })
+  if (!wantsChips && !wantsMeasure && (body.message as string).length > MAX_BODY) return reply(413, { error: 'Too large' })
   if (body.image !== undefined && !validImage(body.image)) return reply(400, { error: 'That photo cannot be used. Send a JPEG, PNG or WebP photo.' })
   if (body.image === undefined && raw.length > MAX_BODY) return reply(413, { error: 'Too large' })
 
@@ -132,6 +135,7 @@ async function handleChatInner(req: Request, d: HandlerDeps): Promise<Response> 
 
   const providers: Record<string, Provider> = { ollama: ollamaProvider(d.env.ollamaUrl, d.fetchImpl) }
   if (d.env.nvidiaKey) providers.nvidia = nvidiaProvider(d.env.nvidiaKey, d.fetchImpl)
+  if (d.env.openrouterKey) providers.openrouter = openrouterProvider(d.env.openrouterKey, d.fetchImpl)
 
   const auditRows: Promise<unknown>[] = []
   const audit = (r: AuditRow) => {
@@ -139,6 +143,14 @@ async function handleChatInner(req: Request, d: HandlerDeps): Promise<Response> 
       store_id: session.storeId, trace_id: r.traceId, agent: r.agent, tool: r.tool, outcome: r.outcome, row_count: r.rowCount ?? null,
       tokens_in: r.tokensIn ?? null, tokens_out: r.tokensOut ?? null, cost_usd: r.costUsd ?? null, detail: r.detail ?? {},
     })).catch(() => {})) // an audit failure must not leak into the answer; it is retried by the platform's own logs
+  }
+
+  // Measuring from the camera: the photo goes to the spatial model once (never stored); what comes back is checked and rounded by code (measure.ts).
+  if (wantsMeasure) {
+    const m = await measureFromPhoto(body.image as string, { models, providers, dataClass: d.env.dataClass, timeoutMs: d.env.timeoutMs ?? 30_000, breaker: d.breaker, onFallback: (f) => d.onFallback?.(`${f.alias}: ${f.from} -> ${f.to ?? 'none'} (${f.reason})`) })
+    audit({ traceId: '', agent: '', tool: 'measure', outcome: m.ok ? 'ok' : 'error', tokensIn: m.ok ? m.tokensIn : undefined, tokensOut: m.ok ? m.tokensOut : undefined, detail: { model: m.ok ? m.result.model : '' } })
+    await Promise.allSettled(auditRows)
+    return m.ok ? reply(200, { measure: m.result }) : reply(503, { error: m.why })
   }
 
   // A photo is described once by the vision model (never stored), cleaned, and then handled as ordinary text by the guards and agents.

@@ -3,7 +3,7 @@
 // write judge verdicts; it never reads store data and never answers questions. Jobs hold minimised evidence that is cleared once judged.
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { Breaker } from '../_shared/ai/gateway.ts'
-import { nvidiaProvider, ollamaProvider } from '../_shared/ai/providers.ts'
+import { nvidiaProvider, ollamaProvider, openrouterProvider } from '../_shared/ai/providers.ts'
 import { DEFAULT_ALERTS } from '../_shared/ai/alerts.ts'
 import { healthAlerts, pruneIfDue, runWorker } from '../_shared/ai/worker.ts'
 import type { ModelRow, Provider } from '../_shared/ai/types.ts'
@@ -26,6 +26,8 @@ Deno.serve(async (req) => {
   const providers: Record<string, Provider> = { ollama: ollamaProvider(Deno.env.get('OLLAMA_URL') || undefined) }
   const key = Deno.env.get('NVIDIA_API_KEY')
   if (key) providers.nvidia = nvidiaProvider(key)
+  const orKey = Deno.env.get('OPENROUTER_API_KEY')
+  if (orKey) providers.openrouter = openrouterProvider(orKey)
   const result = await runWorker(db, { models: (models ?? []) as ModelRow[], providers, dataClass: Deno.env.get('AI_DATA_CLASS') === 'real' ? 'real' : 'synthetic', timeoutMs: 20_000, breaker })
   // Alerts: reported here and in the function logs (Supabase logs can be watched or forwarded). Set AI_PRIMARY_MODEL (for example nvidia:<model id>) to alert on fallbacks.
   const alerts = await healthAlerts(db, { ...DEFAULT_ALERTS, primaryModel: Deno.env.get('AI_PRIMARY_MODEL') ?? '', monthlyTokenCap: Number(Deno.env.get('AI_MONTHLY_TOKEN_CAP')) || DEFAULT_ALERTS.monthlyTokenCap }).catch((e) => { console.error('[ai] health check failed', String(e)); return [] })

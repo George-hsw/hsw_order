@@ -1,4 +1,4 @@
-// Provider adapters. Both NVIDIA's hosted API (build.nvidia.com) and Ollama speak the OpenAI chat format.
+// Provider adapters. NVIDIA's hosted API (build.nvidia.com), OpenRouter and Ollama all speak the OpenAI chat format.
 // Keys come from the caller (edge secrets or .env.ai), never from code. NVIDIA's free tier is for synthetic data only.
 import { ProviderError } from './types.ts'
 import type { ModelReply, ModelRequest, ModelRow, Provider } from './types.ts'
@@ -66,3 +66,14 @@ export const nvidiaProvider = (apiKey: string, fetchImpl?: typeof fetch) => open
 /** OLLAMA_URL may be given with or without /v1: the chat API lives under /v1, the embedding API does not. */
 export const ollamaBase = (u = 'http://localhost:11434') => u.replace(/\/+$/, '').replace(/\/v1$/, '')
 export const ollamaProvider = (baseUrl?: string, fetchImpl?: typeof fetch) => openAiCompatible(`${ollamaBase(baseUrl)}/v1`, undefined, fetchImpl, (m) => (isReasoningFamily(m.model_id) ? { reasoning_effort: 'none' } : {}))
+
+/**
+ * OpenRouter: one key, many models, each named in the ai_models row. A row marked real data is sent with data_collection: "deny", so OpenRouter only routes it to
+ * providers that do not store or train on prompts; if no such provider serves that model the call fails and the next row in the chain is tried (the answer is never
+ * sent somewhere less private). Free (:free) models are synthetic-data only and carry no such promise. Thinking is switched off for every alias except `think`,
+ * so a short answer is not swallowed by hidden reasoning.
+ */
+export const openrouterProvider = (apiKey: string, fetchImpl?: typeof fetch) => openAiCompatible('https://openrouter.ai/api/v1', apiKey, fetchImpl, (m) => ({
+  ...(m.data_class === 'real' ? { provider: { data_collection: 'deny' } } : {}),
+  ...(m.alias === 'think' ? {} : { reasoning: { enabled: false } }),
+}))
