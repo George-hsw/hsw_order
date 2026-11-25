@@ -76,6 +76,18 @@ Admin > Analytics > AI assistant > **Procedures and documents** uploads text or 
 
 The match bar for `gte-small` is 0.84 (`SUPABASE_MIN_SIMILARITY`). Measured on 2026-11-25 on the pilot with the four synthetic documents in `ai/tests/docs` and 12 questions: the right passage scored 0.876 to 0.945 and ranked first every time; questions the documents do not cover scored at most 0.807. That is a small synthetic sample. When the real procedures are loaded, measure again with questions staff really ask and move the bar if needed.
 
+## Security review, 2026-11-25 (white-box, following the Strix skills by hand: no scanner, no model key)
+
+Method: map the database attack surface from the schema (row security, grants, policies, definer functions), then try to exploit each suspicion on the scratch database as an ordinary store user, in a rolled-back transaction, and fix only what was proved.
+
+**Fixed (migration 070, commit `9b76caa`).** Any signed-in person could insert an `ai_audit` row of their own with a negative token count; the per-person, per-store and company token caps were added up from that table, so one insert turned every cap off for everyone (proved: totals went to about -2 billion). Usage for the caps now lives in `ai_usage_log`, written only by `ai_usage_write`, which needs a token derived from `AI_WORKER_SECRET` that only the function holds; the first admin request records its hash (`select count(*) from ai_usage_secret` should be 1 once an admin has used Alex after deploying 070, and **until then the caps count nothing**). Also fixed: `ai_usage` and `ai_data_version` no longer tell a person about a store they cannot see.
+
+**Fixed (dependencies).** `jspdf` 2.5.2 and `jspdf-autotable` 3.8.4 carried advisories (one critical). None were reachable from how the app uses them (no `addJS`, forms, `html()`, metadata or new-window output), but they are now `4.2.1` and `5.0.9` and `npm audit` reports 0. The old and new libraries produce **identical page contents** for a sample quote and tax invoice (569 drawing lines, 0 differences); still look at one real quote and one label sheet after the next deploy.
+
+**Checked and found sound.** Every public table has row security; the anonymous role holds no rights; no policy lets everyone write; every definer function that returns data checks who is asking; a store-A user and a store-B user cannot read each other's rows in any of the 29 store-scoped tables; no unsafe HTML sinks in the app; no secrets in git or its history; the payment, email and user-management functions check access, validate amounts and escape what they send.
+
+**Known and accepted (low).** Any assistant user can insert `judge` jobs, `ai_traces` and `ai_feedback` rows for themselves, which could skew the quality dashboard (not the caps, not anyone else's data). The site sets security headers but no Content-Security-Policy; adding one needs testing against the scanner and OCR, so it was left for a separate, checked change. Function CORS is `*`, which is fine because they authenticate with a bearer token, not cookies. `send-document` lets a signed-in store user email a PDF to any address under the company's sender (40 an hour): that is how quotes reach customers, and the limit is the control.
+
 ## Watching it
 
 - The Analytics > AI assistant screen: held-back share, backup-model share, cache share, p50 and p95, tokens and cost, confidence mix, the latest questions and their steps, and "Needs a look" alerts.
