@@ -1,4 +1,4 @@
-import type { LabelJob } from './labels'
+import type { LabelJob, LabelTypeRow } from './labels'
 import { codeLines, type CustomerOrderNeed, type Fulfilment } from './customerOrders'
 import { DEFAULT_COVER, stockInsight } from './insights'
 import { salesApi } from './sales/api'
@@ -40,6 +40,7 @@ const hiddenNotices = new Map<string, string>() // notices hidden this session i
 const fulfilled = new Map<string, Fulfilment>() // demo customer orders moved on this session
 const storeName = (id: string) => demoStores().find((s) => s.id === id)?.name ?? ''
 let labelJobs: LabelJob[] = []
+let labelTypes: LabelTypeRow[] = []
 const wait = <T,>(v: T) => new Promise<T>((r) => setTimeout(() => r(v), 120))
 
 export const demoApi: OrdersApi = {
@@ -268,6 +269,14 @@ export const demoApi: OrdersApi = {
     return wait(saved)
   },
   async deleteLabelJob(id) { labelJobs = labelJobs.filter((j) => j.id !== id); await wait(null) },
+  async listLabelTypes(storeId) { return wait(labelTypes.filter((t) => t.store_id === storeId || t.store_id === null)) },
+  async saveLabelType(t) {
+    if (labelTypes.some((x) => x.store_id === t.store_id && x.name.toLowerCase() === t.name.toLowerCase())) throw new Error('You already have a label type with that name.')
+    const saved: LabelTypeRow = { ...t, id: 'dt-' + (labelTypes.length + 1) + '-' + Date.now() }
+    labelTypes.push(saved)
+    return wait(saved)
+  },
+  async deleteLabelType(id) { labelTypes = labelTypes.filter((t) => t.id !== id); await wait(null) },
   async deleteCount(countId) {
     const i = counts.findIndex((x) => x.id === countId)
     if (i < 0) throw new Error('No such count')

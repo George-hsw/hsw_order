@@ -9,7 +9,7 @@ import type { ToolDef } from './guards.ts'
 import { MAX_AGE_MS, breakpoint, canUseAgent, canUseTool, checkCaps, costUsd, isFresh } from './policy.ts'
 import type { Caps, RateLimiter, Usage } from './policy.ts'
 import { route } from './router.ts'
-import type { AgentRow, ChatEvent, ChatMessage, Session, ToolResult, ToolSpec } from './types.ts'
+import type { AgentName, AgentRow, ChatEvent, ChatMessage, Session, ToolResult, ToolSpec } from './types.ts'
 import { activeAgent } from './control.ts'
 import { forModel } from './minimise.ts'
 import { modelPlan, rulePlan } from './plan.ts'
@@ -59,6 +59,8 @@ export interface Deps {
   otherStores: string[]
   /** Earlier questions of this chat (oldest first), read from the person's own stored chat by the handler. Never from the request. */
   history?: string[]
+  /** The agent for the screen the person is on (a hint for routing only). Checked by the handler against the real agent names. */
+  pageAgent?: AgentName
   rowThreshold?: number
   stepThrough?: boolean
   now?: () => number
@@ -122,7 +124,8 @@ async function* runChatInner(message: string, s: Session, d: Deps, now: () => nu
   }
   // 4 pick an agent
   const tRoute = now()
-  const r = await route(asked, d.gateway)
+  const hint = d.pageAgent && activeAgent(d.agents, d.pageAgent) && canUseAgent(activeAgent(d.agents, d.pageAgent)!, s) ? d.pageAgent : null
+  const r = await route(asked, d.gateway, hint)
   rec.span('route', tRoute, { by: 'by' in r ? r.by : 'clarify', agent: r.agent ?? '' })
   if ('by' in r) rec.meta.route_by = r.by
   if (!r.agent) { yield { type: 'token', text: r.clarify }; yield end(); return }

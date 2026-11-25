@@ -15,7 +15,7 @@ describe('prompt standard', () => {
     expect(() => execFileSync('node', ['scripts/ai-build-prompts.mjs', '--check'], { stdio: 'pipe' })).not.toThrow()
   })
   it('covers every agent, and the built module has every version on disk', () => {
-    expect(agents.sort()).toEqual(['analytics', 'ops', 'orders', 'quotes', 'sales', 'space'])
+    expect(agents.sort()).toEqual(['analytics', 'labels', 'ops', 'orders', 'planner', 'quotes', 'sales', 'space'])
     for (const a of agents) for (const v of versions(a)) expect(PROMPTS[`${a}@${v}`], `${a}@${v} missing from prompts.generated.ts`).toBeTruthy()
   })
   for (const a of agents) {

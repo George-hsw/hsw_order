@@ -1,0 +1,12 @@
+import { describe, expect, it } from 'vitest'
+import { agentForPage } from './page'
+
+describe('agentForPage', () => {
+  it('maps each screen to the agent that belongs to it', () => {
+    expect(agentForPage('sales')).toBe('sales'); expect(agentForPage('docs')).toBe('quotes'); expect(agentForPage('order')).toBe('orders')
+    expect(agentForPage('labels')).toBe('labels'); expect(agentForPage('analytics')).toBe('analytics'); expect(agentForPage('home')).toBe('planner')
+  })
+  it('has no opinion about home, transfers or anything unknown', () => {
+    for (const s of ['transfers', 'closures', 'stores', 'users', '', 'nonsense', undefined]) expect(agentForPage(s as string | undefined)).toBeUndefined()
+  })
+})

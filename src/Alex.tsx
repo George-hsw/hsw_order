@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ChangeEvent, type CSSProperties, type
 import AlexStar from './AlexStar'
 import Reveal from './Reveal'
 import { statusFor } from './lib/ai/stream'
+import { agentForPage } from './lib/ai/page'
 import { supabase, DEMO } from './lib/supabase'
 import { useToast } from './Toast'
 import { ask, loadChips, sendFeedback } from './lib/ai/chat'
@@ -10,12 +11,14 @@ import { isImageFile, prepareImage } from './lib/ai/image'
 import { readLabel } from './lib/ai/ocr'
 import SpaceMeasure from './SpaceMeasure'
 import AlexDraft from './AlexDraft'
+import AlexReminder, { type ReminderDraft } from './AlexReminder'
+import AlexLabelType, { type LabelTypeDraft } from './AlexLabelType'
 import type { DraftLine, DraftMeta } from './lib/ai/draft'
 import { useConfirm } from './Confirm'
 import { deleteChat, listChats, openChat, toShown } from './lib/ai/history'
 import type { ChatSummary } from './lib/ai/history'
 
-interface Turn { id: number; who: 'me' | 'alex'; text: string; restored?: boolean; status?: string; note?: string; conf?: { level: 'high' | 'medium' | 'low'; reasons: string[] }; sources?: Source[]; draft?: { meta: DraftMeta; lines: DraftLine[] }; failed?: boolean; trace?: string; question?: string; rated?: boolean; photo?: string }
+interface Turn { id: number; who: 'me' | 'alex'; text: string; restored?: boolean; status?: string; note?: string; conf?: { level: 'high' | 'medium' | 'low'; reasons: string[] }; sources?: Source[]; draft?: { meta: DraftMeta; lines: DraftLine[] }; reminder?: ReminderDraft; labelType?: LabelTypeDraft; failed?: boolean; trace?: string; question?: string; rated?: boolean; photo?: string }
 interface Attached { url: string; dataUrl: string; line: Promise<string> } // line: label codes read in the browser (the photo itself stays on the device for this)
 interface Request { text: string; image?: string; line: string }
 
@@ -25,7 +28,8 @@ const history = supabase as unknown as Parameters<typeof listChats>[0]
 const api = { url: URL_, token: async () => (await supabase?.auth.getSession())?.data.session?.access_token ?? null }
 
 /** Alex, the assistant. The launcher only appears when the server says it is switched on for this person; the chips come from the server too. */
-export default function Alex() {
+export default function Alex({ page }: { page?: string }) {
+  const hint = agentForPage(page) // the agent for the screen the person is on
   const [start, setStart] = useState<Start | null>(null) // null: not available, so nothing shows
   const [open, setOpen] = useState(false)
   const [peek, setPeek] = useState(false) // the star is tapped and its suggestions are showing
@@ -52,10 +56,20 @@ export default function Alex() {
     if (DEMO || !supabase) return
     let live = true
     // Ask the database first (a cheap call): only people the assistant is switched on for wake the assistant function at all.
-    Promise.resolve(supabase.rpc('ai_ok')).then((r) => (r.data === true ? loadChips(api) : null)).catch(() => null).then((s) => { if (live) setStart(s) })
+    Promise.resolve(supabase.rpc('ai_ok')).then((r) => (r.data === true ? loadChips(api, fetch, hint) : null)).catch(() => null).then((s) => { if (live) setStart(s) })
     return () => { live = false; abort.current?.abort() }
   }, [])
   useEffect(() => { if (open) input.current?.focus() }, [open])
+  // The suggestions follow the screen: when the person moves to another one, ask for the chips that fit it (only once Alex is available at all).
+  const shownFor = useRef(hint)
+  useEffect(() => {
+    if (shownFor.current === hint) return
+    shownFor.current = hint
+    if (start === null) return
+    let live = true
+    loadChips(api, fetch, hint).then((s) => { if (live && s) setStart(s) }).catch(() => undefined)
+    return () => { live = false }
+  }, [hint]) // eslint-disable-line react-hooks/exhaustive-deps
   // Closing the chat puts focus back on the star (it is not on screen while the chat is open, so this waits for it to return).
   const wasOpen = useRef(false)
   useEffect(() => { if (wasOpen.current && !open) launcher.current?.focus(); wasOpen.current = open }, [open])
@@ -114,6 +128,9 @@ export default function Alex() {
     const patch = (f: (t: Turn) => Turn) => setTurns((all) => all.map((t) => (t.id === id + 0.5 ? f(t) : t)))
     abort.current = new AbortController()
     const onEvent = (e: AlexEvent) => {
+      // A reminder or a label type Alex prepared reaches the screen as a card to check and save. Alex saves neither.
+      if (e.type === 'tool_end' && e.result.reminder) { const r = e.result.reminder; patch((t) => ({ ...t, reminder: r })) }
+      if (e.type === 'tool_end' && e.result.label_type) { const lt = e.result.label_type; patch((t) => ({ ...t, labelType: lt })) }
       const status = statusFor(e)
       if (status) patch((t) => (t.text ? t : { ...t, status }))
       if (e.type === 'chat') chatId.current = e.chatId
@@ -129,7 +146,7 @@ export default function Alex() {
       else if (e.type === 'end' && e.degraded) patch((t) => ({ ...t, note: t.note ? `${t.note}. Showing figures only, the assistant is busy.` : 'Showing figures only, the assistant is busy.' }))
     }
     const message = [req.text, req.line].filter(Boolean).join('\n')
-    try { await ask(api, message, onEvent, abort.current.signal, fetch, req.image, chatId.current ?? undefined) }
+    try { await ask(api, message, onEvent, abort.current.signal, fetch, req.image, chatId.current ?? undefined, hint) }
     catch (err) { if (!abort.current.signal.aborted) patch((t) => ({ ...t, text: err instanceof Error ? err.message : 'Alex could not answer. Please try again.', failed: true })) }
     finally { setBusy(false); input.current?.focus() }
   }
@@ -205,6 +222,8 @@ export default function Alex() {
                 {t.photo && <small>{t.photo}</small>}
                 {t.note && <small>{t.note}</small>}
                 {t.draft && <AlexDraft key={t.draft.meta.id} meta={t.draft.meta} lines={t.draft.lines} />}
+                {t.reminder && <AlexReminder draft={t.reminder} />}
+                {t.labelType && <AlexLabelType draft={t.labelType} />}
                 {t.sources && t.text && !t.failed && (
                   <details className="alex-src"><summary>Sources ({t.sources.length})</summary>
                     <ol>{t.sources.map((s) => <li key={s.n}>{s.label}{s.as_of ? `, data as at ${new Date(s.as_of).toLocaleString('en-AU', { dateStyle: 'medium', timeStyle: 'short' })}` : ''}{s.detail.map((d) => <div key={d}>{d}</div>)}</li>)}</ol>

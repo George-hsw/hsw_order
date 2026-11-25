@@ -8,6 +8,10 @@ import type { Candidate, Rule } from './order/context.ts'
 import { compareWeeks, itemMovers, salesTrend } from './analyst.ts'
 import { QUOTE_TYPES, STATUSES, enrich, lineCodes, stockCheck, summariseDocs } from './quotes.ts'
 import type { DocRow } from './quotes.ts'
+import { briefText, buildBrief } from './planner.ts'
+import { BASES, MAX_TYPES_PER_STORE, draftLabelType, sizeText } from './labeltypes.ts'
+import { labelFor, parseWhen, zonedToUtc } from './when.ts'
+import { MAX_AGE_MS } from './policy.ts'
 
 // deno-lint-ignore no-explicit-any
 export interface Db { from(table: string): any; rpc(fn: string, args?: Record<string, unknown>): PromiseLike<{ data: any; error: { message: string } | null }> }
@@ -362,7 +366,136 @@ export function buildTools(db: Db, analytics?: AnalyticsFns): Record<string, Too
     },
   }
 
-  return { get_sales_report, avg_sales, get_item_sales, compare_weeks, sales_trend, item_movers, get_orders, get_stock, find_items, draft_order, find_quotes, get_quote, quote_summary, check_quote_stock, flagged_logins, analytics_by_store }
+  // ---------- Planner: what to do today, and reminders (in the app only; Alex never saves one, the person does) ----------
+  const dayEnd = () => { const d = today(); return zonedToUtc(+d.slice(0, 4), +d.slice(5, 7), +d.slice(8, 10), 23, 59) }
+  const reminderRows = async (limit: number): Promise<{ id: string; text: string; due_at: string }[]> =>
+    (await ok<Row[]>(db.from('ai_reminders').select('id,text,due_at').is('done_at', null).order('due_at', { ascending: true }).limit(limit))).map((r) => ({ id: String(r.id), text: String(r.text), due_at: String(r.due_at) }))
+
+  const daily_brief: Tool = {
+    def: { name: 'daily_brief', params: {}, rowCap: 10, modelFields: ['area', 'priority', 'text'], modelRows: 10 },
+    spec: { name: 'daily_brief', description: 'What needs attention today for this person and store: overdue invoices, reminders that are due, customer orders to order, quotes past or near their valid-until date, stock orders left open, items with no stock, and a notable change in sales. Chosen and worded by code.', parameters: { type: 'object', properties: {} } },
+    freshness: 'orders',
+    templateOnly: true,
+    run: async (a): Promise<ToolResult> => {
+      const nowMs = Date.now(), t = today()
+      const skipped: string[] = []
+      const [docs, pays, openOrders, stock, sync, weeks, rem] = await Promise.allSettled([
+        (async () => ok<Row[]>(db.from('documents').select(DOC_COLS).eq('store_id', a.store_id).in('doc_type', [...QUOTE_TYPES]).limit(2000)))(), // a failing source (even one that throws at once) is named in the list, never fatal
+        (async () => payments(a.store_id))(), // a failing source (even one that throws at once) is named in the list, never fatal
+        (async () => ok<Row[]>(db.from('order_summaries').select('status,created_at').eq('store_id', a.store_id).eq('status', 'open').limit(500)))(), // a failing source (even one that throws at once) is named in the list, never fatal
+        (async () => ok<Row[]>(db.from('store_stock').select('inventory,qty_sold_not_posted').eq('store_id', a.store_id).limit(5000)))(), // a failing source (even one that throws at once) is named in the list, never fatal
+        (async () => ok<Row[]>(db.from('sync_runs').select('finished_at').eq('store_id', a.store_id).eq('ok', true).order('finished_at', { ascending: false }).limit(1)))(), // a failing source (even one that throws at once) is named in the list, never fatal
+        (async () => weekRows(a.store_id, 2))(), // a failing source (even one that throws at once) is named in the list, never fatal
+        (async () => reminderRows(50))(), // a failing source (even one that throws at once) is named in the list, never fatal
+      ])
+      const got = <T,>(r: PromiseSettledResult<T>, name: string): T | null => { if (r.status === 'fulfilled') return r.value; skipped.push(name); return null }
+      const d = got(docs, 'quotes and invoices'), p = got(pays, 'quotes and invoices') ?? []
+      const rows = d ? d.map(asDoc).map((x) => enrich(x, p, t)) : []
+      const in3 = new Date(Date.parse(`${t}T00:00:00Z`) + 3 * 864e5).toISOString().slice(0, 10)
+      const overdue = rows.filter((r) => r.overdue)
+      const stockOk = sync.status === 'fulfilled' && sync.value[0]?.finished_at && nowMs - Date.parse(String(sync.value[0].finished_at)) <= (MAX_AGE_MS.stock ?? 0)
+      const st = got(stock, 'stock')
+      if (st && !stockOk) skipped.push('stock (the last sync is old)')
+      const wk = got(weeks, 'sales')
+      const asOfSales = wk && wk[0] ? await salesAsOf(wk[0]) : null
+      const salesOk = !!asOfSales && nowMs - Date.parse(asOfSales) <= (MAX_AGE_MS.sales ?? 0)
+      if (wk && wk[0] && !salesOk) skipped.push('sales (the data is old)')
+      const oo = got(openOrders, 'stock orders')
+      const rm = got(rem, 'your reminders') ?? []
+      const cmp = wk && wk[0] && salesOk ? compareWeeks(wk[0] as never, wk[1] as never).row : null
+      const brief = buildBrief({
+        today: t,
+        overdueInvoices: { count: overdue.length, balance: Math.round(overdue.reduce((s, r) => s + (r.balance as number), 0) * 100) / 100 },
+        quotes: { expired: rows.filter((r) => r.expired).length, expiringSoon: rows.filter((r) => r.doc_type === 'Quote' && r.status === 'open' && !r.expired && typeof r.valid_until === 'string' && r.valid_until >= t && r.valid_until <= in3).length },
+        customerOrdersToOrder: rows.filter((r) => r.doc_type === 'Customer Order' && r.fulfilment === 'to_order').length,
+        openStockOrders: oo ? oo.filter((o) => nowMs - Date.parse(String(o.created_at)) > 3 * 864e5).length : 0,
+        noStockItems: st && stockOk ? st.filter((s) => num(s.inventory) - Math.abs(num(s.qty_sold_not_posted)) <= 0).length : null,
+        sales: cmp ? { week: num(cmp.week), sales: num(cmp.ty_sales), vsPrevPct: typeof cmp.vs_prev_pct === 'number' ? cmp.vs_prev_pct : null } : null,
+        reminders: rm.filter((r) => Date.parse(r.due_at) <= dayEnd()).map((r) => ({ text: r.text, overdue: Date.parse(r.due_at) < nowMs })),
+        skipped,
+      })
+      return { rows: brief, as_of: nowIso(), row_count: brief.length, summary: { lines: brief.filter((b) => b.area !== 'note' && b.area !== 'clear').length } }
+    },
+    template: (r) => briefText(r.rows as never),
+  }
+
+  const my_reminders: Tool = {
+    def: { name: 'my_reminders', params: {}, rowCap: 20, modelFields: ['text', 'due', 'overdue'], modelRows: 20 },
+    spec: { name: 'my_reminders', description: 'The person\'s own open reminders, earliest first, with when each is due and whether it is late.', parameters: { type: 'object', properties: {} } },
+    freshness: 'orders',
+    templateOnly: true,
+    whenEmpty: 'You have no open reminders.',
+    run: async (): Promise<ToolResult> => {
+      const nowMs = Date.now()
+      const rows = (await reminderRows(20)).map((r) => ({ id: r.id, text: r.text, due: labelFor(Date.parse(r.due_at)), overdue: Date.parse(r.due_at) < nowMs }))
+      return { rows, as_of: nowIso(), row_count: rows.length, summary: { open: rows.length, late: rows.filter((r) => r.overdue).length } }
+    },
+    template: (r) => `You have ${r.row_count} open reminder${r.row_count === 1 ? '' : 's'}${r.summary?.late ? `, ${r.summary.late} late` : ''}:\n${(r.rows as Row[]).map((x) => `- ${x.text} (${x.due}${x.overdue ? ', late' : ''})`).join('\n')}`,
+  }
+
+  const draft_reminder: Tool = {
+    def: { name: 'draft_reminder', params: { text: { type: 'string', required: true } }, rowCap: 1, modelFields: ['ask', 'text', 'due'], modelRows: 1 },
+    spec: { name: 'draft_reminder', description: 'Prepare a reminder from what the person said, for example "remind me to call Pat tomorrow at 3pm". It only prepares a draft that the person must check and save. The date is worked out by code.', parameters: { type: 'object', properties: { text: { type: 'string' } }, required: ['text'] } },
+    freshness: 'default',
+    noCache: true, // reads the clock each time
+    templateOnly: true,
+    run: async (a): Promise<ToolResult> => {
+      const p = parseWhen(String(a.text ?? '').slice(0, 300), Date.now())
+      if (!p.text) return { rows: [{ ask: 'What should I remind you about? For example: "remind me to call Pat tomorrow at 3pm".' }], as_of: nowIso(), row_count: 1 }
+      if (p.due === null) return { rows: [{ ask: 'When should I remind you? For example: tomorrow at 3pm, next Friday, or 28 Nov at 9am. I will not guess a time.' }], as_of: nowIso(), row_count: 1 }
+      const text = p.text.slice(0, 200)
+      return { rows: [{ text, due: p.label }], as_of: nowIso(), row_count: 1, reminder: { text, due_at: new Date(p.due).toISOString(), label: p.label } }
+    },
+    template: (r) => {
+      const x = r.rows[0] as Row | undefined
+      if (!x) return ''
+      if (x.ask) return String(x.ask)
+      return `I can set this reminder: “${x.text}” for ${x.due}. Check it, change anything you need, and tap Save. Nothing is saved until you do.`
+    },
+  }
+
+  // ---------- Label maker: new label TYPES within the business standard. Alex prepares a draft; the person checks it and saves it. ----------
+  const typeRows = async (store: unknown): Promise<Row[]> => ok<Row[]>(db.from('label_types').select('id,name,base,w,h,cols,rows,store_id').or(`store_id.eq.${store},store_id.is.null`).order('name', { ascending: true }).limit(60))
+
+  const list_label_types: Tool = {
+    def: { name: 'list_label_types', params: {}, rowCap: 70, modelFields: ['name', 'design', 'size', 'per_sheet', 'where'], modelRows: 70 },
+    spec: { name: 'list_label_types', description: 'The label types this store can print: the four standard designs, and any custom types made for this store or for every store, with their size and how many fit on an A4 sheet.', parameters: { type: 'object', properties: {} } },
+    freshness: 'default',
+    templateOnly: true,
+    run: async (a): Promise<ToolResult> => {
+      const custom = await typeRows(a.store_id)
+      const standard = (Object.values(BASES)).map((b) => ({ name: b.name, design: b.name, size: sizeText(b.w, b.h), per_sheet: b.cols * b.rows, where: 'standard' }))
+      const mine = custom.map((c) => ({ name: String(c.name), design: BASES[c.base as keyof typeof BASES]?.name ?? String(c.base), size: sizeText(num(c.w), num(c.h)), per_sheet: num(c.cols) * num(c.rows), where: c.store_id ? 'your store' : 'every store' }))
+      const rows = [...standard, ...mine]
+      return { rows, as_of: nowIso(), row_count: rows.length, summary: { standard: standard.length, custom: mine.length } }
+    },
+    template: (r) => `You can print ${r.row_count} label types:\n${(r.rows as Row[]).map((x) => `- ${x.name}: ${x.design} design, ${x.size}, ${x.per_sheet} per A4 sheet (${x.where})`).join('\n')}`,
+  }
+
+  const draft_label_type: Tool = {
+    def: { name: 'draft_label_type', params: { text: { type: 'string', required: true } }, rowCap: 1, modelFields: ['ask', 'name', 'design', 'size', 'cols', 'rows', 'per_sheet', 'notes'], modelRows: 1 },
+    spec: { name: 'draft_label_type', description: 'Prepare a new label type from what the person asked, for example "a shelf label 40 x 20 mm called Small tag". It is one of the four standard designs at a different size, laid out on A4. It only prepares a draft that the person must check and save.', parameters: { type: 'object', properties: { text: { type: 'string' } }, required: ['text'] } },
+    freshness: 'default',
+    noCache: true,
+    templateOnly: true,
+    run: async (a): Promise<ToolResult> => {
+      const existing = await typeRows(a.store_id)
+      const own = existing.filter((c) => c.store_id)
+      if (own.length >= MAX_TYPES_PER_STORE) return { rows: [{ ask: `This store already has ${MAX_TYPES_PER_STORE} custom label types, which is the most. Delete one on the Labels screen first.` }], as_of: nowIso(), row_count: 1 }
+      const d = draftLabelType(String(a.text ?? '').slice(0, 300), [...Object.values(BASES).map((b) => b.name), ...existing.map((c) => String(c.name))]) // a custom type cannot reuse the name of a standard design
+      if (!d.ok) return { rows: [{ ask: d.ask }], as_of: nowIso(), row_count: 1 }
+      const x = d.draft
+      return { rows: [{ name: x.name, design: x.design, size: sizeText(x.w, x.h), cols: x.cols, rows: x.rows, per_sheet: x.per_sheet, notes: x.notes.join(' ') }], as_of: nowIso(), row_count: 1, label_type: { store_id: String(a.store_id), name: x.name, base: x.base, w: x.w, h: x.h, cols: x.cols, rows: x.rows } }
+    },
+    template: (r) => {
+      const x = r.rows[0] as Row | undefined
+      if (!x) return ''
+      if (x.ask) return String(x.ask)
+      return `I can add the label type “${x.name}”: the ${x.design} design at ${x.size}, ${x.cols} across and ${x.rows} down, ${x.per_sheet} labels per A4 sheet.${x.notes ? ` ${x.notes}` : ''} Check it, change anything you need, and tap Save. The standard designs are not changed, and nothing is saved until you do.`
+    },
+  }
+
+  return { list_label_types, draft_label_type, get_sales_report, avg_sales, get_item_sales, compare_weeks, sales_trend, item_movers, get_orders, get_stock, find_items, draft_order, find_quotes, get_quote, quote_summary, check_quote_stock, daily_brief, my_reminders, draft_reminder, flagged_logins, analytics_by_store }
 }
 
 /** Reads everything the edge function needs to know about the caller from the database, never from the request body. */

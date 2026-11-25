@@ -5,8 +5,8 @@ import { useToast } from './Toast'
 import { demoItems } from './lib/demo'
 import { indexItems, loadPriceList } from './lib/items'
 import {
-  MAX_QTY, TEMPLATES, buildLabelsPdf, discountOf, expand, labelCount, nowPrice, perSheet, problemOf, regroup, sheetState, splitFull, templateOf,
-  type LabelJob, type QueueItem, type TemplateId,
+  MAX_QTY, TEMPLATES, buildLabelsPdf, customTemplate, discountOf, expand, labelCount, nowPrice, perSheet, problemOf, regroup, setCustomTemplates, sheetState, splitFull, templateOf,
+  type LabelJob, type QueueItem, type Template, type TemplateId,
 } from './lib/labels'
 import type { Item } from './lib/quote'
 import { DEMO, type StoreRow } from './lib/supabase'
@@ -36,6 +36,10 @@ export default function Labels({ stores, names }: { stores: StoreRow[]; names: R
   const [storeId, setStoreId] = useState(stores[0]?.id ?? '')
   const [editing, setEditing] = useState<LabelJob | null>(null) // a past print being changed: printing saves the changes to it
   const jobs = useLoad(() => (storeId ? api.listLabelJobs(storeId) : Promise.resolve([] as LabelJob[])), [storeId], !!storeId)
+  // Custom label types: the standard designs at other sizes (made with Alex or by an admin). They are registered before anything below asks for a type by its id.
+  const types = useLoad(() => (storeId ? api.listLabelTypes(storeId) : Promise.resolve([])), [storeId], !!storeId)
+  const customList = useMemo(() => { const l = (types.data ?? []).map(customTemplate); setCustomTemplates(l); return l }, [types.data])
+  useEffect(() => { const again = () => types.retry(); window.addEventListener('hsw:label-types', again); return () => window.removeEventListener('hsw:label-types', again) }, [types.retry]) // Alex saved a new one
   useEffect(() => { try { localStorage.setItem(KEY, JSON.stringify(state)) } catch { /* ignore */ } }, [state])
   useEffect(() => {
     let live = true
@@ -53,6 +57,12 @@ export default function Labels({ stores, names }: { stores: StoreRow[]; names: R
   const sheet = sheetState(total, per, state.startAt)
   const problems = state.queue.filter((i) => problemOf(i, t))
   const patch = (p: Partial<Saved>) => setState((s) => ({ ...s, ...p }))
+  // A custom type that has been deleted since the last visit goes back to the standard shelf label.
+  useEffect(() => { if (types.data && state.template.startsWith('c:') && !customList.some((c) => c.id === state.template)) patch({ template: 'shelf', startAt: 1 }) }, [types.data]) // eslint-disable-line react-hooks/exhaustive-deps
+  const removeType = async (c: Template) => {
+    if (!(await ask({ title: `Delete the label type “${c.name}”?`, body: <p>Prints you have already kept stay in the history and print as the standard shelf label. The standard designs are not affected.</p>, confirmLabel: 'Delete type', danger: true }))) return
+    try { await api.deleteLabelType(c.id.slice(2)); toast.success(`Deleted ${c.name}.`); if (state.template === c.id) patch({ template: 'shelf', startAt: 1 }); types.retry() } catch (e) { toast.error(e instanceof Error ? e.message : 'Could not delete that label type.') }
+  }
   const setItem = (code: string, p: Partial<QueueItem>) => patch({ queue: state.queue.map((i) => (i.code === code ? { ...i, ...p } : i)) })
 
   const add = (picked: { code: string; description: string }, qty: number) => {
@@ -140,8 +150,19 @@ export default function Labels({ stores, names }: { stores: StoreRow[]; names: R
           </label>
         )}
         <div className="segmented" role="group" aria-label="Label type">
-          {TEMPLATES.map((x) => <button key={x.id} type="button" aria-pressed={state.template === x.id} onClick={() => changeTemplate(x.id)}>{x.name} <small>{x.hint}</small></button>)}
+          {[...TEMPLATES, ...customList].map((x) => <button key={x.id} type="button" aria-pressed={state.template === x.id} onClick={() => changeTemplate(x.id)}>{x.name} <small>{x.hint}</small></button>)}
         </div>
+        {customList.length > 0 && (
+          <details className="customtypes">
+            <summary>Your custom label types ({customList.length})</summary>
+            <ul>
+              {customList.map((c) => {
+                const own = (types.data ?? []).find((r) => `c:${r.id}` === c.id)?.store_id
+                return <li key={c.id}><span>{c.name} <small className="muted">{c.base ? templateOf(c.base).name : ''}, {c.hint}, {perSheet(c)} per sheet{own ? '' : ', every store'}</small></span>{own && <button type="button" className="quiet" onClick={() => void removeType(c)}>Delete</button>}</li>
+              })}
+            </ul>
+          </details>
+        )}
         {t.clearance ? (
           <label className="inline">Discount % for new items
             <input className="qty" name="defaultDiscount" inputMode="decimal" autoComplete="off" value={state.defaultDiscount} onChange={(e) => patch({ defaultDiscount: e.target.value })} />

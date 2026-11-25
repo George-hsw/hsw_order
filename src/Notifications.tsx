@@ -10,6 +10,7 @@ interface Props {
   loading: boolean
   partial: boolean
   onHide: (list: Notice[]) => void
+  onDone?: (reminderId: string) => void
   onGo: (t: Target) => void
   onReload: () => void
 }
@@ -17,7 +18,7 @@ interface Props {
 const LEVEL_WORD = { bad: 'Urgent', warn: 'Check', info: 'For your information' } as const
 
 /** The bell in the top corner: what needs attention, one line each, with a button that goes straight to it. */
-export default function Notifications({ shown, count, urgent, loading, partial, onHide, onGo, onReload }: Props) {
+export default function Notifications({ shown, count, urgent, loading, partial, onHide, onDone, onGo, onReload }: Props) {
   const [open, setOpen] = useState(false)
   const bell = useRef<HTMLButtonElement>(null)
   const panel = useRef<HTMLDivElement>(null)
@@ -55,6 +56,7 @@ export default function Notifications({ shown, count, urgent, loading, partial, 
                       </div>
                       <div className="noticeacts">
                         {n.go && <button type="button" className="btn" onClick={() => { close(); onGo(n.go!) }}>Open</button>}
+                        {n.done && onDone && <button type="button" className="btn" onClick={() => onDone(n.done!)}>Done</button>}
                         <button type="button" className="quiet" onClick={() => onHide([n])}>Hide</button>
                       </div>
                     </li>

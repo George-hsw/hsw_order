@@ -9,6 +9,7 @@ import { PROMPTS } from './prompts.generated.ts'
 import { RateLimiter } from './policy.ts'
 import type { Caps } from './policy.ts'
 import { shouldSample } from './judge.ts'
+import { isAgentName } from './router.ts'
 import { exportOtlp } from './trace.ts'
 import { MAX_IMAGE_CHARS, describePhoto, validImage, withPhoto } from './photo.ts'
 import { spaceTools } from './space.ts'
@@ -25,7 +26,7 @@ export interface HandlerDeps {
   getUser(token: string): Promise<{ id: string; email: string } | null>
   /** A database client that sends the CALLER's token, so Row Level Security applies to everything the AI does. */
   dbFor(token: string): Db
-  env: { nvidiaKey?: string; ollamaUrl?: string; dataClass: DataClass; caps?: Caps; timeoutMs?: number; /** OpenTelemetry collector (optional): Phoenix, Langfuse, Grafana Tempo... */ otlpEndpoint?: string; otlpHeaders?: Record<string, string> }
+  env: { /** Requests a person may make a minute (counted in the database). Default 20; a test run raises it. */ ratePerMinute?: number; nvidiaKey?: string; ollamaUrl?: string; dataClass: DataClass; caps?: Caps; timeoutMs?: number; /** OpenTelemetry collector (optional): Phoenix, Langfuse, Grafana Tempo... */ otlpEndpoint?: string; otlpHeaders?: Record<string, string> }
   rate: RateLimiter
   breaker: Breaker
   cache?: Cache
@@ -65,9 +66,11 @@ async function handleChatInner(req: Request, d: HandlerDeps): Promise<Response> 
 
   const raw = await req.text()
   if (raw.length > MAX_IMAGE_CHARS + MAX_BODY) return reply(413, { error: 'Too large' })
-  let body: { message?: unknown; store_id?: unknown; suggestions?: unknown; image?: unknown; chat_id?: unknown }
+  let body: { message?: unknown; store_id?: unknown; suggestions?: unknown; image?: unknown; chat_id?: unknown; page?: unknown }
   try { body = JSON.parse(raw) } catch { return reply(raw.length > MAX_BODY ? 413 : 400, { error: raw.length > MAX_BODY ? 'Too large' : 'Bad request' }) }
   const wantsChips = body.suggestions === true
+  // Which screen the person is on, as the name of that screen's agent. It is a hint only; anything that is not a real agent name is ignored.
+  const pageAgent = isAgentName(body.page) ? body.page : undefined
   if (!wantsChips && typeof body.message !== 'string') return reply(400, { error: 'Bad request' })
   // Only a photo may make the request big: the words are always short.
   if (!wantsChips && (body.message as string).length > MAX_BODY) return reply(413, { error: 'Too large' })
@@ -98,7 +101,7 @@ async function handleChatInner(req: Request, d: HandlerDeps): Promise<Response> 
     const models = await db.from('ai_models').select('*').then((r: { data: ModelRow[] }) => r.data ?? [])
     const embed = d.env.ollamaUrl ? ollamaEmbed(d.env.ollamaUrl, models, d.fetchImpl) : null
     // photo: whether a vision model is usable for this data class, so the screen only sends a photo when it can be read.
-    return reply(200, { suggestions: suggestionsFor(active.filter((a: AgentRow) => (a.agent !== 'ops' || embed) && (a.agent !== 'analytics' || d.analytics)), session), photo: chainFor('vision', models, d.env.dataClass).length > 0 })
+    return reply(200, { suggestions: suggestionsFor(active.filter((a: AgentRow) => (a.agent !== 'ops' || embed) && (a.agent !== 'analytics' || d.analytics)), session, 10, pageAgent), photo: chainFor('vision', models, d.env.dataClass).length > 0 })
   }
 
   // The earlier questions of this chat, read from the person's own stored chat (Row Level Security: only theirs) and only when it is for this store.
@@ -110,7 +113,7 @@ async function handleChatInner(req: Request, d: HandlerDeps): Promise<Response> 
   }
 
   // One shared per-minute count across every function instance. If the database cannot answer, the in-memory limit still applies.
-  const turn = await db.rpc('ai_rate_take', { p_max: RATE_PER_MINUTE })
+  const turn = await db.rpc('ai_rate_take', { p_max: d.env.ratePerMinute ?? RATE_PER_MINUTE })
   if (turn.error) console.error('[ai] rate check failed; using the in-memory limit only')
   else if (turn.data === false) return reply(429, { error: 'Too many requests. Wait a moment and try again.' })
 
@@ -167,7 +170,7 @@ async function handleChatInner(req: Request, d: HandlerDeps): Promise<Response> 
           gateway: { models, providers, dataClass: d.env.dataClass, timeoutMs: d.env.timeoutMs ?? 20_000, breaker: d.breaker, onFallback: (f) => d.onFallback?.(`${f.alias}: ${f.from} -> ${f.to ?? 'none'} (${f.reason})`) },
           agents: usable, tools: { ...buildTools(db, d.analytics), ...(embed ? ragTools(db, embed) : {}), ...spaceTools(db) }, prompt: (a) => PROMPTS[`${a.agent}@${a.prompt_version}`] ?? '',
           audit, usage: () => ({ request: 0, userDay: Number(usage.user_day), storeMonth: Number(usage.store_month), globalMonth: Number(usage.global_month) }), caps,
-          rate: d.rate, cache: d.cache, dataVersion, otherStores: others, history,
+          rate: d.rate, cache: d.cache, dataVersion, otherStores: others, history, pageAgent,
           // One trace per request, however it ended: written as the caller (row-level security ties it to them) and optionally sent on as OpenTelemetry.
           trace: (t, startedAt) => {
             try { d.onTrace?.(t) } catch { /* a reporting hook must never affect an answer */ }

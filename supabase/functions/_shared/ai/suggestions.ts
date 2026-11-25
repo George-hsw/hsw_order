@@ -18,6 +18,11 @@ const CATALOGUE: Entry[] = [
   { id: 'quotes-open', agent: 'quotes', tool: 'quote_summary', label: 'Quotes and invoices', question: 'Give me a summary of our quotes and invoices' },
   { id: 'quotes-overdue', agent: 'quotes', tool: 'find_quotes', label: 'Overdue invoices', question: 'Which invoices are overdue?' },
   { id: 'quotes-lookup', agent: 'quotes', tool: 'get_quote', label: 'Look up a quote', question: 'What is the status of quote ', prefill: true },
+  { id: 'planner-today', agent: 'planner', tool: 'daily_brief', label: 'What should I do today?', question: 'What should I do today?' },
+  { id: 'planner-reminders', agent: 'planner', tool: 'my_reminders', label: 'My reminders', question: 'What are my reminders?' },
+  { id: 'planner-remind', agent: 'planner', tool: 'draft_reminder', label: 'Remind me', question: 'Remind me to ', prefill: true },
+  { id: 'labels-types', agent: 'labels', tool: 'list_label_types', label: 'Label types', question: 'What label types can I print?' },
+  { id: 'labels-new', agent: 'labels', tool: 'draft_label_type', label: 'New label type', question: 'Make a new label type: a shelf label 40 x 20 mm called ', prefill: true },
   { id: 'orders-shipped', agent: 'orders', tool: 'get_orders', label: 'Shipped orders', question: 'Which orders have shipped?' },
   { id: 'orders-stock', agent: 'orders', tool: 'get_stock', label: 'Stock on hand', question: 'How much stock do we have on hand?' },
   { id: 'space-fit', agent: 'space', tool: 'check_space', label: 'Will it fit?', question: 'Will these fit in a space 2400 wide, 600 deep and 1800 high: ITEMCODE:1?', prefill: true },
@@ -28,14 +33,17 @@ const CATALOGUE: Entry[] = [
 ]
 
 /** Chips for this person: the agent is active and open to their role, and the tool is on that agent's list. Taken in turns from each agent so one busy agent cannot crowd the others out, at most `max`. */
-export function suggestionsFor(agents: AgentRow[], s: Session, max = 10): Suggestion[] {
+export function suggestionsFor(agents: AgentRow[], s: Session, max = 10, page?: AgentName | null): Suggestion[] {
   const byAgent = new Map<AgentName, Suggestion[]>()
   for (const e of CATALOGUE) {
     const a = agents.find((x) => x.agent === e.agent)
     if (a && canUseAgent(a, s) && canUseTool(a, e.tool)) byAgent.set(e.agent, [...(byAgent.get(e.agent) ?? []), { id: e.id, label: e.label, question: e.question, agent: e.agent, ...(e.prefill ? { prefill: true } : {}) }])
   }
   const out: Suggestion[] = []
-  const lists = [...byAgent.values()]
+  // On a screen that belongs to an agent, its own chips come first (up to four), so the suggestions fit what the person is doing.
+  const own = page ? byAgent.get(page) ?? [] : []
+  out.push(...own.slice(0, 4))
+  const lists = [...byAgent.entries()].map(([a, l]) => (a === page ? l.slice(4) : l))
   for (let round = 0; out.length < max && lists.some((l) => l.length > round); round++) for (const l of lists) if (l[round] && out.length < max) out.push(l[round])
   return out
 }

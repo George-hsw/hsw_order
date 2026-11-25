@@ -31,6 +31,13 @@ const RULES: { agent: AgentName; re: RegExp; tool: string; args: Record<string, 
   { agent: 'quotes', re: /\b(open|pending|current|waiting)\b[^.?]*\bquotes?\b|\bquotes?\b[^.?]*\b(open|pending|waiting)\b/i, tool: 'find_quotes', args: { doc_type: 'Quote', status: 'open' } },
   { agent: 'quotes', re: /\b(summary|overview|how many|snapshot)\b[^.?]*\b(quotes?|invoices?|customer orders?)\b|\b(quotes?|invoices?)\b[^.?]*\b(summary|overview|how many)\b/i, tool: 'quote_summary', args: {} },
   { agent: 'quotes', re: /\bcustomer orders?\b/i, tool: 'find_quotes', args: { doc_type: 'Customer Order' } },
+  // Planner: a reminder is DRAFTED from the whole request (the tool reads the words and the date in code); the list; and what to do today.
+  { agent: 'planner', re: /\bremind me\b|\b(set|add|create|make)\s+(me\s+)?(a\s+|an\s+)?reminder\b/i, tool: 'draft_reminder', args: (q) => ({ text: q.slice(0, 300) }) },
+  { agent: 'planner', re: /\breminders?\b/i, tool: 'my_reminders', args: {} },
+  { agent: 'planner', re: /\bwhat (should|do) (i|we)\b|\b(my day|to-?do|agenda|priorit\w+|focus)\b|\btoday\b/i, tool: 'daily_brief', args: {} },
+  // Label maker: a new type is DRAFTED from the whole request (the tool reads the size and design in code); otherwise the types are listed.
+  { agent: 'labels', re: /\b(new|create|make|add|build|design)\b.*\blabel|\blabel\b.*\b(\d+(\.?\d+)?\s*(mm|cm)?\s*(x|by|\u00D7)\s*\d+)\b/i, tool: 'draft_label_type', args: (q) => ({ text: q.slice(0, 300) }) },
+  { agent: 'labels', re: /\blabel\b/i, tool: 'list_label_types', args: {} },
   { agent: 'orders', re: /\bshipped\b/i, tool: 'get_orders', args: { status: 'ordered' } },
   { agent: 'orders', re: /\b(stock|on hand)\b/i, tool: 'get_stock', args: {} },
 ]

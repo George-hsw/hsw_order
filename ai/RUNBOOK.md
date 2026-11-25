@@ -13,7 +13,7 @@ For whoever deploys, watches or switches off the assistant. Nothing here has bee
 
 ## Deploying to the scratch Supabase project first
 
-1. Apply migrations 045 to 061 in order (`supabase db push`). They are additive: no existing table or function is changed.
+1. Apply migrations 045 to 063 in order (`supabase db push`). They are additive: no existing table or function is changed.
 2. Set secrets (never in git): `supabase secrets set NVIDIA_API_KEY=... AI_WORKER_SECRET=<long random> AI_DATA_CLASS=synthetic`. Optional: `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`, `OLLAMA_URL`, `AI_MODEL_TIMEOUT_MS`, `OTEL_EXPORTER_OTLP_ENDPOINT`, `AI_MONTHLY_TOKEN_CAP`, `AI_PRIMARY_MODEL`.
 3. Add `ai-chat` and `ai-worker` to the function list in `.github/workflows/deploy-supabase.yml` (left out on purpose until merge) and deploy both. Both use `verify_jwt = false` and check the caller themselves.
 4. Schedule the worker every 5 minutes: an HTTP POST to the `ai-worker` URL with the header `x-worker-secret`.
@@ -40,9 +40,11 @@ For whoever deploys, watches or switches off the assistant. Nothing here has bee
 2. Run the golden set and red-team and record the run (`ai_record_eval`); the database refuses `ai_publish_agent` without a passing run for that exact agent and version.
 3. A version that has been live cannot be changed, even by SQL (migration 059): add a new row (`status = 'draft'`, next version number) and publish it. Switching a draft on by SQL is refused without a passing run, as `ai_publish_agent` is.
 
-## Publishing the Sales analyst and Quote supporter
+## Publishing the new agents (sales 2, quotes 2, planner 1, labels 1)
 
-Migration 061 adds `sales` version 2 and `quotes` version 2 as **drafts**. Nobody is switched onto them until an admin publishes them, which the database allows only after a passing evaluation run for that exact version (`ai_record_eval`, then `ai_publish_agent('sales', 2)` and `ai_publish_agent('quotes', 2)`). The end-to-end test (`ai/tests/run-e2e.sh`) shows the whole loop on the scratch database; for your real project, run the golden questions against it first (the handler accepts `useVersions` so a draft can be evaluated without being live), read the answers yourself for a few real weeks, and then publish. `ai_rollback_agent('sales')` returns to version 1 at once.
+Migrations 061, 062 and 063 add `sales` 2, `quotes` 2, `planner` 1 and `labels` 1 as **drafts**. Nobody is switched onto them until an admin publishes them, which the database allows only after a passing evaluation run for that exact version (`ai_record_eval`, then `ai_publish_agent('sales', 2)`, `('quotes', 2)`, `('planner', 1)` and `('labels', 1)`). The end-to-end test (`ai/tests/run-e2e.sh`) shows the whole loop on the scratch database; for your real project, run the golden questions against it first (the handler accepts `useVersions` so a draft can be evaluated without being live), read the answers yourself for a few real weeks, and then publish. `ai_rollback_agent('sales')` returns to version 1 at once.
+
+Before publishing the Label maker, print one label of each design at a custom size and look at it: the tests prove the marks stay inside the cell, not that it looks right.
 
 ## Watching it
 

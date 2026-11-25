@@ -214,6 +214,16 @@ describe('ai-chat handler', () => {
       expect(ev.some((e) => e.type === 'token')).toBe(true); expect(ev.some((e) => e.type === 'chat')).toBe(false); expect(ev.at(-1)!.type).toBe('end')
     })
   })
+  it('the screen the person is on decides a question the words do not, and a made-up screen is ignored', async () => {
+    const withPage = await events(await handleChat(post({ message: 'how are we doing', page: 'sales' }), mk().deps))
+    expect(withPage.find((e) => e.type === 'start' && e.data.agent)?.data.agent).toBe('sales')
+    for (const page of ['nonsense', '__proto__', 42, null]) {
+      const ev = await events(await handleChat(post({ message: 'how are we doing', page }), mk().deps))
+      expect(ev.find((e) => e.type === 'start' && e.data.agent)).toBeUndefined() // no agent was chosen: the hint was ignored
+    }
+    expect((await handleChat(post({ suggestions: true, page: 'sales' }), mk().deps)).status).toBe(200)
+    expect((await handleChat(post({ suggestions: true, page: '<script>' }), mk().deps)).status).toBe(200)
+  })
   it('blocks personal details and injection at the door', async () => {
     const ev = await events(await handleChat(post({ message: 'email me at bob@example.com' }), mk().deps))
     expect(ev.find((e) => e.type === 'guardrail_block')!.data.layer).toBe('input')

@@ -219,7 +219,7 @@ function Shell({ session }: { session: Session }) {
           )}
           <div className="who">
             <span><span className="who-name">{isAdmin ? 'Admin' : isArea && !active.length ? 'Manager' : isOps && !active.length ? 'Operations' : me?.full_name ?? active[0]?.name ?? ''}</span><small>{email}</small></span>
-            {(active.length > 0 || isOps) && <Notifications shown={notices.shown} count={notices.count} urgent={notices.urgent} loading={notices.loading} partial={notices.partial} onHide={notices.hide} onGo={goTarget} onReload={notices.reload} />}
+            {(active.length > 0 || isOps) && <Notifications shown={notices.shown} count={notices.count} urgent={notices.urgent} loading={notices.loading} partial={notices.partial} onHide={notices.hide} onDone={notices.done} onGo={goTarget} onReload={notices.reload} />}
             {works && <button type="button" className="quiet help" aria-label="Take the tour" title="Take the tour" onClick={() => setTour(true)}>?</button>}
             <button type="button" className="quiet" onClick={() => (DEMO ? toast.info('Demo mode: there is no sign-in.') : supabase!.auth.signOut())}>Sign out</button>
           </div>
@@ -251,7 +251,7 @@ function Shell({ session }: { session: Session }) {
         </div>
       </main>
       {placeDialog}
-      {works && <Suspense fallback={null}><Alex /></Suspense>}
+      {works && <Suspense fallback={null}><Alex page={view} /></Suspense>}
       {tour && works && allStores && people && <Tour isAdmin={isAdmin} manager={active.length > 0 || isAdmin} onShow={(t) => { if (t === 'home') { if (view !== 'home') goHome() } else if (view !== t) goTab(t) }} onClose={closeTour} />}
     </>
   )

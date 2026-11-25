@@ -1,4 +1,4 @@
-import type { LabelJob } from './labels'
+import type { LabelJob, LabelTypeRow } from './labels'
 import { codeLines, type CustomerOrderNeed } from './customerOrders'
 import type { Counted, OverdueInvoice } from './notifications'
 import { DEFAULT_COVER } from './insights'
@@ -357,6 +357,20 @@ export const supabaseApi: OrdersApi = {
   },
   async deleteLabelJob(id) {
     const { error } = await db().from('label_jobs').delete().eq('id', id)
+    if (error) throw new Error(error.message)
+  },
+  async listLabelTypes(storeId) {
+    const { data, error } = await db().from('label_types').select('id,store_id,name,base,w,h,cols,rows').or(`store_id.eq.${storeId},store_id.is.null`).order('name', { ascending: true }).limit(60)
+    if (error) throw new Error(error.message)
+    return (data ?? []) as LabelTypeRow[]
+  },
+  async saveLabelType(t) {
+    const { data, error } = await db().from('label_types').insert({ store_id: t.store_id, name: t.name, base: t.base, w: t.w, h: t.h, cols: t.cols, rows: t.rows }).select('id,store_id,name,base,w,h,cols,rows').single()
+    if (error) throw new Error(error.code === '23505' ? 'You already have a label type with that name.' : error.message)
+    return data as LabelTypeRow
+  },
+  async deleteLabelType(id) {
+    const { error } = await db().from('label_types').delete().eq('id', id)
     if (error) throw new Error(error.message)
   },
   async deleteCount(countId) {

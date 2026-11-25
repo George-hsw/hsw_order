@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { badge, buildNotices, hideUntil, lastSunday, salesWeekMissing, visible, type NoticeInput } from './notifications'
+import { MAX_REMINDER_NOTICES, badge, buildNotices, hideUntil, lastSunday, reminderNotices, salesWeekMissing, visible, type NoticeInput } from './notifications'
 
 const now = new Date(2026, 10, 11, 10, 0) // Wednesday 11 Nov 2026
 const base = (over: Partial<NoticeInput> = {}): NoticeInput => ({
@@ -219,4 +219,30 @@ describe('summary notices for operations and admin', () => {
   it('leaves store users with the item-by-item lines', () => {
     expect(buildNotices(base({ customerOrders: [co('c1', 's1')] })).some((x) => x.key === 'co:c1')).toBe(true)
   })
+})
+
+describe('reminders in the bell', () => {
+  const now = new Date(2026, 10, 25, 10, 15)
+  const at = (h: number) => new Date(now.getTime() + h * 3600_000).toISOString()
+  it('only reminders that are due now or earlier appear, oldest first, each with a Done', () => {
+    const n = reminderNotices([{ id: 'b', text: 'Later today', due_at: at(5) }, { id: 'c', text: 'Call Pat', due_at: at(-1) }, { id: 'a', text: 'Ring Sam', due_at: at(-3) }], now)
+    expect(n.map((x) => x.title)).toEqual(['Reminder: Ring Sam', 'Reminder: Call Pat'])
+    expect(n.map((x) => x.done)).toEqual(['a', 'c']); expect(n.every((x) => x.group === 'Reminders' && x.key.startsWith('reminder:'))).toBe(true)
+  })
+  it('one that is more than a day late is urgent, one that is just due needs a look', () => {
+    const n = reminderNotices([{ id: 'a', text: 'Old', due_at: at(-30) }, { id: 'b', text: 'New', due_at: at(-1) }], now)
+    expect(n.map((x) => x.level)).toEqual(['bad', 'warn'])
+  })
+  it('shows at most five and counts the rest', () => {
+    const many = Array.from({ length: 8 }, (_, i) => ({ id: `r${i}`, text: `Task ${i}`, due_at: at(-i - 1) }))
+    const n = reminderNotices(many, now)
+    expect(n).toHaveLength(MAX_REMINDER_NOTICES + 1)
+    expect(n.at(-1)).toMatchObject({ key: 'reminder:more', title: '3 more reminders due', level: 'info' }); expect(n.at(-1)!.done).toBeUndefined()
+  })
+  it('no reminders, no notices; hiding one hides only that reminder and Done is separate from Hide', () => {
+    expect(reminderNotices([], now)).toEqual([])
+    const n = reminderNotices([{ id: 'a', text: 'Ring Sam', due_at: at(-3) }, { id: 'b', text: 'Call Pat', due_at: at(-2) }], now)
+    expect(visible(n, new Map([[n[0].key, hideUntil(n[0].level, now)]]), now).map((x) => x.done)).toEqual(['b'])
+  })
+  it('count in the bell includes them', () => { expect(badge(reminderNotices([{ id: 'a', text: 'x', due_at: at(-1) }], now)).count).toBe(1) })
 })

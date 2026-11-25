@@ -3,17 +3,22 @@ import { callModel } from './gateway.ts'
 import type { GatewayOpts } from './gateway.ts'
 import type { AgentName } from './types.ts'
 
-const AGENTS: AgentName[] = ['sales', 'orders', 'ops', 'quotes', 'analytics', 'space']
+const AGENTS: AgentName[] = ['sales', 'orders', 'ops', 'quotes', 'analytics', 'space', 'planner', 'labels']
 const KEYWORDS: Record<AgentName, RegExp[]> = {
   sales: [/\bsales?\b/i, /\bsold\b/i, /\brevenue\b/i, /\bturnover\b/i, /\baverage weekly\b/i, /\bbest sell/i, /\brank/i, /\btrend(ing|s)?\b/i, /\b(mov(ers?|ed|ing)|risers?|fallers?)\b/i, /\btakings\b/i],
   orders: [/\borders?\b/i, /\bstock\b/i, /\bshipped\b/i, /\bshipment\b/i, /\bon hand\b/i, /\bpurchase order\b/i, /\bpo\b/i, /\bout of stock\b/i],
   ops: [/\bmanual\b/i, /\bprocedure\b/i, /\bhow do (i|we)\b/i, /\bprocess\b/i, /\bpolicy\b/i, /\bsteps?\b/i, /\bupdate\b.*\bprocedure\b/i],
   quotes: [/\bquotes?\b/i, /\binvoices?\b/i, /\bdeposit\b/i, /\bpayments?\b/i, /\bcustomers?\b/i, /\bcustomer orders?\b/i, /\b(owing|unpaid|outstanding|overdue)\b/i, /\b(quote|invoice)s?\s*(no\.?|number|#)?\s*:?\s*(\d{3,8}|[A-Za-z]{2,4}-[A-Za-z]{2,5}-\d{3,8})\b/i],
   space: [/\bfit\b/i, /\bspace\b/i, /\bgarage\b/i, /\bshed\b/i, /\bcupboard\b/i, /\bpantry\b/i, /\bwardrobe\b/i, /\b\d+\s?(mm|cm)\b/i],
+  planner: [/\bremind(er|ers)?\b/i, /\bwhat (should|do) (i|we) (do|focus|work)/i, /\bto-?do\b/i, /\bmy day\b/i, /\bagenda\b/i, /\bpriorit/i],
+  labels: [/\blabels?\b/i, /\blabel types?\b/i, /\b(shelf|hook|clearance)\s+(strip\s+)?labels?\b/i, /\bprice tickets?\b/i, /\b(shelf strip|hook label|clearance strip)/i],
   analytics: [/\blogins?\b/i, /\bflagged\b/i, /\banalytics\b/i, /\bwho (signed|logged)\b/i, /\busage\b/i],
 }
 
-export type Route = { agent: AgentName; by: 'keyword' | 'model' } | { agent: null; clarify: string }
+export type Route = { agent: AgentName; by: 'keyword' | 'model' | 'page' } | { agent: null; clarify: string }
+
+/** The agent a screen belongs to, as sent by the browser. Anything else is ignored: the hint can only pick among real agents. */
+export const isAgentName = (v: unknown): v is AgentName => typeof v === 'string' && (AGENTS as string[]).includes(v)
 
 export function keywordRoute(q: string): AgentName | 'tie' | null {
   const scores = AGENTS.map((a) => ({ a, n: KEYWORDS[a].filter((re) => re.test(q)).length })).filter((x) => x.n > 0)
@@ -25,9 +30,14 @@ export function keywordRoute(q: string): AgentName | 'tie' | null {
 
 export const CLARIFY = 'Do you want sales, orders and stock, or a store procedure? Tell me a bit more and I will find it.'
 
-export async function route(q: string, opts: GatewayOpts): Promise<Route> {
+/**
+ * hint: the agent for the screen the person is on. Clear keywords always win (asking about stock on the Sales screen still goes to stock). Only when the
+ * words do not decide (no keyword, or a tie) does the screen decide, which also saves the model call that would have settled it.
+ */
+export async function route(q: string, opts: GatewayOpts, hint?: AgentName | null): Promise<Route> {
   const k = keywordRoute(q)
   if (k && k !== 'tie') return { agent: k, by: 'keyword' }
+  if (hint) return { agent: hint, by: 'page' }
   const res = await callModel('router-small', {
     messages: [
       { role: 'system', content: `Pick the one best agent for the question. Reply with JSON only: {"agent":"${AGENTS.join('|')}|none"}.` },

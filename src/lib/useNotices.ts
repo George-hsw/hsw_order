@@ -3,10 +3,11 @@ import type { OrderNeed } from './suggest'
 import { api } from './api'
 import { findings, type AppEvent } from './analytics/model'
 import { loadEvents } from './analytics/api'
-import { badge, buildNotices, hideUntil, visible, type Notice, type OpsRequestRef, type TransferRef } from './notifications'
+import { badge, buildNotices, hideUntil, reminderNotices, visible, type Notice, type OpsRequestRef, type TransferRef } from './notifications'
 import { closuresApi, type RequestLineRow, type RequestRow } from './closures/api'
 import { salesApi } from './sales/api'
-import type { StoreRow } from './supabase'
+import { DEMO, supabase, type StoreRow } from './supabase'
+import { dueReminders, finishReminder } from './ai/reminders'
 
 const EVERY_MS = 5 * 60 * 1000 // look again every five minutes while the app is open
 const SLOW_MS = 12000 // a check that takes longer than this is left out rather than holding the bell up
@@ -84,6 +85,18 @@ export function useNotices({ isAdmin, isOps = false, stores, refreshKey }: { isA
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [idKey, isAdmin, isOps, refreshKey, tick])
 
+  // Reminders the person set with Alex that are now due. They load on their own (a store is not needed), and again when Alex saves one.
+  const [reminders, setReminders] = useState<Notice[]>([])
+  useEffect(() => {
+    if (DEMO || !supabase) return
+    let live = true
+    const load = () => { dueReminders(supabase as unknown as Parameters<typeof dueReminders>[0]).then((list) => { if (live) setReminders(reminderNotices(list, new Date())) }) }
+    load()
+    window.addEventListener('hsw:reminders', load)
+    return () => { live = false; window.removeEventListener('hsw:reminders', load) }
+  }, [refreshKey, tick])
+  const done = useCallback(async (id: string) => { if (await finishReminder(supabase as unknown as Parameters<typeof finishReminder>[0], id)) setReminders((r) => r.filter((n) => n.done !== id)) }, [])
+
   // Operations hears of each store's answer and of stock arriving. It loads on its own, and again whenever a request changes.
   const [opsAll, setOpsAll] = useState<Notice[]>([])
   const [opsHidden, setOpsHidden] = useState<Map<string, string>>(new Map())
@@ -105,7 +118,7 @@ export function useNotices({ isAdmin, isOps = false, stores, refreshKey }: { isA
     return () => { live = false; off() }
   }, [isOps, refreshKey, tick])
 
-  const shown = useMemo(() => visible([...all, ...opsAll], new Map([...hidden, ...opsHidden]), new Date()), [all, opsAll, hidden, opsHidden])
+  const shown = useMemo(() => visible([...all, ...opsAll, ...reminders], new Map([...hidden, ...opsHidden]), new Date()), [all, opsAll, reminders, hidden, opsHidden])
 
   /** Hide these for a while: a day, or a week for information. They come back if the problem is still there. */
   const hide = useCallback((list: Notice[]) => {
@@ -118,5 +131,5 @@ export function useNotices({ isAdmin, isOps = false, stores, refreshKey }: { isA
     for (const [until, keys] of byUntil) api.dismiss(keys, until).catch(() => { /* hidden on this screen; it comes back after a reload */ })
   }, [])
 
-  return { all, shown, hide, loading, partial, reload: () => setTick((n) => n + 1), ...badge(shown) }
+  return { all, shown, hide, done, loading, partial, reload: () => setTick((n) => n + 1), ...badge(shown) }
 }

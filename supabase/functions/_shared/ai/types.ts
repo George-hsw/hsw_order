@@ -3,7 +3,7 @@
 export type Alias = 'chat-primary' | 'router-small' | 'judge' | 'embed' | 'vision' | 'think'
 export type DataClass = 'synthetic' | 'real'
 export type Role = 'store' | 'manager' | 'area' | 'ops' | 'admin'
-export type AgentName = 'sales' | 'orders' | 'ops' | 'quotes' | 'analytics' | 'space'
+export type AgentName = 'sales' | 'orders' | 'ops' | 'quotes' | 'analytics' | 'space' | 'planner' | 'labels'
 
 /** Who is asking. Built from the database by the edge function, never from the request body. */
 export interface Session {
@@ -65,7 +65,7 @@ export class ProviderError extends Error {
 export type Provider = (model: ModelRow, req: ModelRequest, signal: AbortSignal) => Promise<ModelReply>
 
 /** What a tool hands back: structured rows plus the time the data was true as of. */
-export interface ToolResult { rows: unknown[]; as_of: string | null; row_count: number; /** set by a tool that prepared a draft for the person to confirm; only the screen sees it, never the model */ draft?: { id: string; kind: 'order'; store_id: string; vendor_no: string; skipped: number; tags: string[] }; /** totals computed by code, never by the model */ summary?: Record<string, number> }
+export interface ToolResult { rows: unknown[]; as_of: string | null; row_count: number; /** set by a tool that prepared a draft for the person to confirm; only the screen sees it, never the model */ draft?: { id: string; kind: 'order'; store_id: string; vendor_no: string; skipped: number; tags: string[] }; /** set by the Planner when it prepared a reminder for the person to check and save: the words, the moment (ISO) and how it reads; only the screen sees it */ reminder?: { text: string; due_at: string; label: string }; /** set by the Label maker when it prepared a new label type for the person to check and save; only the screen sees it */ label_type?: { store_id: string; name: string; base: 'shelf' | 'hook' | 'clearance' | 'strip'; w: number; h: number; cols: number; rows: number }; /** totals computed by code, never by the model */ summary?: Record<string, number> }
 
 /** The events streamed to the UI (server-sent events). */
 export type ChatEvent =

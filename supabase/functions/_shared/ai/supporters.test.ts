@@ -8,7 +8,7 @@ import { runChat } from './orchestrator'
 import type { Deps } from './orchestrator'
 import { RateLimiter } from './policy'
 import { CAUTION_DOCUMENT, CAUTION_STOCK } from './quotes'
-import { keywordRoute } from './router'
+import { isAgentName, keywordRoute, route } from './router'
 import { rulePlan } from './plan'
 import { suggestionsFor } from './suggestions'
 import type { AgentRow, ChatEvent, ModelRow, Provider, Session } from './types'
@@ -257,5 +257,34 @@ describe('through the orchestrator: caution and no model for a lookup', () => {
   it('another store by name is refused before anything runs', async () => {
     const { ev, sent } = await go('What quotes does Bravo Store have open?')
     expect(ev.find((e) => e.type === 'guardrail_block')).toMatchObject({ layer: 'policy' }); expect(sent).toEqual([])
+  })
+})
+
+describe('page awareness: the screen is a hint, never an override', () => {
+  const agent = (name: AgentRow['agent'], tools: string[]): AgentRow => ({ agent: name, version: 2, status: 'active', allowed_roles: ['manager'], allowed_tools: tools, model_alias: 'chat-primary', prompt_version: '1.2.0', limits: { max_tool_calls: 6, deadline_s: 30, tool_timeout_s: 10 } })
+  const gw = { models: [], providers: {}, dataClass: 'synthetic' as const, timeoutMs: 50 }
+  it('with no deciding word, or a tie, the screen decides (and no model call is needed)', async () => {
+    expect(await route('how are we doing?', gw, 'sales')).toEqual({ agent: 'sales', by: 'page' })
+    expect(await route('Is there enough stock for quote 1042?', gw, 'orders')).toMatchObject({ agent: 'quotes' }) // two keywords for quotes beat one for orders
+    expect(await route('what about the invoice stock', gw, 'orders')).toEqual({ agent: 'orders', by: 'page' }) // a tie: the screen breaks it
+  })
+  it('a clear keyword always wins over the screen', async () => {
+    expect(await route('what is low on stock?', gw, 'sales')).toEqual({ agent: 'orders', by: 'keyword' })
+    expect(await route('which invoices are overdue?', gw, 'sales')).toEqual({ agent: 'quotes', by: 'keyword' })
+  })
+  it('only real agent names are accepted as a hint', () => {
+    for (const ok of ['sales', 'quotes', 'orders', 'ops', 'analytics', 'space']) expect(isAgentName(ok)).toBe(true)
+    for (const bad of ['', 'admin', '__proto__', 'sales; drop table', 5, null, undefined, ['sales']]) expect(isAgentName(bad)).toBe(false)
+  })
+  it('chips: the own chips of the screen come first, up to four, and the others still appear', () => {
+    const s: Session = { ...sess, roles: ['manager'] }
+    const all = [agent('sales', ['get_sales_report', 'avg_sales', 'get_item_sales', 'compare_weeks', 'sales_trend', 'item_movers']), agent('quotes', ['find_quotes', 'get_quote', 'quote_summary']), agent('orders', ['get_orders', 'get_stock', 'find_items'])]
+    const onSales = suggestionsFor(all, s, 10, 'sales')
+    expect(onSales.slice(0, 4).map((c) => c.agent)).toEqual(['sales', 'sales', 'sales', 'sales'])
+    expect(new Set(onSales.map((c) => c.agent))).toEqual(new Set(['sales', 'quotes', 'orders']))
+    expect(onSales).toHaveLength(new Set(onSales.map((c) => c.id)).size) // nothing twice
+    expect(suggestionsFor(all, s, 10, 'quotes').slice(0, 3).map((c) => c.agent)).toEqual(['quotes', 'quotes', 'quotes'])
+    expect(suggestionsFor(all, s, 10)).toEqual(suggestionsFor(all, s, 10, null)) // no screen: as before
+    expect(suggestionsFor(all, s, 10, 'ops')).toEqual(suggestionsFor(all, s, 10)) // a screen whose agent this person cannot use changes nothing
   })
 })

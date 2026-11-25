@@ -11,7 +11,8 @@ import { movCheck } from './mov'
 export type Level = 'bad' | 'warn' | 'info'
 /** Where a notice's button goes. `vendor` and `show` open the Order tab on that vendor, filtered. */
 export interface Target { view: Tab; storeId?: string; vendor?: string; show?: 'low' | 'new' }
-export interface Notice { key: string; level: Level; title: string; detail?: string; go?: Target; group: string }
+/** done: set on a reminder notice, the reminder's id, so the bell can offer "Done" (which marks the reminder done, instead of hiding the notice for a day). */
+export interface Notice { key: string; level: Level; title: string; detail?: string; go?: Target; group: string; done?: string }
 
 export const COPIED_DAYS = 2 // an order copied for NAV this long ago and not marked ordered is flagged
 /** How long a notice stays hidden once dismissed. Information comes back after a week; anything that needs action, tomorrow. */
@@ -235,3 +236,18 @@ export const hideUntil = (level: Level, now: Date) => new Date(now.getTime() + H
 
 /** The badge: how many are showing, and whether any is urgent. */
 export const badge = (shown: Notice[]) => ({ count: shown.length, urgent: shown.some((n) => n.level === 'bad') })
+
+/** A reminder that is due, as the bell reads it. */
+export interface ReminderRef { id: string; text: string; due_at: string }
+export const MAX_REMINDER_NOTICES = 5
+
+/** Reminders the person set (with Alex) that are due now or earlier: one line each, the oldest first, and a count of the rest. In the app only. */
+export function reminderNotices(list: ReminderRef[], now: Date): Notice[] {
+  const due = list.filter((r) => Date.parse(r.due_at) <= now.getTime()).sort((a, b) => Date.parse(a.due_at) - Date.parse(b.due_at))
+  const out: Notice[] = due.slice(0, MAX_REMINDER_NOTICES).map((r) => ({
+    key: `reminder:${r.id}`, group: 'Reminders', level: now.getTime() - Date.parse(r.due_at) > 864e5 ? 'bad' : 'warn',
+    title: `Reminder: ${r.text}`, detail: `Due ${new Date(r.due_at).toLocaleString('en-AU', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}.`, done: r.id,
+  }))
+  if (due.length > MAX_REMINDER_NOTICES) out.push({ key: 'reminder:more', group: 'Reminders', level: 'info', title: `${plural(due.length - MAX_REMINDER_NOTICES, 'more reminder')} due`, detail: 'Ask Alex: "What are my reminders?"' })
+  return out
+}

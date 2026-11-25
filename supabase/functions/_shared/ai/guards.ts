@@ -176,7 +176,8 @@ export function checkOutput(text: string, ctx: OutputContext): Verdict {
     if (s.weak.length) return no('a sentence is not backed by the manual passages')
     supportRatio = s.ratio
   }
-  const tokens = text.replace(/\[\d+\]/g, ' ').match(NUM) ?? []
+  // A paper size (A4) names a sheet, not a figure, so it is not held to the data.
+  const tokens = text.replace(/\[\d+\]/g, ' ').replace(/\bA[3-5]\b/g, ' ').match(NUM) ?? []
   for (const tok of tokens) {
     const n = Math.abs(Number(tok.replace(/[$,%]/g, '')))
     if (!Number.isFinite(n)) continue
