@@ -40,8 +40,8 @@ case "${1:-}" in
     DATA_CLASS="${AI_DATA_CLASS:-synthetic}"; [ "$DATA_CLASS" = "real" ] || [ "$DATA_CLASS" = "synthetic" ] || { echo "AI_DATA_CLASS must be synthetic or real." >&2; exit 2; }
     : "${SUPABASE_ACCESS_TOKEN:?SUPABASE_ACCESS_TOKEN is missing in .env.supabase}" "${NVIDIA_API_KEY:?NVIDIA_API_KEY is missing in .env.supabase}" "${AI_WORKER_SECRET:?AI_WORKER_SECRET is missing in .env.supabase}"
     cli secrets set --project-ref "$PROJECT_REF" "NVIDIA_API_KEY=$NVIDIA_API_KEY" "AI_WORKER_SECRET=$AI_WORKER_SECRET" "AI_DATA_CLASS=$DATA_CLASS"
-    # OpenRouter is optional until it is chosen: when the key is in .env.supabase it is set too (never printed)
-    if [ -n "${OPENROUTER_API_KEY:-}" ]; then cli secrets set --project-ref "$PROJECT_REF" "OPENROUTER_API_KEY=$OPENROUTER_API_KEY"; fi
+    # OpenRouter is opt-in: only with SET_OPENROUTER=1 and the key in .env.supabase (never printed). A plain run leaves whatever is already set alone.
+    if [ "${SET_OPENROUTER:-}" = "1" ] && [ -n "${OPENROUTER_API_KEY:-}" ]; then cli secrets set --project-ref "$PROJECT_REF" "OPENROUTER_API_KEY=$OPENROUTER_API_KEY"; fi
     ;;
   *)
     echo "Usage: bash scripts/pilot-supabase.sh push | deploy | secrets" >&2; exit 2
