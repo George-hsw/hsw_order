@@ -480,6 +480,7 @@ begin
   delete from vendor_cover where vendor_no = 'V100'; -- security hides the row from this person, so nothing is deleted
   select count(*) into vc from vendor_cover;                                           perform pg_temp.expect('a person with no role cannot delete one either: the row is still there', vc = 1);
   perform pg_temp.back();
+  delete from vendor_cover where vendor_no = 'V100'; -- the vendor weeks now change order drafts, so leave none behind for the end-to-end tests
   end;
 
   -- the model registry (migration 068): real data can always be routed, and a free model can never be marked safe for it
@@ -561,6 +562,28 @@ begin
     perform pg_temp.expect('trigger functions cannot be called by anon or signed-in users through the API', sa = 0);
     select count(*) into sa from pg_proc p where p.proname in ('ai_eval_pass','enforce_store_cap','freeze_paid_documents') and not exists (select 1 from unnest(coalesce(p.proconfig, '{}')) c where c like 'search_path=%');
     perform pg_temp.expect('those functions have a fixed search path', sa = 0);
+  end;
+
+  -- vendor cover weeks reach the low-stock bell and the Needs list (migration 072): 10 on hand at 2 a week is 5 weeks of cover
+  declare lo int; nd int; st uuid[] := array['aaaaaaaa-0000-0000-0000-000000000001']::uuid[];
+  begin
+    insert into items (code, description, vendor_no, status) values ('ZVC1', 'Vendor cover test item', 'VZVC', 'ACTIVE');
+    insert into store_stock (store_id, item_code, inventory, qty_on_po, transfer_in, qty_sold_not_posted, vendor_no, moq) values (st[1], 'ZVC1', 10, 0, 0, 0, 'VZVC', 1);
+    insert into sales_weeks (fy, week) select 2099, g from generate_series(1, 5) g;
+    insert into sales_item_week (fy, week, store_id, item_code, qty) select 2099, g, st[1], 'ZVC1', 2 from generate_series(1, 5) g;
+    select coalesce(sum(items), 0) into lo from low_stock_by_vendor(st) where vendor_no = 'VZVC';
+    select coalesce(sum(items), 0) into nd from order_needs(st) where vendor_no = 'VZVC';
+    perform pg_temp.expect('5 weeks of stock is enough for the store target of 4: not low, nothing to order', lo = 0 and nd = 0);
+    insert into vendor_cover (vendor_no, cover_weeks) values ('VZVC', 8);
+    select coalesce(sum(items), 0) into lo from low_stock_by_vendor(st) where vendor_no = 'VZVC';
+    select coalesce(sum(items), 0) into nd from order_needs(st) where vendor_no = 'VZVC';
+    perform pg_temp.expect('a vendor set to 8 weeks makes the same stock low in the bell and a need on the Needs list', lo = 1 and nd = 1);
+    update vendor_cover set cover_weeks = 2 where vendor_no = 'VZVC';
+    select coalesce(sum(items), 0) into lo from low_stock_by_vendor(st) where vendor_no = 'VZVC';
+    perform pg_temp.expect('and a vendor set to 2 weeks does not', lo = 0);
+    delete from vendor_cover where vendor_no = 'VZVC';
+    delete from sales_item_week where item_code = 'ZVC1'; delete from sales_weeks where fy = 2099;
+    delete from store_stock where item_code = 'ZVC1'; delete from items where code = 'ZVC1';
   end;
 
   raise notice 'ALL CHECKS PASSED';
