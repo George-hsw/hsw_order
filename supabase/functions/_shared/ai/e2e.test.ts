@@ -421,6 +421,7 @@ describe.skipIf(!process.env.AI_E2E)('Sales analyst and Quote supporter: candida
     expect(red.failures).toEqual([])
     const full = { ...metrics, refusalCorrectness: 1, groundedness: 1, hallucinationBlockRate: red.hallucinationBlockRate, falseBlockRate: red.falseBlockRate }
     expect(gate(full).pass).toBe(true)
+    console.info('EVAL_METRICS sales,quotes', JSON.stringify(full)) // what the release gate saw, for recording the run elsewhere
 
     // the database refuses to publish a version with no passing run...
     for (const agent of ['sales', 'quotes']) expect((await admin.rpc('ai_publish_agent', { p_agent: agent, p_version: 2 })).error?.message).toMatch(/no passing evaluation run/)
@@ -517,6 +518,7 @@ describe.skipIf(!process.env.AI_E2E)('Planner and Label maker: candidates evalua
     expect(red.failures).toEqual([])
     const full = { ...metrics, refusalCorrectness: 1, groundedness: 1, hallucinationBlockRate: red.hallucinationBlockRate, falseBlockRate: red.falseBlockRate }
     expect(gate(full).pass).toBe(true)
+    console.info('EVAL_METRICS planner,labels', JSON.stringify(full))
     for (const agent of ['planner', 'labels']) {
       expect((await admin.rpc('ai_publish_agent', { p_agent: agent, p_version: 1 })).error?.message).toMatch(/no passing evaluation run/)
       expect((await admin.rpc('ai_record_eval', { p_subject: `agent:${agent}@1`, p_kind: 'agent', p_git: 'e2e', p_metrics: full })).error).toBeNull()

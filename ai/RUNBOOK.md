@@ -46,6 +46,8 @@ Migrations 061, 062 and 063 add `sales` 2, `quotes` 2, `planner` 1 and `labels` 
 
 Migration 064 adds two outlook tools to the **sales 2 draft**: `item_outlook` (one item: weekly rate, 13-week units, how long the stock lasts, what to order to reach the store's cover target) and `sales_outlook` (the store's sales for the next 13 weeks). Both are a flat carry-forward of the recent rate worked out in code (`_shared/ai/outlook.ts`, held to the Order screen's arithmetic by a test), answered from a template, with no seasonal lift until a year of sales is loaded. The release loop must be run on a **freshly rebuilt** scratch database each time (`bash ai/tests/run-local.sh`, then `bash ai/tests/run-e2e.sh`): the suite publishes agents, so a second run on the same database fails for that reason alone.
 
+**Pilot publication, 2026-11-25.** Migrations 064 and 065 and the functions were deployed to the pilot, and sales 2, quotes 2, planner 1 and labels 1 were published there. The evaluation runs recorded for them (`ai_eval_runs` ids 1 to 4, `git_sha` `local-e2e@5aa78d6`) are the metrics from the end-to-end suite on the **local scratch database with stand-in models and synthetic data**: the e2e suite prints them as `EVAL_METRICS`. They show the logic, the guards and row-level security hold; they are not a run on real sales or with the hosted models. Repeat the run on real data (local model only) before real data goes anywhere near the pilot, and use `ai_rollback_agent('<agent>')` to go back if anything looks wrong.
+
 Before publishing the Label maker, print one label of each design at a custom size and look at it: the tests prove the marks stay inside the cell, not that it looks right.
 
 ## Watching it
