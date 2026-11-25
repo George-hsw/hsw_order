@@ -10,6 +10,8 @@ psql_() { docker exec -i "$NAME" psql -q -v ON_ERROR_STOP=1 -U postgres "$@"; }
 psql_ <<'SQL'
 create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls;
 grant anon, authenticated, service_role to postgres;
+-- Supabase keeps extensions (pgvector) in their own schema and puts it on every role's search path: do the same here so the tests see the same layout
+alter database postgres set search_path = "$user", public, extensions;
 create schema auth; grant usage on schema auth to anon, authenticated, service_role;
 create table auth.users (id uuid primary key default gen_random_uuid(), email text, created_at timestamptz default now());
 create function auth.jwt() returns jsonb language sql stable as $$ select coalesce(nullif(current_setting('request.jwt.claims', true), ''), '{}')::jsonb $$;

@@ -552,5 +552,16 @@ begin
     delete from ai_usage_log; delete from ai_usage_secret; delete from ai_audit where tool = 'x'; -- leave nothing behind for the end-to-end run that follows
   end;
 
+  -- security advisor follow-ups (migration 071)
+  declare sa int;
+  begin
+    select count(*) into sa from pg_extension e join pg_namespace n on n.oid = e.extnamespace where e.extname = 'vector' and n.nspname = 'extensions';
+    perform pg_temp.expect('pgvector lives in the extensions schema, not public', sa = 1);
+    select count(*) into sa from pg_proc p where p.proname in ('cap_payments','guard_document_columns','invoice_from_quote_check','invoice_from_quote_move') and (has_function_privilege('anon', p.oid, 'execute') or has_function_privilege('authenticated', p.oid, 'execute'));
+    perform pg_temp.expect('trigger functions cannot be called by anon or signed-in users through the API', sa = 0);
+    select count(*) into sa from pg_proc p where p.proname in ('ai_eval_pass','enforce_store_cap','freeze_paid_documents') and not exists (select 1 from unnest(coalesce(p.proconfig, '{}')) c where c like 'search_path=%');
+    perform pg_temp.expect('those functions have a fixed search path', sa = 0);
+  end;
+
   raise notice 'ALL CHECKS PASSED';
 end $$;
