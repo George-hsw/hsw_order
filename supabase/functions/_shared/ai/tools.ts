@@ -271,14 +271,16 @@ export function buildTools(db: Db, analytics?: AnalyticsFns): Record<string, Too
       // Every loaded week counts, so a week with no row is a week with nothing sold; weeks before item sales were loaded are left out.
       const history = [...cal].reverse().filter((w) => num(w.fy) * 100 + num(w.week) >= from).map((w) => qty.get(num(w.fy) * 100 + num(w.week)) ?? 0)
       const [stock, item, prefs, sync] = await Promise.all([
-        ok<Row[]>(db.from('store_stock').select('inventory,qty_sold_not_posted,qty_on_po,transfer_in,moq').eq('store_id', a.store_id).eq('item_code', code).limit(1)),
+        ok<Row[]>(db.from('store_stock').select('inventory,qty_sold_not_posted,qty_on_po,transfer_in,moq,vendor_no').eq('store_id', a.store_id).eq('item_code', code).limit(1)),
         ok<Row[]>(db.from('items').select('description').eq('code', code).limit(1)),
         ok<Row[]>(db.from('store_prefs').select('cover_weeks').eq('store_id', a.store_id).limit(1)),
         ok<Row[]>(db.from('sync_runs').select('finished_at').eq('store_id', a.store_id).eq('ok', true).order('finished_at', { ascending: false }).limit(1)),
       ])
       if (!stock[0]) return { rows: [], as_of: null, row_count: 0 }
       const s0 = stock[0]
-      const o = itemOutlook({ code, description: String(item[0]?.description ?? ''), history, inventory: num(s0.inventory) - Math.abs(num(s0.qty_sold_not_posted)), on_order: num(s0.qty_on_po), transfer_in: num(s0.transfer_in), moq: num(s0.moq) || 1, cover_target: num(prefs[0]?.cover_weeks) || DEFAULT_COVER })
+      // head office's weeks for this item's vendor (its lead time) win over the store's own target, as on the Order screen; before migration 065 there is no table
+      const vendorWeeks = typeof s0.vendor_no === 'string' && s0.vendor_no ? num((await ok<Row[]>(db.from('vendor_cover').select('cover_weeks').eq('vendor_no', s0.vendor_no).limit(1)).catch(() => []))[0]?.cover_weeks) : 0
+      const o = itemOutlook({ code, description: String(item[0]?.description ?? ''), history, inventory: num(s0.inventory) - Math.abs(num(s0.qty_sold_not_posted)), on_order: num(s0.qty_on_po), transfer_in: num(s0.transfer_in), moq: num(s0.moq) || 1, cover_target: vendorWeeks || num(prefs[0]?.cover_weeks) || DEFAULT_COVER })
       if (!o) return { rows: [], as_of: null, row_count: 0 }
       // the older of the two sources is how fresh the whole answer is
       const salesAt = await salesAsOf(cal[0]); const stockAt = (sync[0]?.finished_at as string) ?? null

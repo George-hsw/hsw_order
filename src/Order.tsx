@@ -75,7 +75,9 @@ export default function Order({ email, isAdmin = false, multi, stores, names, on
   const [copyOpen, setCopyOpen] = useState(false)
   const [pending, setPending] = useState(0)
   const [rates, setRates] = useState<Rates | null>(null) // weekly sales per item at this store, from the loaded Sales weeks
-  const [target, setTarget] = useState(DEFAULT_COVER) // weeks of stock this store aims to hold
+  const [storeTarget, setStoreTarget] = useState(DEFAULT_COVER) // weeks of stock this store aims to hold
+  const [vendorWeeks, setVendorWeeks] = useState<number | null>(null) // weeks head office set for this vendor (its lead time): it wins over the store's own target
+  const target = vendorWeeks ?? storeTarget
   const [needs, setNeeds] = useState<CustomerOrderNeed[]>([]) // customer orders still to order
   const [needsAttempt, setNeedsAttempt] = useState(0)
   const [filling, setFilling] = useState(false) // the suggested quantities are being filled in or taken out
@@ -117,9 +119,16 @@ export default function Order({ email, isAdmin = false, multi, stores, names, on
   useEffect(() => {
     if (!storeId) return
     let live = true
-    api.coverTarget(storeId).then((w) => live && setTarget(w)).catch(() => live && setTarget(DEFAULT_COVER))
+    api.coverTarget(storeId).then((w) => live && setStoreTarget(w)).catch(() => live && setStoreTarget(DEFAULT_COVER))
     return () => { live = false }
   }, [storeId])
+  useEffect(() => {
+    setVendorWeeks(null)
+    if (!vendor) return
+    let live = true
+    api.vendorCover(vendor).then((w) => live && setVendorWeeks(w)).catch(() => live && setVendorWeeks(null))
+    return () => { live = false }
+  }, [vendor])
   // The sales history is the heavy read, and only a chosen vendor's page uses it. Waiting for a vendor keeps it from slowing the Needs ordering list down.
   useEffect(() => {
     if (!storeId || !vendor) return
@@ -476,7 +485,7 @@ export default function Order({ email, isAdmin = false, multi, stores, names, on
   const storeName = stores.find((s) => s.id === storeId)?.name ?? ''
   const holds = drafts.filter((d) => d.lines > 0 && d.vendor_no !== vendor)
   const changeTarget = (w: number) => {
-    setTarget(w)
+    setStoreTarget(w)
     api.setCoverTarget(storeId, w, email)
       .then(() => toast.success(`${storeName} now aims to hold ${w} ${w === 1 ? 'week' : 'weeks'} of stock.`))
       .catch((e) => { trackError('cover target', e); toast.error('That did not save. The target applies on this screen only until it does.') })
@@ -657,7 +666,7 @@ export default function Order({ email, isAdmin = false, multi, stores, names, on
                     </label>
                     {enough && (
                       <label className="inline">Hold
-                        <select name="cover" value={target} onChange={(e) => changeTarget(Number(e.target.value))} aria-describedby="cover-help">
+                        <select name="cover" value={target} disabled={vendorWeeks !== null} onChange={(e) => changeTarget(Number(e.target.value))} aria-describedby="cover-help">
                           {coverChoices(loadedWeeks, target).map((w) => <option key={w} value={w}>{w} {w === 1 ? 'week' : 'weeks'}</option>)}
                         </select>
                       </label>
@@ -693,7 +702,7 @@ export default function Order({ email, isAdmin = false, multi, stores, names, on
                       </p>
                     )}
                     {enough
-                      ? <p className="muted" id="cover-help">Low stock and suggested quantities use this store’s sales over the last {rates!.weeks} weeks loaded, against a target of {target} {target === 1 ? 'week' : 'weeks'} of stock (in stock, on order and on its way). Suggested quantities are only filled in when you press Fill.</p>
+                      ? <p className="muted" id="cover-help">Low stock and suggested quantities use this store’s sales over the last {rates!.weeks} weeks loaded, against a target of {target} {target === 1 ? 'week' : 'weeks'} of stock (in stock, on order and on its way){vendorWeeks !== null && ` that head office set for ${vendor} to match its lead time`}. Suggested quantities are only filled in when you press Fill.</p>
                       : rates && <p className="muted" id="cover-help">Low stock warnings and suggested quantities start once {MIN_WEEKS} weeks of item sales are loaded in Sales ({rates.weeks} so far).</p>}
                     {!DEMO && <p className="muted desktop-only">Scan with your phone: sign in on it, choose the same vendor and tap Scan. Quantities you save appear here a moment later.</p>}
                   </details>

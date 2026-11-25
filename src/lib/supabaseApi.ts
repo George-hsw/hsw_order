@@ -269,6 +269,13 @@ export const supabaseApi: OrdersApi = {
     return Number((data as { cover_weeks: number } | null)?.cover_weeks ?? DEFAULT_COVER)
   },
 
+  async vendorCover(vendorNo) {
+    const { data, error } = await db().from('vendor_cover').select('cover_weeks').eq('vendor_no', vendorNo).maybeSingle()
+    if (error) return null // before migration 065 is deployed there is no table: the store's own target applies
+    const w = Number((data as { cover_weeks: number } | null)?.cover_weeks)
+    return Number.isFinite(w) && w > 0 ? w : null
+  },
+
   async setCoverTarget(storeId, weeks, email) {
     const { error } = await db().from('store_prefs').upsert({ store_id: storeId, cover_weeks: weeks, updated_by: email, updated_at: new Date().toISOString() }, { onConflict: 'store_id' })
     if (error) throw new Error(error.message)

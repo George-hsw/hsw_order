@@ -9,6 +9,7 @@ import { checkRule } from '../supabase/functions/_shared/ai/order/rule'
 interface Store { id: string; name: string }
 interface Ctx { store_id: string; tags: string[] }
 interface Theme { id: number; match_kind: 'item' | 'category' | 'division'; match_value: string; theme: string }
+interface VendorCover { vendor_no: string; cover_weeks: number }
 interface RuleRow { id: string; store_id: string | null; name: string; store_tag: string; theme: string; boost_pct: number; months: number[]; min_sold_weeks: number; active: boolean }
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const KIND_WORD = { item: 'item code', category: 'category', division: 'division' }
@@ -20,21 +21,26 @@ export default function OrderRules() {
   const [ask, dialog] = useConfirm()
   const data = useLoad(async () => {
     if (!supabase) throw new Error('offline')
-    const [s, c, t, r, cat] = await Promise.all([
+    const [s, c, t, r, cat, vc, vend] = await Promise.all([
       supabase.from('stores').select('id,name').eq('active', true).order('name'),
       supabase.from('ai_store_context').select('store_id,tags'),
       supabase.from('ai_item_themes').select('id,match_kind,match_value,theme').order('theme'),
       supabase.from('ai_order_rules').select('id,store_id,name,store_tag,theme,boost_pct,months,min_sold_weeks,active').order('name'),
       supabase.from('items').select('category').not('category', 'is', null).limit(3000),
+      supabase.from('vendor_cover').select('vendor_no,cover_weeks').order('vendor_no'),
+      supabase.from('items').select('vendor_no').not('vendor_no', 'is', null).limit(5000),
     ])
     if (s.error || c.error || t.error || r.error) throw new Error('load')
     const cats = [...new Set(((cat.data ?? []) as { category: string }[]).map((x) => x.category).filter(Boolean))].sort()
-    return { stores: (s.data ?? []) as Store[], ctx: (c.data ?? []) as Ctx[], themes: (t.data ?? []) as Theme[], rules: (r.data ?? []) as RuleRow[], cats }
+    // The vendor weeks are an extra: before migration 065 there is no table, and the rest of this screen still works.
+    const vendors = [...new Set(((vend.data ?? []) as { vendor_no: string }[]).map((x) => x.vendor_no).filter(Boolean))].sort()
+    return { stores: (s.data ?? []) as Store[], ctx: (c.data ?? []) as Ctx[], themes: (t.data ?? []) as Theme[], rules: (r.data ?? []) as RuleRow[], cats, covers: (vc.error ? [] : vc.data ?? []) as VendorCover[], vendors, coverReady: !vc.error }
   }, [])
   const [store, setStore] = useState('')
   const [tags, setTags] = useState<string | null>(null)
   const [th, setTh] = useState({ kind: 'category' as Theme['match_kind'], value: '', theme: '' })
   const [rule, setRule] = useState(blank)
+  const [vc, setVc] = useState({ vendor: '', weeks: '4' })
   const d = data.data
 
   const sid = store || d?.stores[0]?.id || ''
@@ -47,6 +53,19 @@ export default function OrderRules() {
     if (list.length > 20) { toast.error('Use at most 20 tags for one store.'); return }
     const r = await supabase.from('ai_store_context').upsert({ store_id: sid, tags: [...new Set(list)], updated_at: new Date().toISOString() })
     if (r.error) fail('save the tags'); else { toast.success('Tags saved.'); setTags(null); data.retry() }
+  }
+  async function saveVendorCover() {
+    if (!supabase) return
+    const vendor = vc.vendor.trim().toUpperCase(), weeks = Math.round(Number(vc.weeks))
+    if (!vendor) { toast.error('Say which vendor.'); return }
+    if (!Number.isFinite(weeks) || weeks < 1 || weeks > 26) { toast.error('Weeks of cover must be from 1 to 26.'); return }
+    const r = await supabase.from('vendor_cover').upsert({ vendor_no: vendor, cover_weeks: weeks, updated_by: (await supabase.auth.getUser()).data.user?.email ?? '', updated_at: new Date().toISOString() }, { onConflict: 'vendor_no' })
+    if (r.error) fail('save the weeks'); else { toast.success(`${vendor} now aims for ${weeks} ${weeks === 1 ? 'week' : 'weeks'} of stock on the Order screen.`); setVc({ ...vc, vendor: '' }); data.retry() }
+  }
+  async function removeVendorCover(x: VendorCover) {
+    if (!supabase || !(await ask({ title: `Remove the weeks set for ${x.vendor_no}?`, body: 'Its items go back to each store\u2019s own target.', confirmLabel: 'Remove', danger: true }))) return
+    const r = await supabase.from('vendor_cover').delete().eq('vendor_no', x.vendor_no)
+    if (r.error) fail('remove it'); else data.retry()
   }
   async function addTheme() {
     if (!supabase) return
@@ -84,6 +103,20 @@ export default function OrderRules() {
       <div className="viz-head"><div><h2>Ordering rules</h2><p className="muted">What you know about your stores, so Alex's draft orders fit them: a store near the beach orders more beach items in summer. Alex only drafts; a person adds it to the order.</p></div></div>
       {data.failed ? <p className="note bad" role="alert">Could not load the ordering rules. Has migration 056 been applied?</p> : data.loading || !d ? <Loading /> : (
         <>
+          <h3>Weeks of cover by vendor</h3>
+          <p className="muted">Match a vendor's lead time. A vendor with weeks set uses them on every store's Order screen and in Alex's outlook; a vendor with none uses each store's own target (4 weeks unless the store chose another).</p>
+          {!d.coverReady ? <p className="note bad" role="alert">Weeks by vendor need migration 065 to be applied.</p> : (
+            <>
+              <ul className="findings">{d.covers.map((x) => <li key={x.vendor_no}><span className="chip">{x.cover_weeks} {x.cover_weeks === 1 ? 'week' : 'weeks'}</span><div><p>{x.vendor_no}</p></div><button type="button" className="quiet" onClick={() => void removeVendorCover(x)}>Remove</button></li>)}
+                {!d.covers.length && <li><div><p className="muted">No vendor has its own weeks yet.</p></div></li>}</ul>
+              <div className="grid">
+                <label>Vendor<input list="order-vendors" value={vc.vendor} onChange={(e) => setVc({ ...vc, vendor: e.target.value })} placeholder="V100" /><datalist id="order-vendors">{d.vendors.map((v) => <option key={v} value={v} />)}</datalist></label>
+                <label>Weeks of cover<small>1 to 26. Setting a vendor again changes it.</small><input inputMode="numeric" value={vc.weeks} onChange={(e) => setVc({ ...vc, weeks: e.target.value })} /></label>
+              </div>
+              <div className="actions"><button type="button" className="btn" onClick={() => void saveVendorCover()}>Save weeks</button></div>
+            </>
+          )}
+
           <h3>Store tags</h3>
           <p className="muted">Short words that describe where a store is: beach, picnic spot, school, tourist, rural.</p>
           <div className="grid">

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ChangeEvent, type CSSProperties, type
 import AlexStar from './AlexStar'
 import Reveal from './Reveal'
 import { byTime, nextChips, AGENT_LABEL } from './lib/ai/chips'
+import { ALEX_ASK, setAlexAvailable } from './lib/ai/ask'
 import { statusFor } from './lib/ai/stream'
 import { agentForPage } from './lib/ai/page'
 import { supabase, DEMO } from './lib/supabase'
@@ -62,6 +63,15 @@ export default function Alex({ page }: { page?: string }) {
     return () => { live = false; abort.current?.abort() }
   }, [])
   useEffect(() => { if (open) input.current?.focus() }, [open])
+  // Other screens can hand Alex a question ("Ask Alex about this item"); they only offer it while Alex is available to this person.
+  const asked = useRef<(text: string) => void>(() => undefined)
+  const available = start !== null
+  useEffect(() => { setAlexAvailable(available); return () => setAlexAvailable(false) }, [available])
+  useEffect(() => {
+    const on = (e: Event) => { const t = (e as CustomEvent<{ text?: string }>).detail?.text; if (t) asked.current(t) }
+    window.addEventListener(ALEX_ASK, on)
+    return () => window.removeEventListener(ALEX_ASK, on)
+  }, [])
   // The suggestions follow the screen: when the person moves to another one, ask for the chips that fit it (only once Alex is available at all).
   const shownFor = useRef(hint)
   useEffect(() => {
@@ -175,6 +185,7 @@ export default function Alex({ page }: { page?: string }) {
   }
   const pick = (c: { question: string; prefill?: boolean }) => { if (c.prefill) { setText(c.question); input.current?.focus() } else void send(c.question) }
   const submit = (e: FormEvent) => { e.preventDefault(); void send(text) }
+  asked.current = (t) => { setPeek(false); setView('chat'); setOpen(true); if (!busy) void send(t) }
   const retry = () => { if (last.current) { setTurns((t) => t.filter((x) => !x.failed)); void run(last.current) } }
 
   return (

@@ -40,12 +40,13 @@ const data: Record<string, Row[]> = {
   sales_weeks: weeks.map((week) => ({ fy: 2026, week, week_end: today })),
   sales_item_week: [...weeks.map((week) => ({ store_id: A, fy: 2026, week, item_code: 'ECH100', qty: sold(week) })), { store_id: A, fy: 2026, week: 45, item_code: 'ECH200', qty: 3 }, { store_id: B, fy: 2026, week: 45, item_code: 'ECH100', qty: 500 }],
   store_stock: [
-    { store_id: A, item_code: 'ECH100', inventory: 20, qty_sold_not_posted: -2, qty_on_po: 6, transfer_in: 0, moq: 6 },
+    { store_id: A, item_code: 'ECH100', inventory: 20, qty_sold_not_posted: -2, qty_on_po: 6, transfer_in: 0, moq: 6, vendor_no: 'V1' },
     { store_id: A, item_code: 'ECH200', inventory: 5, qty_sold_not_posted: 0, qty_on_po: 0, transfer_in: 0, moq: 1 },
     { store_id: B, item_code: 'ECH100', inventory: 999, qty_sold_not_posted: 0, qty_on_po: 0, transfer_in: 0, moq: 1 },
   ],
   items: [{ code: 'ECH100', description: 'Echo storage tub' }, { code: 'ECH200', description: 'Echo basket' }],
   store_prefs: [{ store_id: A, cover_weeks: 4 }],
+  vendor_cover: [] as Row[],
   sync_runs: [{ store_id: A, ok: true, finished_at: iso }],
 }
 const sess = { userId: 'u', email: 'a@b.c', storeId: A, storeIds: [A], roles: ['manager'], admin: false } as unknown as Session
@@ -84,6 +85,16 @@ describe('item_outlook', () => {
   })
 })
 
+describe('item_outlook: the vendor weeks win over the store target', () => {
+  it('a vendor set to 8 weeks: 8 x 7.2 = 57.6 less 24 on hand needs 33.6, so 36 in boxes of 6; other vendors are unchanged', async () => {
+    const withVendor = buildTools(fakeDb({ ...data, vendor_cover: [{ vendor_no: 'V1', cover_weeks: 8 }, { vendor_no: 'V2', cover_weeks: 2 }] }))
+    const r = await withVendor.item_outlook.run({ store_id: A, item_code: 'ECH100' }, sess)
+    expect(r.rows[0]).toMatchObject({ cover_target_weeks: 8, suggested_order: 36 })
+    const other = buildTools(fakeDb({ ...data, vendor_cover: [{ vendor_no: 'V2', cover_weeks: 2 }] }))
+    expect(((await other.item_outlook.run({ store_id: A, item_code: 'ECH100' }, sess)).rows[0] as Row).cover_target_weeks).toBe(4)
+  })
+})
+
 describe('sales_outlook', () => {
   it('carries the 13-week average forward: (9 x 10,000 + 4 x 15,000) / 13 = 11,538.46 a week, 150,000 over 13 weeks', async () => {
     const r = await tools().sales_outlook.run({ store_id: A }, sess)
@@ -104,6 +115,8 @@ describe('asking for an outlook', () => {
     ['Will ECH100 run out in the next few weeks?', 'item_outlook', { item_code: 'ECH100' }],
     ['What is the outlook for item ech100', 'item_outlook', { item_code: 'ECH100' }],
     ['how long will ECH200 last', 'item_outlook', { item_code: 'ECH200' }],
+    ['What is the outlook for item 9300633', 'item_outlook', { item_code: '9300633' }],
+    ['What is the outlook for item number 12345678?', 'item_outlook', { item_code: '12345678' }],
     ['What is our sales outlook for the next 13 weeks?', 'sales_outlook', {}],
     ['give me a forecast', 'sales_outlook', {}],
   ])('"%s"', (q, tool, args) => { expect(plan(q)).toMatchObject({ tool, args, narrate: 'template' }) })

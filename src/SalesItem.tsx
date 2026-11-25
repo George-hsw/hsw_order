@@ -8,6 +8,7 @@ import { salesApi, type ItemInfo } from './lib/sales/api'
 import { FLAG_HELP, FLAG_LABEL, itemFlag, itemTrend, money2, ordinal, weekLabel, type ItemFlag, type ItemSale } from './lib/sales/model'
 import { useLoad } from './lib/useLoad'
 import { trackError } from './lib/analytics/track'
+import ItemOutlook from './ItemOutlook'
 
 const CHIP: Record<ItemFlag, string> = { out: 'bad', not_selling: 'warn', below: 'warn', above: 'paid', ok: '' }
 const units = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1))
@@ -43,6 +44,7 @@ export default function SalesItem({ storeId, initialCode, onOrder }: { storeId: 
   useEffect(() => { setItem(null) }, [storeId])
 
   const history = useLoad(() => salesApi.itemHistory(storeId, item!.code), [storeId, item?.code], !!item)
+  const rates = useLoad(() => salesApi.itemRates(storeId), [storeId], !!item) // the weeks of sales for every item here: the outlook is worked from them
   const trend = useMemo(() => itemTrend(history.data ?? []), [history.data])
   const newest = history.data?.[0] // the API lists newest first
   const flag: ItemFlag | null = useMemo(() => {
@@ -103,6 +105,8 @@ export default function SalesItem({ storeId, initialCode, onOrder }: { storeId: 
                 <StatTile label="Rank" value={trend.last?.store_rank ? `${ordinal(trend.last.store_rank)} in store` : 'not ranked'} ly={trend.last?.business_rank ? `${ordinal(trend.last.business_rank)} in the business, ${weekLabel(trend.last)}` : trend.last ? weekLabel(trend.last) : undefined} />
                 <StatTile label="Sales lost to no stock" value={money2(trend.total_lost)} ly="The report’s estimate" />
               </div>
+
+              {rates.data && <ItemOutlook code={item.code} inventory={item.inventory} moq={item.moq} rates={rates.data} />}
 
               {weeks.length < 2 && <p className="note">Only {weeks.length} week of item results is loaded, so there is no trend yet. It builds as each week’s Detailed report is loaded.</p>}
 

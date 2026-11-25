@@ -459,5 +459,27 @@ begin
     perform pg_temp.back(); perform set_config('request.jwt.claims', '', true);
   end;
 
+  -- cover weeks by vendor: everyone signed in reads it, only an admin writes it, and the weeks must be sensible
+  declare vc int;
+  begin
+  perform pg_temp.as_user(adm, 'admin@test.local');
+  insert into vendor_cover (vendor_no, cover_weeks, updated_by) values ('V100', 8, 'admin@test.local');
+  perform pg_temp.denied('cover weeks must be 1 to 26: zero is refused', $q$insert into vendor_cover (vendor_no, cover_weeks) values ('V200', 0)$q$);
+  perform pg_temp.denied('and so is 40', $q$insert into vendor_cover (vendor_no, cover_weeks) values ('V200', 40)$q$);
+  perform pg_temp.back();
+  perform pg_temp.as_user(a1, 'a1@test.local');
+  select count(*) into vc from vendor_cover;                                           perform pg_temp.expect('a store manager can read the vendor cover weeks', vc = 1);
+  perform pg_temp.denied('but cannot add one', $q$insert into vendor_cover (vendor_no, cover_weeks) values ('V300', 3)$q$);
+  update vendor_cover set cover_weeks = 1 where vendor_no = 'V100';
+  perform pg_temp.back();
+  perform pg_temp.as_user(adm, 'admin@test.local');
+  select cover_weeks into vc from vendor_cover where vendor_no = 'V100';              perform pg_temp.expect('and cannot change one (the update touches no row)', vc = 8);
+  perform pg_temp.back();
+  perform pg_temp.as_user(noai, 'noai@test.local');
+  delete from vendor_cover where vendor_no = 'V100'; -- security hides the row from this person, so nothing is deleted
+  select count(*) into vc from vendor_cover;                                           perform pg_temp.expect('a person with no role cannot delete one either: the row is still there', vc = 1);
+  perform pg_temp.back();
+  end;
+
   raise notice 'ALL CHECKS PASSED';
 end $$;
