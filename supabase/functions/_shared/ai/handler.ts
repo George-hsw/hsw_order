@@ -15,6 +15,7 @@ import { MAX_IMAGE_CHARS, describePhoto, validImage, withPhoto } from './photo.t
 import { spaceTools } from './space.ts'
 import { embedFor, ragTools } from './rag.ts'
 import { measureFromPhoto } from './measure.ts'
+import { toneBlock } from './tone.ts'
 import { suggestionsFor } from './suggestions.ts'
 import { TurnRecorder, isUuid, memoryFrom } from './chats.ts'
 import { buildTools, sessionFor } from './tools.ts'
@@ -120,12 +121,14 @@ async function handleChatInner(req: Request, d: HandlerDeps): Promise<Response> 
   if (turn.error) console.error('[ai] rate check failed; using the in-memory limit only')
   else if (turn.data === false) return reply(429, { error: 'Too many requests. Wait a moment and try again.' })
 
-  const [models, agents, usage, others, dataVersion] = await Promise.all([
+  const [models, agents, usage, others, dataVersion, tone] = await Promise.all([
     db.from('ai_models').select('*').then((r: { data: ModelRow[] }) => r.data ?? []),
     activeAgents(),
     db.rpc('ai_usage', { p_store: session.storeId }).then((r) => (r.data?.[0] ?? { user_day: 0, store_month: 0, global_month: 0 }) as { user_day: number; store_month: number; global_month: number }),
     db.rpc('ai_other_store_names').then((r) => (r.data ?? []) as string[]),
     db.rpc('ai_data_version', { p_store: session.storeId }).then((r) => (typeof r.data === 'string' ? r.data : '0')),
+    // the admin's style note: read as this person, checked again by toneBlock, and used only in the prompt of a model-written answer
+    Promise.resolve(db.from('ai_settings').select('value').eq('key', 'tone').limit(1)).then((r: { data: { value: string }[] | null }) => r.data?.[0]?.value ?? '').catch(() => ''),
   ])
 
   // Ops needs an embedding model to search the manuals. Without one the agent is hidden rather than left to answer from memory.
@@ -180,7 +183,7 @@ async function handleChatInner(req: Request, d: HandlerDeps): Promise<Response> 
         const caps = d.env.caps ?? DEFAULT_CAPS
         for await (const e of runChat(question, session, {
           gateway: { models, providers, dataClass: d.env.dataClass, timeoutMs: d.env.timeoutMs ?? 20_000, breaker: d.breaker, onFallback: (f) => d.onFallback?.(`${f.alias}: ${f.from} -> ${f.to ?? 'none'} (${f.reason})`) },
-          agents: usable, tools: { ...buildTools(db, d.analytics), ...(embed ? ragTools(db, embed) : {}), ...spaceTools(db) }, prompt: (a) => PROMPTS[`${a.agent}@${a.prompt_version}`] ?? '',
+          agents: usable, tools: { ...buildTools(db, d.analytics), ...(embed ? ragTools(db, embed) : {}), ...spaceTools(db) }, prompt: (a) => (PROMPTS[`${a.agent}@${a.prompt_version}`] ?? '') + toneBlock(tone),
           audit, usage: () => ({ request: 0, userDay: Number(usage.user_day), storeMonth: Number(usage.store_month), globalMonth: Number(usage.global_month) }), caps,
           rate: d.rate, cache: d.cache, dataVersion, otherStores: others, history, pageAgent,
           // One trace per request, however it ended: written as the caller (row-level security ties it to them) and optionally sent on as OpenTelemetry.

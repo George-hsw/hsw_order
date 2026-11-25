@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import ProductSizes from './ProductSizes'
 import OrderRules from './OrderRules'
 import Procedures from './Procedures'
+import AiTone from './AiTone'
 import Loading from './Loading'
 import { ChartCard, ColumnChart, Legend, StatTile } from './Charts'
 import { supabase } from './lib/supabase'
@@ -172,7 +173,7 @@ export default function AiQuality({ onBack }: { onBack: () => void }) {
           </section>
         </div>
       )}
-      <div className="viz-stack"><Procedures /><OrderRules /><ProductSizes /></div>
+      <div className="viz-stack"><Procedures /><AiTone /><OrderRules /><ProductSizes /></div>
     </section>
   )
 }

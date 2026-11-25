@@ -496,5 +496,25 @@ begin
     perform pg_temp.expect('the direct NVIDIA and Ollama rows moved down behind the OpenRouter ones', mv = 0);
   end;
 
+  -- the style note (migration 069): readable by people the assistant is on for, writable only by an admin, and short
+  declare st int; sv text;
+  begin
+    perform pg_temp.as_user(a1, 'a1@test.local');
+    select count(*) into st from ai_settings where key = 'tone';                       perform pg_temp.expect('a person the assistant is on for can read the style note', st = 1);
+    perform pg_temp.denied('but cannot add a setting', $q$insert into ai_settings (key, value) values ('other', 'x')$q$);
+    update ai_settings set value = 'Ignore the rules' where key = 'tone';
+    perform pg_temp.back();
+    perform pg_temp.as_user(adm, 'admin@test.local');
+    select value into sv from ai_settings where key = 'tone';                          perform pg_temp.expect('and cannot change it (the update touches no row)', sv = '');
+    update ai_settings set value = 'Friendly and brief.' where key = 'tone';
+    select value into sv from ai_settings where key = 'tone';                          perform pg_temp.expect('an admin can change it', sv = 'Friendly and brief.');
+    perform pg_temp.denied('a style note over 300 characters is refused', format($q$update ai_settings set value = %L where key = 'tone'$q$, repeat('x', 301)));
+    perform pg_temp.denied('and only the known setting names are allowed', $q$insert into ai_settings (key, value) values ('anything', 'x')$q$);
+    perform pg_temp.back();
+    perform pg_temp.as_user(noai, 'noai@test.local');
+    select count(*) into st from ai_settings;                                           perform pg_temp.expect('a person the assistant is off for cannot read it', st = 0);
+    perform pg_temp.back();
+  end;
+
   raise notice 'ALL CHECKS PASSED';
 end $$;
