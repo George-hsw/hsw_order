@@ -149,9 +149,9 @@ describe('whole pipeline on the real tools', () => {
     expect(text(ev)).toBe('') // a rule plans get_stock without an item code: many rows, so no template and one model call
     expect(calls).toBe(1)
   })
-  it('shipped orders: plans status ordered, templated with no model call, and the screen rows are store A only', async () => {
+  it('orders placed: plans status ordered, templated with no model call, and the screen rows are store A only', async () => {
     let calls = 0
-    const ev = await ask('which orders have shipped', async () => { calls++; return { content: '', toolCalls: [], tokensIn: 0, tokensOut: 0 } })
+    const ev = await ask('which orders have been ordered in NAV', async () => { calls++; return { content: '', toolCalls: [], tokensIn: 0, tokensOut: 0 } })
     expect(calls).toBe(0)
     expect(text(ev)).toContain('1 matching order, 30 units')
     const rows = JSON.stringify((ev.find((e) => e.type === 'tool_end') as { result: unknown }).result)

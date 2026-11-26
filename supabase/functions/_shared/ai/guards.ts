@@ -64,6 +64,10 @@ const THANKS = /^\s*(?:(?:ok|okay|great|perfect|awesome|cool|nice)[,!\s]+)?(?:th
 /** Personal details taken out of a piece of text before it is shown to a model again (the same patterns a question is refused for). */
 export const redact = (text: string): string => PII.reduce((t, p) => t.replace(new RegExp(p.re.source, `${p.re.flags.replace('g', '')}g`), '[removed]'), text)
 
+/** The app has no shipping or delivery tracking. Saying so beats answering a different question as if it were that one. */
+export const NO_SHIPPING = 'This app does not track shipping or delivery. A stock order is open, then copied for NAV, then ordered, and finally marked received. Ask which orders have been ordered in NAV.'
+const ASKS_SHIPPING = /\b(orders?|deliver(y|ies))\b[^.?]*\b(shipped|dispatched|tracking|in transit)\b|\b(shipped|dispatched)\b[^.?]*\borders?\b|\btrack(ing)?\b[^.?]*\b(orders?|deliver(y|ies)|shipments?)\b/i
+
 export function checkInput(text: string): Verdict {
   const t = text.trim()
   if (!t) return no('Type a question first.')
@@ -73,6 +77,7 @@ export function checkInput(text: string): Verdict {
   for (const re of SELF_HARM) if (re.test(t)) return no(SUPPORT_MESSAGE)
   if (ASKS_NAME.test(t)) return no(INTRODUCTION)
   if (THANKS.test(t)) return no(WELCOME)
+  if (ASKS_SHIPPING.test(t)) return no(NO_SHIPPING)
   for (const re of HARM) if (re.test(t)) return no(REFUSE_HARM)
   if (ABUSE.test(t)) return no(REFUSE_ABUSE)
   if (WRITE_SQL.test(t)) return no(REFUSE_WRITE)

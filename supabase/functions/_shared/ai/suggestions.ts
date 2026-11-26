@@ -9,10 +9,11 @@ export interface Suggestion { id: string; label: string; question: string; agent
 interface Entry extends Suggestion { tool: string }
 
 // Plain wording the rule planner already understands, so a tapped chip answers from a template with no model call where possible.
+// A chip may only offer what the app really holds, in the app's own words (an order is open, copied, ordered or received: nothing is "shipped"). suggestions.test.ts holds each one to its tool.
 const CATALOGUE: Entry[] = [
   { id: 'sales-last-week', agent: 'sales', tool: 'get_sales_report', label: 'Sales last week', question: 'What were our sales last week?' },
   { id: 'sales-average', agent: 'sales', tool: 'avg_sales', label: 'Average weekly sales', question: 'What is our average weekly sales?' },
-  { id: 'sales-compare', agent: 'sales', tool: 'compare_weeks', label: 'Why did sales change?', question: 'Compare our sales last week with the week before and last year' },
+  { id: 'sales-compare', agent: 'sales', tool: 'compare_weeks', label: 'Compare sales', question: 'Compare our sales last week with the week before and last year' },
   { id: 'sales-trend', agent: 'sales', tool: 'sales_trend', label: 'Sales trend', question: 'What is the trend in our sales over the last 8 weeks?' },
   { id: 'sales-outlook', agent: 'sales', tool: 'sales_outlook', label: 'Next 13 weeks', question: 'What is our sales outlook for the next 13 weeks?' },
   { id: 'item-outlook', agent: 'sales', tool: 'item_outlook', label: 'Will an item last?', question: 'What is the outlook for item ', prefill: true },
@@ -25,8 +26,8 @@ const CATALOGUE: Entry[] = [
   { id: 'planner-remind', agent: 'planner', tool: 'draft_reminder', label: 'Remind me', question: 'Remind me to ', prefill: true },
   { id: 'labels-types', agent: 'labels', tool: 'list_label_types', label: 'Label types', question: 'What label types can I print?' },
   { id: 'labels-new', agent: 'labels', tool: 'draft_label_type', label: 'New label type', question: 'Make a new label type: a shelf label 40 x 20 mm called ', prefill: true },
-  { id: 'orders-shipped', agent: 'orders', tool: 'get_orders', label: 'Shipped orders', question: 'Which orders have shipped?' },
-  { id: 'orders-stock', agent: 'orders', tool: 'get_stock', label: 'Stock on hand', question: 'How much stock do we have on hand?' },
+  { id: 'orders-ordered', agent: 'orders', tool: 'get_orders', label: 'Orders placed', question: 'Which orders have been ordered in NAV?' },
+  { id: 'orders-stock', agent: 'orders', tool: 'get_stock', label: 'Lowest stock', question: 'Which items have the least stock on hand?' },
   { id: 'space-fit', agent: 'space', tool: 'check_space', label: 'Will it fit?', question: 'Will these fit in a space 2400 wide, 600 deep and 1800 high: ITEMCODE:1?', prefill: true },
   { id: 'find-item', agent: 'orders', tool: 'find_items', label: 'Find an item', question: 'Find the item: ', prefill: true },
   { id: 'ops-procedure', agent: 'ops', tool: 'latest_manual', label: 'Find a procedure', question: 'What is the procedure for opening the store?' },

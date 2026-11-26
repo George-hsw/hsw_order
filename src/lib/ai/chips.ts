@@ -17,7 +17,7 @@ export function timely(now: Date): string[] {
   const ids: string[] = []
   if (weekday && hour < 10) ids.push('planner-today') // the first thing on a working morning
   if ((day === 1 || day === 2) && hour < 15) ids.push('sales-last-week', 'sales-compare') // the week just finished
-  if (day === 5 && hour >= 12) ids.push('orders-stock', 'orders-shipped') // before the weekend: what is on the shelf and what is on its way
+  if (day === 5 && hour >= 12) ids.push('orders-stock', 'orders-ordered') // before the weekend: what is on the shelf and what has been ordered
   if (date >= lastDay - 2 || date <= 2) ids.push('quotes-overdue', 'quotes-open') // month end and start: invoices to chase
   if (!weekday || hour >= 16) ids.push('planner-reminders') // out of the rush: what was left to do
   return ids

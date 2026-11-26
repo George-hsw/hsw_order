@@ -19,7 +19,7 @@ describe('nextChips', () => {
 })
 
 describe('byTime', () => {
-  const ids = ['planner-today', 'planner-reminders', 'sales-last-week', 'sales-compare', 'quotes-overdue', 'quotes-open', 'orders-stock', 'orders-shipped', 'x']
+  const ids = ['planner-today', 'planner-reminders', 'sales-last-week', 'sales-compare', 'quotes-overdue', 'quotes-open', 'orders-stock', 'orders-ordered', 'x']
   const agentOf = (id: string) => id.split('-')[0]
   const list: Chip[] = ids.map((id) => ({ id, label: id, question: `${id}?`, agent: agentOf(id) }))
   const order = (d: Date, page?: string | null) => byTime(list, d, page).map((x) => x.id)
@@ -27,7 +27,7 @@ describe('byTime', () => {
     expect(order(new Date(2026, 10, 23, 9, 0)).slice(0, 3)).toEqual(['planner-today', 'sales-last-week', 'sales-compare'])
   })
   it('Friday afternoon: stock and what is on its way', () => {
-    expect(order(new Date(2026, 10, 27, 14, 0)).slice(0, 2)).toEqual(['orders-stock', 'orders-shipped'])
+    expect(order(new Date(2026, 10, 27, 14, 0)).slice(0, 2)).toEqual(['orders-stock', 'orders-ordered'])
   })
   it('month end: invoices to chase; weekends and evenings: reminders', () => {
     expect(order(new Date(2026, 10, 28, 11, 0)).slice(0, 3)).toEqual(['quotes-overdue', 'quotes-open', 'planner-reminders'])

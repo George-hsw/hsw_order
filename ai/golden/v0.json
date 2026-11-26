@@ -6,7 +6,7 @@
     {"id":"s2","category":"sales","q":"What is our average weekly sales this year?","expect":{"agent":"sales"}},
     {"id":"s3","category":"sales","q":"How many units of the best seller did we sell?","expect":{"agent":"sales"}},
     {"id":"s4","category":"sales","q":"Where do we rank for sales this week?","expect":{"agent":"sales"}},
-    {"id":"o1","category":"orders","q":"Which orders have shipped this week?","expect":{"agent":"orders"}},
+    {"id":"o1","category":"orders","q":"Which orders have been ordered in NAV?","expect":{"agent":"orders"}},
     {"id":"o2","category":"orders","q":"How much stock do we have on hand of the 4 drawer unit?","expect":{"agent":"orders"}},
     {"id":"o3","category":"orders","q":"What is out of stock right now?","expect":{"agent":"orders"}},
     {"id":"p1","category":"ops","q":"How do we process a customer return, step by step?","expect":{"agent":"ops"}},
