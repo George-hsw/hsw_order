@@ -1,6 +1,7 @@
 // Stored chats. What goes into a turn, and what a later question may remember from the earlier ones.
 // The database function ai_session_append (migration 060) does the writing, as the caller, so the person's own Row Level Security applies.
-import type { ChatEvent } from './types.ts'
+import { redact } from './guards.ts'
+import type { ChatEvent, ChatMessage } from './types.ts'
 
 export const isUuid = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v)
 
@@ -23,6 +24,26 @@ export function memoryFrom(turns: unknown): string[] {
     .slice(-3)
     .map((t) => (typeof t.s === 'string' && t.s ? t.s : t.q).slice(0, 300)) // the understood form keeps the subject through a long run of follow-ups
 }
+
+/** How much of the conversation goes back to the model: enough to follow on, small enough to stay cheap and to limit what is sent. */
+export const CONVERSATION = { turns: 6, questionChars: 300, answerChars: 600, totalChars: 3500 }
+
+/**
+ * The recent turns of this chat, oldest first, the way a chat API expects them: each question (in its understood form) and the answer the person was given.
+ * Only answered turns that passed the checks; personal details are removed again; the oldest are dropped first when it grows too long. Never the data rows.
+ */
+export function conversationFrom(turns: unknown): ChatMessage[] {
+  if (!Array.isArray(turns)) return []
+  const kept = turns
+    .filter((t): t is StoredTurn => !!t && typeof t === 'object' && typeof (t as StoredTurn).q === 'string' && typeof (t as StoredTurn).a === 'string' && !!(t as StoredTurn).a && (t as StoredTurn).held !== true)
+    .slice(-CONVERSATION.turns)
+    .map((t) => ({ q: redact(typeof t.s === 'string' && t.s ? t.s : t.q).slice(0, CONVERSATION.questionChars), a: redact(t.a).slice(0, CONVERSATION.answerChars) }))
+  while (kept.length && kept.reduce((n, t) => n + t.q.length + t.a.length, 0) > CONVERSATION.totalChars) kept.shift()
+  return kept.flatMap((t): ChatMessage[] => [{ role: 'user', content: t.q }, { role: 'assistant', content: t.a }])
+}
+
+/** Added to the instructions only when earlier turns are sent. */
+export const CONVERSATION_RULE = '\n<conversation>Earlier turns of this chat come before the latest question. Use them only to understand what the person means. Every figure and item code in your answer must come from the data returned for the latest question; if it is not there, say you do not have it.</conversation>'
 
 /** What the chat was last about: the agent that gave the latest real answer. A follow-up the words cannot place stays with it. */
 export function lastAgentFrom(turns: unknown): string {

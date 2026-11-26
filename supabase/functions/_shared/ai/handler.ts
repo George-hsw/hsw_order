@@ -20,10 +20,10 @@ import { suggestionsFor } from './suggestions.ts'
 import { aiError, errorDetail, errorEvent } from './errors.ts'
 import { checkAgents, checkModels } from './config.ts'
 import type { ConfigProblem } from './config.ts'
-import { TurnRecorder, isUuid, memoryFrom, lastAgentFrom } from './chats.ts'
+import { TurnRecorder, isUuid, memoryFrom, lastAgentFrom, conversationFrom } from './chats.ts'
 import { buildTools, sessionFor } from './tools.ts'
 import type { AnalyticsFns, Db } from './tools.ts'
-import type { AgentRow, ChatEvent, DataClass, ModelRow, Provider } from './types.ts'
+import type { AgentRow, ChatEvent, ChatMessage, DataClass, ModelRow, Provider } from './types.ts'
 
 export const DEFAULT_CAPS: Caps = { request: 4000, userDay: 200_000, storeMonth: 5_000_000, globalMonth: 50_000_000 }
 
@@ -125,9 +125,10 @@ async function handleChatInner(req: Request, d: HandlerDeps): Promise<Response> 
   // The request never carries history, so nobody can plant earlier turns.
   let history: string[] = []
   let lastAgent = ''
+  let past: ChatMessage[] = []
   if (isUuid(body.chat_id)) {
     const row = await db.from('ai_sessions').select('id,store_id,turns').eq('id', body.chat_id).then((r: { data: { store_id: string | null; turns: unknown }[] | null }) => r.data?.[0] ?? null)
-    if (row && row.store_id === session.storeId) { history = memoryFrom(row.turns); lastAgent = lastAgentFrom(row.turns) }
+    if (row && row.store_id === session.storeId) { history = memoryFrom(row.turns); lastAgent = lastAgentFrom(row.turns); past = conversationFrom(row.turns) }
   }
 
   // One shared per-minute count across every function instance. If the database cannot answer, the in-memory limit still applies.
@@ -211,7 +212,7 @@ async function handleChatInner(req: Request, d: HandlerDeps): Promise<Response> 
           gateway: { models, providers, dataClass: d.env.dataClass, timeoutMs: d.env.timeoutMs ?? 20_000, breaker: d.breaker, onFallback: (f) => d.onFallback?.(`${f.alias}: ${f.from} -> ${f.to ?? 'none'} (${f.reason})`) },
           agents: usable, tools: { ...buildTools(db, d.analytics), ...(embed ? ragTools(db, embed) : {}), ...spaceTools(db) }, prompt: (a) => (PROMPTS[`${a.agent}@${a.prompt_version}`] ?? '') + toneBlock(tone),
           audit, usage: () => ({ request: 0, userDay: Number(usage.user_day), storeMonth: Number(usage.store_month), globalMonth: Number(usage.global_month) }), caps,
-          rate: d.rate, cache: d.cache, dataVersion, otherStores: others, history, pageAgent,
+          rate: d.rate, cache: d.cache, dataVersion, otherStores: others, history, past, pageAgent,
           lastAgent: isAgentName(lastAgent) ? lastAgent : null, onUnderstood: (q) => { recorder.understood = q },
           // One trace per request, however it ended: written as the caller (row-level security ties it to them) and optionally sent on as OpenTelemetry.
           trace: (t, startedAt) => {

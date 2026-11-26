@@ -235,12 +235,12 @@ describe('ai-chat handler', () => {
       }) as unknown as typeof fetch
       return { ...m, rpcCalls }
     }
-    it('a follow-up in a stored chat is rewritten from the earlier QUESTIONS only (never the earlier answers)', async () => {
+    it('a follow-up in a stored chat is rewritten from the earlier questions and the answers given in it', async () => {
       const { deps, calls } = withSpy()
       const ev = await events(await handleChat(post({ message: 'and the previous week?', chat_id: MINE }), deps))
       const rewrite = calls.find((c) => c.includes('<latest>'))!
       expect(rewrite).toContain('What were our sales last week?')
-      expect(rewrite).not.toContain('SECRET earlier answer')
+      expect(rewrite).toContain('SECRET earlier answer') // sent since conversation memory: this person's own chat, bounded and with personal details removed (conversation.test.ts)
       expect(ev.find((e) => e.type === 'token')!.data.text).toContain('$50,000.50')
     })
     it('the turn is saved as the caller and the browser is told the chat id, before the end', async () => {

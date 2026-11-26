@@ -61,6 +61,9 @@ const ASKS_NAME = /^\s*(?:(?:hi|hey|hello)[,!\s]+)?(?:george[,\s]+)?(?:what(?:'s
 export const WELCOME = 'You are welcome. Ask me anything else about your store.'
 const THANKS = /^\s*(?:(?:ok|okay|great|perfect|awesome|cool|nice)[,!\s]+)?(?:thanks|thank you|thx|cheers|ta)(?:[,\s]+george)?[\s!.]*$|^\s*(?:great|perfect|awesome|cool|nice|got it)[\s!.]*$/i
 
+/** Personal details taken out of a piece of text before it is shown to a model again (the same patterns a question is refused for). */
+export const redact = (text: string): string => PII.reduce((t, p) => t.replace(new RegExp(p.re.source, `${p.re.flags.replace('g', '')}g`), '[removed]'), text)
+
 export function checkInput(text: string): Verdict {
   const t = text.trim()
   if (!t) return no('Type a question first.')

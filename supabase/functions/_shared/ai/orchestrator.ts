@@ -2,6 +2,7 @@
 // One agent per request. Agents never call each other. v1 is read-only: no tool here writes.
 import { callModel } from './gateway.ts'
 import { aiError, errorDetail, errorEvent, providerError } from './errors.ts'
+import { CONVERSATION_RULE } from './chats.ts'
 import type { GatewayOpts } from './gateway.ts'
 import { looksLikeFollowUp, resolveFollowUp } from './followup.ts'
 import { cautionFor } from './quotes.ts'
@@ -60,6 +61,8 @@ export interface Deps {
   otherStores: string[]
   /** Earlier questions of this chat (oldest first), read from the person's own stored chat by the handler. Never from the request. */
   history?: string[]
+  /** The recent turns of this chat (questions and the answers given), oldest first, for the model that writes the answer. */
+  past?: ChatMessage[]
   /** The agent that answered last in this chat: a follow-up the words cannot place stays with it. */
   lastAgent?: AgentName | null
   /** Told the fuller question a follow-up was understood as, so the chat can remember it. */
@@ -122,7 +125,7 @@ async function* runChatInner(message: string, s: Session, d: Deps, now: () => nu
   let asked = message
   if (d.history?.length) {
     const tFollow = now()
-    const fu = await resolveFollowUp(message, d.history, d.otherStores, d.gateway)
+    const fu = await resolveFollowUp(message, d.history, d.otherStores, d.gateway, d.past)
     if (fu.model) { tokensIn += fu.tokensIn; tokensOut += fu.tokensOut; cost += costUsd(fu.tokensIn, fu.tokensOut, fu.model.cost_in_per_m, fu.model.cost_out_per_m) }
     if (fu.tried) rec.span('followup', tFollow, { changed: fu.changed })
     if (fu.changed) { asked = fu.text; d.onUnderstood?.(asked) }
@@ -141,7 +144,9 @@ async function* runChatInner(message: string, s: Session, d: Deps, now: () => nu
   if (!agent || !canUseAgent(agent, s)) { yield await block('policy', 'You do not have access to that.', r.agent); return }
   yield { type: 'start', traceId, agent: agent.agent }
 
-  const messages: ChatMessage[] = [{ role: 'system', content: d.prompt(agent) }, { role: 'user', content: asked }]
+  // The conversation goes the usual way a chat API takes it: instructions, the earlier turns, then this question. The answer check still accepts figures only from this question's data.
+  const past = d.past ?? []
+  const messages: ChatMessage[] = [{ role: 'system', content: d.prompt(agent) + (past.length ? CONVERSATION_RULE : '') }, ...past, { role: 'user', content: asked }]
   const specs = agent.allowed_tools.map((n) => d.tools[n]?.spec).filter((x): x is ToolSpec => !!x)
   const used: Used[] = [] // every tool that ran, for the sources shown under the answer
   const seen: ToolResult[] = [] // exactly what the model was shown: the output check holds it to this and nothing else
