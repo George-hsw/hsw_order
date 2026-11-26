@@ -15,7 +15,7 @@ const KEYWORDS: Record<AgentName, RegExp[]> = {
   analytics: [/\blogins?\b/i, /\bflagged\b/i, /\banalytics\b/i, /\bwho (signed|logged)\b/i, /\busage\b/i],
 }
 
-export type Route = { agent: AgentName; by: 'keyword' | 'model' | 'page' } | { agent: null; clarify: string }
+export type Route = { agent: AgentName; by: 'keyword' | 'chat' | 'model' | 'page' } | { agent: null; clarify: string }
 
 /** The agent a screen belongs to, as sent by the browser. Anything else is ignored: the hint can only pick among real agents. */
 export const isAgentName = (v: unknown): v is AgentName => typeof v === 'string' && (AGENTS as string[]).includes(v)
@@ -32,15 +32,22 @@ export function keywordRoute(q: string): AgentName | 'tie' | null {
 export const CLARIFY = 'I am not sure what you are asking. I can help with sales and graphs, stock and orders, quotes and invoices, what to do today and reminders, shelf labels, store procedures, and measuring a space. Try "Sales last week", "Show me a graph of sales", "Which invoices are overdue?" or "How do I open the store?".'
 const ASKS_FOR_HELP = /^(hi|hello|hey|help|hi there|g'?day)[!. ]*$|\bwh?a?t? (else )?(can|could) you (do|help)|\belse can you (do|help)|\bwhat do you do\b|\bhow can you help|\bwhat are you\b|\bwho are you\b/i
 
+/** Words that say how to show something rather than what about. */
+const SHOWING = /\b(graphs?|charts?|tables?|trend(ing|s)?|compare|comparison|breakdown)\b/gi
+
 /**
  * hint: the agent for the screen the person is on. Clear keywords always win (asking about stock on the Sales screen still goes to stock). Only when the
- * words do not decide (no keyword, or a tie) does the screen decide, which also saves the model call that would have settled it.
+ * words do not decide (no keyword, or a tie) does anything else: first the topic of the chat (for a follow-up), then the screen, which both also save the model call.
+ * continuing: the agent that answered last, given only when this question reads as a follow-up.
  */
-export async function route(q: string, opts: GatewayOpts, hint?: AgentName | null): Promise<Route> {
+export async function route(q: string, opts: GatewayOpts, hint?: AgentName | null, continuing?: AgentName | null): Promise<Route> {
   // "what can you do?" is answered with exactly that, whatever screen the person is on.
   if (ASKS_FOR_HELP.test(q.trim())) return { agent: null, clarify: CLARIFY }
   const k = keywordRoute(q)
-  if (k && k !== 'tie') return { agent: k, by: 'keyword' }
+  // "show me a graph" names a way of showing, not a topic: in a conversation it means a graph of what is being talked about
+  if (continuing && keywordRoute(q.replace(SHOWING, ' ')) === null) return { agent: continuing, by: 'chat' }
+  if (k && k !== 'tie') return { agent: k, by: 'keyword' } // a question that names its own topic changes the subject
+  if (continuing) return { agent: continuing, by: 'chat' }
   // The start screen belongs to no single agent, so it cannot decide: an unrecognised question there is settled by the small model or answered with a clarifying question,
   // never handed to the day plan.
   if (hint && hint !== 'planner') return { agent: hint, by: 'page' }

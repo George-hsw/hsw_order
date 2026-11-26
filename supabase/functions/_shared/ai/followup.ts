@@ -11,7 +11,7 @@ import type { GatewayOpts } from './gateway.ts'
 import { checkInput, mentionsOtherStore, numbersIn } from './guards.ts'
 import type { ModelRow } from './types.ts'
 
-const OPENERS = /^(and|also|what about|how about|what of|same (for|again)|then|now|but|ok(ay)?,?\s+(and|what|how)|why|how come|what if)\b/i
+const OPENERS = /^(and|also|what about|how about|what of|same (for|again)|then|now|but|ok(ay)?,?\s+(and|what|how)|why|how come|what if|more|compare|break ?(it )?down|(show|give)( me)?( it| that| this)?( as)?( a| the| in a)? ?(graph|chart|table|details?|more)|(as )?(a )?(graph|chart|table)|details?|which one|by (week|month|store|item))\b/i
 const REFERS = /\b(it|its|them|those|these|that|this|they|there|the same|the other)\b/i
 const PERIOD = /^((last|this|next|previous|the|that)\s+(week|month|year|fortnight|quarter)|yesterday|today|before that|the (week|month) before)\b/i
 
@@ -19,7 +19,7 @@ const PERIOD = /^((last|this|next|previous|the|that)\s+(week|month|year|fortnigh
 export function looksLikeFollowUp(q: string): boolean {
   const t = q.trim()
   const words = t.split(/\s+/).filter(Boolean).length
-  return words > 0 && words <= 9 && (OPENERS.test(t) || PERIOD.test(t) || REFERS.test(t))
+  return words > 0 && words <= 12 && (OPENERS.test(t) || PERIOD.test(t) || REFERS.test(t))
 }
 
 // A follow-up that is nothing but a time ("this week?", "and last month?") continues the LAST question asked. Code joins the two, so no model gets to choose which

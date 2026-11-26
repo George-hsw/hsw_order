@@ -3,7 +3,7 @@
 import { callModel } from './gateway.ts'
 import { aiError, errorDetail, errorEvent, providerError } from './errors.ts'
 import type { GatewayOpts } from './gateway.ts'
-import { resolveFollowUp } from './followup.ts'
+import { looksLikeFollowUp, resolveFollowUp } from './followup.ts'
 import { cautionFor } from './quotes.ts'
 import { NOT_ALLOWED, SAFE_FALLBACK, checkInput, checkOutput, checkToolArgs, cleanAnswer, mentionsOtherStore, stripCosts } from './guards.ts'
 import type { ToolDef } from './guards.ts'
@@ -60,6 +60,10 @@ export interface Deps {
   otherStores: string[]
   /** Earlier questions of this chat (oldest first), read from the person's own stored chat by the handler. Never from the request. */
   history?: string[]
+  /** The agent that answered last in this chat: a follow-up the words cannot place stays with it. */
+  lastAgent?: AgentName | null
+  /** Told the fuller question a follow-up was understood as, so the chat can remember it. */
+  onUnderstood?: (question: string) => void
   /** The agent for the screen the person is on (a hint for routing only). Checked by the handler against the real agent names. */
   pageAgent?: AgentName
   rowThreshold?: number
@@ -121,12 +125,14 @@ async function* runChatInner(message: string, s: Session, d: Deps, now: () => nu
     const fu = await resolveFollowUp(message, d.history, d.otherStores, d.gateway)
     if (fu.model) { tokensIn += fu.tokensIn; tokensOut += fu.tokensOut; cost += costUsd(fu.tokensIn, fu.tokensOut, fu.model.cost_in_per_m, fu.model.cost_out_per_m) }
     if (fu.tried) rec.span('followup', tFollow, { changed: fu.changed })
-    if (fu.changed) { asked = fu.text }
+    if (fu.changed) { asked = fu.text; d.onUnderstood?.(asked) }
   }
   // 4 pick an agent
   const tRoute = now()
   const hint = d.pageAgent && activeAgent(d.agents, d.pageAgent) && canUseAgent(activeAgent(d.agents, d.pageAgent)!, s) ? d.pageAgent : null
-  const r = await route(asked, d.gateway, hint)
+  // The conversation stays on its topic: a follow-up whose words name no topic goes to whoever answered last (and only if this person may still use it).
+  const last = d.lastAgent && looksLikeFollowUp(message) && activeAgent(d.agents, d.lastAgent) && canUseAgent(activeAgent(d.agents, d.lastAgent)!, s) ? d.lastAgent : null
+  const r = await route(asked, d.gateway, hint, last)
   rec.span('route', tRoute, { by: 'by' in r ? r.by : 'clarify', agent: r.agent ?? '' })
   if ('by' in r) rec.meta.route_by = r.by
   if (!r.agent) { yield { type: 'token', text: r.clarify }; yield end(); return }

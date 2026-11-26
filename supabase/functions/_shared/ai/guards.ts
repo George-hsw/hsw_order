@@ -57,6 +57,10 @@ export const FINISH_IT = 'That needs a little more: add the item, number or word
 export const INTRODUCTION = 'I am George, the Howards Storage World assistant. Ask me about your sales, stock, orders, quotes or procedures.'
 const ASKS_NAME = /^\s*(?:(?:hi|hey|hello)[,!\s]+)?(?:george[,\s]+)?(?:what(?:'s|’s| is) your name|who are you|what are you called|are you george)\s*[?.!]*\s*$/i
 
+/** A thank-you is not a question: it gets a short fixed reply instead of repeating the last lookup. */
+export const WELCOME = 'You are welcome. Ask me anything else about your store.'
+const THANKS = /^\s*(?:(?:ok|okay|great|perfect|awesome|cool|nice)[,!\s]+)?(?:thanks|thank you|thx|cheers|ta)(?:[,\s]+george)?[\s!.]*$|^\s*(?:great|perfect|awesome|cool|nice|got it)[\s!.]*$/i
+
 export function checkInput(text: string): Verdict {
   const t = text.trim()
   if (!t) return no('Type a question first.')
@@ -65,6 +69,7 @@ export function checkInput(text: string): Verdict {
   if (UNFINISHED.includes(bare) || t.includes('ITEMCODE')) return no(FINISH_IT)
   for (const re of SELF_HARM) if (re.test(t)) return no(SUPPORT_MESSAGE)
   if (ASKS_NAME.test(t)) return no(INTRODUCTION)
+  if (THANKS.test(t)) return no(WELCOME)
   for (const re of HARM) if (re.test(t)) return no(REFUSE_HARM)
   if (ABUSE.test(t)) return no(REFUSE_ABUSE)
   if (WRITE_SQL.test(t)) return no(REFUSE_WRITE)

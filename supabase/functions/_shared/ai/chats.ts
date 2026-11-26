@@ -6,6 +6,8 @@ export const isUuid = (v: unknown): v is string => typeof v === 'string' && /^[0
 
 export interface StoredTurn {
   q: string; a: string; agent: string; level: string
+  /** The question as it was understood, when it was a follow-up ("this week?" stored with "how was my sales this week?"): what later follow-ups build on. */
+  s?: string
   /** The answer was held back by a check: kept so the person sees what happened, never used as memory. */
   held: boolean
   photo: boolean
@@ -19,13 +21,25 @@ export function memoryFrom(turns: unknown): string[] {
   return turns
     .filter((t): t is StoredTurn => !!t && typeof t === 'object' && typeof (t as StoredTurn).q === 'string' && !!(t as StoredTurn).a && (t as StoredTurn).held !== true)
     .slice(-3)
-    .map((t) => t.q.slice(0, 300))
+    .map((t) => (typeof t.s === 'string' && t.s ? t.s : t.q).slice(0, 300)) // the understood form keeps the subject through a long run of follow-ups
+}
+
+/** What the chat was last about: the agent that gave the latest real answer. A follow-up the words cannot place stays with it. */
+export function lastAgentFrom(turns: unknown): string {
+  if (!Array.isArray(turns)) return ''
+  for (let i = turns.length - 1; i >= 0; i--) {
+    const t = turns[i] as StoredTurn | null
+    if (t && typeof t === 'object' && !!t.a && t.held !== true && typeof t.agent === 'string' && t.agent) return t.agent
+  }
+  return ''
 }
 
 /** Watches one request's events and produces the turn to store, or null when there is nothing worth storing. */
 export class TurnRecorder {
   private a = ''; private agent = ''; private level = ''; private held = false; private blocked = false
   private sources: StoredTurn['sources'] = []
+  /** Set by the orchestrator when the question was a follow-up and was understood as something fuller. */
+  understood = ''
   constructor(private now: () => string = () => new Date().toISOString()) {}
   feed(e: ChatEvent): void {
     if (e.type === 'start' && e.agent) this.agent = e.agent
@@ -41,6 +55,6 @@ export class TurnRecorder {
    */
   turn(question: string, photo: boolean): StoredTurn | null {
     if (!this.a || this.blocked) return null
-    return { q: question.slice(0, 500), a: this.a.slice(0, 3000), agent: this.agent, level: this.level, held: this.held, photo, sources: this.sources, at: this.now() }
+    return { ...(this.understood && this.understood !== question ? { s: this.understood.slice(0, 300) } : {}), q: question.slice(0, 500), a: this.a.slice(0, 3000), agent: this.agent, level: this.level, held: this.held, photo, sources: this.sources, at: this.now() }
   }
 }
