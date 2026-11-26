@@ -1231,7 +1231,6 @@ label.btn[aria-disabled="true"] { opacity: 0.5; pointer-events: none; }
 /* Ordering rules: twelve month buttons wrap inside the screen width, the way the filter rows do on phones */
 .segmented.months { flex-wrap: wrap; min-width: 0; max-width: 100%; border-radius: var(--radius-card); }
 /* AI assistant settings cards: space between the groups, hints under their labels with the inputs level, and room between radio choices */
-.viz-stack + .viz-stack { margin-top: var(--space-md); }
 .setup > * + *:not(.viz-head, .modal) { margin-top: var(--space-sm); }
 .viz-card .state.compact { padding-inline: 0; }
 .setup > h3 { max-width: none; margin-top: var(--space-lg); padding-top: var(--space-md); border-top: var(--rule-hair) solid var(--color-rule); }

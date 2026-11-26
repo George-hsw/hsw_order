@@ -29,12 +29,15 @@ const RANGES = [{ label: 'Last 24 hours', hours: 24 }, { label: 'Last 7 days', h
 const when = (iso: string) => new Date(iso).toLocaleString('en-AU', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })
 const pct = (n: number, of: number) => (of > 0 ? `${Math.round((n / of) * 100)}%` : '–')
 const ms = (n: number | null | undefined) => (n == null ? '–' : n >= 1000 ? `${(n / 1000).toFixed(1)} s` : `${Math.round(n)} ms`)
+const PANES = [{ id: 'health', label: 'Health' }, { id: 'settings', label: 'Settings' }] as const
+type Pane = (typeof PANES)[number]['id']
 const CHIP: Record<string, string> = { ok: 'paid', blocked: 'warn', denied: 'warn', error: 'bad', degraded: 'warn' }
 const OUTCOME_WORD: Record<string, string> = { ok: 'Answered', blocked: 'Held back', denied: 'Not allowed', error: 'Error', degraded: 'Figures only' }
 const LEVEL_WORD: Record<string, string> = { high: 'High', medium: 'Medium', low: 'Low' }
 
 /** Admin only: how the assistant is doing. Counts and timings from the traces (migration 053); no answers or data rows are stored or shown. */
 export default function AiQuality({ onBack }: { onBack: () => void }) {
+  const [pane, setPane] = useState<Pane>('health')
   const [hours, setHours] = useState(24)
   const [open, setOpen] = useState<string | null>(null)
   const data = useLoad(async () => {
@@ -69,12 +72,29 @@ export default function AiQuality({ onBack }: { onBack: () => void }) {
   const d = data.data?.dash
   const missed = notAnswered(d?.outcomes ?? {})
 
+  // Arrow keys move between the two tabs, and focus follows the selection.
+  const onTabKey = (e: React.KeyboardEvent) => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight' && e.key !== 'Home' && e.key !== 'End') return
+    e.preventDefault()
+    const to: Pane = e.key === 'ArrowLeft' || e.key === 'Home' ? 'health' : 'settings'
+    setPane(to)
+    document.getElementById(`aitab-${to}`)?.focus()
+  }
+
   return (
     <section>
       <div className="pagehead">
         <h1>AI assistant</h1>
         <div className="actions"><button type="button" className="btn" onClick={onBack}>Back to usage</button></div>
       </div>
+      <div className="filters">
+        <div className="segmented" role="tablist" aria-label="AI assistant" onKeyDown={onTabKey}>
+          {PANES.map((p) => <button key={p.id} type="button" role="tab" id={`aitab-${p.id}`} aria-controls={`aipane-${p.id}`} aria-selected={pane === p.id} tabIndex={pane === p.id ? 0 : -1} onClick={() => setPane(p.id)}>{p.label}</button>)}
+        </div>
+      </div>
+
+      {/* Both panes stay on the page, so half-typed settings are still there after a look at Health. */}
+      <div role="tabpanel" id="aipane-health" aria-labelledby="aitab-health" hidden={pane !== 'health'}>
       <div className="filters">
         <div className="segmented" role="group" aria-label="Period">
           {RANGES.map((r) => <button key={r.hours} type="button" aria-pressed={hours === r.hours} onClick={() => setHours(r.hours)}>{r.label}</button>)}
@@ -186,7 +206,10 @@ export default function AiQuality({ onBack }: { onBack: () => void }) {
           </section>
         </div>
       )}
-      <div className="viz-stack"><Procedures /><AiTone /><OrderRules /><SafetyStock /><ProductSizes /></div>
+      </div>
+      <div role="tabpanel" id="aipane-settings" aria-labelledby="aitab-settings" hidden={pane !== 'settings'}>
+        <div className="viz-stack"><Procedures /><AiTone /><OrderRules /><SafetyStock /><ProductSizes /></div>
+      </div>
     </section>
   )
 }
