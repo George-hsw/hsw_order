@@ -54,3 +54,39 @@ export function metricText(value: number | undefined, fmt: 'pct' | 'ms' | 'count
   if (fmt === 'ms') return value >= 1000 ? `${(value / 1000).toFixed(1)} s` : `${Math.round(value)} ms`
   return String(value)
 }
+
+/** The questions that did not get a full answer, with a note that names each kind counted, so the note adds up to the figure. */
+export function notAnswered(outcomes: Record<string, number>): { count: number; note: string } {
+  const kinds: [string, string, string][] = [['blocked', 'held back', 'held back'], ['denied', 'not allowed', 'not allowed'], ['error', 'error', 'errors'], ['degraded', 'figures only', 'figures only']]
+  const found = kinds.map(([key, one, many]) => ({ n: outcomes[key] ?? 0, one, many })).filter((k) => k.n > 0)
+  return { count: found.reduce((a, k) => a + k.n, 0), note: found.map((k) => `${k.n} ${k.n === 1 ? k.one : k.many}`).join(', ') || 'None' }
+}
+
+/** '2026-11-04' as 4/11. */
+export const dayLabel = (day: string) => `${Number(day.slice(8))}/${Number(day.slice(5, 7))}`
+
+const sentence = (id: string) => { const s = id.replace(/[-_]+/g, ' '); return s.charAt(0).toUpperCase() + s.slice(1) }
+export const agentWord = (agent: string) => (agent ? sentence(agent) : 'No assistant')
+
+/** What a release check was run on: 'agent:sales@3' is the Sales assistant, version 3. Anything unfamiliar is shown as it is. */
+export function subjectWord(subject: string): string {
+  const versioned = /^(agent|prompt):(.+)@(.+)$/.exec(subject)
+  if (versioned) return `${sentence(versioned[2])} ${versioned[1] === 'agent' ? 'assistant' : 'instructions'}, version ${versioned[3]}`
+  return subject.startsWith('model:') ? `Model ${subject.slice(6)}` : subject
+}
+
+const GUARD_WORD: Record<string, string> = { input: 'the question check', policy: 'the access rules', tool: 'the data check', output: 'the answer check', rate: 'the usage limit' }
+export const guardWord = (layer: string) => GUARD_WORD[layer] ?? layer
+
+type Page<T> = { data: T[] | null; error: { message: string } | null }
+/** Rows a page at a time, in the order the query gives (newest first), up to `max`. The database returns only so many per request, so one large request would be cut short without saying. */
+export async function readNewest<T>(page: (from: number, to: number) => PromiseLike<Page<T>>, size: number, max: number): Promise<{ rows: T[]; truncated: boolean }> {
+  const rows: T[] = []
+  for (let from = 0; from < max; from += size) {
+    const r = await page(from, from + size - 1)
+    if (r.error) throw new Error(r.error.message)
+    rows.push(...(r.data ?? []))
+    if (!r.data || r.data.length < size) return { rows, truncated: false }
+  }
+  return { rows, truncated: true }
+}

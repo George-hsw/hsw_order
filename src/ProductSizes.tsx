@@ -125,7 +125,7 @@ export default function ProductSizes() {
           {problems.length > shown.length && <p className="muted">And {problems.length - shown.length} more.</p>}
           <div className="actions">
             <button type="button" className="btn" onClick={() => { setRows(null); setFile('') }}>Cancel</button>
-            <button type="button" className="btn primary" disabled={!parsed.lines.length || saving} onClick={() => void save()}>{saving ? 'Saving' : `Save ${parsed.lines.length} size${parsed.lines.length === 1 ? '' : 's'}`}</button>
+            <button type="button" className="btn" disabled={!parsed.lines.length || saving} onClick={() => void save()}>{saving ? 'Saving' : `Save ${parsed.lines.length} size${parsed.lines.length === 1 ? '' : 's'}`}</button>
           </div>
         </>
       )}

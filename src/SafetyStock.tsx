@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useToast } from './Toast'
 import Loading from './Loading'
+import LoadError from './LoadError'
 import { supabase } from './lib/supabase'
 import { useLoad } from './lib/useLoad'
 
@@ -39,17 +40,17 @@ export default function SafetyStock() {
   }
 
   return (
-    <section className="sheet viz-card">
+    <section className="sheet viz-card setup">
       <div className="viz-head"><div><h2>Safety stock</h2><p className="muted">Adds a buffer to suggested orders for items whose weekly sales jump around. It applies to the Order screen, George's draft orders, the Needs list and closures. Slow sellers and items with under 8 weeks of sales never get one.</p></div></div>
-      {saved.failed ? <p className="note bad" role="alert">Could not load this. Has migration 074 been applied, and are you signed in as an admin?</p> : saved.loading ? <Loading /> : (
+      {saved.failed ? <LoadError what="the safety stock setting" hint="Has migration 074 been applied, and are you signed in as an admin?" retry={saved.retry} /> : saved.loading ? <Loading /> : (
         <>
-          <fieldset>
+          <fieldset className="plain">
             <legend>How sure to be of not running out</legend>
             {LEVELS.map((l) => (
               <label key={l.z} className="inline"><input type="radio" name="safetyZ" checked={z === l.z} onChange={() => setZ(l.z)} /> <span><b>{l.label}</b><small className="sub">{l.note}</small></span></label>
             ))}
           </fieldset>
-          <div className="actions"><button type="button" className="btn primary" disabled={busy || z === saved.data} onClick={() => void save()}>{busy ? 'Saving…' : 'Save'}</button></div>
+          <div className="actions"><button type="button" className="btn" disabled={busy || z === saved.data} onClick={() => void save()}>{busy ? 'Saving…' : 'Save'}</button></div>
         </>
       )}
     </section>

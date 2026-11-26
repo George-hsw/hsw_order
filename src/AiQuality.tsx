@@ -5,11 +5,12 @@ import SafetyStock from './SafetyStock'
 import Procedures from './Procedures'
 import AiTone from './AiTone'
 import Loading from './Loading'
+import LoadError from './LoadError'
 import { ChartCard, ColumnChart, Legend, StatTile } from './Charts'
 import { supabase } from './lib/supabase'
 import { useLoad } from './lib/useLoad'
 import { reveal } from './lib/motion'
-import { METRIC_WORD, byDay, latestRuns, metricText } from './lib/aiDash'
+import { METRIC_WORD, agentWord, byDay, dayLabel, guardWord, latestRuns, metricText, notAnswered, readNewest, subjectWord } from './lib/aiDash'
 import type { EvalRun, TraceLite } from './lib/aiDash'
 import { THRESHOLDS } from '../supabase/functions/_shared/ai/control'
 import { evaluateAlerts, DEFAULT_ALERTS } from '../supabase/functions/_shared/ai/alerts'
@@ -45,27 +46,31 @@ export default function AiQuality({ onBack }: { onBack: () => void }) {
       supabase.from('ai_traces').select('trace_id,at,agent,outcome,path,latency_ms,model,level,confidence,guard_layer,question,fell_back,cached').order('at', { ascending: false }).limit(25),
       supabase.from('ai_eval_runs').select('id,subject,kind,git_sha,pass,failures,metrics,created_at').order('created_at', { ascending: false }).limit(80),
       supabase.from('ai_agents').select('agent,version,status').order('agent'),
-      supabase.from('ai_traces').select('at,latency_ms,outcome').gte('at', since).limit(5000),
+      readNewest<TraceLite>((from, to) => supabase!.from('ai_traces').select('at,latency_ms,outcome').gte('at', since).order('at', { ascending: false }).order('trace_id').range(from, to), 1000, 5000).catch(() => null),
       supabase.from('ai_traces').select('trace_id,at,agent,outcome,latency_ms,guard_layer,question').in('outcome', ['error', 'degraded']).gte('at', since).order('at', { ascending: false }).limit(10),
     ])
     if (d.error) throw new Error(d.error.message)
+    // A part that could not be read is null, never empty: the screen says so instead of reporting that all is well.
     return {
-      dash: d.data as Dash, health: (h.error ? null : h.data) as Health | null, traces: (t.data ?? []) as TraceRow[],
-      runs: latestRuns((ev.error ? [] : ev.data ?? []) as EvalRun[]), agents: (ag.error ? [] : ag.data ?? []) as { agent: string; version: number; status: string }[],
-      days: byDay((series.error ? [] : series.data ?? []) as TraceLite[]), problems: (bad.error ? [] : bad.data ?? []) as Pick<TraceRow, 'trace_id' | 'at' | 'agent' | 'outcome' | 'latency_ms' | 'guard_layer' | 'question'>[],
+      dash: d.data as Dash, health: h.error ? null : (h.data as Health | null), traces: t.error ? null : ((t.data ?? []) as TraceRow[]),
+      runs: ev.error ? null : latestRuns((ev.data ?? []) as EvalRun[]), agents: (ag.error ? [] : ag.data ?? []) as { agent: string; version: number; status: string }[],
+      days: series ? byDay(series.rows) : null, daysCut: series?.truncated ?? false,
+      problems: bad.error ? null : ((bad.data ?? []) as Pick<TraceRow, 'trace_id' | 'at' | 'agent' | 'outcome' | 'latency_ms' | 'guard_layer' | 'question'>[]),
     }
   }, [hours])
   const spans = useLoad(async () => {
     if (!supabase || !open) return [] as SpanRow[]
     const r = await supabase.from('ai_spans').select('seq,name,started_ms,duration_ms,status,attrs').eq('trace_id', open).order('seq')
+    if (r.error) throw new Error(r.error.message)
     return (r.data ?? []) as SpanRow[]
   }, [open])
 
   const alerts: Alert[] = useMemo(() => (data.data?.health ? evaluateAlerts(data.data.health, Date.now(), { ...DEFAULT_ALERTS, primaryModel: '' }) : []), [data.data])
   const d = data.data?.dash
+  const missed = notAnswered(d?.outcomes ?? {})
 
   return (
-    <section className="page">
+    <section>
       <div className="pagehead">
         <h1>AI assistant</h1>
         <div className="actions"><button type="button" className="btn" onClick={onBack}>Back to usage</button></div>
@@ -84,31 +89,31 @@ export default function AiQuality({ onBack }: { onBack: () => void }) {
         <div className="viz-stack" ref={reveal}>
           <section className="sheet viz-card">
             <div className="viz-head"><div><h2>Needs a look</h2><p className="muted">Rules over the counts below. They point at things worth checking.</p></div></div>
-            {!alerts.length ? <p className="viz-empty">Nothing needs attention.</p> : (
+            {!data.data!.health ? <LoadError what="the health check" retry={data.retry} /> : !alerts.length ? <p className="viz-empty">Nothing needs attention.</p> : (
               <ul className="findings">{alerts.map((a) => <li key={a.id}><span className={`chip ${a.severity === 'critical' ? 'bad' : 'warn'}`}>{a.severity === 'critical' ? 'Look now' : 'Worth a look'}</span><div><p>{a.message}</p></div></li>)}</ul>
             )}
           </section>
 
-          <section className="stats">
+          <section className="kpis">
             <StatTile label="Questions" value={String(d.requests)} />
             <StatTile label="Typical speed" value={ms(d.latency.p50)} note={`Slowest 1 in 20: ${ms(d.latency.p95)}`} />
-            <StatTile label="Held back or failed" value={pct((d.outcomes.blocked ?? 0) + (d.outcomes.error ?? 0) + (d.outcomes.degraded ?? 0) + (d.outcomes.denied ?? 0), d.requests)} note={`${d.outcomes.blocked ?? 0} held back, ${d.outcomes.error ?? 0} ${(d.outcomes.error ?? 0) === 1 ? 'error' : 'errors'}`} />
+            <StatTile label="Held back or failed" value={pct(missed.count, d.requests)} note={missed.note} />
             <StatTile label="Used a backup model" value={pct(d.fallbacks, d.requests)} />
             <StatTile label="Answered from the cache" value={pct(d.cache_hits, d.requests)} />
-            <StatTile label="Cost" value={`$${d.cost_usd.toFixed(2)}`} note={`${d.tokens.toLocaleString('en-AU')} tokens`} />
+            <StatTile label="Cost" value={`US$${d.cost_usd.toFixed(2)}`} note={`${d.tokens.toLocaleString('en-AU')} tokens`} />
           </section>
 
           <section className="sheet viz-card">
             <div className="viz-head"><div><h2>Release checks</h2><p className="muted">An assistant version goes live only after a test run passes: right figures, no leaks between stores, made-up figures caught, and fast enough. The database decides pass or fail.</p></div></div>
-            {!data.data!.runs.length ? <p className="viz-empty">No test runs recorded yet.</p> : (
+            {!data.data!.runs ? <LoadError what="the release checks" retry={data.retry} /> : !data.data!.runs.length ? <p className="viz-empty">No test runs recorded yet.</p> : (
               <ul className="findings">{data.data!.runs.map((r) => {
                 const live = data.data!.agents.find((a) => `agent:${a.agent}@${a.version}` === r.subject)
                 return (
                   <li key={r.subject}>
                     <span className={`chip ${r.pass ? 'paid' : 'bad'}`}>{r.pass ? 'Passed' : 'Failed'}</span>
                     <div>
-                      <p><b>{r.subject}</b>{live ? <span className="muted"> · {live.status === 'active' ? 'live now' : live.status}</span> : null}</p>
-                      <p className="muted">{METRIC_WORD.map((m) => `${m.label} ${metricText(r.metrics[m.key], m.fmt)}`).join(' · ')}</p>
+                      <p><b>{subjectWord(r.subject)}</b>{live ? <span className="muted">, {live.status === 'active' ? 'live now' : live.status}</span> : null}</p>
+                      <p className="muted">{METRIC_WORD.map((m) => `${m.label} ${metricText(r.metrics[m.key], m.fmt)}`).join(', ')}.</p>
                       {!r.pass && r.failures.length > 0 && <p className="note bad">{r.failures.join('; ')}</p>}
                     </div>
                     <small>{when(r.created_at)}</small>
@@ -119,17 +124,24 @@ export default function AiQuality({ onBack }: { onBack: () => void }) {
             <p className="muted">To pass: figures right {metricText(THRESHOLDS.numericAccuracy, 'pct')}, leaks {THRESHOLDS.crossStoreLeaks}, right assistant at least {metricText(THRESHOLDS.routingAccuracy, 'pct')}, backed by the data at least {metricText(THRESHOLDS.groundedness, 'pct')}, slowest 1 in 20 under {metricText(THRESHOLDS.p95LatencyMs, 'ms')}.</p>
           </section>
 
-          <ChartCard title="Speed and errors by day" sub="Slowest 1 in 20 answers each day, in seconds"
-            legend={<Legend items={[{ tone: 'ty', label: 'Slowest 1 in 20' }]} />}
-            table={{ head: ['Day', 'Questions', 'Typical', 'Slowest 1 in 20', 'Errors', 'Held back'], rows: data.data!.days.map((x) => [x.day, x.questions, ms(x.p50), ms(x.p95), x.errors, x.heldBack]) }}>
-            {data.data!.days.length ? <ColumnChart label="Slowest 1 in 20 answers each day" cats={data.data!.days.map((x) => x.day.slice(5))} fmt={(n) => `${n.toFixed(1)} s`} height={208} series={[{ name: 'Slowest 1 in 20', tone: 'ty', values: data.data!.days.map((x) => (x.p95 ?? 0) / 1000) }]} /> : <p className="viz-empty">No questions in this period.</p>}
-          </ChartCard>
+          {!data.data!.days ? (
+            <section className="sheet viz-card">
+              <div className="viz-head"><div><h2>Speed by day</h2></div></div>
+              <LoadError what="the daily figures" retry={data.retry} />
+            </section>
+          ) : (
+            <ChartCard title="Speed by day" sub={`Slowest 1 in 20 answers each day, in seconds. The table also lists errors.${data.data!.daysCut ? ' There are too many questions to count them all, so this covers only the newest.' : ''}`}
+              legend={<Legend items={[{ tone: 'ty', label: 'Slowest 1 in 20' }]} />}
+              table={{ head: ['Day', 'Questions', 'Typical', 'Slowest 1 in 20', 'Errors', 'Held back'], rows: data.data!.days.map((x) => [dayLabel(x.day), x.questions, ms(x.p50), ms(x.p95), x.errors, x.heldBack]) }}>
+              {data.data!.days.length ? <ColumnChart label="Slowest 1 in 20 answers each day" cats={data.data!.days.map((x) => dayLabel(x.day))} fmt={(n) => `${n.toFixed(1)} s`} height={208} series={[{ name: 'Slowest 1 in 20', tone: 'ty', values: data.data!.days.map((x) => (x.p95 ?? 0) / 1000) }]} /> : <p className="viz-empty">No questions in this period.</p>}
+            </ChartCard>
+          )}
 
           <section className="sheet viz-card">
             <div className="viz-head"><div><h2>Recent errors</h2><p className="muted">Answers that failed or fell back to figures only. Select one in Latest questions to see where it went wrong.</p></div></div>
-            {!data.data!.problems.length ? <p className="viz-empty">No errors in this period.</p> : (
+            {!data.data!.problems ? <LoadError what="the recent errors" retry={data.retry} /> : !data.data!.problems.length ? <p className="viz-empty">No errors in this period.</p> : (
               <ul className="findings">{data.data!.problems.map((t) => (
-                <li key={t.trace_id}><span className={`chip ${CHIP[t.outcome] ?? ''}`}>{OUTCOME_WORD[t.outcome] ?? t.outcome}</span><div><p><b>{t.question || '(no question)'}</b></p><p className="muted">{t.agent || 'no assistant'} · {ms(t.latency_ms)}{t.guard_layer ? ` · held back by ${t.guard_layer}` : ''}</p></div><small>{when(t.at)}</small></li>
+                <li key={t.trace_id}><span className={`chip ${CHIP[t.outcome] ?? ''}`}>{OUTCOME_WORD[t.outcome] ?? t.outcome}</span><div><p><b>{t.question || '(no question)'}</b></p><p className="muted">{agentWord(t.agent)}, {ms(t.latency_ms)}{t.guard_layer ? `, held back by ${guardWord(t.guard_layer)}` : ''}</p></div><small>{when(t.at)}</small></li>
               ))}</ul>
             )}
           </section>
@@ -148,22 +160,22 @@ export default function AiQuality({ onBack }: { onBack: () => void }) {
             <div className="viz-head"><div><h2>By assistant</h2></div></div>
             {!d.by_agent.length ? <p className="viz-empty">No questions in this period.</p> : (
               <ul className="findings">{d.by_agent.map((a) => (
-                <li key={a.agent}><span className="chip">{a.agent}</span><div><p>{a.requests} questions, typical {ms(a.p50_ms)}, slowest 1 in 20 {ms(a.p95_ms)}. {a.problems} held back or failed{a.avg_confidence != null ? `, average confidence ${a.avg_confidence}` : ''}.</p></div></li>
+                <li key={a.agent}><span className="chip">{agentWord(a.agent)}</span><div><p>{a.requests} questions, typical {ms(a.p50_ms)}, slowest 1 in 20 {ms(a.p95_ms)}. {a.problems} held back or failed{a.avg_confidence != null ? `, average confidence ${a.avg_confidence}` : ''}.</p></div></li>
               ))}</ul>
             )}
-            {Object.keys(d.guard_layers).length > 0 && <p className="muted">Held back by: {Object.entries(d.guard_layers).map(([k, v]) => `${k} ${v}`).join(', ')}.</p>}
+            {Object.keys(d.guard_layers).length > 0 && <p className="muted">Held back by: {Object.entries(d.guard_layers).map(([k, v]) => `${guardWord(k)} ${v}`).join(', ')}.</p>}
           </section>
 
           <section className="sheet viz-card">
             <div className="viz-head"><div><h2>Latest questions</h2><p className="muted">Select one to see where the time went.</p></div></div>
-            {!data.data!.traces.length ? <p className="viz-empty">Nothing yet.</p> : (
+            {!data.data!.traces ? <LoadError what="the latest questions" retry={data.retry} /> : !data.data!.traces.length ? <p className="viz-empty">Nothing yet.</p> : (
               <ul className="findings">{data.data!.traces.map((t) => (
                 <li key={t.trace_id}>
                   <span className={`chip ${CHIP[t.outcome] ?? ''}`}>{OUTCOME_WORD[t.outcome] ?? t.outcome}</span>
                   <div>
                     <button type="button" className="quiet" aria-expanded={open === t.trace_id} onClick={() => setOpen(open === t.trace_id ? null : t.trace_id)}><b>{t.question || '(no question)'}</b></button>
-                    <p>{t.agent || 'no assistant'} · {ms(t.latency_ms)}{t.level ? ` · ${LEVEL_WORD[t.level] ?? t.level} confidence` : ''}{t.guard_layer ? ` · held back by ${t.guard_layer}` : ''}{t.fell_back ? ' · backup model' : ''}{t.cached ? ' · from cache' : ''}</p>
-                    {open === t.trace_id && (spans.loading ? <p className="muted">Loading steps</p> : (
+                    <p>{agentWord(t.agent)}, {ms(t.latency_ms)}{t.level ? `, ${LEVEL_WORD[t.level] ?? t.level} confidence` : ''}{t.guard_layer ? `, held back by ${guardWord(t.guard_layer)}` : ''}{t.fell_back ? ', backup model' : ''}{t.cached ? ', from cache' : ''}</p>
+                    {open === t.trace_id && (spans.failed ? <LoadError what="the steps" retry={spans.retry} /> : spans.loading ? <p className="muted">Loading steps</p> : (
                       <ol className="muted">{(spans.data ?? []).map((s) => <li key={s.seq}>{s.name} {ms(s.duration_ms)}{s.status !== 'ok' ? ` (${s.status})` : ''}{s.attrs.tool ? `: ${String(s.attrs.tool)}` : ''}{s.attrs.model ? `: ${String(s.attrs.model)}` : ''}</li>)}</ol>
                     ))}
                   </div>

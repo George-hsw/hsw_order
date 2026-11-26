@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useConfirm } from './Confirm'
 import { useToast } from './Toast'
 import Loading from './Loading'
+import LoadError from './LoadError'
 import { supabase } from './lib/supabase'
 import { useLoad } from './lib/useLoad'
 import { checkRule } from '../supabase/functions/_shared/ai/order/rule'
@@ -42,6 +43,7 @@ export default function OrderRules() {
   const [rule, setRule] = useState(blank)
   const [vc, setVc] = useState({ vendor: '', weeks: '4' })
   const d = data.data
+  const [adding, setAdding] = useState(false) // a second click while the first is saving would add the row twice
 
   const sid = store || d?.stores[0]?.id || ''
   const current = d?.ctx.find((c) => c.store_id === sid)?.tags.join(', ') ?? ''
@@ -68,10 +70,12 @@ export default function OrderRules() {
     if (r.error) fail('remove it'); else data.retry()
   }
   async function addTheme() {
-    if (!supabase) return
+    if (!supabase || adding) return
     const value = th.value.trim(), theme = th.theme.trim().toLowerCase()
     if (!value || !theme) { toast.error('Say which category, division or item, and the theme it belongs to.'); return }
+    setAdding(true)
     const r = await supabase.from('ai_item_themes').insert({ match_kind: th.kind, match_value: value, theme })
+    setAdding(false)
     if (r.error) fail('add the theme'); else { setTh({ ...th, value: '' }); data.retry() }
   }
   async function removeTheme(t: Theme) {
@@ -80,11 +84,13 @@ export default function OrderRules() {
     if (r.error) fail('remove it'); else data.retry()
   }
   async function addRule() {
-    if (!supabase) return
+    if (!supabase || adding) return
     const next = { name: rule.name.trim(), store_tag: rule.store_tag.trim().toLowerCase(), theme: rule.theme.trim().toLowerCase(), boost_pct: Math.round(Number(rule.boost_pct)), months: rule.months, min_sold_weeks: Math.floor(Number(rule.min_sold_weeks) || 0), active: true }
     const problems = checkRule(next)
     if (problems.length) { toast.error(problems[0]); return }
+    setAdding(true)
     const r = await supabase.from('ai_order_rules').insert({ ...next, store_id: null })
+    setAdding(false)
     if (r.error) fail('save the rule'); else { toast.success('Rule saved. It applies the next time George drafts an order.'); setRule(blank); data.retry() }
   }
   async function toggle(x: RuleRow) {
@@ -99,17 +105,17 @@ export default function OrderRules() {
   const describe = (x: RuleRow) => [x.store_tag && `${x.store_tag} stores`, x.theme && `${x.theme} items`, x.min_sold_weeks > 0 && `items that sold in ${x.min_sold_weeks}+ weeks`].filter(Boolean).join(', ') + `: ${x.boost_pct > 0 ? '+' : ''}${x.boost_pct}% weeks of cover` + (x.months.length ? `, in ${x.months.map((m) => MONTHS[m - 1]).join(', ')}` : ', all year')
 
   return (
-    <section className="sheet viz-card">
+    <section className="sheet viz-card setup">
       <div className="viz-head"><div><h2>Ordering rules</h2><p className="muted">What you know about your stores, so George's draft orders fit them: a store near the beach orders more beach items in summer. George only drafts; a person adds it to the order.</p></div></div>
-      {data.failed ? <p className="note bad" role="alert">Could not load the ordering rules. Has migration 056 been applied?</p> : data.loading || !d ? <Loading /> : (
+      {data.failed ? <LoadError what="the ordering rules" hint="Has migration 056 been applied?" retry={data.retry} /> : data.loading || !d ? <Loading /> : (
         <>
           <h3>Weeks of cover by vendor</h3>
           <p className="muted">Match a vendor's lead time. A vendor with weeks set uses them on every store's Order screen and in George's outlook; a vendor with none uses each store's own target (4 weeks unless the store chose another).</p>
-          {!d.coverReady ? <p className="note bad" role="alert">Weeks by vendor need migration 065 to be applied.</p> : (
+          {!d.coverReady ? <LoadError what="the weeks by vendor" hint="Has migration 065 been applied?" retry={data.retry} /> : (
             <>
               <ul className="findings">{d.covers.map((x) => <li key={x.vendor_no}><span className="chip">{x.cover_weeks} {x.cover_weeks === 1 ? 'week' : 'weeks'}</span><div><p>{x.vendor_no}</p></div><button type="button" className="quiet" onClick={() => void removeVendorCover(x)}>Remove</button></li>)}
                 {!d.covers.length && <li><div><p className="muted">No vendor has its own weeks yet.</p></div></li>}</ul>
-              <div className="grid">
+              <div className="grid hints">
                 <label>Vendor<input list="order-vendors" value={vc.vendor} onChange={(e) => setVc({ ...vc, vendor: e.target.value })} placeholder="V100" /><datalist id="order-vendors">{d.vendors.map((v) => <option key={v} value={v} />)}</datalist></label>
                 <label>Weeks of cover<small>1 to 26. Setting a vendor again changes it.</small><input inputMode="numeric" value={vc.weeks} onChange={(e) => setVc({ ...vc, weeks: e.target.value })} /></label>
               </div>
@@ -119,7 +125,7 @@ export default function OrderRules() {
 
           <h3>Store tags</h3>
           <p className="muted">Short words that describe where a store is: beach, picnic spot, school, tourist, rural.</p>
-          <div className="grid">
+          <div className="grid hints">
             <label>Store<select value={sid} onChange={(e) => { setStore(e.target.value); setTags(null) }}>{d.stores.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
             <label>Tags, separated by commas<input value={tags ?? current} onChange={(e) => setTags(e.target.value)} placeholder="beach, tourist" /></label>
           </div>
@@ -129,29 +135,29 @@ export default function OrderRules() {
           <p className="muted">Which items belong to a theme. Name a whole category or division, so you do not tag items one by one.</p>
           <ul className="findings">{d.themes.map((t) => <li key={t.id}><span className="chip">{t.theme}</span><div><p>{KIND_WORD[t.match_kind]} {t.match_value}</p></div><button type="button" className="quiet" onClick={() => void removeTheme(t)}>Remove</button></li>)}
             {!d.themes.length && <li><div><p className="muted">No themes yet.</p></div></li>}</ul>
-          <div className="grid">
+          <div className="grid hints">
             <label>Match<select value={th.kind} onChange={(e) => setTh({ ...th, kind: e.target.value as Theme['match_kind'] })}><option value="category">a category</option><option value="division">a division</option><option value="item">one item code</option></select></label>
             <label>Name or code<input list="order-cats" value={th.value} onChange={(e) => setTh({ ...th, value: e.target.value })} /><datalist id="order-cats">{d.cats.map((c) => <option key={c} value={c} />)}</datalist></label>
             <label>Theme<input value={th.theme} onChange={(e) => setTh({ ...th, theme: e.target.value })} placeholder="beach" /></label>
           </div>
-          <div className="actions"><button type="button" className="btn" onClick={() => void addTheme()}>Add theme</button></div>
+          <div className="actions"><button type="button" className="btn" disabled={adding} onClick={() => void addTheme()}>Add theme</button></div>
 
           <h3>Rules</h3>
           <ul className="findings">{d.rules.map((x) => (
             <li key={x.id}><span className={`chip ${x.active ? 'paid' : ''}`}>{x.active ? 'On' : 'Off'}</span><div><p><b>{x.name}</b></p><p className="muted">{describe(x)}</p></div>
               <div className="actions"><button type="button" className="quiet" onClick={() => void toggle(x)}>{x.active ? 'Turn off' : 'Turn on'}</button><button type="button" className="quiet" onClick={() => void removeRule(x)}>Delete</button></div></li>
           ))}{!d.rules.length && <li><div><p className="muted">No rules yet. Without rules George drafts exactly what the Order screen suggests.</p></div></li>}</ul>
-          <div className="grid">
+          <div className="grid hints">
             <label>Name<input value={rule.name} onChange={(e) => setRule({ ...rule, name: e.target.value })} placeholder="Beach stores, beach items" /></label>
             <label>Store tag<input value={rule.store_tag} onChange={(e) => setRule({ ...rule, store_tag: e.target.value })} placeholder="beach" /></label>
             <label>Item theme<input value={rule.theme} onChange={(e) => setRule({ ...rule, theme: e.target.value })} placeholder="beach" /></label>
             <label>Change in weeks of cover (%)<small>-50 to +100. Positive orders more.</small><input inputMode="numeric" value={rule.boost_pct} onChange={(e) => setRule({ ...rule, boost_pct: e.target.value })} /></label>
             <label>Only items that sold in this many weeks (0 = any)<small>Out of the last 13. A good mover is 10 or more.</small><input inputMode="numeric" value={rule.min_sold_weeks} onChange={(e) => setRule({ ...rule, min_sold_weeks: e.target.value })} /></label>
           </div>
-          <fieldset className="segmented months" aria-label="Months the rule applies"><legend className="muted">Months (none ticked = all year)</legend>
+          <fieldset className="plain"><legend className="muted">Months (none ticked = all year)</legend><div className="segmented months">
             {MONTHS.map((m, i) => <button key={m} type="button" aria-pressed={rule.months.includes(i + 1)} onClick={() => setRule({ ...rule, months: rule.months.includes(i + 1) ? rule.months.filter((x) => x !== i + 1) : [...rule.months, i + 1].sort((a, b) => a - b) })}>{m}</button>)}
-          </fieldset>
-          <div className="actions"><button type="button" className="btn primary" onClick={() => void addRule()}>Save rule</button></div>
+          </div></fieldset>
+          <div className="actions"><button type="button" className="btn" disabled={adding} onClick={() => void addRule()}>Save rule</button></div>
         </>
       )}
       {dialog}

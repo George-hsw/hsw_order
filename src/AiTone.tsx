@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useToast } from './Toast'
 import Loading from './Loading'
+import LoadError from './LoadError'
 import { supabase } from './lib/supabase'
 import { useLoad } from './lib/useLoad'
 import { MAX_TONE, checkTone } from '../supabase/functions/_shared/ai/tone'
@@ -35,9 +36,9 @@ export default function AiTone() {
   }
 
   return (
-    <section className="sheet viz-card">
+    <section className="sheet viz-card setup">
       <div className="viz-head"><div><h2>How George sounds</h2><p className="muted">A short note about the style of George's wording. It never changes what George may say or show, and it does not touch answers that are worked out directly from your data.</p></div></div>
-      {saved.failed ? <p className="note bad" role="alert">Could not load this. Has migration 069 been applied, and are you signed in as an admin?</p> : saved.loading ? <Loading /> : (
+      {saved.failed ? <LoadError what="the style note" hint="Has migration 069 been applied, and are you signed in as an admin?" retry={saved.retry} /> : saved.loading ? <Loading /> : (
         <>
           <label>Style note<small>{text.length} of {MAX_TONE} characters</small>
             <textarea rows={3} value={text} maxLength={MAX_TONE + 50} onChange={(e) => setText(e.target.value)} placeholder="Friendly and brief. Short sentences. Australian spelling." aria-invalid={!verdict.ok} />
@@ -47,7 +48,7 @@ export default function AiTone() {
             {EXAMPLES.map((x) => <button key={x} type="button" className="quiet" onClick={() => setText(x)}>{x.split('.')[0]}</button>)}
           </div>
           <div className="actions">
-            <button type="button" className="btn primary" disabled={busy || !verdict.ok || !changed} onClick={() => void save()}>{busy ? 'Saving…' : 'Save'}</button>
+            <button type="button" className="btn" disabled={busy || !verdict.ok || !changed} onClick={() => void save()}>{busy ? 'Saving…' : 'Save'}</button>
             {saved.data ? <button type="button" className="btn" disabled={busy} onClick={() => setText('')}>Clear</button> : null}
           </div>
         </>

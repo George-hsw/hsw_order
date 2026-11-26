@@ -3,6 +3,7 @@ import { useState, type ChangeEvent } from 'react'
 import { useConfirm } from './Confirm'
 import { useToast } from './Toast'
 import Loading from './Loading'
+import LoadError from './LoadError'
 import { supabase } from './lib/supabase'
 import { useLoad } from './lib/useLoad'
 import { chunkMarkdown } from '../supabase/functions/_shared/ai/chunk'
@@ -89,29 +90,29 @@ export default function Procedures() {
 
   const who = (roles: string[]) => (roles.length ? roles.map((r) => ROLE_WORD[r] ?? r).join(', ') : 'Everyone')
   return (
-    <section className="sheet viz-card">
+    <section className="sheet viz-card setup">
       <div className="viz-head"><div><h2>Procedures and documents</h2><p className="muted">What George searches to answer how-do-we questions. George answers only from these and shows where each answer came from. A new version of the same title replaces the old one.</p></div></div>
-      {docs.failed ? <p className="note bad" role="alert">Could not load the documents. Has migration 066 been applied, and are you signed in as an admin?</p> : docs.loading || !docs.data ? <Loading /> : (
+      {docs.failed ? <LoadError what="the documents" hint="Has migration 066 been applied, and are you signed in as an admin?" retry={docs.retry} /> : docs.loading || !docs.data ? <Loading /> : (
         <>
           <ul className="findings">{docs.data.map((d) => (
             <li key={d.id}>
               <span className={`chip ${!d.ready ? 'warn' : d.superseded ? '' : 'paid'}`}>{!d.ready ? 'Unfinished' : d.superseded ? 'Replaced' : 'Current'}</span>
               <div><p><b>{d.title}</b> <span className="muted">version {d.version}</span></p>
-                <p className="muted">{KIND_WORD[d.kind]} · {d.ai_chunks?.[0]?.count ?? 0} sections · {who(d.roles)} · {when(d.published_at)}{d.embed_model ? ` · searched with ${d.embed_model}` : ''}</p></div>
+                <p className="muted">{KIND_WORD[d.kind]}, {d.ai_chunks?.[0]?.count ?? 0} sections. For: {who(d.roles)}. Added {when(d.published_at)}.{d.embed_model ? ` Searched with ${d.embed_model}.` : ''}</p></div>
               <button type="button" className="quiet" onClick={() => void remove(d)}>Delete</button>
             </li>
           ))}{!docs.data.length && <li><div><p className="muted">No documents yet. George cannot answer procedure questions until you add some.</p></div></li>}</ul>
 
           <h3>Add a document</h3>
           <p className="muted">Use headings (# Opening the store) to mark each section, and put each step on its own line. Each section becomes one passage George can find. You can also choose a Word (.docx) or PDF file: the text is read on this computer and put in the box for you to check before adding. A scanned PDF has no text to read.</p>
-          <div className="grid">
+          <div className="grid hints">
             <label>Title<input value={form.title} maxLength={200} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="Opening the store" /></label>
             <label>What it is<select value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value as Doc['kind'] })}><option value="manual">{KIND_WORD.manual}</option><option value="update">{KIND_WORD.update}</option></select></label>
             <label>Version<small>A new version replaces the earlier one.</small><input value={form.version} maxLength={40} onChange={(e) => setForm({ ...form, version: e.target.value })} /></label>
           </div>
-          <fieldset className="segmented months" aria-label="Who can find it"><legend className="muted">Who can find it (none ticked = everyone)</legend>
+          <fieldset className="plain"><legend className="muted">Who can find it (none ticked = everyone)</legend><div className="segmented months">
             {Object.entries(ROLE_WORD).map(([r, label]) => <button key={r} type="button" aria-pressed={form.roles.includes(r)} onClick={() => setForm({ ...form, roles: form.roles.includes(r) ? form.roles.filter((x) => x !== r) : [...form.roles, r] })}>{label}</button>)}
-          </fieldset>
+          </div></fieldset>
           <label>The text<textarea rows={10} value={form.text} onChange={(e) => setForm({ ...form, text: e.target.value })} placeholder={'# Opening the store\n\n1. Disarm the alarm within 30 seconds.\n2. Turn on the lights and the tills.'} /></label>
           <div className="actions">
             <label className="btn">Choose a file<input type="file" accept=".docx,.pdf,.md,.markdown,.txt,text/*" className="visually-hidden" aria-label="Choose a Word, PDF, text or Markdown file" onChange={(e) => void pickFile(e)} /></label>

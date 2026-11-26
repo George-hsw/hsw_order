@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { byDay, latestRuns, metricText, percentile } from './aiDash'
+import { agentWord, byDay, dayLabel, guardWord, latestRuns, metricText, notAnswered, percentile, readNewest, subjectWord } from './aiDash'
 import type { EvalRun } from './aiDash'
 
 describe('percentile', () => {
@@ -34,6 +34,41 @@ describe('latestRuns', () => {
   it('keeps the newest run of each subject, so a later pass replaces an earlier fail', () => {
     const out = latestRuns([run(1, 'agent:sales@2', '2026-11-20T00:00:00Z', false), run(3, 'agent:sales@2', '2026-11-25T00:00:00Z', true), run(2, 'agent:quotes@2', '2026-11-22T00:00:00Z', true)])
     expect(out.map((r) => [r.subject, r.pass])).toEqual([['agent:sales@2', true], ['agent:quotes@2', true]])
+  })
+})
+
+describe('notAnswered', () => {
+  it('names every outcome it counts, so the note adds up to the share', () => {
+    expect(notAnswered({ ok: 108, blocked: 6, error: 4, degraded: 2 })).toEqual({ count: 12, note: '6 held back, 4 errors, 2 figures only' })
+    expect(notAnswered({ denied: 3, error: 1 })).toEqual({ count: 4, note: '3 not allowed, 1 error' })
+  })
+  it('says none when everything was answered', () => { expect(notAnswered({ ok: 5 })).toEqual({ count: 0, note: 'None' }) })
+})
+
+describe('plain names', () => {
+  it('writes days as day/month', () => { expect(dayLabel('2026-11-04')).toBe('4/11') })
+  it('names assistants', () => { expect(agentWord('sales')).toBe('Sales'); expect(agentWord('sales_quotes')).toBe('Sales quotes'); expect(agentWord('')).toBe('No assistant') })
+  it('names what a release check was about', () => {
+    expect(subjectWord('agent:sales@3')).toBe('Sales assistant, version 3')
+    expect(subjectWord('prompt:ops@1.1.0')).toBe('Ops instructions, version 1.1.0')
+    expect(subjectWord('model:nvidia:some/model')).toBe('Model nvidia:some/model')
+    expect(subjectWord('something else')).toBe('something else')
+  })
+  it('names the check that held an answer back', () => { expect(guardWord('output')).toBe('the answer check'); expect(guardWord('new-layer')).toBe('new-layer') })
+})
+
+describe('readNewest', () => {
+  const source = (n: number) => async (from: number, to: number) => ({ data: Array.from({ length: n }, (_, i) => i).slice(from, to + 1), error: null })
+  it('reads page after page until a short one', async () => {
+    const out = await readNewest(source(2500), 1000, 5000)
+    expect(out.rows.length).toBe(2500); expect(out.truncated).toBe(false)
+  })
+  it('stops at the limit and says there is more', async () => {
+    const out = await readNewest(source(9000), 1000, 5000)
+    expect(out.rows.length).toBe(5000); expect(out.truncated).toBe(true)
+  })
+  it('fails loudly, never with part of the rows', async () => {
+    await expect(readNewest(async () => ({ data: null, error: { message: 'no' } }), 1000, 5000)).rejects.toThrow('no')
   })
 })
 

@@ -45,7 +45,7 @@ export default function TwoStep({ isOwner }: { isOwner: boolean }) {
   }
 
   return (
-    <section className="sheet viz-card">
+    <section className="sheet viz-card setup">
       <div className="viz-head"><div><h2>Two-step sign-in</h2><p className="muted">A six-digit code from an authenticator app, on top of the password, for admins, operations and area managers. Nothing changes for anyone until it is turned on.</p></div></div>
       {info.failed ? <p className="note bad" role="alert">Could not load this. Has migration 073 been applied?</p> : info.loading || !d ? <Loading /> : (
         <>
