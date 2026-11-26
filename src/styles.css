@@ -1281,6 +1281,11 @@ label.btn[aria-disabled="true"] { opacity: 0.5; pointer-events: none; }
 .george-mic:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 .george-mic ~ .george-send { margin-left: 0; }
 .george-voice { flex: 1 1 100%; order: 3; color: var(--color-muted); }
+/* Read aloud is an icon so the header fits a phone: struck through when off, with sound waves and the accent when on */
+.george-rate .quiet, .george-aloud { flex: none; }
+.george-tools .george-aloud { display: grid; place-items: center; width: var(--hit); min-height: var(--hit); padding: 0; }
+.george-aloud svg { width: 20px; height: 20px; }
+.george-aloud[aria-pressed="true"] { color: var(--color-link); }
 @media (hover: hover) { .george-mic:not(.on):not(:disabled):hover { background: color-mix(in srgb, var(--color-ink) 7%, transparent); } }
 .george-attached img { width: 48px; height: 48px; object-fit: cover; border-radius: var(--radius-pill); border: var(--rule-hair) solid var(--color-rule); }
 .george-attached small { flex: 1; color: var(--color-muted); }

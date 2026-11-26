@@ -127,6 +127,7 @@ export default function George({ page }: { page?: string }) {
     if (!f || !data || !storeId) throw new Error('This one can no longer be saved. Start it again.')
     const saved = await saveNewDocument(f.quote, storeId, (q) => summary({ ...f, quote: q }, data.ctx))
     endFlow()
+    setTurns((t) => t.map((x) => (x.options ? { ...x, options: undefined } : x))) // it is saved: nothing left to add to it
     return saved.docNumber
   }
   const lastCard = [...turns].reverse().find((x) => x.card)?.id
@@ -301,7 +302,11 @@ export default function George({ page }: { page?: string }) {
           <header className="george-head">
             <h2><GeorgeStar className="george-mark" /><span>George</span></h2>
             <div className="george-tools">
-              {canSpeak() && <button type="button" className="quiet" aria-pressed={aloud} onClick={toggleAloud}>{aloud ? 'Reading aloud' : 'Read aloud'}</button>}
+              {canSpeak() && (
+                <button type="button" className="quiet george-aloud" aria-pressed={aloud} aria-label="Read answers aloud" title={aloud ? 'Reading answers aloud' : 'Read answers aloud'} onClick={toggleAloud}>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={aloud ? 'M11 5 6 9H3v6h3l5 4zM15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13' : 'M11 5 6 9H3v6h3l5 4zM16 9.5l5 5M21 9.5l-5 5'} /></svg>
+                </button>
+              )}
               <button type="button" className="quiet" aria-pressed={view === 'history'} onClick={() => (view === 'history' ? setView('chat') : void showHistory())}>History</button>
               {turns.length > 0 && <button type="button" className="quiet" disabled={busy} onClick={newChat}>New chat</button>}
             </div>

@@ -64,7 +64,7 @@ export function startFlow(docType: DocType | null, ctx: QuoteContext, storeName?
 function advance(flow: Flow, ctx: QuoteContext, lead = ''): Reply {
   const q = flow.quote, say = (s: string) => (lead ? `${lead} ${s}` : s)
   const to = (step: Step, text: string, options?: Option[]): Reply => ({ flow: { ...flow, step }, say: say(text), ...(options ? { options } : {}) })
-  if (!q.storeName) return to('store', 'Which store is it for?', ctx.stores.slice(0, 12).map((s) => ({ label: s.name, value: s.name })))
+  if (!q.storeName) return to('store', ctx.stores.length > 12 ? 'Which store is it for? Pick one, or type its name.' : 'Which store is it for?', ctx.stores.slice(0, 12).map((s) => ({ label: s.name, value: s.name })))
   if (!q.customer.name) return to('name', QUESTION.name)
   if (!q.customer.phone) return to('phone', QUESTION.phone)
   if (!q.customer.email) return to('email', QUESTION.email)
