@@ -7,7 +7,7 @@ export interface LabelTypeDraft { store_id: string; name: string; base: BuiltinI
 const designName = (b: BuiltinId) => TEMPLATES.find((t) => t.id === b)?.name ?? b
 
 /**
- * A new label type Alex prepared: one of the four standard designs at another size on the A4 sheet. Nothing is saved until the person taps Save, and the
+ * A new label type George prepared: one of the four standard designs at another size on the A4 sheet. Nothing is saved until the person taps Save, and the
  * standard designs, colours and price rules are not changed. It is saved for this store; the Labels screen shows it with the others.
  */
 export default function AlexLabelType({ draft }: { draft: LabelTypeDraft }) {

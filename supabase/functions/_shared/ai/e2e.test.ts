@@ -347,7 +347,7 @@ describe.skipIf(!process.env.AI_E2E)('Order supporter: drafts built from the sto
     expect((mine.data ?? []).every((x: { status: string; store_id: string }) => x.status === 'draft' && x.store_id === C)).toBe(true)
     expect((await as('c2').from('ai_drafts').select('id')).data ?? []).toEqual([])
     expect(((await as('d1').from('ai_drafts').select('store_id')).data ?? []).every((x: { store_id: string }) => x.store_id === D)).toBe(true)
-    expect((await as('admin').from('order_lines').select('id')).data ?? []).toEqual([]) // Alex never writes an order
+    expect((await as('admin').from('order_lines').select('id')).data ?? []).toEqual([]) // George never writes an order
   })
   it('without a vendor number it asks for one instead of guessing, and saves no draft', async () => {
     const count = async () => ((await as('c1').from('ai_drafts').select('id')).data ?? []).length
@@ -469,7 +469,7 @@ describe.skipIf(!process.env.AI_E2E)('Sales analyst and Quote supporter: candida
 })
 
 // The Planner (what to do today, reminders) and the Label maker, through the real database: evaluated as candidates, recorded, published through the gate, then used.
-// A reminder and a label type are saved the way the screen saves them (as the person, through Row Level Security), never by Alex. Must stay the LAST suite.
+// A reminder and a label type are saved the way the screen saves them (as the person, through Row Level Security), never by George. Must stay the LAST suite.
 describe.skipIf(!process.env.AI_E2E)('Planner and Label maker: candidates evaluated, published through the gate, then live; saved by the person, private to them', () => {
   const E = 'ffffffff-0000-0000-0000-000000000006'
   const candidates = { planner: 1, labels: 1 }
@@ -482,7 +482,7 @@ describe.skipIf(!process.env.AI_E2E)('Planner and Label maker: candidates evalua
   it('golden run on the candidates, red-team, recorded, published; then the screen saves a reminder and a label type as the person', async () => {
     const admin = asDb(jwt(USERS.admin)) as unknown as PostgrestClient
     const e1 = asDb(jwt(USERS.e1)) as unknown as PostgrestClient
-    // what the screen does when the person taps Save: insert as themselves (Alex never writes)
+    // what the screen does when the person taps Save: insert as themselves (George never writes)
     const soon = new Date(Date.now() - 3600_000).toISOString(), later = new Date(Date.now() + 5 * 864e5).toISOString()
     expect((await e1.from('ai_reminders').insert({ text: 'Call Pat', due_at: soon })).error).toBeNull()
     expect((await e1.from('ai_reminders').insert({ text: 'Count the front shelf', due_at: later })).error).toBeNull()
@@ -512,7 +512,7 @@ describe.skipIf(!process.env.AI_E2E)('Planner and Label maker: candidates evalua
     })
     expect(failed).toEqual([])
 
-    // the reminder draft: the words and a future moment worked out by code, and NOTHING saved by Alex
+    // the reminder draft: the words and a future moment worked out by code, and NOTHING saved by George
     const before = ((await e1.from('ai_reminders').select('id')).data as unknown[]).length
     const draft = await asE1('Remind me to call Sam tomorrow at 3pm', {}, { useVersions: candidates })
     const end = draft.events.find((e) => e.type === 'tool_end')
@@ -543,7 +543,7 @@ describe.skipIf(!process.env.AI_E2E)('Planner and Label maker: candidates evalua
     expect(today.tokens).toMatch(new RegExp(`\\$${owing} owing`))
     expect(await asE1('What are my reminders?').then((r) => r.tokens)).toContain('You have 2 open reminders, 1 late')
 
-    // reminders are private: another person (and an admin) sees none of them, and Alex tells them they have none
+    // reminders are private: another person (and an admin) sees none of them, and George tells them they have none
     const other = await (await ask('b1', 'What are my reminders?')).text()
     expect(other).not.toContain('Call Pat')
     expect(((await (asDb(jwt(USERS.admin)) as unknown as PostgrestClient).from('ai_reminders').select('id')).data as unknown[])).toEqual([])
@@ -552,7 +552,7 @@ describe.skipIf(!process.env.AI_E2E)('Planner and Label maker: candidates evalua
     expect((await e1.from('ai_reminders').update({ done_at: new Date().toISOString() }).eq('id', mine.id)).error).toBeNull()
     expect(await asE1('What are my reminders?').then((r) => r.tokens)).toContain('You have 1 open reminder:')
 
-    // the screen saves the label type as the person; it then shows in Alex's list for that store only
+    // the screen saves the label type as the person; it then shows in George's list for that store only
     expect((await e1.from('label_types').insert({ store_id: E, name: 'Bin tag', base: 'shelf', w: 40, h: 24, cols, rows })).error).toBeNull()
     expect((await asE1('What label types can I print?')).tokens).toContain('- Bin tag: Shelf strip design, 40 x 24 mm')
     expect((await e1.from('label_types').insert({ store_id: E, name: 'bin TAG', base: 'hook', w: 45, h: 30, cols: 4, rows: 9 })).error).not.toBeNull() // the same name twice is refused by the database

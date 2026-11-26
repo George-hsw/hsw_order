@@ -241,13 +241,13 @@ export const badge = (shown: Notice[]) => ({ count: shown.length, urgent: shown.
 export interface ReminderRef { id: string; text: string; due_at: string }
 export const MAX_REMINDER_NOTICES = 5
 
-/** Reminders the person set (with Alex) that are due now or earlier: one line each, the oldest first, and a count of the rest. In the app only. */
+/** Reminders the person set (with George) that are due now or earlier: one line each, the oldest first, and a count of the rest. In the app only. */
 export function reminderNotices(list: ReminderRef[], now: Date): Notice[] {
   const due = list.filter((r) => Date.parse(r.due_at) <= now.getTime()).sort((a, b) => Date.parse(a.due_at) - Date.parse(b.due_at))
   const out: Notice[] = due.slice(0, MAX_REMINDER_NOTICES).map((r) => ({
     key: `reminder:${r.id}`, group: 'Reminders', level: now.getTime() - Date.parse(r.due_at) > 864e5 ? 'bad' : 'warn',
     title: `Reminder: ${r.text}`, detail: `Due ${new Date(r.due_at).toLocaleString('en-AU', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}.`, done: r.id,
   }))
-  if (due.length > MAX_REMINDER_NOTICES) out.push({ key: 'reminder:more', group: 'Reminders', level: 'info', title: `${plural(due.length - MAX_REMINDER_NOTICES, 'more reminder')} due`, detail: 'Ask Alex: "What are my reminders?"' })
+  if (due.length > MAX_REMINDER_NOTICES) out.push({ key: 'reminder:more', group: 'Reminders', level: 'info', title: `${plural(due.length - MAX_REMINDER_NOTICES, 'more reminder')} due`, detail: 'Ask George: "What are my reminders?"' })
   return out
 }

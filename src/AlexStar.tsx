@@ -1,4 +1,4 @@
-// The Alex mark: an eight-point star with soft, rounded points, filled with a top-to-bottom gradient. Drawn as one path so it stays sharp at any
+// The George mark: an eight-point star with soft, rounded points, filled with a top-to-bottom gradient. Drawn as one path so it stays sharp at any
 // size, and coloured from the text colour (currentColor): the accent a little lighter at the top and a little deeper at the bottom, as in the
 // supplied artwork. Nothing is a new colour. The outline is a smooth curve in polar form: the radius swings from the valleys (57% of the tip radius)
 // out to the tips, with a power that narrows the points and keeps their ends round.

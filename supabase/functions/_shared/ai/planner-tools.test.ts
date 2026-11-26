@@ -1,4 +1,4 @@
-// The Planner through the real tool layer and the orchestrator: the daily brief, reminders listed, and a reminder DRAFTED (never saved by Alex).
+// The Planner through the real tool layer and the orchestrator: the daily brief, reminders listed, and a reminder DRAFTED (never saved by George).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { buildTools } from './tools'
 import type { Db } from './tools'
@@ -146,7 +146,7 @@ describe('draft_reminder', () => {
     const { r, t, shown, db } = await run('draft_reminder', { text: 'remind me to call Pat tomorrow at 3pm' })
     expect(r.reminder).toEqual({ text: 'Call Pat', due_at: iso(zonedToUtc(2026, 11, 26, 15, 0)), label: 'Thu 26 Nov, 3:00 pm' })
     expect(t.template!(shown)).toBe('I can set this reminder: “Call Pat” for Thu 26 Nov, 3:00 pm. Check it, change anything you need, and tap Save. Nothing is saved until you do.')
-    expect(db.writes).toEqual([]) // Alex never writes it: the person's browser does, after they confirm
+    expect(db.writes).toEqual([]) // George never writes it: the person's browser does, after they confirm
   })
   it('the draft is for the screen only: the model-facing rows carry no reminder object', async () => {
     const { shown } = await run('draft_reminder', { text: 'remind me to call Pat tomorrow at 3pm' })

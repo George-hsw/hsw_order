@@ -1,4 +1,4 @@
-// Getting a phone photo ready for Alex: shrink it in the browser so it is small, fast to send and cheap to read. Nothing is stored.
+// Getting a phone photo ready for George: shrink it in the browser so it is small, fast to send and cheap to read. Nothing is stored.
 export const MAX_SIDE = 1024
 export const MAX_DATA_URL = 600_000 // the server accepts up to 700,000 characters; stay clear of it
 

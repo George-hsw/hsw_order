@@ -8,7 +8,7 @@ import { applyDraft, chosen, summary, wholeQty } from './lib/ai/draft'
 import type { Choice, DraftLine, DraftMeta } from './lib/ai/draft'
 
 /**
- * A draft order Alex prepared. Nothing is ordered until the person taps Add: then each ticked line goes into the store's order for this vendor through
+ * A draft order George prepared. Nothing is ordered until the person taps Add: then each ticked line goes into the store's order for this vendor through
  * the Order screen's own functions. The person can untick a line or change a quantity first, and see why each line is there.
  */
 export default function AlexDraft({ meta, lines }: { meta: DraftMeta; lines: DraftLine[] }) {

@@ -17,8 +17,8 @@ const blank = { title: '', kind: 'manual' as Doc['kind'], version: '1', roles: [
 const FN_URL = `${(import.meta.env.VITE_SUPABASE_URL as string | undefined) ?? ''}/functions/v1/ai-ingest`
 
 /**
- * Admin: the procedures, manuals and update notes Alex searches to answer "how do we..." questions. Each upload is cut at its headings into passages, which
- * are stored in the database with their meaning as numbers (pgvector) so the right passage is found. Alex answers only from these passages and cites them.
+ * Admin: the procedures, manuals and update notes George searches to answer "how do we..." questions. Each upload is cut at its headings into passages, which
+ * are stored in the database with their meaning as numbers (pgvector) so the right passage is found. George answers only from these passages and cites them.
  */
 export default function Procedures() {
   const toast = useToast()
@@ -75,14 +75,14 @@ export default function Procedures() {
       }
       setProgress('Finishing')
       await step(token, { action: 'finish', doc_id: id, sections: chunks.length })
-      toast.success(`Added "${title}" as ${chunks.length} searchable ${chunks.length === 1 ? 'section' : 'sections'}. Alex can use it now.`)
+      toast.success(`Added "${title}" as ${chunks.length} searchable ${chunks.length === 1 ? 'section' : 'sections'}. George can use it now.`)
       setForm(blank)
       docs.retry()
     } catch (e) { toast.error(e instanceof Error ? e.message : 'The document could not be added. Check your connection and try again.'); docs.retry() } finally { setBusy(false); setProgress('') }
   }
 
   async function remove(d: Doc) {
-    if (!supabase || !(await ask({ title: `Delete "${d.title}" (version ${d.version})?`, body: 'Alex stops using it straight away. This cannot be undone: upload it again to bring it back.', confirmLabel: 'Delete', danger: true }))) return
+    if (!supabase || !(await ask({ title: `Delete "${d.title}" (version ${d.version})?`, body: 'George stops using it straight away. This cannot be undone: upload it again to bring it back.', confirmLabel: 'Delete', danger: true }))) return
     const r = await supabase.from('ai_docs').delete().eq('id', d.id)
     if (r.error) toast.error('That could not be deleted. Only an admin can change documents.'); else { toast.success('Deleted.'); docs.retry() }
   }
@@ -90,7 +90,7 @@ export default function Procedures() {
   const who = (roles: string[]) => (roles.length ? roles.map((r) => ROLE_WORD[r] ?? r).join(', ') : 'Everyone')
   return (
     <section className="sheet viz-card">
-      <div className="viz-head"><div><h2>Procedures and documents</h2><p className="muted">What Alex searches to answer how-do-we questions. Alex answers only from these and shows where each answer came from. A new version of the same title replaces the old one.</p></div></div>
+      <div className="viz-head"><div><h2>Procedures and documents</h2><p className="muted">What George searches to answer how-do-we questions. George answers only from these and shows where each answer came from. A new version of the same title replaces the old one.</p></div></div>
       {docs.failed ? <p className="note bad" role="alert">Could not load the documents. Has migration 066 been applied, and are you signed in as an admin?</p> : docs.loading || !docs.data ? <Loading /> : (
         <>
           <ul className="findings">{docs.data.map((d) => (
@@ -100,10 +100,10 @@ export default function Procedures() {
                 <p className="muted">{KIND_WORD[d.kind]} · {d.ai_chunks?.[0]?.count ?? 0} sections · {who(d.roles)} · {when(d.published_at)}{d.embed_model ? ` · searched with ${d.embed_model}` : ''}</p></div>
               <button type="button" className="quiet" onClick={() => void remove(d)}>Delete</button>
             </li>
-          ))}{!docs.data.length && <li><div><p className="muted">No documents yet. Alex cannot answer procedure questions until you add some.</p></div></li>}</ul>
+          ))}{!docs.data.length && <li><div><p className="muted">No documents yet. George cannot answer procedure questions until you add some.</p></div></li>}</ul>
 
           <h3>Add a document</h3>
-          <p className="muted">Use headings (# Opening the store) to mark each section, and put each step on its own line. Each section becomes one passage Alex can find. You can also choose a Word (.docx) or PDF file: the text is read on this computer and put in the box for you to check before adding. A scanned PDF has no text to read.</p>
+          <p className="muted">Use headings (# Opening the store) to mark each section, and put each step on its own line. Each section becomes one passage George can find. You can also choose a Word (.docx) or PDF file: the text is read on this computer and put in the box for you to check before adding. A scanned PDF has no text to read.</p>
           <div className="grid">
             <label>Title<input value={form.title} maxLength={200} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="Opening the store" /></label>
             <label>What it is<select value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value as Doc['kind'] })}><option value="manual">{KIND_WORD.manual}</option><option value="update">{KIND_WORD.update}</option></select></label>

@@ -40,7 +40,7 @@ export default function SafetyStock() {
 
   return (
     <section className="sheet viz-card">
-      <div className="viz-head"><div><h2>Safety stock</h2><p className="muted">Adds a buffer to suggested orders for items whose weekly sales jump around. It applies to the Order screen, Alex's draft orders, the Needs list and closures. Slow sellers and items with under 8 weeks of sales never get one.</p></div></div>
+      <div className="viz-head"><div><h2>Safety stock</h2><p className="muted">Adds a buffer to suggested orders for items whose weekly sales jump around. It applies to the Order screen, George's draft orders, the Needs list and closures. Slow sellers and items with under 8 weeks of sales never get one.</p></div></div>
       {saved.failed ? <p className="note bad" role="alert">Could not load this. Has migration 074 been applied, and are you signed in as an admin?</p> : saved.loading ? <Loading /> : (
         <>
           <fieldset>

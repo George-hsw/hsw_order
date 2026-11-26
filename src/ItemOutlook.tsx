@@ -29,7 +29,7 @@ export default function ItemOutlook({ code, inventory, moq, rates }: { code: str
     <section className="sheet viz-card">
       <div className="viz-head">
         <div><h2>Next 13 weeks</h2><p className="muted">What to expect at this store if sales carry on at the recent rate, from {weeksText(Math.min(history.length, 13))} of sales.</p></div>
-        {alex && <button type="button" className="btn" onClick={() => askAlex(`What is the outlook for item ${code}?`)}>Ask Alex about this item</button>}
+        {alex && <button type="button" className="btn" onClick={() => askAlex(`What is the outlook for item ${code}?`)}>Ask George about this item</button>}
       </div>
       <div className="kpis">
         <StatTile label="Expected a week" value={`${Number.isInteger(o.rate) ? o.rate : o.rate.toFixed(1)} units`} ly={`Using ${METHOD_TEXT[o.method]}`} />

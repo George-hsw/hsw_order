@@ -1,4 +1,4 @@
-// Browser side of Alex: reads the server-sent events from the ai-chat function and fetches the suggestion chips.
+// Browser side of George: reads the server-sent events from the ai-chat function and fetches the suggestion chips.
 // Nothing here decides what a person may see. The server builds the chips and answers from the person's own sign-in.
 import type { DraftMeta } from './draft'
 import type { Measured } from './measure'
@@ -33,7 +33,7 @@ export function parseSse(buffer: string): { events: AlexEvent[]; rest: string } 
   return { events, rest }
 }
 
-const photoMessage = async (r: Response) => { try { return ((await r.json()) as { error?: string }).error ?? 'Alex could not answer. Please try again.' } catch { return 'Alex could not answer. Please try again.' } }
+const photoMessage = async (r: Response) => { try { return ((await r.json()) as { error?: string }).error ?? 'George could not answer. Please try again.' } catch { return 'George could not answer. Please try again.' } }
 
 export interface AlexApi { url: string; token: () => Promise<string | null> }
 
@@ -42,7 +42,7 @@ const headers = async (api: AlexApi) => {
   return t ? { 'content-type': 'application/json', authorization: `Bearer ${t}` } : null
 }
 
-/** null means Alex is not switched on for this person (or they are signed out): the launcher stays hidden. photo: a vision model is available. */
+/** null means George is not switched on for this person (or they are signed out): the launcher stays hidden. photo: a vision model is available. */
 export async function loadChips(api: AlexApi, f: typeof fetch = fetch, page?: string, storeId?: string): Promise<Start | null> {
   const h = await headers(api)
   if (!h) return null
@@ -60,7 +60,7 @@ export async function ask(api: AlexApi, message: string, onEvent: (e: AlexEvent)
   if (!h) throw new Error('Please sign in again.')
   // Only the chat's id travels: the server reads the earlier questions itself, from the person's own stored chat.
   const r = await f(api.url, { method: 'POST', headers: h, body: JSON.stringify({ message, ...(image ? { image } : {}), ...(chatId ? { chat_id: chatId } : {}), ...(page ? { page } : {}), ...(storeId ? { store_id: storeId } : {}) }), signal })
-  if (!r.ok || !r.body) throw new Error(r.status === 429 ? 'Too many questions. Wait a moment.' : r.status === 503 ? await photoMessage(r) : r.status === 403 ? 'Alex is not switched on for you.' : 'Alex could not answer. Please try again.')
+  if (!r.ok || !r.body) throw new Error(r.status === 429 ? 'Too many questions. Wait a moment.' : r.status === 503 ? await photoMessage(r) : r.status === 403 ? 'George is not switched on for you.' : 'George could not answer. Please try again.')
   const reader = r.body.getReader(); const dec = new TextDecoder(); let buf = ''
   for (;;) {
     const { done, value } = await reader.read()
@@ -90,7 +90,7 @@ export async function measurePhoto(api: AlexApi, image: string, storeId?: string
   let r: Response
   try { r = await f(api.url, { method: 'POST', headers: h, body: JSON.stringify({ measure: true, image, ...(storeId ? { store_id: storeId } : {}) }) }) } catch { throw new Error('Measuring needs a connection. Check it and try again.') }
   if (r.status === 429) throw new Error('Too many requests. Wait a moment.')
-  if (r.status === 403) throw new Error('Alex is not switched on for you.')
+  if (r.status === 403) throw new Error('George is not switched on for you.')
   if (!r.ok) throw new Error(await photoMessage(r))
   const j = (await r.json().catch(() => null)) as { measure?: Measured } | null
   if (!j?.measure) throw new Error('That could not be measured. Try again, or use a tape measure.')

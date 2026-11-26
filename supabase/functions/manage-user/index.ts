@@ -103,7 +103,7 @@ Deno.serve(async (req) => {
       return json({ ok: true })
     }
 
-    //   set_ai { user_id, enabled }  switch the Alex assistant on or off for one person. Any admin. Admins are always on, so this only matters for others.
+    //   set_ai { user_id, enabled }  switch the George assistant on or off for one person. Any admin. Admins are always on, so this only matters for others.
     if (b.action === 'set_ai') {
       if (typeof b.user_id !== 'string' || typeof b.enabled !== 'boolean') return json({ error: 'Bad request' }, 400)
       const { data, error } = await admin.from('app_users').update({ ai_enabled: b.enabled }).eq('user_id', b.user_id).select('user_id')

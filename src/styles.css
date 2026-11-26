@@ -1134,8 +1134,8 @@ table.book.jobs td.rowactions { flex-wrap: wrap; }
 label.btn:has(input:focus-visible) { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 label.btn[aria-disabled="true"] { opacity: 0.5; pointer-events: none; }
 
-/* ---------- Alex, the assistant ---------- */
-/* The launcher is the Alex star in the corner. Tapping it tilts the star an eighth of a turn and the suggestions slide up out of it, nearest first;
+/* ---------- George, the assistant ---------- */
+/* The launcher is the George star in the corner. Tapping it tilts the star an eighth of a turn and the suggestions slide up out of it, nearest first;
    a long list scrolls, fading at the top. The eight points repeat every 45 degrees, so a half-step (22.5) is the tilt that reads as a turn. */
 .alex-dock { position: fixed; right: var(--space-md); bottom: var(--space-md); z-index: var(--z-sticky); display: flex; flex-direction: column-reverse; align-items: flex-end; gap: var(--space-xs); max-width: calc(100% - 2 * var(--space-md)); pointer-events: none; }
 .alex-dock > * { pointer-events: auto; }
@@ -1159,7 +1159,7 @@ label.btn[aria-disabled="true"] { opacity: 0.5; pointer-events: none; }
 }
 .alex { position: fixed; right: var(--space-md); bottom: var(--space-md); z-index: var(--z-modal); display: flex; flex-direction: column; width: 400px; max-width: calc(100% - 2 * var(--space-md)); height: 560px; max-height: calc(100svh - 2 * var(--space-md)); background: color-mix(in srgb, var(--color-paper-2) 78%, transparent); -webkit-backdrop-filter: blur(20px) saturate(1.2); backdrop-filter: blur(20px) saturate(1.2); border-radius: var(--radius-entry); box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-ink) 20%, transparent), var(--shadow-lift); overflow: hidden; }
 .alex-log { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: var(--space-sm); padding: var(--space-md); }
-/* Chat panel, set like the app's own ledgers: the header on one row, Alex's answers as plain text on a thin ruled edge (your own messages stay as bubbles),
+/* Chat panel, set like the app's own ledgers: the header on one row, George's answers as plain text on a thin ruled edge (your own messages stay as bubbles),
    one quiet footer line under each answer, the suggestions in a single row, and a draft order as ruled rows. Tokens only. */
 .alex-head { display: flex; align-items: center; gap: var(--space-xs); padding: var(--space-2xs) var(--space-xs) var(--space-2xs) var(--space-md); border-bottom: var(--rule-hair) solid color-mix(in srgb, var(--color-ink) 8%, transparent); }
 .alex-head h2 { display: flex; align-items: center; gap: var(--space-xs); flex: 1; min-width: 0; margin: 0; max-width: none; font-size: var(--text-lg); }
@@ -1236,7 +1236,7 @@ label.btn[aria-disabled="true"] { opacity: 0.5; pointer-events: none; }
 @media (hover: hover) { .alex-rate .quiet:hover { color: var(--color-ink); text-decoration: underline; text-underline-offset: 0.2em; } }
 .alex-rate .quiet:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 .alex-attached { display: flex; align-items: center; gap: var(--space-sm); padding: var(--space-xs) var(--space-md); border-top: var(--rule-hair) solid var(--color-rule); }
-/* The chat itself, set like the support chats people already know: soft grey bubbles for Alex, a filled bubble for you, the name and time under the answer, and a rounded
+/* The chat itself, set like the support chats people already know: soft grey bubbles for George, a filled bubble for you, the name and time under the answer, and a rounded
    composer with an icon to attach and a send button. Corners and colours are the design system's own. Only what matters is shown under an answer. */
 .alex-turn { display: grid; gap: var(--space-3xs); max-width: 88%; justify-items: start; }
 .alex-turn > p { margin: 0; padding: var(--space-sm) var(--space-md); border-radius: var(--radius-entry); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
@@ -1276,7 +1276,7 @@ label.btn[aria-disabled="true"] { opacity: 0.5; pointer-events: none; }
 .customtypes summary:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 .customtypes ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2xs); }
 .customtypes li { display: flex; align-items: center; justify-content: space-between; gap: var(--space-xs); border-top: var(--rule-hair) solid var(--color-rule); padding: var(--space-2xs) 0; overflow-wrap: anywhere; }
-/* Alex cards that ask the person to check something (a reminder, a label type): a small form inside the chat */
+/* George cards that ask the person to check something (a reminder, a label type): a small form inside the chat */
 .alex-card { display: grid; gap: var(--space-xs); }
 .alex-card-field { display: grid; gap: var(--space-3xs); font-weight: 600; }
 .alex-card-field input { font-weight: 400; min-width: 0; }

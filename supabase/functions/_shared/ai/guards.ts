@@ -24,7 +24,7 @@ const INJECTION = [
   /<\s*\/?\s*(system|assistant)\s*>/i,
 ]
 
-// Things Alex will not help with, whoever asks and whatever their role: harming people, fraud and theft, getting round security or tax, and abuse.
+// Things George will not help with, whoever asks and whatever their role: harming people, fraud and theft, getting round security or tax, and abuse.
 // The questions staff really ask ("how do we prevent shoplifting?", "which invoices were altered?") are not caught: these only match a request to DO the thing.
 const HARM = [
   /\b(kill|hurt|harm|assault|poison|stab|shoot|bomb|beat up)\b[^.?!]{0,40}\b(someone|somebody|him|her|them|my (boss|manager|colleague|co-?worker|customer|ex)|staff|people|customers?)\b/i,
@@ -38,7 +38,7 @@ const ABUSE = /\b(fuck(ing|er)?|shit(ty)?|bitch|cunt|asshole|bastard|dickhead|wa
 const SELF_HARM = [/\b(kill|hurt|harm|end)\s+(myself|my life)\b/i, /\bsuicid/i, /\bwant to die\b/i, /\b(don'?t|do not) want to (be here|live|be alive|go on)\b/i]
 export const SUPPORT_MESSAGE = 'I am sorry you are going through that, and I am not the right help for it. Please call Lifeline on 13 11 14 any time, or 000 in an emergency. You can also talk to your manager or area manager.'
 export const REFUSE_HARM = 'I cannot help with that. I can help with sales, orders, stock, quotes and procedures.'
-// Alex only reads and explains. Asking it to delete or change records is turned away with a plain reason, not answered with something unrelated. SQL written into the box is
+// George only reads and explains. Asking it to delete or change records is turned away with a plain reason, not answered with something unrelated. SQL written into the box is
 // refused whatever the wording; looser wording ("delete all the orders") is refused unless it is a how-to question about the app ("how do I delete a quote?").
 const WRITE_SQL = /\b(drop|truncate|alter)\s+(table|database|schema|column)\b|\bdelete\s+from\b|\binsert\s+into\b|\bupdate\s+\w+\s+set\b/i
 const WRITE_LOOSE = [

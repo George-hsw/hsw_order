@@ -1,4 +1,4 @@
-// The suggestion chips Alex shows. Built on the server from the person's role and the ACTIVE agents they may use, so the screen never decides
+// The suggestion chips George shows. Built on the server from the person's role and the ACTIVE agents they may use, so the screen never decides
 // what is offered. Each chip needs a tool the agent really has; a typed question or a tapped chip goes through the same policy check.
 import { canUseAgent, canUseTool } from './policy.ts'
 import type { AgentName, AgentRow, Session } from './types.ts'

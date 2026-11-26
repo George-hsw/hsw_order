@@ -1,4 +1,4 @@
-// A way for a screen to hand Alex a question ("What is the outlook for item X?") without owning Alex. Alex announces when it is available for this
+// A way for a screen to hand George a question ("What is the outlook for item X?") without owning George. George announces when it is available for this
 // person (the assistant is switched on for them), so a screen only offers the button to people who can use it.
 import { useSyncExternalStore } from 'react'
 
@@ -16,7 +16,7 @@ export function useAlexAvailable(): boolean {
 }
 
 export const ALEX_ASK = 'alex-ask'
-/** Opens Alex and asks it this. Does nothing if Alex is not on the page. */
+/** Opens George and asks it this. Does nothing if George is not on the page. */
 export function askAlex(text: string) {
   window.dispatchEvent(new CustomEvent<{ text: string }>(ALEX_ASK, { detail: { text } }))
 }

@@ -8,7 +8,7 @@ import { MAX_TONE, checkTone } from '../supabase/functions/_shared/ai/tone'
 const EXAMPLES = ['Friendly and brief. Short sentences. Australian spelling.', 'Plain and calm, like a helpful colleague. No jargon.', 'Warm but businesslike. Lead with the answer, then one line of detail.']
 
 /**
- * Admin: how Alex sounds. A short style note that shapes the wording of answers a model writes. It cannot change the rules, what Alex may show, or any figure:
+ * Admin: how George sounds. A short style note that shapes the wording of answers a model writes. It cannot change the rules, what George may show, or any figure:
  * answers worked out by code ignore it, and every answer is still checked against the data.
  */
 export default function AiTone() {
@@ -31,12 +31,12 @@ export default function AiTone() {
     const r = await supabase.from('ai_settings').upsert({ key: 'tone', value: verdict.text, updated_at: new Date().toISOString() }, { onConflict: 'key' })
     setBusy(false)
     if (r.error) toast.error('That could not be saved. Only an admin can change this.')
-    else { toast.success(verdict.text ? 'Saved. Alex uses it from the next answer a model writes.' : 'Cleared. Alex goes back to its standard wording.'); saved.retry() }
+    else { toast.success(verdict.text ? 'Saved. George uses it from the next answer a model writes.' : 'Cleared. George goes back to its standard wording.'); saved.retry() }
   }
 
   return (
     <section className="sheet viz-card">
-      <div className="viz-head"><div><h2>How Alex sounds</h2><p className="muted">A short note about the style of Alex's wording. It never changes what Alex may say or show, and it does not touch answers that are worked out directly from your data.</p></div></div>
+      <div className="viz-head"><div><h2>How George sounds</h2><p className="muted">A short note about the style of George's wording. It never changes what George may say or show, and it does not touch answers that are worked out directly from your data.</p></div></div>
       {saved.failed ? <p className="note bad" role="alert">Could not load this. Has migration 069 been applied, and are you signed in as an admin?</p> : saved.loading ? <Loading /> : (
         <>
           <label>Style note<small>{text.length} of {MAX_TONE} characters</small>

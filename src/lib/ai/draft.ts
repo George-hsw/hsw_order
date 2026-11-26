@@ -1,5 +1,5 @@
-// Turning an Alex draft into a real order, only when a person taps Add. It uses the Order screen's own functions (open_order and save_line), so every
-// existing check applies: store access, the revision check that stops two people overwriting each other, and the audit trail. Alex itself never writes an order.
+// Turning an George draft into a real order, only when a person taps Add. It uses the Order screen's own functions (open_order and save_line), so every
+// existing check applies: store access, the revision check that stops two people overwriting each other, and the audit trail. George itself never writes an order.
 import type { ItemRow, OrderLine } from './../supabase'
 
 export interface DraftLine { item_code: string; description: string; vendor_no: string; division: string; qty: number; unit_cost?: number; why: string; rules: string[] }
@@ -11,7 +11,7 @@ export interface Deps {
   openOrder(storeId: string, vendor: string): Promise<{ order: { id: string }; lines: Pick<OrderLine, 'item_code' | 'qty' | 'revision'>[] }>
   saveLine(orderId: string, input: { item: ItemRow; qty: number; unitCost: number }, baseRevision: number): Promise<unknown>
   items(codes: string[]): Promise<ItemRow[]>
-  /** The store's own cost per item, read the way the Order screen reads it. A Store-role person is never sent costs by Alex, so the line's cost is looked up here, never taken from the draft. */
+  /** The store's own cost per item, read the way the Order screen reads it. A Store-role person is never sent costs by George, so the line's cost is looked up here, never taken from the draft. */
   costs(storeId: string, codes: string[]): Promise<Map<string, number>>
   isConflict(e: unknown): boolean
 }

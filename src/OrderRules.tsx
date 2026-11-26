@@ -15,7 +15,7 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 const KIND_WORD = { item: 'item code', category: 'category', division: 'division' }
 const blank = { name: '', store_tag: '', theme: '', boost_pct: '20', months: [] as number[], min_sold_weeks: '0' }
 
-/** Admin: what the people who know the stores say about them. Alex uses this when it drafts an order; the quantities are still worked out by code. */
+/** Admin: what the people who know the stores say about them. George uses this when it drafts an order; the quantities are still worked out by code. */
 export default function OrderRules() {
   const toast = useToast()
   const [ask, dialog] = useConfirm()
@@ -85,7 +85,7 @@ export default function OrderRules() {
     const problems = checkRule(next)
     if (problems.length) { toast.error(problems[0]); return }
     const r = await supabase.from('ai_order_rules').insert({ ...next, store_id: null })
-    if (r.error) fail('save the rule'); else { toast.success('Rule saved. It applies the next time Alex drafts an order.'); setRule(blank); data.retry() }
+    if (r.error) fail('save the rule'); else { toast.success('Rule saved. It applies the next time George drafts an order.'); setRule(blank); data.retry() }
   }
   async function toggle(x: RuleRow) {
     const r = await supabase?.from('ai_order_rules').update({ active: !x.active, updated_at: new Date().toISOString() }).eq('id', x.id)
@@ -100,11 +100,11 @@ export default function OrderRules() {
 
   return (
     <section className="sheet viz-card">
-      <div className="viz-head"><div><h2>Ordering rules</h2><p className="muted">What you know about your stores, so Alex's draft orders fit them: a store near the beach orders more beach items in summer. Alex only drafts; a person adds it to the order.</p></div></div>
+      <div className="viz-head"><div><h2>Ordering rules</h2><p className="muted">What you know about your stores, so George's draft orders fit them: a store near the beach orders more beach items in summer. George only drafts; a person adds it to the order.</p></div></div>
       {data.failed ? <p className="note bad" role="alert">Could not load the ordering rules. Has migration 056 been applied?</p> : data.loading || !d ? <Loading /> : (
         <>
           <h3>Weeks of cover by vendor</h3>
-          <p className="muted">Match a vendor's lead time. A vendor with weeks set uses them on every store's Order screen and in Alex's outlook; a vendor with none uses each store's own target (4 weeks unless the store chose another).</p>
+          <p className="muted">Match a vendor's lead time. A vendor with weeks set uses them on every store's Order screen and in George's outlook; a vendor with none uses each store's own target (4 weeks unless the store chose another).</p>
           {!d.coverReady ? <p className="note bad" role="alert">Weeks by vendor need migration 065 to be applied.</p> : (
             <>
               <ul className="findings">{d.covers.map((x) => <li key={x.vendor_no}><span className="chip">{x.cover_weeks} {x.cover_weeks === 1 ? 'week' : 'weeks'}</span><div><p>{x.vendor_no}</p></div><button type="button" className="quiet" onClick={() => void removeVendorCover(x)}>Remove</button></li>)}
@@ -140,7 +140,7 @@ export default function OrderRules() {
           <ul className="findings">{d.rules.map((x) => (
             <li key={x.id}><span className={`chip ${x.active ? 'paid' : ''}`}>{x.active ? 'On' : 'Off'}</span><div><p><b>{x.name}</b></p><p className="muted">{describe(x)}</p></div>
               <div className="actions"><button type="button" className="quiet" onClick={() => void toggle(x)}>{x.active ? 'Turn off' : 'Turn on'}</button><button type="button" className="quiet" onClick={() => void removeRule(x)}>Delete</button></div></li>
-          ))}{!d.rules.length && <li><div><p className="muted">No rules yet. Without rules Alex drafts exactly what the Order screen suggests.</p></div></li>}</ul>
+          ))}{!d.rules.length && <li><div><p className="muted">No rules yet. Without rules George drafts exactly what the Order screen suggests.</p></div></li>}</ul>
           <div className="grid">
             <label>Name<input value={rule.name} onChange={(e) => setRule({ ...rule, name: e.target.value })} placeholder="Beach stores, beach items" /></label>
             <label>Store tag<input value={rule.store_tag} onChange={(e) => setRule({ ...rule, store_tag: e.target.value })} placeholder="beach" /></label>

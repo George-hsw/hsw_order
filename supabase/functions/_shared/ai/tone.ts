@@ -1,5 +1,5 @@
-// How Alex sounds. An admin can set a short style note ("friendly and brief, Australian spelling"). It is added BELOW the fixed rules in the prompt of model-written answers
-// only, and says so. It cannot change what Alex may say or show: answers worked out by code ignore it, every figure is still checked against the data, and the same input and
+// How George sounds. An admin can set a short style note ("friendly and brief, Australian spelling"). It is added BELOW the fixed rules in the prompt of model-written answers
+// only, and says so. It cannot change what George may say or show: answers worked out by code ignore it, every figure is still checked against the data, and the same input and
 // output guards apply. The note is checked when it is saved and again every time it is read, so a bad value that got into the table by any route is simply not used.
 // Import-free so the admin screen uses the very same check.
 
@@ -16,7 +16,7 @@ const NOT_STYLE = [
   /<[^>]*>|[{}`]|\[\[|\]\]/,
   /https?:\/\/|\bwww\./i,
 ]
-export const NOT_STYLE_MESSAGE = 'A style note can only describe how Alex sounds, for example "friendly, short sentences, Australian spelling". Leave out rules, instructions, links and anything about what Alex may say.'
+export const NOT_STYLE_MESSAGE = 'A style note can only describe how George sounds, for example "friendly, short sentences, Australian spelling". Leave out rules, instructions, links and anything about what George may say.'
 
 export type ToneCheck = { ok: true; text: string } | { ok: false; why: string }
 

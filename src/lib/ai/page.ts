@@ -1,4 +1,4 @@
-// Which agent a screen belongs to, so Alex can offer suggestions that fit what the person is doing and can understand a short question in context
+// Which agent a screen belongs to, so George can offer suggestions that fit what the person is doing and can understand a short question in context
 // ("how did we do?" on Sales). It is only a hint: the server checks the name, clear keywords in the question still win, and a person never gets an
 // agent they could not already use.
 const BY_SCREEN: Record<string, string> = {

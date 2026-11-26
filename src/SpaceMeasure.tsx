@@ -7,7 +7,7 @@ import { spaceQuestion, type Measured } from './lib/ai/measure'
 
 /**
  * Measure a space with the camera: it opens straight away, one photo is taken, and a model estimates the width and height from what is in the picture (a door, a power
- * point, a sheet of paper). The numbers are an estimate and can be corrected before they go into Alex. The photo is sent once to be measured and is not kept.
+ * point, a sheet of paper). The numbers are an estimate and can be corrected before they go into George. The photo is sent once to be measured and is not kept.
  */
 export default function SpaceMeasure({ onMeasure, onUse, onClose }: { onMeasure: (photo: string) => Promise<Measured>; onUse: (question: string) => void; onClose: () => void }) {
   const toast = useToast()
@@ -94,7 +94,7 @@ export default function SpaceMeasure({ onMeasure, onUse, onClose }: { onMeasure:
           <button type="button" className="btn" disabled={busy} onClick={() => void openCamera()}>{result || error ? 'Take another photo' : 'Open camera'}</button>
           <label className="btn">Choose a photo<input type="file" accept="image/*" className="visually-hidden" aria-label="Choose a photo to measure" disabled={busy} onChange={(e) => void pick(e)} /></label>
           <input ref={phoneCamera} type="file" accept="image/*" capture="environment" className="visually-hidden" tabIndex={-1} aria-hidden="true" onChange={(e) => void pick(e)} />
-          <button type="button" className="btn primary" disabled={!canUse || busy} onClick={() => onUse(spaceQuestion({ width_mm: w, height_mm: h, uncertainty_pct: result?.uncertainty_pct ?? 30 }, d, lv))}>Use in Alex</button>
+          <button type="button" className="btn primary" disabled={!canUse || busy} onClick={() => onUse(spaceQuestion({ width_mm: w, height_mm: h, uncertainty_pct: result?.uncertainty_pct ?? 30 }, d, lv))}>Use in George</button>
         </div>
       </div>
       {cam && createPortal(

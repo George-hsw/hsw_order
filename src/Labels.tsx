@@ -36,10 +36,10 @@ export default function Labels({ stores, names }: { stores: StoreRow[]; names: R
   const [storeId, setStoreId] = useState(stores[0]?.id ?? '')
   const [editing, setEditing] = useState<LabelJob | null>(null) // a past print being changed: printing saves the changes to it
   const jobs = useLoad(() => (storeId ? api.listLabelJobs(storeId) : Promise.resolve([] as LabelJob[])), [storeId], !!storeId)
-  // Custom label types: the standard designs at other sizes (made with Alex or by an admin). They are registered before anything below asks for a type by its id.
+  // Custom label types: the standard designs at other sizes (made with George or by an admin). They are registered before anything below asks for a type by its id.
   const types = useLoad(() => (storeId ? api.listLabelTypes(storeId) : Promise.resolve([])), [storeId], !!storeId)
   const customList = useMemo(() => { const l = (types.data ?? []).map(customTemplate); setCustomTemplates(l); return l }, [types.data])
-  useEffect(() => { const again = () => types.retry(); window.addEventListener('hsw:label-types', again); return () => window.removeEventListener('hsw:label-types', again) }, [types.retry]) // Alex saved a new one
+  useEffect(() => { const again = () => types.retry(); window.addEventListener('hsw:label-types', again); return () => window.removeEventListener('hsw:label-types', again) }, [types.retry]) // George saved a new one
   useEffect(() => { try { localStorage.setItem(KEY, JSON.stringify(state)) } catch { /* ignore */ } }, [state])
   useEffect(() => {
     let live = true

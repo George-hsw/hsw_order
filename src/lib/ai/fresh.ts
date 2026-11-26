@@ -1,4 +1,4 @@
-// Fresh data needs no label. Alex only mentions how old the data is when it is older than a normal week of reporting, so the person is not
+// Fresh data needs no label. George only mentions how old the data is when it is older than a normal week of reporting, so the person is not
 // shown a timestamp on every answer.
 export const STALE_DAYS = 8
 

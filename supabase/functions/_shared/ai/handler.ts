@@ -61,7 +61,7 @@ export const RATE_PER_MINUTE = 20
 export async function handleChat(req: Request, d: HandlerDeps): Promise<Response> {
   try { return await handleChatInner(req, d) } catch (e) {
     console.error('[ai] unexpected', e instanceof Error ? e.message : 'error') // the person gets a plain message, never the error text
-    return reply(500, { error: 'Alex could not answer. Please try again.' })
+    return reply(500, { error: 'George could not answer. Please try again.' })
   }
 }
 

@@ -1,4 +1,4 @@
-// Which stores a person may ask Alex about. An admin, an operations person and an area manager see every store and may pick one; everyone else is held to
+// Which stores a person may ask George about. An admin, an operations person and an area manager see every store and may pick one; everyone else is held to
 // the stores they work in. The chosen store comes from the request but is only used when the database says this person may have it.
 import { describe, expect, it } from 'vitest'
 import { sessionFor } from './tools'

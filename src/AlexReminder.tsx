@@ -6,7 +6,7 @@ import { MAX_TEXT, checkReminder, fromLocalInput, saveReminder, toLocalInput } f
 export interface ReminderDraft { text: string; due_at: string; label: string }
 
 /**
- * A reminder Alex prepared. Nothing is saved until the person taps Save: they can change the words or the time first. It is saved as them (it is theirs
+ * A reminder George prepared. Nothing is saved until the person taps Save: they can change the words or the time first. It is saved as them (it is theirs
  * alone) and appears in the notification bell when it is due. In the app only: no email or text message.
  */
 export default function AlexReminder({ draft }: { draft: ReminderDraft }) {

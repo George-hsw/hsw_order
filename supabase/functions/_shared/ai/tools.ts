@@ -432,7 +432,7 @@ export function buildTools(db: Db, analytics?: AnalyticsFns): Record<string, Too
     },
   }
 
-  // ---------- Planner: what to do today, and reminders (in the app only; Alex never saves one, the person does) ----------
+  // ---------- Planner: what to do today, and reminders (in the app only; George never saves one, the person does) ----------
   const dayEnd = () => { const d = today(); return zonedToUtc(+d.slice(0, 4), +d.slice(5, 7), +d.slice(8, 10), 23, 59) }
   const reminderRows = async (limit: number): Promise<{ id: string; text: string; due_at: string }[]> =>
     (await ok<Row[]>(db.from('ai_reminders').select('id,text,due_at').is('done_at', null).order('due_at', { ascending: true }).limit(limit))).map((r) => ({ id: String(r.id), text: String(r.text), due_at: String(r.due_at) }))
@@ -522,7 +522,7 @@ export function buildTools(db: Db, analytics?: AnalyticsFns): Record<string, Too
     },
   }
 
-  // ---------- Label maker: new label TYPES within the business standard. Alex prepares a draft; the person checks it and saves it. ----------
+  // ---------- Label maker: new label TYPES within the business standard. George prepares a draft; the person checks it and saves it. ----------
   const typeRows = async (store: unknown): Promise<Row[]> => ok<Row[]>(db.from('label_types').select('id,name,base,w,h,cols,rows,store_id').or(`store_id.eq.${store},store_id.is.null`).order('name', { ascending: true }).limit(60))
 
   const list_label_types: Tool = {

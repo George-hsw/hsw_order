@@ -1,4 +1,4 @@
-// Charts in the chat. Alex's tools already return the exact rows an answer is worked from; the browser draws a chart straight from those rows, so every bar is a number
+// Charts in the chat. George's tools already return the exact rows an answer is worked from; the browser draws a chart straight from those rows, so every bar is a number
 // from the data. The model writes no number and draws nothing. A tool with nothing worth drawing returns null and the answer stays text.
 import type { TableData } from '../../Charts'
 

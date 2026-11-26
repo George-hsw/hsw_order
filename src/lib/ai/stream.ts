@@ -1,4 +1,4 @@
-// How Alex's answer reaches the screen. The server streams its steps as they happen (which tool is running, when the data is back), and sends the
+// How George's answer reaches the screen. The server streams its steps as they happen (which tool is running, when the data is back), and sends the
 // answer text only after the checks have passed: a figure the data does not support must never be on screen, even for a moment. So the text is
 // revealed progressively here, from text that is already checked, and the steps are shown while the person waits.
 import type { AlexEvent } from './chat'

@@ -1,4 +1,4 @@
-// Reminders on the screen. Alex only DRAFTS one; the person checks it here and saves it as themselves (Row Level Security ties it to them), so nothing is
+// Reminders on the screen. George only DRAFTS one; the person checks it here and saves it as themselves (Row Level Security ties it to them), so nothing is
 // ever saved by the assistant. The bell reads the due ones and marks them done. In the app only: no email, no text message.
 export const MAX_TEXT = 200
 export const MAX_AHEAD_DAYS = 366

@@ -28,7 +28,7 @@ export function keywordRoute(q: string): AgentName | 'tie' | null {
   return scores[0].a
 }
 
-/** What Alex says when it cannot tell what is being asked, or is asked what it can do: what it is for, with questions to copy. */
+/** What George says when it cannot tell what is being asked, or is asked what it can do: what it is for, with questions to copy. */
 export const CLARIFY = 'I am not sure what you are asking. I can help with sales and graphs, stock and orders, quotes and invoices, what to do today and reminders, shelf labels, store procedures, and measuring a space. Try "Sales last week", "Show me a graph of sales", "Which invoices are overdue?" or "How do I open the store?".'
 const ASKS_FOR_HELP = /^(hi|hello|hey|help|hi there|g'?day)[!. ]*$|\bwh?a?t? (else )?(can|could) you (do|help)|\belse can you (do|help)|\bwhat do you do\b|\bhow can you help|\bwhat are you\b|\bwho are you\b/i
 

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { ALEX_ASK, askAlex } from './ask'
 
-describe('handing Alex a question from another screen', () => {
+describe('handing George a question from another screen', () => {
   afterEach(() => { Reflect.deleteProperty(globalThis, 'window') })
   it('delivers the text to whoever listens, and does nothing harmful when nobody does', () => {
     const bus = new EventTarget()

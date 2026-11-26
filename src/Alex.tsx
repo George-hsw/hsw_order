@@ -27,14 +27,14 @@ interface Turn { noRetry?: boolean; chart?: ChartSpec; revealed?: boolean; at?: 
 interface Attached { url: string; dataUrl: string; line: Promise<string> } // line: label codes read in the browser (the photo itself stays on the device for this)
 interface Request { text: string; image?: string; line: string }
 
-// Only an answer Alex is not sure about says so; a confident one needs no label.
+// Only an answer George is not sure about says so; a confident one needs no label.
 const UNSURE = { medium: 'Fairly sure', low: 'Not sure, please check' } as const
 const URL_ = `${(import.meta.env.VITE_SUPABASE_URL as string | undefined) ?? ''}/functions/v1/ai-chat`
 // The earlier-chats helpers only need select, delete and equality, so they take a small shape instead of the whole client type.
 const history = supabase as unknown as Parameters<typeof listChats>[0]
 const api = { url: URL_, token: async () => (await supabase?.auth.getSession())?.data.session?.access_token ?? null }
 
-/** Alex, the assistant. The launcher only appears when the server says it is switched on for this person; the chips come from the server too. */
+/** George, the assistant. The launcher only appears when the server says it is switched on for this person; the chips come from the server too. */
 const STORE_KEY = 'hsw.alex.store'
 
 export default function Alex({ page }: { page?: string }) {
@@ -72,7 +72,7 @@ export default function Alex({ page }: { page?: string }) {
     return () => { live = false; abort.current?.abort() }
   }, [])
   useEffect(() => { if (open) input.current?.focus() }, [open])
-  // Other screens can hand Alex a question ("Ask Alex about this item"); they only offer it while Alex is available to this person.
+  // Other screens can hand George a question ("Ask George about this item"); they only offer it while George is available to this person.
   const asked = useRef<(text: string) => void>(() => undefined)
   const available = start !== null
   useEffect(() => { setAlexAvailable(available); return () => setAlexAvailable(false) }, [available])
@@ -81,7 +81,7 @@ export default function Alex({ page }: { page?: string }) {
     window.addEventListener(ALEX_ASK, on)
     return () => window.removeEventListener(ALEX_ASK, on)
   }, [])
-  // The suggestions follow the screen: when the person moves to another one, ask for the chips that fit it (only once Alex is available at all).
+  // The suggestions follow the screen: when the person moves to another one, ask for the chips that fit it (only once George is available at all).
   const shownFor = useRef(hint)
   useEffect(() => {
     if (shownFor.current === hint) return
@@ -121,7 +121,7 @@ export default function Alex({ page }: { page?: string }) {
     try { localStorage.setItem(STORE_KEY, id) } catch { /* the choice just is not remembered */ }
     setTurns([]); chatId.current = null; last.current = null; setView('chat')
     loadChips(api, fetch, hint, id).then((s) => { if (s) setStart(s) }).catch(() => undefined)
-    toast.info(`Alex now answers for ${start?.stores?.find((x) => x.id === id)?.name ?? 'that store'}.`)
+    toast.info(`George now answers for ${start?.stores?.find((x) => x.id === id)?.name ?? 'that store'}.`)
   }
   async function showHistory() { setView('history'); setChats(null); setChats(await listChats(history)) }
   async function reopen(c: ChatSummary) {
@@ -160,7 +160,7 @@ export default function Alex({ page }: { page?: string }) {
     const patch = (f: (t: Turn) => Turn) => setTurns((all) => all.map((t) => (t.id === id + 0.5 ? f(t) : t)))
     abort.current = new AbortController()
     const onEvent = (e: AlexEvent) => {
-      // A reminder or a label type Alex prepared reaches the screen as a card to check and save. Alex saves neither.
+      // A reminder or a label type George prepared reaches the screen as a card to check and save. George saves neither.
       if (e.type === 'tool_end' && e.result.reminder) { const r = e.result.reminder; patch((t) => ({ ...t, reminder: r })) }
       if (e.type === 'tool_end' && e.result.label_type) { const lt = e.result.label_type; patch((t) => ({ ...t, labelType: lt })) }
       const status = statusFor(e)
@@ -180,7 +180,7 @@ export default function Alex({ page }: { page?: string }) {
     }
     const message = [req.text, req.line].filter(Boolean).join('\n')
     try { await ask(api, message, onEvent, abort.current.signal, fetch, req.image, chatId.current ?? undefined, hint, store) }
-    catch (err) { if (!abort.current.signal.aborted) patch((t) => ({ ...t, text: err instanceof Error ? err.message : 'Alex could not answer. Please try again.', failed: true })) }
+    catch (err) { if (!abort.current.signal.aborted) patch((t) => ({ ...t, text: err instanceof Error ? err.message : 'George could not answer. Please try again.', failed: true })) }
     finally { setBusy(false); input.current?.focus() }
   }
 
@@ -213,7 +213,7 @@ export default function Alex({ page }: { page?: string }) {
       {!open && (
         // The star in the corner. Tapping it tilts the star and the suggestions slide up out of it; tapping a suggestion opens the chat and asks it.
         <div ref={dock} className={`alex-dock${peek ? ' on' : ''}`}>
-          <button ref={launcher} type="button" className="alex-launch" aria-label="Ask Alex" aria-expanded={peek} aria-controls="alex-peek" onClick={() => setPeek((p) => !p)}><AlexStar /></button>
+          <button ref={launcher} type="button" className="alex-launch" aria-label="Ask George" aria-expanded={peek} aria-controls="alex-peek" onClick={() => setPeek((p) => !p)}><AlexStar /></button>
           <div id="alex-peek" className="alex-peek" role="group" aria-label="Suggestions">
             {/* Two quick questions and a way to type: the same few pills most assistants show, so the corner stays light. The rest are inside the chat. */}
             <button type="button" className="alex-peek-item alex-peek-own" style={{ '--i': 0 } as CSSProperties} onClick={enter}>Ask anything</button>
@@ -222,14 +222,14 @@ export default function Alex({ page }: { page?: string }) {
         </div>
       )}
       {open && (
-        <section className="alex" role="dialog" aria-label="Alex, your assistant" onKeyDown={(e) => { if (e.key === 'Escape' && !measuring) close() }}>
+        <section className="alex" role="dialog" aria-label="George, your assistant" onKeyDown={(e) => { if (e.key === 'Escape' && !measuring) close() }}>
           <header className="alex-head">
-            <h2><AlexStar className="alex-mark" /><span>Alex</span></h2>
+            <h2><AlexStar className="alex-mark" /><span>George</span></h2>
             <div className="alex-tools">
               <button type="button" className="quiet" aria-pressed={view === 'history'} onClick={() => (view === 'history' ? setView('chat') : void showHistory())}>History</button>
               {turns.length > 0 && <button type="button" className="quiet" disabled={busy} onClick={newChat}>New chat</button>}
             </div>
-            <button type="button" className="modal-x alex-x" aria-label="Close Alex" onClick={close}>×</button>
+            <button type="button" className="modal-x alex-x" aria-label="Close George" onClick={close}>×</button>
           </header>
           {start.stores && (
             <label className="alex-store"><span>Store</span>
@@ -263,7 +263,7 @@ export default function Alex({ page }: { page?: string }) {
             )}
             {turns.map((t) => (
               <div key={t.id} className={`alex-turn from-${t.who}${t.failed ? ' error' : ''}`}>
-                {t.who === 'alex' && !t.text && busy ? <div className="alex-wait" role="status" aria-label="Alex is working"><AlexStar className="alex-working" />{t.status && <small className="alex-status" aria-hidden="true">{t.status}</small>}</div>
+                {t.who === 'alex' && !t.text && busy ? <div className="alex-wait" role="status" aria-label="George is working"><AlexStar className="alex-working" />{t.status && <small className="alex-status" aria-hidden="true">{t.status}</small>}</div>
                   : t.who === 'alex' && t.text && !t.restored && !t.revealed ? <Reveal text={t.text} final={!busy} onDone={() => setTurns((all) => all.map((x) => (x.id === t.id ? { ...x, revealed: true } : x)))} onGrow={() => log.current?.scrollTo({ top: log.current.scrollHeight })} /> : <p>{t.text}</p>}
                 {t.photo && <small>{t.photo}</small>}
                 {t.chart && <AlexChart spec={t.chart} />}
@@ -272,7 +272,7 @@ export default function Alex({ page }: { page?: string }) {
                 {t.labelType && <AlexLabelType draft={t.labelType} />}
                 {t.who === 'alex' && t.text && !t.failed && (t.at || t.note || (t.conf && t.conf.level !== 'high') || (t.sources && t.agent === 'ops') || (t.trace && t.id === lastAlex && !busy)) && (
                   <footer className="alex-foot">
-                    {t.at && <small className="alex-meta">Alex · {new Date(t.at).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' })}</small>}
+                    {t.at && <small className="alex-meta">George · {new Date(t.at).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' })}</small>}
                     {t.note && <small className="alex-note">{t.note}</small>}
                     {t.conf && t.conf.level !== 'high' && <details className="alex-conf"><summary>{UNSURE[t.conf.level]}</summary><small>{t.conf.reasons.join(' ')}</small></details>}
                     {t.sources && t.agent === 'ops' && (
@@ -303,7 +303,7 @@ export default function Alex({ page }: { page?: string }) {
           {measuring && <SpaceMeasure onMeasure={(photo) => measurePhoto(api, photo, store)} onClose={() => setMeasuring(false)} onUse={(q) => { setMeasuring(false); setText(q); input.current?.focus() }} />}
           <form className="alex-form" onSubmit={submit}>
             <label className="visually-hidden" htmlFor="alex-q">Your question</label>
-            <input id="alex-q" ref={input} value={text} maxLength={500} autoComplete="off" placeholder="Message Alex" onChange={(e) => setText(e.target.value)} disabled={busy} />
+            <input id="alex-q" ref={input} value={text} maxLength={500} autoComplete="off" placeholder="Message George" onChange={(e) => setText(e.target.value)} disabled={busy} />
             <div className="alex-form-row">
               <label className="alex-attach" aria-label="Attach a photo" aria-disabled={busy || preparing}>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48" /></svg>

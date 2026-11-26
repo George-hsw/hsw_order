@@ -85,7 +85,7 @@ export function useNotices({ isAdmin, isOps = false, stores, refreshKey }: { isA
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [idKey, isAdmin, isOps, refreshKey, tick])
 
-  // Reminders the person set with Alex that are now due. They load on their own (a store is not needed), and again when Alex saves one.
+  // Reminders the person set with George that are now due. They load on their own (a store is not needed), and again when George saves one.
   const [reminders, setReminders] = useState<Notice[]>([])
   useEffect(() => {
     if (DEMO || !supabase) return
