@@ -706,5 +706,38 @@ begin
     perform pg_temp.expect('the replacement rows are not approved until an admin approves them', zr = 0);
   end;
 
+  -- the temporary password (migration 076): the change screen still works, and nobody who signs in can read its hash
+  declare ok boolean; adm uuid := '99999999-0000-0000-0000-000000000009'; a1 uuid := 'a1a1a1a1-0000-0000-0000-000000000001'; a2 uuid := 'a2a2a2a2-0000-0000-0000-000000000003';
+          sa uuid := 'aaaaaaaa-0000-0000-0000-000000000001'; n int;
+  begin
+    select count(*) into n from information_schema.columns where table_name = 'app_users' and column_name = 'temp_password_hash';
+    perform pg_temp.expect('the hash is no longer kept in the table colleagues can read', n = 0);
+    update auth.users set encrypted_password = 'hash-temporary' where id = a2;
+    perform set_temp_password(a2);
+    perform pg_temp.as_user(a1, 'a1@test.local');
+    perform pg_temp.denied('a colleague (the store manager) cannot read the temporary hash', $q$select hash from temp_passwords$q$);
+    perform pg_temp.denied('nor ask for a temporary password to be set', format($q$select set_temp_password(%L)$q$, a1));
+    perform pg_temp.back();
+    perform pg_temp.as_user(adm, 'admin@test.local');
+    perform pg_temp.denied('the admin cannot read it either', $q$select hash from temp_passwords$q$);
+    perform pg_temp.denied('nor change it', $q$delete from temp_passwords$q$);
+    perform pg_temp.back();
+    perform pg_temp.as_user(a2, 'a2@test.local');
+    perform pg_temp.denied('the person cannot read their own', $q$select hash from temp_passwords$q$);
+    perform pg_temp.expect('until they change it they have no access to their store', not can_use_store(sa));
+    select password_changed() into ok;
+    perform pg_temp.expect('keeping the temporary password does not unlock the login', ok = false);
+    perform pg_temp.back();
+    update auth.users set encrypted_password = 'hash-their-own' where id = a2;
+    perform pg_temp.as_user(a2, 'a2@test.local');
+    select password_changed() into ok;
+    perform pg_temp.expect('after choosing their own password the login is unlocked', ok);
+    perform pg_temp.expect('and they are back in their store', can_use_store(sa));
+    perform pg_temp.back();
+    select count(*) into n from temp_passwords where user_id = a2;
+    perform pg_temp.expect('and the temporary hash is deleted', n = 0);
+    update auth.users set encrypted_password = null where id = a2;
+  end;
+
   raise notice 'ALL CHECKS PASSED';
 end $$;

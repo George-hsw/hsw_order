@@ -14,6 +14,9 @@ insert into app_users (user_id, email, full_name, is_admin, sees_all_sales, is_o
   ('c1000000-0000-0000-0000-000000000005', 'upg-ops@test.local', 'Upg Ops', false, false, true);
 insert into store_members (user_id, store_id, role) values
   ('c1000000-0000-0000-0000-000000000001', 'c0000000-0000-0000-0000-000000000001', 'manager'), ('c1000000-0000-0000-0000-000000000002', 'c0000000-0000-0000-0000-000000000002', 'staff');
+-- one person whose temporary password is still waiting to be changed while the upgrade runs
+insert into auth.users (id, email, encrypted_password) values ('c1000000-0000-0000-0000-000000000006', 'upg-reset@test.local', 'hash-pending');
+insert into app_users (user_id, email, full_name, must_change_password, temp_password_hash) values ('c1000000-0000-0000-0000-000000000006', 'upg-reset@test.local', 'Upg Reset', true, 'hash-pending');
 insert into store_prefs (store_id, cover_weeks) values ('c0000000-0000-0000-0000-000000000002', 6), ('c0000000-0000-0000-0000-000000000003', 2);
 
 -- 400 items across 8 vendors, some blocked or left out of replenishment

@@ -48,6 +48,8 @@ for f in $(ls supabase/migrations/*.sql | sort); do [ "$(number "$f")" -gt "$LIV
 photo > "$OUT/after.txt"
 
 echo "live migrations: $before, new migrations applied over the data: $after"
+carried=$(psql_ -At -c "select count(*) from temp_passwords t join app_users u using (user_id) where u.email = 'upg-reset@test.local' and t.hash = 'hash-pending' and u.must_change_password")
+[ "$carried" = 1 ] && echo "the pending password reset carried over" || { echo "A PENDING PASSWORD RESET WAS LOST"; exit 1; }
 echo "compared lines: $(wc -l < "$OUT/before.txt") (needs $(grep -c '^needs' "$OUT/before.txt"), low-stock $(grep -c '^low' "$OUT/before.txt"), closure $(grep -c '^closure' "$OUT/before.txt"))"
 grep '^sees' "$OUT/after.txt"
 if diff "$OUT/before.txt" "$OUT/after.txt" > "$OUT/diff.txt"; then echo "UPGRADE OK: identical before and after"; else echo "DIFFERENCES:"; head -40 "$OUT/diff.txt"; exit 1; fi
