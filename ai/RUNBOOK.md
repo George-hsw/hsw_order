@@ -138,9 +138,9 @@ Method: map the database attack surface from the schema (row security, grants, p
 
 ## Push day: merging `ai-agents` into `main`
 
-**What the push does, by itself, at once** (`.github/workflows/deploy-supabase.yml`, plus Vercel if it deploys from `main`): applies migrations 045 to 076 to the REAL database (076 moves temporary password hashes out of reach of signed-in people); redeploys `record-payment`, `send-document`, `manage-user`; publishes the new screens. It does **not** deploy `ai-chat`, `ai-ingest` or `ai-worker`, so George stays hidden. Two-step sign-in is off, safety stock is 0, and every real-data model added by 075 is unapproved.
+**What the push does, by itself, at once** (`.github/workflows/deploy-supabase.yml`, plus Vercel if it deploys from `main`): applies migrations 045 to 077 to the REAL database (076 moves temporary password hashes out of reach of signed-in people); redeploys `record-payment`, `send-document`, `manage-user`; publishes the new screens. It does **not** deploy `ai-chat`, `ai-ingest` or `ai-worker`, so George stays hidden. Two-step sign-in is off, safety stock is 0, and every real-data model added by 075 is unapproved.
 
-**Rehearsed** (re-run before pushing if anything changed): `bash ai/tests/upgrade.sh` builds the live version (001 to 044) with made-up data, applies 045 to 076 over it, and requires identical row counts, Needs list, low-stock bell, closure need and role visibility before and after. 2026-11-26: identical (1,610 lines). It uses made-up data: the one thing it cannot show is behaviour on the real rows.
+**Rehearsed** (re-run before pushing if anything changed): `bash ai/tests/upgrade.sh` builds the live version (001 to 044) with made-up data, applies 045 to 077 over it, and requires identical row counts, Needs list, low-stock bell, closure need and role visibility before and after. 2026-11-26: identical (1,610 lines). It uses made-up data: the one thing it cannot show is behaviour on the real rows.
 
 **Before**
 1. Supabase dashboard, REAL project, Database, Backups: a recent backup exists. Note its time. Without one, stop.
@@ -152,4 +152,12 @@ Method: map the database attack surface from the schema (row security, grants, p
 **Check on the live app, in this order:** sign in; reset a test login's password and change it at first sign-in; open Order for one store and compare a few suggested quantities with yesterday's; the Needs list and bell; open and save a quote; open the payment screen; Sales; the Users screen (Two-step card says Off); the George star is not shown.
 
 **If the deploy fails part way:** each migration is its own transaction, so the earlier ones stay applied and are harmless with the switches off. Read the failing step, fix it on the branch, push again (applied migrations are skipped). **If the live app misbehaves:** redeploy the previous Vercel build (Vercel, Deployments, Promote) to get the old screens back at once; the database changes are additive and the old screens work against them. Restore the backup only if data is wrong.
+
+## Making quotes by chat, and voice
+
+**Quotes and customer orders by chat** (`src/lib/ai/quoteFlow.ts`). "new quote" or "new customer order" starts a step-by-step conversation that runs entirely in the browser: no model, nothing sent to the server until Save. It fills the same form the Quote screen saves (`documents.payload`), prices come only from the published price list, totals from the same calculation, and it is saved as the signed-in person under row-level security. A customer order is saved with `fulfilment = 'to_order'`, so it appears on the Order screen. These chats are not kept in chat history. The microphone is hidden while one is being made: customer details are typed.
+
+**Voice** (`ai-chat` with `{audio}`, `_shared/ai/voice.ts`). The browser records up to 60 seconds; the recording goes once to the `transcribe` model and is never stored; the words return to the message box for the person to check and send. Every recording is sent with `data_collection: deny` and `zdr: true`, in made-up-data mode too. It counts against the same rate and usage limits (a second of speech counts as 25 tokens when the provider gives no figure); the provider's cost is written to `ai_audit`. Reading answers aloud uses only voices installed on the device. Models (migration 077): `openai/whisper-large-v3-turbo` for made-up data, `openai/whisper-large-v3` for real data, **not approved** until an admin approves it. The microphone needs `Permissions-Policy: microphone=(self)` (`vercel.json`).
+
+**Not yet measured:** how well speech to text hears Australian accents, product codes and brand names. Try twenty real questions before staff rely on it.
 

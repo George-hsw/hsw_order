@@ -76,7 +76,35 @@ export const ollamaProvider = (baseUrl?: string, fetchImpl?: typeof fetch) => op
  * sent somewhere less private). Free (:free) models are synthetic-data only and carry no such promise. Thinking is switched off for every alias except `think`,
  * so a short answer is not swallowed by hidden reasoning.
  */
-export const openrouterProvider = (apiKey: string, fetchImpl?: typeof fetch) => openAiCompatible('https://openrouter.ai/api/v1', apiKey, fetchImpl, (m) => ({
-  ...(m.data_class === 'real' ? { provider: { data_collection: 'deny', zdr: true } } : {}),
-  ...(m.alias === 'think' ? {} : { reasoning: { enabled: false } }),
-}))
+export const openrouterProvider = (apiKey: string, fetchImpl?: typeof fetch): Provider => {
+  const chat = openAiCompatible('https://openrouter.ai/api/v1', apiKey, fetchImpl, (m) => ({
+    ...(m.data_class === 'real' ? { provider: { data_collection: 'deny', zdr: true } } : {}),
+    ...(m.alias === 'think' ? {} : { reasoning: { enabled: false } }),
+  }))
+  return (m, req, signal) => (req.audio ? openrouterTranscribe(apiKey, fetchImpl ?? fetch, m, req.audio, signal) : chat(m, req, signal))
+}
+
+/** Speech to text on OpenRouter. A recording can hold anything a person says, so it ALWAYS goes only to providers that neither keep nor train on it, whatever the data class. */
+async function openrouterTranscribe(apiKey: string, fetchImpl: typeof fetch, m: ModelRow, audio: { data: string; format: string }, signal: AbortSignal): Promise<ModelReply> {
+  let res: Response
+  try {
+    res = await fetchImpl('https://openrouter.ai/api/v1/audio/transcriptions', {
+      method: 'POST', signal,
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${apiKey}` },
+      body: JSON.stringify({ model: m.model_id, input_audio: { data: audio.data, format: audio.format }, language: 'en', provider: { data_collection: 'deny', zdr: true } }),
+    })
+  } catch (e) {
+    if ((e as Error).name === 'AbortError') throw new ProviderError('timeout')
+    throw new ProviderError('server', 'network')
+  }
+  if (res.status === 429) throw new ProviderError('rate_limit')
+  if (res.status >= 500) throw new ProviderError('server', String(res.status))
+  if (!res.ok) {
+    const why = await res.json().then((b: { error?: { message?: unknown } }) => (typeof b?.error?.message === 'string' ? b.error.message : '')).catch(() => '')
+    throw new ProviderError('client', `${res.status}${why ? ` ${why.replace(/\s+/g, ' ').slice(0, 200)}` : ''}`)
+  }
+  const j = await res.json().catch(() => null) as { text?: unknown; usage?: { seconds?: number; total_tokens?: number; cost?: number } } | null
+  if (typeof j?.text !== 'string') throw new ProviderError('bad_output', 'no text')
+  const tokensIn = Math.round(Math.max(Number(j.usage?.total_tokens) || 0, (Number(j.usage?.seconds) || 0) * 25))
+  return { content: j.text, toolCalls: [], tokensIn, tokensOut: 0, costUsd: Number(j.usage?.cost) || 0 }
+}

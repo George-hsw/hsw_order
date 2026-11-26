@@ -6,12 +6,13 @@ import { runChat } from './orchestrator.ts'
 import type { AuditRow } from './orchestrator.ts'
 import { nvidiaProvider, ollamaProvider, openrouterProvider } from './providers.ts'
 import { PROMPTS } from './prompts.generated.ts'
-import { RateLimiter } from './policy.ts'
+import { RateLimiter, checkCaps } from './policy.ts'
 import type { Caps } from './policy.ts'
 import { shouldSample } from './judge.ts'
 import { isAgentName } from './router.ts'
 import { exportOtlp } from './trace.ts'
 import { MAX_IMAGE_CHARS, describePhoto, validImage, withPhoto } from './photo.ts'
+import { transcribe, validAudio } from './voice.ts'
 import { spaceTools } from './space.ts'
 import { embedFor, ragTools } from './rag.ts'
 import { measureFromPhoto } from './measure.ts'
@@ -76,18 +77,20 @@ async function handleChatInner(req: Request, d: HandlerDeps): Promise<Response> 
 
   const raw = await req.text()
   if (raw.length > MAX_IMAGE_CHARS + MAX_BODY) return reply(413, { error: 'Too large' })
-  let body: { message?: unknown; store_id?: unknown; suggestions?: unknown; image?: unknown; chat_id?: unknown; page?: unknown; measure?: unknown }
+  let body: { message?: unknown; store_id?: unknown; suggestions?: unknown; image?: unknown; chat_id?: unknown; page?: unknown; measure?: unknown; audio?: unknown }
   try { body = JSON.parse(raw) } catch { return reply(raw.length > MAX_BODY ? 413 : 400, { error: raw.length > MAX_BODY ? 'Too large' : 'Bad request' }) }
   const wantsChips = body.suggestions === true
   const wantsMeasure = body.measure === true // a camera photo to measure: no question, one photo
+  const wantsVoice = body.audio !== undefined // a recording to turn into words: no question yet
   // Which screen the person is on, as the name of that screen's agent. It is a hint only; anything that is not a real agent name is ignored.
   const pageAgent = isAgentName(body.page) ? body.page : undefined
-  if (!wantsChips && !wantsMeasure && typeof body.message !== 'string') return reply(400, { error: 'Bad request' })
+  if (wantsVoice && !validAudio(body.audio)) return reply(400, { error: 'That recording cannot be used. Try again, a little shorter.' })
+  if (!wantsChips && !wantsMeasure && !wantsVoice && typeof body.message !== 'string') return reply(400, { error: 'Bad request' })
   if (wantsMeasure && typeof body.image !== 'string') return reply(400, { error: 'Take a photo to measure.' })
   // Only a photo may make the request big: the words are always short.
-  if (!wantsChips && !wantsMeasure && (body.message as string).length > MAX_BODY) return reply(413, { error: 'Too large' })
+  if (!wantsChips && !wantsMeasure && !wantsVoice && (body.message as string).length > MAX_BODY) return reply(413, { error: 'Too large' })
   if (body.image !== undefined && !validImage(body.image)) return reply(400, { error: 'That photo cannot be used. Send a JPEG, PNG or WebP photo.' })
-  if (body.image === undefined && raw.length > MAX_BODY) return reply(413, { error: 'Too large' })
+  if (body.image === undefined && !wantsVoice && raw.length > MAX_BODY) return reply(413, { error: 'Too large' }) // only a photo or a recording may make the request big
 
   const db = d.dbFor(token)
   // Every row of the registry is checked before it is used (config.ts): a bad one is left out and reported, never run as it is.
@@ -118,7 +121,7 @@ async function handleChatInner(req: Request, d: HandlerDeps): Promise<Response> 
     const models = await loadModels()
     const embed = embedFor(models, d.env.ollamaUrl, d.fetchImpl)
     // photo: whether a vision model is usable for this data class, so the screen only sends a photo when it can be read.
-    return reply(200, { ...(session.stores && session.stores.length > 1 ? { stores: session.stores, store_id: session.storeId } : {}), suggestions: suggestionsFor(active.filter((a: AgentRow) => (a.agent !== 'ops' || embed) && (a.agent !== 'analytics' || d.analytics)), session, 10, pageAgent), photo: chainFor('vision', models, d.env.dataClass).length > 0 })
+    return reply(200, { ...(session.stores && session.stores.length > 1 ? { stores: session.stores, store_id: session.storeId } : {}), suggestions: suggestionsFor(active.filter((a: AgentRow) => (a.agent !== 'ops' || embed) && (a.agent !== 'analytics' || d.analytics)), session, 10, pageAgent), photo: chainFor('vision', models, d.env.dataClass).length > 0, voice: !!d.env.openrouterKey && chainFor('transcribe', models, d.env.dataClass).length > 0 })
   }
 
   // The earlier questions of this chat, read from the person's own stored chat (Row Level Security: only theirs) and only when it is for this store.
@@ -173,6 +176,16 @@ async function handleChatInner(req: Request, d: HandlerDeps): Promise<Response> 
   if (unreported.length) {
     for (const p of unreported) reportedConfig.add(`${p.kind} ${p.id} ${p.field} ${p.reason}`)
     audit({ traceId: '', agent: '', tool: 'config', outcome: 'error', detail: errorDetail(aiError('bad_config', { problems: unreported.slice(0, 20) })) })
+  }
+
+  // A spoken question: turned into words once (never stored) and handed back for the person to check. It counts against the same limits as a typed question.
+  if (wantsVoice) {
+    const cap = checkCaps({ userDay: Number(usage.user_day), storeMonth: Number(usage.store_month), globalMonth: Number(usage.global_month), request: 0 }, d.env.caps ?? DEFAULT_CAPS)
+    if (!cap.ok) return reply(429, { error: 'The usage limit has been reached. Type your question tomorrow, or ask your admin.' })
+    const heard = await transcribe(body.audio as { data: string; format: string }, { models, providers, dataClass: d.env.dataClass, timeoutMs: d.env.timeoutMs ?? 30_000, breaker: d.breaker, onFallback: (f) => d.onFallback?.(`${f.alias}: ${f.from} -> ${f.to ?? 'none'} (${f.reason})`) })
+    audit({ traceId: '', agent: '', tool: 'voice', outcome: heard.ok ? 'ok' : 'error', tokensIn: heard.ok ? heard.tokensIn : undefined, costUsd: heard.ok ? heard.costUsd : undefined, detail: { model: heard.ok ? heard.model : '' } })
+    await Promise.allSettled(auditRows)
+    return heard.ok ? reply(200, { text: heard.text }) : reply(503, { error: heard.why })
   }
 
   // Measuring from the camera: the photo goes to the spatial model once (never stored); what comes back is checked and rounded by code (measure.ts).

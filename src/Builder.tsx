@@ -16,6 +16,7 @@ import {
 } from './lib/quote'
 import { loadLogo, type Logo } from './lib/logo'
 import { shrinkPhoto } from './lib/photos'
+import { documentRow } from './lib/quoteSave'
 import { DEMO, isoDate, supabase, type DocRow, type PaymentRow, type StoreRow } from './lib/supabase'
 
 interface Props {
@@ -228,12 +229,7 @@ export default function Builder({ email, isAdmin, stores: storeRows, openDoc, ca
     }
     const { q: fq, c: fc } = finalCompute()
     if (fq.number !== quote.number) setQuote((x) => ({ ...x, number: fq.number }))
-    const row = {
-      store_id: selRow.id, doc_type: quote.docType, doc_number: fc.docNumber,
-      customer_name: quote.customer.name.trim(), customer_email: quote.customer.email.trim() || null,
-      total_cents: fc.totalCents, due_date: isInvoice ? isoDate(fc.secondDate) : null,
-      payload: { ...quote, number: fq.number }, created_by: email,
-    }
+    const row = documentRow(quote, fc, fq.number, selRow.id, email)
     const dq = docId
       ? supabase.from('documents').update(row).eq('id', docId).select('id').single()
       : supabase.from('documents').insert({ ...row, ...(isOrder ? { fulfilment: 'to_order' } : {}), ...(convertFrom.current ? { from_quote: convertFrom.current } : {}) } as typeof row).select('id').single()

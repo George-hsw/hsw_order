@@ -5,7 +5,7 @@ import type { Measured } from './measure'
 export interface Chip { id: string; label: string; question: string; agent: string; prefill?: boolean }
 export interface Source { n: number; label: string; as_of: string | null; rows: number; detail: string[] }
 export interface Store { id: string; name: string }
-export interface Start { chips: Chip[]; photo: boolean; stores?: Store[]; storeId?: string }
+export interface Start { chips: Chip[]; photo: boolean; voice?: boolean; stores?: Store[]; storeId?: string }
 
 export type GeorgeEvent =
   | { type: 'start'; traceId: string; agent?: string }
@@ -49,8 +49,8 @@ export async function loadChips(api: GeorgeApi, f: typeof fetch = fetch, page?: 
   try {
     const r = await f(api.url, { method: 'POST', headers: h, body: JSON.stringify({ suggestions: true, ...(page ? { page } : {}), ...(storeId ? { store_id: storeId } : {}) }) })
     if (!r.ok) return null
-    const j = (await r.json()) as { suggestions?: Chip[]; photo?: boolean; stores?: Store[]; store_id?: string }
-    return { chips: Array.isArray(j.suggestions) ? j.suggestions : [], photo: j.photo === true, ...(Array.isArray(j.stores) && j.stores.length > 1 ? { stores: j.stores, storeId: j.store_id } : {}) }
+    const j = (await r.json()) as { suggestions?: Chip[]; photo?: boolean; voice?: boolean; stores?: Store[]; store_id?: string }
+    return { chips: Array.isArray(j.suggestions) ? j.suggestions : [], photo: j.photo === true, ...(j.voice === true ? { voice: true } : {}), ...(Array.isArray(j.stores) && j.stores.length > 1 ? { stores: j.stores, storeId: j.store_id } : {}) }
   } catch { return null }
 }
 
@@ -84,6 +84,19 @@ export async function sendFeedback(
 }
 
 /** Sends one camera photo to be measured. The photo is shrunk on the device first and is not kept by the server. Throws with a plain message. */
+export async function transcribeAudio(api: GeorgeApi, audio: { data: string; format: string }, storeId?: string, f: typeof fetch = fetch): Promise<string> {
+  const h = await headers(api)
+  if (!h) throw new Error('Please sign in again.')
+  let r: Response
+  try { r = await f(api.url, { method: 'POST', headers: h, body: JSON.stringify({ audio, ...(storeId ? { store_id: storeId } : {}) }) }) } catch { throw new Error('Voice needs a connection. Check it, or type your question.') }
+  if (r.status === 429) throw new Error('Too many requests. Wait a moment.')
+  if (r.status === 403) throw new Error('George is not switched on for you.')
+  if (!r.ok) throw new Error(await photoMessage(r))
+  const j = (await r.json().catch(() => null)) as { text?: unknown } | null
+  if (typeof j?.text !== 'string' || !j.text) throw new Error('I did not catch that. Try again, or type your question.')
+  return j.text
+}
+
 export async function measurePhoto(api: GeorgeApi, image: string, storeId?: string, f: typeof fetch = fetch): Promise<Measured> {
   const h = await headers(api)
   if (!h) throw new Error('Please sign in again.')

@@ -29,7 +29,8 @@ select 'low', n.* from low_stock_by_vendor((select array_agg(id order by id) fro
 -- the closure need is for operations only, so it is asked as the operations person
 begin;
 select set_config('request.jwt.claims', json_build_object('sub', user_id, 'email', email, 'role', 'authenticated')::text, true) is null from app_users where email = 'upg-ops@test.local';
-select 'closure', n.* from closure_need((select array_agg(id order by id) from stores), (select array_agg(code) from items), null) n order by store_id, item_code;
+-- the fractions are compared to 9 decimals: the order a database adds numbers in can move the 15th
+select 'closure', n.store_id, n.item_code, round(n.rate::numeric, 9), n.have, round(n.wanted::numeric, 9), n.shortfall, n.cost from closure_need((select array_agg(id order by id) from stores), (select array_agg(code) from items), null) n order by n.store_id, n.item_code;
 rollback;
 SQL
   for who in manager staff admin area ops; do

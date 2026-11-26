@@ -1,4 +1,10 @@
 import { useEffect, useRef, useState, type ChangeEvent, type CSSProperties, type FormEvent } from 'react'
+import GeorgeQuote from './GeorgeQuote'
+import { canRecord, canSpeak, hush, speak, startRecording, type Recording } from './lib/ai/voice'
+import { answerFlow, startFlow, startIntent, summary, type Flow, type Option, type QuoteContext, type Reply } from './lib/ai/quoteFlow'
+import { loadQuoteContext } from './lib/ai/quoteContext'
+import { saveNewDocument } from './lib/quoteSave'
+import type { Computed, QuoteInput } from './lib/quote'
 import GeorgeStar from './GeorgeStar'
 import Reveal from './Reveal'
 import { byTime, nextChips, AGENT_LABEL } from './lib/ai/chips'
@@ -8,7 +14,7 @@ import { statusFor } from './lib/ai/stream'
 import { agentForPage } from './lib/ai/page'
 import { supabase, DEMO } from './lib/supabase'
 import { useToast } from './Toast'
-import { ask, loadChips, measurePhoto, sendFeedback } from './lib/ai/chat'
+import { ask, loadChips, measurePhoto, sendFeedback, transcribeAudio } from './lib/ai/chat'
 import type { GeorgeEvent, Source, Start } from './lib/ai/chat'
 import { isImageFile, prepareImage } from './lib/ai/image'
 import { readLabel } from './lib/ai/ocr'
@@ -23,7 +29,7 @@ import { useConfirm } from './Confirm'
 import { deleteChat, listChats, openChat, toShown } from './lib/ai/history'
 import type { ChatSummary } from './lib/ai/history'
 
-interface Turn { noRetry?: boolean; chart?: ChartSpec; revealed?: boolean; at?: number; agent?: string; id: number; who: 'me' | 'george'; text: string; restored?: boolean; status?: string; note?: string; conf?: { level: 'high' | 'medium' | 'low'; reasons: string[] }; sources?: Source[]; draft?: { meta: DraftMeta; lines: DraftLine[] }; reminder?: ReminderDraft; labelType?: LabelTypeDraft; failed?: boolean; trace?: string; question?: string; rated?: boolean; photo?: string }
+interface Turn { options?: Option[]; card?: { quote: QuoteInput; computed: Computed }; noRetry?: boolean; chart?: ChartSpec; revealed?: boolean; at?: number; agent?: string; id: number; who: 'me' | 'george'; text: string; restored?: boolean; status?: string; note?: string; conf?: { level: 'high' | 'medium' | 'low'; reasons: string[] }; sources?: Source[]; draft?: { meta: DraftMeta; lines: DraftLine[] }; reminder?: ReminderDraft; labelType?: LabelTypeDraft; failed?: boolean; trace?: string; question?: string; rated?: boolean; photo?: string }
 interface Attached { url: string; dataUrl: string; line: Promise<string> } // line: label codes read in the browser (the photo itself stays on the device for this)
 interface Request { text: string; image?: string; line: string }
 
@@ -36,6 +42,7 @@ const api = { url: URL_, token: async () => (await supabase?.auth.getSession())?
 
 /** George, the assistant. The launcher only appears when the server says it is switched on for this person; the chips come from the server too. */
 const STORE_KEY = 'hsw.george.store'
+const ALOUD_KEY = 'hsw.george.aloud'
 
 export default function George({ page }: { page?: string }) {
   const hint = agentForPage(page) // the agent for the screen the person is on
@@ -62,6 +69,67 @@ export default function George({ page }: { page?: string }) {
   const launcher = useRef<HTMLButtonElement>(null)
   const dock = useRef<HTMLDivElement>(null)
   const abort = useRef<AbortController | null>(null)
+  // A quote or customer order being made by chatting (lib/ai/quoteFlow). It runs here in the browser: nothing typed during it goes to the server or a model.
+  const flow = useRef<Flow | null>(null)
+  const flowData = useRef<{ ctx: QuoteContext; ids: Map<string, string> } | null>(null)
+  const [making, setMaking] = useState(false)
+  // Voice: one recording at a time; the words come back into the message box to be checked before they are sent.
+  const recording = useRef<Recording | null>(null)
+  const [voice, setVoice] = useState<'idle' | 'starting' | 'recording' | 'hearing'>('idle')
+  const [aloud, setAloud] = useState(() => { try { return localStorage.getItem(ALOUD_KEY) === '1' } catch { return false } })
+  const toggleAloud = () => { const on = !aloud; setAloud(on); if (!on) hush(); try { localStorage.setItem(ALOUD_KEY, on ? '1' : '0') } catch { /* the choice just is not remembered */ } }
+  async function finishRecording() {
+    const r = recording.current
+    if (!r) return
+    recording.current = null
+    setVoice('hearing')
+    try {
+      const audio = await r.stop()
+      if (!audio) { toast.info('Nothing was recorded. Try again.'); return }
+      const words = await transcribeAudio(api, audio, store)
+      setText((t) => (t.trim() ? `${t.trim()} ${words}` : words).slice(0, 500))
+    } catch (e) { toast.error(e instanceof Error ? e.message : 'Voice did not work. Type your question instead.') }
+    finally { setVoice('idle'); window.setTimeout(() => input.current?.focus(), 0) }
+  }
+  async function mic() {
+    if (voice === 'recording') { void finishRecording(); return }
+    if (voice !== 'idle') return
+    hush()
+    setVoice('starting')
+    try { recording.current = await startRecording(() => void finishRecording()); setVoice('recording') }
+    catch { setVoice('idle'); toast.error('The microphone is not available. Allow it for this site, or type your question.') }
+  }
+  useEffect(() => () => { recording.current?.cancel(); hush() }, [])
+  const endFlow = () => { flow.current = null; setMaking(false) }
+
+  function showReply(shown: string, r: Reply) {
+    const id = next.current++
+    flow.current = r.flow.step === 'cancelled' ? null : r.flow
+    setMaking(flow.current !== null)
+    const data = flowData.current
+    const card = r.review && data ? { quote: r.flow.quote, computed: summary(r.flow, data.ctx) } : undefined
+    setTurns((t) => [...t.map((x) => (x.options ? { ...x, options: undefined } : x)), { id, who: 'me', text: shown }, { id: id + 0.5, who: 'george', text: r.say, at: Date.now(), revealed: true, options: r.options, card }])
+    setView('chat')
+  }
+  async function beginFlow(shown: string, docType: Reply['flow']['quote']['docType'] | null) {
+    setBusy(true)
+    try {
+      flowData.current = await loadQuoteContext()
+      const picked = start?.stores?.find((x) => x.id === store)?.name
+      showReply(shown, startFlow(docType, flowData.current.ctx, picked))
+    } catch { toast.error('Could not start it: the stores or the price list did not load. Try again.') }
+    finally { setBusy(false); input.current?.focus() }
+  }
+  const stepFlow = (value: string, shown = value) => { if (flow.current && flowData.current) showReply(shown, answerFlow(flow.current, value, flowData.current.ctx)) }
+  async function saveFlow(): Promise<string> {
+    const f = flow.current, data = flowData.current
+    const storeId = f && data ? data.ids.get(f.quote.storeName) : undefined
+    if (!f || !data || !storeId) throw new Error('This one can no longer be saved. Start it again.')
+    const saved = await saveNewDocument(f.quote, storeId, (q) => summary({ ...f, quote: q }, data.ctx))
+    endFlow()
+    return saved.docNumber
+  }
+  const lastCard = [...turns].reverse().find((x) => x.card)?.id
   const last = useRef<Request | null>(null)
 
   useEffect(() => {
@@ -110,16 +178,16 @@ export default function George({ page }: { page?: string }) {
   const lastGeorge = [...turns].reverse().find((x) => x.who === 'george' && x.text)?.id // the rating buttons belong to the newest answer only
   const follow = nextChips(chips, turns.flatMap((t) => (t.who === 'me' ? [t.text] : [])), [...turns].reverse().find((t) => t.who === 'george' && t.agent)?.agent)
 
-  const close = () => setOpen(false)
+  const close = () => { recording.current?.cancel(); recording.current = null; setVoice('idle'); hush(); setOpen(false) }
   const enter = () => { setPeek(false); setOpen(true) }
 
-  const newChat = () => { if (busy) return; setTurns([]); chatId.current = null; last.current = null; setView('chat'); input.current?.focus() }
+  const newChat = () => { if (busy) return; hush(); endFlow(); setTurns([]); chatId.current = null; last.current = null; setView('chat'); input.current?.focus() }
   // Another store is another set of figures, so the conversation starts again and the suggestions are fetched for it.
   function changeStore(id: string) {
     if (busy || id === store) return
     setStoreSel(id)
     try { localStorage.setItem(STORE_KEY, id) } catch { /* the choice just is not remembered */ }
-    setTurns([]); chatId.current = null; last.current = null; setView('chat')
+    endFlow(); setTurns([]); chatId.current = null; last.current = null; setView('chat')
     loadChips(api, fetch, hint, id).then((s) => { if (s) setStart(s) }).catch(() => undefined)
     toast.info(`George now answers for ${start?.stores?.find((x) => x.id === id)?.name ?? 'that store'}.`)
   }
@@ -128,7 +196,7 @@ export default function George({ page }: { page?: string }) {
     if (busy) return
     const stored = await openChat(history, c.id)
     if (!stored) { toast.error('That chat could not be opened.'); setChats((all) => (all ?? []).filter((x) => x.id !== c.id)); return }
-    setTurns(toShown(stored)); next.current = stored.length * 2 + 2; chatId.current = c.id; last.current = null; setView('chat')
+    endFlow(); setTurns(toShown(stored)); next.current = stored.length * 2 + 2; chatId.current = c.id; last.current = null; setView('chat')
   }
   async function remove(c: ChatSummary) {
     if (!(await confirmAsk({ title: 'Delete this chat?', body: <p>“{c.title || 'Chat'}” is removed for good. Nobody else could see it.</p>, confirmLabel: 'Delete chat', danger: true }))) return
@@ -178,8 +246,10 @@ export default function George({ page }: { page?: string }) {
       else if (e.type === 'error') patch((t) => ({ ...t, text: e.message, failed: true, noRetry: e.retryable === false })) // asking again cannot help when the setup is wrong or the request was refused
       else if (e.type === 'end' && e.degraded) patch((t) => ({ ...t, note: t.note ? `${t.note}. Showing figures only, the assistant is busy.` : 'Showing figures only, the assistant is busy.' }))
     }
+    let spoken = '' // the answer's words, to read aloud once it has all arrived
     const message = [req.text, req.line].filter(Boolean).join('\n')
-    try { await ask(api, message, onEvent, abort.current.signal, fetch, req.image, chatId.current ?? undefined, hint, store) }
+    const listen = (e: GeorgeEvent) => { if (e.type === 'token') spoken = `${spoken} ${e.text}`; else if (e.type === 'end' && aloud && canSpeak()) speak(spoken); onEvent(e) }
+    try { await ask(api, message, listen, abort.current.signal, fetch, req.image, chatId.current ?? undefined, hint, store) }
     catch (err) { if (!abort.current.signal.aborted) patch((t) => ({ ...t, text: err instanceof Error ? err.message : 'George could not answer. Please try again.', failed: true })) }
     finally { setBusy(false); input.current?.focus() }
   }
@@ -188,6 +258,11 @@ export default function George({ page }: { page?: string }) {
     const q = message.trim()
     if (busy || preparing || (!q && !attached)) return
     const photo = attached
+    if (!photo) {
+      if (flow.current) { setText(''); stepFlow(q); return }
+      const intent = startIntent(q)
+      if (intent) { setText(''); await beginFlow(q, intent.docType); return }
+    }
     setText(''); setAttached(null)
     const line = photo ? await photo.line : ''
     // The photo goes to the server only when a vision model is available; the label codes read here travel as plain words either way.
@@ -226,6 +301,7 @@ export default function George({ page }: { page?: string }) {
           <header className="george-head">
             <h2><GeorgeStar className="george-mark" /><span>George</span></h2>
             <div className="george-tools">
+              {canSpeak() && <button type="button" className="quiet" aria-pressed={aloud} onClick={toggleAloud}>{aloud ? 'Reading aloud' : 'Read aloud'}</button>}
               <button type="button" className="quiet" aria-pressed={view === 'history'} onClick={() => (view === 'history' ? setView('chat') : void showHistory())}>History</button>
               {turns.length > 0 && <button type="button" className="quiet" disabled={busy} onClick={newChat}>New chat</button>}
             </div>
@@ -252,7 +328,7 @@ export default function George({ page }: { page?: string }) {
             ) : <>
             {turns.length === 0 && (
               <div className="george-hello">
-                <p>Ask about your store's sales, stock, orders and quotes, or attach a photo of an item or its label.</p>
+                <p>Ask about your store's sales, stock, orders and quotes, or attach a photo of an item or its label. To make one, say “new quote” or “new customer order”.</p>
                 <small className="muted">Answers only from what you can see in this app.</small>
                 {chips.length === 0 ? <p>There are no quick questions for your account yet. Type your own below.</p>
                   : <ul className="george-try" aria-label="Suggested questions">
@@ -270,6 +346,8 @@ export default function George({ page }: { page?: string }) {
                 {t.draft && <GeorgeDraft key={t.draft.meta.id} meta={t.draft.meta} lines={t.draft.lines} />}
                 {t.reminder && <GeorgeReminder draft={t.reminder} />}
                 {t.labelType && <GeorgeLabelType draft={t.labelType} />}
+                {t.card && <GeorgeQuote quote={t.card.quote} computed={t.card.computed} onSave={saveFlow} active={t.id === lastCard} />}
+                {t.options && <div className="george-options" role="group" aria-label="Choose one">{t.options.map((o) => <button key={o.value} type="button" className="george-pill" onClick={() => stepFlow(o.value, o.label)}>{o.label}</button>)}</div>}
                 {t.who === 'george' && t.text && !t.failed && (t.at || t.note || (t.conf && t.conf.level !== 'high') || (t.sources && t.agent === 'ops') || (t.trace && t.id === lastGeorge && !busy)) && (
                   <footer className="george-foot">
                     {t.at && <small className="george-meta">George · {new Date(t.at).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' })}</small>}
@@ -292,7 +370,7 @@ export default function George({ page }: { page?: string }) {
             ))}
             </>}
           </div>
-          {view === 'chat' && turns.length > 0 && follow.length > 0 && !busy && <div className="george-more" role="group" aria-label="What next">{follow.map((c) => <button key={c.id} type="button" className="george-pill" onClick={() => pick(c)}>{c.label}{c.prefill ? '…' : ''}</button>)}{chips.some((c) => c.id === 'space-fit') && <button type="button" className="george-pill" onClick={() => setMeasuring(true)}>Measure a space</button>}</div>}
+          {view === 'chat' && turns.length > 0 && follow.length > 0 && !busy && !making && <div className="george-more" role="group" aria-label="What next">{follow.map((c) => <button key={c.id} type="button" className="george-pill" onClick={() => pick(c)}>{c.label}{c.prefill ? '…' : ''}</button>)}{chips.some((c) => c.id === 'space-fit') && <button type="button" className="george-pill" onClick={() => setMeasuring(true)}>Measure a space</button>}</div>}
           {(attached || preparing) && (
             <div className="george-attached">
               {attached ? <img src={attached.url} alt="The photo you attached" /> : <span className="skeleton"><i /></span>}
@@ -309,6 +387,13 @@ export default function George({ page }: { page?: string }) {
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48" /></svg>
                 <input type="file" accept="image/*" className="visually-hidden" onChange={(e) => void attach(e)} disabled={busy || preparing} />
               </label>
+              {/* Not offered while a quote is being made: a customer's details are typed, never spoken to a model. */}
+              {start.voice && canRecord() && !making && (
+                <button type="button" className={`george-mic${voice === 'recording' ? ' on' : ''}`} aria-pressed={voice === 'recording'} aria-label={voice === 'recording' ? 'Stop recording' : 'Ask by voice'} disabled={busy || voice === 'starting' || voice === 'hearing'} onClick={() => void mic()}>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM19 11a7 7 0 0 1-14 0M12 18v3" /></svg>
+                </button>
+              )}
+              {voice !== 'idle' && <small className="george-voice" role="status">{voice === 'recording' ? 'Listening. Tap the microphone to stop.' : voice === 'hearing' ? 'Writing it down…' : 'Starting the microphone…'}</small>}
               <button type="submit" className="george-send" aria-label="Send" disabled={busy || preparing || (!text.trim() && !attached)}>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7" /></svg>
               </button>
