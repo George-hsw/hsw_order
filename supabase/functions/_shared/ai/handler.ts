@@ -17,7 +17,9 @@ import { embedFor, ragTools } from './rag.ts'
 import { measureFromPhoto } from './measure.ts'
 import { toneBlock } from './tone.ts'
 import { suggestionsFor } from './suggestions.ts'
-import { aiError, errorEvent } from './errors.ts'
+import { aiError, errorDetail, errorEvent } from './errors.ts'
+import { checkAgents, checkModels } from './config.ts'
+import type { ConfigProblem } from './config.ts'
 import { TurnRecorder, isUuid, memoryFrom } from './chats.ts'
 import { buildTools, sessionFor } from './tools.ts'
 import type { AnalyticsFns, Db } from './tools.ts'
@@ -49,6 +51,7 @@ export interface HandlerDeps {
 
 // The token the database checks usage writes against: a hash of the secret, so the secret itself is never sent anywhere.
 const sha256Hex = async (text: string) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)))].map((b) => b.toString(16).padStart(2, '0')).join('')
+const reportedConfig = new Set<string>() // settings problems already written to the audit log by this instance
 const usageReady = new Set<string>() // tokens the database has already accepted, so the first admin request is the only one that has to set it up
 
 const reply = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } })
@@ -87,7 +90,12 @@ async function handleChatInner(req: Request, d: HandlerDeps): Promise<Response> 
   if (body.image === undefined && raw.length > MAX_BODY) return reply(413, { error: 'Too large' })
 
   const db = d.dbFor(token)
-  const activeAgents = async (): Promise<AgentRow[]> => {
+  // Every row of the registry is checked before it is used (config.ts): a bad one is left out and reported, never run as it is.
+  const configProblems: ConfigProblem[] = []
+  const checked = <T>(c: { rows: T[]; problems: ConfigProblem[] }): T[] => { configProblems.push(...c.problems); return c.rows }
+  const loadModels = async (): Promise<ModelRow[]> => checked(checkModels(await db.from('ai_models').select('*').then((r: { data: unknown[] | null }) => r.data ?? [])))
+  const activeAgents = async (): Promise<AgentRow[]> => checked(checkAgents(await agentRows()))
+  const agentRows = async (): Promise<AgentRow[]> => {
     const live = await db.from('ai_agents').select('*').eq('status', 'active').then((r: { data: AgentRow[] | null }) => r.data ?? [])
     if (!d.useVersions) return live
     const out = [...live]
@@ -107,7 +115,7 @@ async function handleChatInner(req: Request, d: HandlerDeps): Promise<Response> 
 
   if (wantsChips) {
     const active = await activeAgents()
-    const models = await db.from('ai_models').select('*').then((r: { data: ModelRow[] }) => r.data ?? [])
+    const models = await loadModels()
     const embed = embedFor(models, d.env.ollamaUrl, d.fetchImpl)
     // photo: whether a vision model is usable for this data class, so the screen only sends a photo when it can be read.
     return reply(200, { ...(session.stores && session.stores.length > 1 ? { stores: session.stores, store_id: session.storeId } : {}), suggestions: suggestionsFor(active.filter((a: AgentRow) => (a.agent !== 'ops' || embed) && (a.agent !== 'analytics' || d.analytics)), session, 10, pageAgent), photo: chainFor('vision', models, d.env.dataClass).length > 0 })
@@ -127,7 +135,7 @@ async function handleChatInner(req: Request, d: HandlerDeps): Promise<Response> 
   else if (turn.data === false) return reply(429, { error: 'Too many requests. Wait a moment and try again.' })
 
   const [models, agents, usage, others, dataVersion, tone] = await Promise.all([
-    db.from('ai_models').select('*').then((r: { data: ModelRow[] }) => r.data ?? []),
+    loadModels(),
     activeAgents(),
     db.rpc('ai_usage', { p_store: session.storeId }).then((r) => (r.data?.[0] ?? { user_day: 0, store_month: 0, global_month: 0 }) as { user_day: number; store_month: number; global_month: number }),
     db.rpc('ai_other_store_names').then((r) => (r.data ?? []) as string[]),
@@ -156,6 +164,13 @@ async function handleChatInner(req: Request, d: HandlerDeps): Promise<Response> 
       store_id: session.storeId, trace_id: r.traceId, agent: r.agent, tool: r.tool, outcome: r.outcome, row_count: r.rowCount ?? null,
       tokens_in: r.tokensIn ?? null, tokens_out: r.tokensOut ?? null, cost_usd: r.costUsd ?? null, detail: r.detail ?? {},
     })).catch(() => {})) // an audit failure must not leak into the answer; it is retried by the platform's own logs
+  }
+
+  // A bad setting is written to the audit log once per instance (not on every question), as a `config` error naming the row and the field.
+  const unreported = configProblems.filter((p) => !reportedConfig.has(`${p.kind} ${p.id} ${p.field} ${p.reason}`))
+  if (unreported.length) {
+    for (const p of unreported) reportedConfig.add(`${p.kind} ${p.id} ${p.field} ${p.reason}`)
+    audit({ traceId: '', agent: '', tool: 'config', outcome: 'error', detail: errorDetail(aiError('bad_config', { problems: unreported.slice(0, 20) })) })
   }
 
   // Measuring from the camera: the photo goes to the spatial model once (never stored); what comes back is checked and rounded by code (measure.ts).

@@ -38,6 +38,7 @@ const CATALOGUE = {
   no_model_route:       { category: 'config',   retryable: false, message: 'The assistant is not set up for this kind of question yet. An admin has been notified.' },
   provider_policy:      { category: 'config',   retryable: false, message: 'The assistant cannot answer this safely right now. An admin has been notified.' },
   provider_rejected:    { category: 'config',   retryable: false, message: 'The assistant is unavailable right now. An admin has been notified.' },
+  bad_config:           { category: 'config',   retryable: false, message: 'Part of the assistant is not set up correctly. An admin has been notified.' },
   internal:             { category: 'internal', retryable: true,  message: 'Something went wrong. Please try again.' },
 } as const satisfies Record<string, { category: ErrorCategory; retryable: boolean; message: string }>
 
