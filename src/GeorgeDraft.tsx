@@ -11,7 +11,7 @@ import type { Choice, DraftLine, DraftMeta } from './lib/ai/draft'
  * A draft order George prepared. Nothing is ordered until the person taps Add: then each ticked line goes into the store's order for this vendor through
  * the Order screen's own functions. The person can untick a line or change a quantity first, and see why each line is there.
  */
-export default function AlexDraft({ meta, lines }: { meta: DraftMeta; lines: DraftLine[] }) {
+export default function GeorgeDraft({ meta, lines }: { meta: DraftMeta; lines: DraftLine[] }) {
   const toast = useToast()
   const [ask, dialog] = useConfirm()
   const [rows, setRows] = useState<Choice[]>(() => lines.map((line) => ({ line, keep: true, qty: line.qty })))
@@ -40,17 +40,17 @@ export default function AlexDraft({ meta, lines }: { meta: DraftMeta; lines: Dra
     } catch (e) { toast.error(`Could not add to your order: ${e instanceof Error ? e.message : 'try again'}`); setState('open') }
   }
 
-  if (state === 'applied') return <p className="alex-draft-done" role="status">Added to your order for vendor {meta.vendor_no}.</p>
-  if (state === 'discarded') return <p className="alex-draft-done" role="status">Draft discarded. Nothing was ordered.</p>
+  if (state === 'applied') return <p className="george-draft-done" role="status">Added to your order for vendor {meta.vendor_no}.</p>
+  if (state === 'discarded') return <p className="george-draft-done" role="status">Draft discarded. Nothing was ordered.</p>
   return (
-    <div className="alex-draft">
+    <div className="george-draft">
       <p className="muted">Draft order, vendor {meta.vendor_no}. Untick a line or change a quantity before you add it.{meta.tags.length ? ` Store tags used: ${meta.tags.join(', ')}.` : ''}</p>
       <ul>
         {rows.map((c, i) => (
           <li key={c.line.item_code}>
-            <label className="alex-draft-keep"><input type="checkbox" checked={c.keep} onChange={(e) => set(i, { keep: e.target.checked })} aria-label={`Include ${c.line.item_code}`} /><span><b>{c.line.item_code}</b> {c.line.description}</span></label>
-            <input className="alex-draft-qty" inputMode="numeric" aria-label={`Quantity for ${c.line.item_code}`} value={c.qty} onChange={(e) => set(i, { qty: e.target.value === '' ? 0 : Number(e.target.value.replace(/\D/g, '')) })} />
-            <details className="alex-src"><summary>Why</summary><ol><li>{c.line.why}</li></ol></details>
+            <label className="george-draft-keep"><input type="checkbox" checked={c.keep} onChange={(e) => set(i, { keep: e.target.checked })} aria-label={`Include ${c.line.item_code}`} /><span><b>{c.line.item_code}</b> {c.line.description}</span></label>
+            <input className="george-draft-qty" inputMode="numeric" aria-label={`Quantity for ${c.line.item_code}`} value={c.qty} onChange={(e) => set(i, { qty: e.target.value === '' ? 0 : Number(e.target.value.replace(/\D/g, '')) })} />
+            <details className="george-src"><summary>Why</summary><ol><li>{c.line.why}</li></ol></details>
           </li>
         ))}
       </ul>

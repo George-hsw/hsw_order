@@ -7,7 +7,7 @@ export interface Source { n: number; label: string; as_of: string | null; rows: 
 export interface Store { id: string; name: string }
 export interface Start { chips: Chip[]; photo: boolean; stores?: Store[]; storeId?: string }
 
-export type AlexEvent =
+export type GeorgeEvent =
   | { type: 'start'; traceId: string; agent?: string }
   | { type: 'token'; text: string }
   | { type: 'tool_start'; tool: string }
@@ -21,29 +21,29 @@ export type AlexEvent =
   | { type: 'error'; message: string; category?: 'input' | 'permission' | 'tool' | 'provider' | 'config' | 'timeout' | 'internal'; code?: string; retryable?: boolean }
 
 /** Splits a text buffer into whole events plus whatever is left of a half-received one. */
-export function parseSse(buffer: string): { events: AlexEvent[]; rest: string } {
+export function parseSse(buffer: string): { events: GeorgeEvent[]; rest: string } {
   const parts = buffer.split('\n\n')
   const rest = parts.pop() ?? ''
-  const events: AlexEvent[] = []
+  const events: GeorgeEvent[] = []
   for (const p of parts) {
     const line = p.split('\n').find((l) => l.startsWith('data: '))
     if (!line) continue
-    try { events.push(JSON.parse(line.slice(6)) as AlexEvent) } catch { /* a damaged event is skipped, the next one still arrives */ }
+    try { events.push(JSON.parse(line.slice(6)) as GeorgeEvent) } catch { /* a damaged event is skipped, the next one still arrives */ }
   }
   return { events, rest }
 }
 
 const photoMessage = async (r: Response) => { try { return ((await r.json()) as { error?: string }).error ?? 'George could not answer. Please try again.' } catch { return 'George could not answer. Please try again.' } }
 
-export interface AlexApi { url: string; token: () => Promise<string | null> }
+export interface GeorgeApi { url: string; token: () => Promise<string | null> }
 
-const headers = async (api: AlexApi) => {
+const headers = async (api: GeorgeApi) => {
   const t = await api.token()
   return t ? { 'content-type': 'application/json', authorization: `Bearer ${t}` } : null
 }
 
 /** null means George is not switched on for this person (or they are signed out): the launcher stays hidden. photo: a vision model is available. */
-export async function loadChips(api: AlexApi, f: typeof fetch = fetch, page?: string, storeId?: string): Promise<Start | null> {
+export async function loadChips(api: GeorgeApi, f: typeof fetch = fetch, page?: string, storeId?: string): Promise<Start | null> {
   const h = await headers(api)
   if (!h) return null
   try {
@@ -55,7 +55,7 @@ export async function loadChips(api: AlexApi, f: typeof fetch = fetch, page?: st
 }
 
 /** Streams one answer. Throws only for a failed request; guardrail and error events arrive as events. */
-export async function ask(api: AlexApi, message: string, onEvent: (e: AlexEvent) => void, signal?: AbortSignal, f: typeof fetch = fetch, image?: string, chatId?: string, page?: string, storeId?: string): Promise<void> {
+export async function ask(api: GeorgeApi, message: string, onEvent: (e: GeorgeEvent) => void, signal?: AbortSignal, f: typeof fetch = fetch, image?: string, chatId?: string, page?: string, storeId?: string): Promise<void> {
   const h = await headers(api)
   if (!h) throw new Error('Please sign in again.')
   // Only the chat's id travels: the server reads the earlier questions itself, from the person's own stored chat.
@@ -84,7 +84,7 @@ export async function sendFeedback(
 }
 
 /** Sends one camera photo to be measured. The photo is shrunk on the device first and is not kept by the server. Throws with a plain message. */
-export async function measurePhoto(api: AlexApi, image: string, storeId?: string, f: typeof fetch = fetch): Promise<Measured> {
+export async function measurePhoto(api: GeorgeApi, image: string, storeId?: string, f: typeof fetch = fetch): Promise<Measured> {
   const h = await headers(api)
   if (!h) throw new Error('Please sign in again.')
   let r: Response

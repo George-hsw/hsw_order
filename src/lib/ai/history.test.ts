@@ -40,7 +40,7 @@ describe('earlier chats', () => {
   })
   it('shows each turn as a question then an answer, marking a held-back answer and keeping the sources', () => {
     const shown = toShown([{ q: 'Sales?', a: 'Up.', sources: [{ n: 1, label: 'Weekly sales report', as_of: null, rows: 1, detail: [] }] }, { q: 'Again?', a: 'Held text.', held: true, photo: true }])
-    expect(shown.map((s) => s.who)).toEqual(['me', 'alex', 'me', 'alex'])
+    expect(shown.map((s) => s.who)).toEqual(['me', 'george', 'me', 'george'])
     expect(shown.map((s) => s.id)).toEqual([1, 2, 3, 4])
     expect(shown[1].sources).toHaveLength(1); expect(shown[1].note).toBeUndefined()
     expect(shown[2].photo).toBe('Photo attached'); expect(shown[3].note).toMatch(/held back/)

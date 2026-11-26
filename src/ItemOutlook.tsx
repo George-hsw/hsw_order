@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { StatTile } from './Charts'
-import { askAlex, useAlexAvailable } from './lib/ai/ask'
+import { askGeorge, useGeorgeAvailable } from './lib/ai/ask'
 import { HORIZON, METHOD_TEXT, outlook, pickMethod } from './lib/forecast'
 import { MIN_WEEKS, type Rates } from './lib/insights'
 
@@ -10,7 +10,7 @@ import { MIN_WEEKS, type Rates } from './lib/insights'
  * rate forward: there is no seasonal lift until a year of sales is loaded, and it says so.
  */
 export default function ItemOutlook({ code, inventory, moq, rates }: { code: string; inventory: number; moq: number; rates: Rates }) {
-  const alex = useAlexAvailable()
+  const george = useGeorgeAvailable()
   const history = rates.history?.get(code) ?? []
   // How the method would have done on every item this store sells: one figure for the whole store, worked out once per store.
   const picked = useMemo(() => pickMethod([...(rates.history?.values() ?? [])]), [rates])
@@ -29,7 +29,7 @@ export default function ItemOutlook({ code, inventory, moq, rates }: { code: str
     <section className="sheet viz-card">
       <div className="viz-head">
         <div><h2>Next 13 weeks</h2><p className="muted">What to expect at this store if sales carry on at the recent rate, from {weeksText(Math.min(history.length, 13))} of sales.</p></div>
-        {alex && <button type="button" className="btn" onClick={() => askAlex(`What is the outlook for item ${code}?`)}>Ask George about this item</button>}
+        {george && <button type="button" className="btn" onClick={() => askGeorge(`What is the outlook for item ${code}?`)}>Ask George about this item</button>}
       </div>
       <div className="kpis">
         <StatTile label="Expected a week" value={`${Number.isInteger(o.rate) ? o.rate : o.rate.toFixed(1)} units`} ly={`Using ${METHOD_TEXT[o.method]}`} />

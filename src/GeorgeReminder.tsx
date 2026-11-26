@@ -9,7 +9,7 @@ export interface ReminderDraft { text: string; due_at: string; label: string }
  * A reminder George prepared. Nothing is saved until the person taps Save: they can change the words or the time first. It is saved as them (it is theirs
  * alone) and appears in the notification bell when it is due. In the app only: no email or text message.
  */
-export default function AlexReminder({ draft }: { draft: ReminderDraft }) {
+export default function GeorgeReminder({ draft }: { draft: ReminderDraft }) {
   const toast = useToast()
   const [text, setText] = useState(draft.text)
   const [when, setWhen] = useState(toLocalInput(draft.due_at))
@@ -28,13 +28,13 @@ export default function AlexReminder({ draft }: { draft: ReminderDraft }) {
     setState('saved')
   }
 
-  if (state === 'saved') return <p className="alex-draft-done" role="status">Saved. It will show in the bell {due ? `from ${due.toLocaleString('en-AU', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}` : 'when it is due'}.</p>
-  if (state === 'discarded') return <p className="alex-draft-done" role="status">Reminder discarded. Nothing was saved.</p>
+  if (state === 'saved') return <p className="george-draft-done" role="status">Saved. It will show in the bell {due ? `from ${due.toLocaleString('en-AU', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}` : 'when it is due'}.</p>
+  if (state === 'discarded') return <p className="george-draft-done" role="status">Reminder discarded. Nothing was saved.</p>
   return (
-    <div className="alex-draft alex-card">
+    <div className="george-draft george-card">
       <p className="muted">Reminder to check. Change anything, then save it.</p>
-      <label className="alex-card-field">What<input value={text} maxLength={MAX_TEXT} onChange={(e) => setText(e.target.value)} autoComplete="off" /></label>
-      <label className="alex-card-field">When<input type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} /></label>
+      <label className="george-card-field">What<input value={text} maxLength={MAX_TEXT} onChange={(e) => setText(e.target.value)} autoComplete="off" /></label>
+      <label className="george-card-field">When<input type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} /></label>
       {problem && <p className="bad" role="alert">{problem}</p>}
       <div className="actions">
         <button type="button" className="btn" disabled={state === 'busy'} onClick={() => setState('discarded')}>Discard</button>

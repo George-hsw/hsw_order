@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { ask, loadChips, measurePhoto, parseSse } from './chat'
-import type { AlexEvent } from './chat'
+import type { GeorgeEvent } from './chat'
 
 const sse = (...e: object[]) => e.map((x) => `event: x\ndata: ${JSON.stringify(x)}\n\n`).join('')
 const api = { url: 'http://x/ai-chat', token: async () => 'tok' }
@@ -34,7 +34,7 @@ describe('ask', () => {
     const text = sse({ type: 'token', text: 'Sales' }, { type: 'end', degraded: false, model: 'm' })
     const cut = 20
     const body = new ReadableStream({ start(c) { const e = new TextEncoder(); c.enqueue(e.encode(text.slice(0, cut))); c.enqueue(e.encode(text.slice(cut))); c.close() } })
-    const got: AlexEvent[] = []
+    const got: GeorgeEvent[] = []
     await ask(api, 'hi', (e) => got.push(e), undefined, (async () => new Response(body, { status: 200 })) as typeof fetch)
     expect(got.map((e) => e.type)).toEqual(['token', 'end'])
   })

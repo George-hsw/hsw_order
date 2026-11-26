@@ -18,12 +18,12 @@ For whoever deploys, watches or switches off the assistant. Nothing here has bee
 3. Add `ai-chat` and `ai-worker` to the function list in `.github/workflows/deploy-supabase.yml` (left out on purpose until merge) and deploy both. Both use `verify_jwt = false` and check the caller themselves.
 4. Schedule the worker every 5 minutes: an HTTP POST to the `ai-worker` URL with the header `x-worker-secret`.
 5. Load the manuals with the admin tool, enter store tags, themes and rules (Analytics > AI assistant), and upload product sizes.
-6. Switch on a small group: Users screen, open a person, "Alex assistant", "Switch Alex on" (an admin does this; it calls `manage-user` with `set_ai`). Or in SQL: `update app_users set ai_enabled = true where email in (...)`. Admins are always on. The "Alex" chip in the Users list shows who has it. The switch takes effect on the person's next page load.
+6. Switch on a small group: Users screen, open a person, "George assistant", "Switch George on" (an admin does this; it calls `manage-user` with `set_ai`). Or in SQL: `update app_users set ai_enabled = true where email in (...)`. Admins are always on. The "George" chip in the Users list shows who has it. The switch takes effect on the person's next page load.
 
 ## Smoke test after any deploy
 
-- Sign in as a pilot user: Alex appears, suggestions load, "What were our sales last week?" answers with Sources.
-- Sign in as a user who is not switched on: no Alex, and `ai-chat` returns 403 if called.
+- Sign in as a pilot user: George appears, suggestions load, "What were our sales last week?" answers with Sources.
+- Sign in as a user who is not switched on: no George, and `ai-chat` returns 403 if called.
 - A store user asks about another store: refused or answered only from their own.
 - Analytics > AI assistant shows the numbers and no critical alert.
 
@@ -68,7 +68,7 @@ IDs were checked against OpenRouter's public catalogue on 2026-11-25 (`claude-so
 
 ## Measuring from the camera
 
-Admin > Alex > Measure a space opens the camera, takes one photo and sends it to the `spatial` model, which estimates the width and height from what is in the picture (a door, a power point, a sheet of paper). Code checks the reply, rounds to 10 mm and quotes the error (10, 15 or 30 percent for high, medium or low confidence): the model's own error figure is ignored. **It is an estimate.** One photo cannot give an exact scale without a known-size object, the model can be wrong, and the screen says so and tells the person to check with a tape. Accuracy has not been measured against real shelves yet: do that with a dozen real openings and a tape before staff rely on it. The earlier reference-sheet method (tap four corners of an A4 sheet) was removed at the request of the user; a depth model (Apple Depth Pro) or WebXR on Android are the routes to better accuracy.
+Admin > George > Measure a space opens the camera, takes one photo and sends it to the `spatial` model, which estimates the width and height from what is in the picture (a door, a power point, a sheet of paper). Code checks the reply, rounds to 10 mm and quotes the error (10, 15 or 30 percent for high, medium or low confidence): the model's own error figure is ignored. **It is an estimate.** One photo cannot give an exact scale without a known-size object, the model can be wrong, and the screen says so and tells the person to check with a tape. Accuracy has not been measured against real shelves yet: do that with a dozen real openings and a tape before staff rely on it. The earlier reference-sheet method (tap four corners of an A4 sheet) was removed at the request of the user; a depth model (Apple Depth Pro) or WebXR on Android are the routes to better accuracy.
 
 ## Procedures and documents (search in the cloud)
 
@@ -80,7 +80,7 @@ The match bar for `gte-small` is 0.84 (`SUPABASE_MIN_SIMILARITY`). Measured on 2
 
 Method: map the database attack surface from the schema (row security, grants, policies, definer functions), then try to exploit each suspicion on the scratch database as an ordinary store user, in a rolled-back transaction, and fix only what was proved.
 
-**Fixed (migration 070, commit `9b76caa`).** Any signed-in person could insert an `ai_audit` row of their own with a negative token count; the per-person, per-store and company token caps were added up from that table, so one insert turned every cap off for everyone (proved: totals went to about -2 billion). Usage for the caps now lives in `ai_usage_log`, written only by `ai_usage_write`, which needs a token derived from `AI_WORKER_SECRET` that only the function holds; the first admin request records its hash (`select count(*) from ai_usage_secret` should be 1 once an admin has used Alex after deploying 070, and **until then the caps count nothing**). Also fixed: `ai_usage` and `ai_data_version` no longer tell a person about a store they cannot see.
+**Fixed (migration 070, commit `9b76caa`).** Any signed-in person could insert an `ai_audit` row of their own with a negative token count; the per-person, per-store and company token caps were added up from that table, so one insert turned every cap off for everyone (proved: totals went to about -2 billion). Usage for the caps now lives in `ai_usage_log`, written only by `ai_usage_write`, which needs a token derived from `AI_WORKER_SECRET` that only the function holds; the first admin request records its hash (`select count(*) from ai_usage_secret` should be 1 once an admin has used George after deploying 070, and **until then the caps count nothing**). Also fixed: `ai_usage` and `ai_data_version` no longer tell a person about a store they cannot see.
 
 **Fixed (dependencies).** `jspdf` 2.5.2 and `jspdf-autotable` 3.8.4 carried advisories (one critical). None were reachable from how the app uses them (no `addJS`, forms, `html()`, metadata or new-window output), but they are now `4.2.1` and `5.0.9` and `npm audit` reports 0. The old and new libraries produce **identical page contents** for a sample quote and tax invoice (569 drawing lines, 0 differences); still look at one real quote and one label sheet after the next deploy.
 
@@ -114,7 +114,7 @@ Method: map the database attack surface from the schema (row security, grants, p
 2. Take a backup of the real project (Supabase dashboard, Database, Backups) and note the time.
 3. Apply 045 to 074 to the real project with the Supabase CLI against the real ref. Never reuse `scripts/pilot-supabase.sh`: it refuses any ref but the pilot, on purpose.
 4. Deploy `ai-chat`, `ai-ingest`, `ai-worker`, and the changed `manage-user`, `record-payment`, `send-document`. Set the secrets (`AI_WORKER_SECRET`, and the model provider keys only when the real-data models are approved). Schedule the worker.
-5. Check: every `app_users.ai_enabled` is false; an unsigned call to each AI function is refused; Alex is hidden for staff; `select public.mfa_mode(), public.safety_z()` gives `off` and `0`.
+5. Check: every `app_users.ai_enabled` is false; an unsigned call to each AI function is refused; George is hidden for staff; `select public.mfa_mode(), public.safety_z()` gives `off` and `0`.
 6. Switch on `ai_enabled` for the owner only. Try sales, outlook, quotes and procedures on real data. Add people one at a time on the Users screen.
 
 **Undo.** Per person: switch `ai_enabled` off. All: `update app_users set ai_enabled = false`. Two-step sign-in: the owner sets it to off (or, if locked out, an admin with database access runs `update auth_settings set value = 'off' where key = 'mfa_mode'`). Safety stock: set it to "No buffer". The migrations themselves are additive and are not undone; restore from the step 2 backup only as a last resort.

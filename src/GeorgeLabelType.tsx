@@ -10,7 +10,7 @@ const designName = (b: BuiltinId) => TEMPLATES.find((t) => t.id === b)?.name ?? 
  * A new label type George prepared: one of the four standard designs at another size on the A4 sheet. Nothing is saved until the person taps Save, and the
  * standard designs, colours and price rules are not changed. It is saved for this store; the Labels screen shows it with the others.
  */
-export default function AlexLabelType({ draft }: { draft: LabelTypeDraft }) {
+export default function GeorgeLabelType({ draft }: { draft: LabelTypeDraft }) {
   const toast = useToast()
   const [name, setName] = useState(draft.name)
   const [state, setState] = useState<'open' | 'busy' | 'saved' | 'discarded'>('open')
@@ -28,12 +28,12 @@ export default function AlexLabelType({ draft }: { draft: LabelTypeDraft }) {
     } catch (e) { const m = e instanceof Error ? e.message : 'Could not save that label type.'; setState('open'); setProblem(m); toast.error(m) }
   }
 
-  if (state === 'saved') return <p className="alex-draft-done" role="status">Saved. Find it on the Labels screen with the other label types.</p>
-  if (state === 'discarded') return <p className="alex-draft-done" role="status">Label type discarded. Nothing was saved.</p>
+  if (state === 'saved') return <p className="george-draft-done" role="status">Saved. Find it on the Labels screen with the other label types.</p>
+  if (state === 'discarded') return <p className="george-draft-done" role="status">Label type discarded. Nothing was saved.</p>
   return (
-    <div className="alex-draft alex-card">
+    <div className="george-draft george-card">
       <p className="muted">New label type to check: the {designName(draft.base)} design at {draft.w} × {draft.h} mm, {draft.cols} across and {draft.rows} down, {draft.cols * draft.rows} per A4 sheet.</p>
-      <label className="alex-card-field">Name<input value={name} maxLength={40} onChange={(e) => setName(e.target.value)} autoComplete="off" /></label>
+      <label className="george-card-field">Name<input value={name} maxLength={40} onChange={(e) => setName(e.target.value)} autoComplete="off" /></label>
       {problem && <p className="bad" role="alert">{problem}</p>}
       <div className="actions">
         <button type="button" className="btn" disabled={state === 'busy'} onClick={() => setState('discarded')}>Discard</button>

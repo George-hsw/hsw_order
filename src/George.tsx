@@ -1,29 +1,29 @@
 import { useEffect, useRef, useState, type ChangeEvent, type CSSProperties, type FormEvent } from 'react'
-import AlexStar from './AlexStar'
+import GeorgeStar from './GeorgeStar'
 import Reveal from './Reveal'
 import { byTime, nextChips, AGENT_LABEL } from './lib/ai/chips'
 import { staleNote } from './lib/ai/fresh'
-import { ALEX_ASK, setAlexAvailable } from './lib/ai/ask'
+import { GEORGE_ASK, setGeorgeAvailable } from './lib/ai/ask'
 import { statusFor } from './lib/ai/stream'
 import { agentForPage } from './lib/ai/page'
 import { supabase, DEMO } from './lib/supabase'
 import { useToast } from './Toast'
 import { ask, loadChips, measurePhoto, sendFeedback } from './lib/ai/chat'
-import type { AlexEvent, Source, Start } from './lib/ai/chat'
+import type { GeorgeEvent, Source, Start } from './lib/ai/chat'
 import { isImageFile, prepareImage } from './lib/ai/image'
 import { readLabel } from './lib/ai/ocr'
 import SpaceMeasure from './SpaceMeasure'
-import AlexChart from './AlexChart'
+import GeorgeChart from './GeorgeChart'
 import { chartFor, type ChartSpec } from './lib/ai/chartFor'
-import AlexDraft from './AlexDraft'
-import AlexReminder, { type ReminderDraft } from './AlexReminder'
-import AlexLabelType, { type LabelTypeDraft } from './AlexLabelType'
+import GeorgeDraft from './GeorgeDraft'
+import GeorgeReminder, { type ReminderDraft } from './GeorgeReminder'
+import GeorgeLabelType, { type LabelTypeDraft } from './GeorgeLabelType'
 import type { DraftLine, DraftMeta } from './lib/ai/draft'
 import { useConfirm } from './Confirm'
 import { deleteChat, listChats, openChat, toShown } from './lib/ai/history'
 import type { ChatSummary } from './lib/ai/history'
 
-interface Turn { noRetry?: boolean; chart?: ChartSpec; revealed?: boolean; at?: number; agent?: string; id: number; who: 'me' | 'alex'; text: string; restored?: boolean; status?: string; note?: string; conf?: { level: 'high' | 'medium' | 'low'; reasons: string[] }; sources?: Source[]; draft?: { meta: DraftMeta; lines: DraftLine[] }; reminder?: ReminderDraft; labelType?: LabelTypeDraft; failed?: boolean; trace?: string; question?: string; rated?: boolean; photo?: string }
+interface Turn { noRetry?: boolean; chart?: ChartSpec; revealed?: boolean; at?: number; agent?: string; id: number; who: 'me' | 'george'; text: string; restored?: boolean; status?: string; note?: string; conf?: { level: 'high' | 'medium' | 'low'; reasons: string[] }; sources?: Source[]; draft?: { meta: DraftMeta; lines: DraftLine[] }; reminder?: ReminderDraft; labelType?: LabelTypeDraft; failed?: boolean; trace?: string; question?: string; rated?: boolean; photo?: string }
 interface Attached { url: string; dataUrl: string; line: Promise<string> } // line: label codes read in the browser (the photo itself stays on the device for this)
 interface Request { text: string; image?: string; line: string }
 
@@ -35,9 +35,9 @@ const history = supabase as unknown as Parameters<typeof listChats>[0]
 const api = { url: URL_, token: async () => (await supabase?.auth.getSession())?.data.session?.access_token ?? null }
 
 /** George, the assistant. The launcher only appears when the server says it is switched on for this person; the chips come from the server too. */
-const STORE_KEY = 'hsw.alex.store'
+const STORE_KEY = 'hsw.george.store'
 
-export default function Alex({ page }: { page?: string }) {
+export default function George({ page }: { page?: string }) {
   const hint = agentForPage(page) // the agent for the screen the person is on
   const [start, setStart] = useState<Start | null>(null) // null: not available, so nothing shows
   // The store being asked about. Only people who see every store (admin, operations, area managers) are offered a choice; the server checks it again.
@@ -75,11 +75,11 @@ export default function Alex({ page }: { page?: string }) {
   // Other screens can hand George a question ("Ask George about this item"); they only offer it while George is available to this person.
   const asked = useRef<(text: string) => void>(() => undefined)
   const available = start !== null
-  useEffect(() => { setAlexAvailable(available); return () => setAlexAvailable(false) }, [available])
+  useEffect(() => { setGeorgeAvailable(available); return () => setGeorgeAvailable(false) }, [available])
   useEffect(() => {
     const on = (e: Event) => { const t = (e as CustomEvent<{ text?: string }>).detail?.text; if (t) asked.current(t) }
-    window.addEventListener(ALEX_ASK, on)
-    return () => window.removeEventListener(ALEX_ASK, on)
+    window.addEventListener(GEORGE_ASK, on)
+    return () => window.removeEventListener(GEORGE_ASK, on)
   }, [])
   // The suggestions follow the screen: when the person moves to another one, ask for the chips that fit it (only once George is available at all).
   const shownFor = useRef(hint)
@@ -107,8 +107,8 @@ export default function Alex({ page }: { page?: string }) {
 
   if (start === null) return null
   const chips = byTime(start.chips, new Date(), hint)
-  const lastAlex = [...turns].reverse().find((x) => x.who === 'alex' && x.text)?.id // the rating buttons belong to the newest answer only
-  const follow = nextChips(chips, turns.flatMap((t) => (t.who === 'me' ? [t.text] : [])), [...turns].reverse().find((t) => t.who === 'alex' && t.agent)?.agent)
+  const lastGeorge = [...turns].reverse().find((x) => x.who === 'george' && x.text)?.id // the rating buttons belong to the newest answer only
+  const follow = nextChips(chips, turns.flatMap((t) => (t.who === 'me' ? [t.text] : [])), [...turns].reverse().find((t) => t.who === 'george' && t.agent)?.agent)
 
   const close = () => setOpen(false)
   const enter = () => { setPeek(false); setOpen(true) }
@@ -156,10 +156,10 @@ export default function Alex({ page }: { page?: string }) {
     setView('chat')
     setBusy(true)
     const shown = req.text || 'What is this item?'
-    setTurns((t) => [...t, { id, who: 'me', text: shown, photo: req.image ? 'Photo attached' : req.line ? 'Label read from photo' : undefined }, { id: id + 0.5, who: 'alex', text: '', at: Date.now() }])
+    setTurns((t) => [...t, { id, who: 'me', text: shown, photo: req.image ? 'Photo attached' : req.line ? 'Label read from photo' : undefined }, { id: id + 0.5, who: 'george', text: '', at: Date.now() }])
     const patch = (f: (t: Turn) => Turn) => setTurns((all) => all.map((t) => (t.id === id + 0.5 ? f(t) : t)))
     abort.current = new AbortController()
-    const onEvent = (e: AlexEvent) => {
+    const onEvent = (e: GeorgeEvent) => {
       // A reminder or a label type George prepared reaches the screen as a card to check and save. George saves neither.
       if (e.type === 'tool_end' && e.result.reminder) { const r = e.result.reminder; patch((t) => ({ ...t, reminder: r })) }
       if (e.type === 'tool_end' && e.result.label_type) { const lt = e.result.label_type; patch((t) => ({ ...t, labelType: lt })) }
@@ -212,76 +212,76 @@ export default function Alex({ page }: { page?: string }) {
     <>
       {!open && (
         // The star in the corner. Tapping it tilts the star and the suggestions slide up out of it; tapping a suggestion opens the chat and asks it.
-        <div ref={dock} className={`alex-dock${peek ? ' on' : ''}`}>
-          <button ref={launcher} type="button" className="alex-launch" aria-label="Ask George" aria-expanded={peek} aria-controls="alex-peek" onClick={() => setPeek((p) => !p)}><AlexStar /></button>
-          <div id="alex-peek" className="alex-peek" role="group" aria-label="Suggestions">
+        <div ref={dock} className={`george-dock${peek ? ' on' : ''}`}>
+          <button ref={launcher} type="button" className="george-launch" aria-label="Ask George" aria-expanded={peek} aria-controls="george-peek" onClick={() => setPeek((p) => !p)}><GeorgeStar /></button>
+          <div id="george-peek" className="george-peek" role="group" aria-label="Suggestions">
             {/* Two quick questions and a way to type: the same few pills most assistants show, so the corner stays light. The rest are inside the chat. */}
-            <button type="button" className="alex-peek-item alex-peek-own" style={{ '--i': 0 } as CSSProperties} onClick={enter}>Ask anything</button>
-            {chips.filter((c) => !c.prefill).slice(0, 2).map((c, i) => <button key={c.id} type="button" className="alex-peek-item" style={{ '--i': i + 1 } as CSSProperties} onClick={() => { enter(); pick(c) }}>{c.label}</button>)}
+            <button type="button" className="george-peek-item george-peek-own" style={{ '--i': 0 } as CSSProperties} onClick={enter}>Ask anything</button>
+            {chips.filter((c) => !c.prefill).slice(0, 2).map((c, i) => <button key={c.id} type="button" className="george-peek-item" style={{ '--i': i + 1 } as CSSProperties} onClick={() => { enter(); pick(c) }}>{c.label}</button>)}
           </div>
         </div>
       )}
       {open && (
-        <section className="alex" role="dialog" aria-label="George, your assistant" onKeyDown={(e) => { if (e.key === 'Escape' && !measuring) close() }}>
-          <header className="alex-head">
-            <h2><AlexStar className="alex-mark" /><span>George</span></h2>
-            <div className="alex-tools">
+        <section className="george" role="dialog" aria-label="George, your assistant" onKeyDown={(e) => { if (e.key === 'Escape' && !measuring) close() }}>
+          <header className="george-head">
+            <h2><GeorgeStar className="george-mark" /><span>George</span></h2>
+            <div className="george-tools">
               <button type="button" className="quiet" aria-pressed={view === 'history'} onClick={() => (view === 'history' ? setView('chat') : void showHistory())}>History</button>
               {turns.length > 0 && <button type="button" className="quiet" disabled={busy} onClick={newChat}>New chat</button>}
             </div>
-            <button type="button" className="modal-x alex-x" aria-label="Close George" onClick={close}>×</button>
+            <button type="button" className="modal-x george-x" aria-label="Close George" onClick={close}>×</button>
           </header>
           {start.stores && (
-            <label className="alex-store"><span>Store</span>
-              <select name="alexStore" value={store ?? ''} disabled={busy} onChange={(e) => changeStore(e.target.value)}>{start.stores.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
+            <label className="george-store"><span>Store</span>
+              <select name="georgeStore" value={store ?? ''} disabled={busy} onChange={(e) => changeStore(e.target.value)}>{start.stores.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
             </label>
           )}
-          <div className="alex-log" ref={log} role="log" aria-live="polite">
+          <div className="george-log" ref={log} role="log" aria-live="polite">
             {view === 'history' ? (
-              <div className="alex-history">
+              <div className="george-history">
                 <p className="muted">Your earlier chats. Only you can see them, and they are removed after 90 days.</p>
                 {chats === null ? <div className="skeleton" aria-label="Loading your chats"><i /><i /></div>
                   : chats.length === 0 ? <p>No earlier chats yet.</p>
                   : <ul>{chats.map((c) => (
                     <li key={c.id}>
-                      <button type="button" className="alex-hist-open" onClick={() => void reopen(c)}><b>{c.title || 'Chat'}</b><small>{new Date(c.updated_at).toLocaleString('en-AU', { dateStyle: 'medium', timeStyle: 'short' })}</small></button>
+                      <button type="button" className="george-hist-open" onClick={() => void reopen(c)}><b>{c.title || 'Chat'}</b><small>{new Date(c.updated_at).toLocaleString('en-AU', { dateStyle: 'medium', timeStyle: 'short' })}</small></button>
                       <button type="button" className="quiet" aria-label={`Delete the chat ${c.title || 'Chat'}`} onClick={() => void remove(c)}>Delete</button>
                     </li>
                   ))}</ul>}
               </div>
             ) : <>
             {turns.length === 0 && (
-              <div className="alex-hello">
+              <div className="george-hello">
                 <p>Ask about your store's sales, stock, orders and quotes, or attach a photo of an item or its label.</p>
                 <small className="muted">Answers only from what you can see in this app.</small>
                 {chips.length === 0 ? <p>There are no quick questions for your account yet. Type your own below.</p>
-                  : <ul className="alex-try" aria-label="Suggested questions">
+                  : <ul className="george-try" aria-label="Suggested questions">
                     {chips.map((c) => <li key={c.id} style={{ "--i": chips.indexOf(c) } as CSSProperties}><button type="button" onClick={() => pick(c)}><span>{c.label}{c.prefill ? '…' : ''}</span><small>{AGENT_LABEL[c.agent] ?? ''}</small></button></li>)}
                     {chips.some((c) => c.id === 'space-fit') && <li><button type="button" onClick={() => setMeasuring(true)}><span>Measure a space from a photo</span><small>Space</small></button></li>}
                   </ul>}
               </div>
             )}
             {turns.map((t) => (
-              <div key={t.id} className={`alex-turn from-${t.who}${t.failed ? ' error' : ''}`}>
-                {t.who === 'alex' && !t.text && busy ? <div className="alex-wait" role="status" aria-label="George is working"><AlexStar className="alex-working" />{t.status && <small className="alex-status" aria-hidden="true">{t.status}</small>}</div>
-                  : t.who === 'alex' && t.text && !t.restored && !t.revealed ? <Reveal text={t.text} final={!busy} onDone={() => setTurns((all) => all.map((x) => (x.id === t.id ? { ...x, revealed: true } : x)))} onGrow={() => log.current?.scrollTo({ top: log.current.scrollHeight })} /> : <p>{t.text}</p>}
+              <div key={t.id} className={`george-turn from-${t.who}${t.failed ? ' error' : ''}`}>
+                {t.who === 'george' && !t.text && busy ? <div className="george-wait" role="status" aria-label="George is working"><GeorgeStar className="george-working" />{t.status && <small className="george-status" aria-hidden="true">{t.status}</small>}</div>
+                  : t.who === 'george' && t.text && !t.restored && !t.revealed ? <Reveal text={t.text} final={!busy} onDone={() => setTurns((all) => all.map((x) => (x.id === t.id ? { ...x, revealed: true } : x)))} onGrow={() => log.current?.scrollTo({ top: log.current.scrollHeight })} /> : <p>{t.text}</p>}
                 {t.photo && <small>{t.photo}</small>}
-                {t.chart && <AlexChart spec={t.chart} />}
-                {t.draft && <AlexDraft key={t.draft.meta.id} meta={t.draft.meta} lines={t.draft.lines} />}
-                {t.reminder && <AlexReminder draft={t.reminder} />}
-                {t.labelType && <AlexLabelType draft={t.labelType} />}
-                {t.who === 'alex' && t.text && !t.failed && (t.at || t.note || (t.conf && t.conf.level !== 'high') || (t.sources && t.agent === 'ops') || (t.trace && t.id === lastAlex && !busy)) && (
-                  <footer className="alex-foot">
-                    {t.at && <small className="alex-meta">George · {new Date(t.at).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' })}</small>}
-                    {t.note && <small className="alex-note">{t.note}</small>}
-                    {t.conf && t.conf.level !== 'high' && <details className="alex-conf"><summary>{UNSURE[t.conf.level]}</summary><small>{t.conf.reasons.join(' ')}</small></details>}
+                {t.chart && <GeorgeChart spec={t.chart} />}
+                {t.draft && <GeorgeDraft key={t.draft.meta.id} meta={t.draft.meta} lines={t.draft.lines} />}
+                {t.reminder && <GeorgeReminder draft={t.reminder} />}
+                {t.labelType && <GeorgeLabelType draft={t.labelType} />}
+                {t.who === 'george' && t.text && !t.failed && (t.at || t.note || (t.conf && t.conf.level !== 'high') || (t.sources && t.agent === 'ops') || (t.trace && t.id === lastGeorge && !busy)) && (
+                  <footer className="george-foot">
+                    {t.at && <small className="george-meta">George · {new Date(t.at).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' })}</small>}
+                    {t.note && <small className="george-note">{t.note}</small>}
+                    {t.conf && t.conf.level !== 'high' && <details className="george-conf"><summary>{UNSURE[t.conf.level]}</summary><small>{t.conf.reasons.join(' ')}</small></details>}
                     {t.sources && t.agent === 'ops' && (
-                      <details className="alex-src"><summary>Sources</summary>
+                      <details className="george-src"><summary>Sources</summary>
                         <ol>{t.sources.map((s) => <li key={s.n}>{s.label}{s.detail.map((d) => <div key={d}>{d}</div>)}</li>)}</ol>
                       </details>
                     )}
-                    {t.trace && t.id === lastAlex && !busy && (
-                      <span className="alex-rate">
+                    {t.trace && t.id === lastGeorge && !busy && (
+                      <span className="george-rate">
                         {t.rated ? <small>Thanks</small> : <><button type="button" className="quiet" onClick={() => void rate(t, 1)}>Helpful</button><button type="button" className="quiet" onClick={() => void rate(t, -1)}>Not helpful</button></>}
                       </span>
                     )}
@@ -292,24 +292,24 @@ export default function Alex({ page }: { page?: string }) {
             ))}
             </>}
           </div>
-          {view === 'chat' && turns.length > 0 && follow.length > 0 && !busy && <div className="alex-more" role="group" aria-label="What next">{follow.map((c) => <button key={c.id} type="button" className="alex-pill" onClick={() => pick(c)}>{c.label}{c.prefill ? '…' : ''}</button>)}{chips.some((c) => c.id === 'space-fit') && <button type="button" className="alex-pill" onClick={() => setMeasuring(true)}>Measure a space</button>}</div>}
+          {view === 'chat' && turns.length > 0 && follow.length > 0 && !busy && <div className="george-more" role="group" aria-label="What next">{follow.map((c) => <button key={c.id} type="button" className="george-pill" onClick={() => pick(c)}>{c.label}{c.prefill ? '…' : ''}</button>)}{chips.some((c) => c.id === 'space-fit') && <button type="button" className="george-pill" onClick={() => setMeasuring(true)}>Measure a space</button>}</div>}
           {(attached || preparing) && (
-            <div className="alex-attached">
+            <div className="george-attached">
               {attached ? <img src={attached.url} alt="The photo you attached" /> : <span className="skeleton"><i /></span>}
               <small>{preparing ? 'Getting the photo ready' : start.photo ? 'Read here for label codes. The photo is also sent to describe the item, and is not kept.' : 'Read here for label codes. The photo stays on this device.'}</small>
               {attached && <button type="button" className="quiet" onClick={() => setAttached(null)}>Remove</button>}
             </div>
           )}
           {measuring && <SpaceMeasure onMeasure={(photo) => measurePhoto(api, photo, store)} onClose={() => setMeasuring(false)} onUse={(q) => { setMeasuring(false); setText(q); input.current?.focus() }} />}
-          <form className="alex-form" onSubmit={submit}>
-            <label className="visually-hidden" htmlFor="alex-q">Your question</label>
-            <input id="alex-q" ref={input} value={text} maxLength={500} autoComplete="off" placeholder="Message George" onChange={(e) => setText(e.target.value)} disabled={busy} />
-            <div className="alex-form-row">
-              <label className="alex-attach" aria-label="Attach a photo" aria-disabled={busy || preparing}>
+          <form className="george-form" onSubmit={submit}>
+            <label className="visually-hidden" htmlFor="george-q">Your question</label>
+            <input id="george-q" ref={input} value={text} maxLength={500} autoComplete="off" placeholder="Message George" onChange={(e) => setText(e.target.value)} disabled={busy} />
+            <div className="george-form-row">
+              <label className="george-attach" aria-label="Attach a photo" aria-disabled={busy || preparing}>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48" /></svg>
                 <input type="file" accept="image/*" className="visually-hidden" onChange={(e) => void attach(e)} disabled={busy || preparing} />
               </label>
-              <button type="submit" className="alex-send" aria-label="Send" disabled={busy || preparing || (!text.trim() && !attached)}>
+              <button type="submit" className="george-send" aria-label="Send" disabled={busy || preparing || (!text.trim() && !attached)}>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7" /></svg>
               </button>
             </div>

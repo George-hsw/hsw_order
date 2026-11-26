@@ -1,6 +1,6 @@
 # Design: safety stock, and stronger sign-in
 
-Status: both built, both switched off by default (migrations 073 and 074). Safety stock is in the Order screen, Alex's draft orders, the Needs list and closures; the low-stock bell's "Low" flag is unchanged. The back-test and shadow mode below are still to do before the setting is raised above 0.
+Status: both built, both switched off by default (migrations 073 and 074). Safety stock is in the Order screen, George's draft orders, the Needs list and closures; the low-stock bell's "Low" flag is unchanged. The back-test and shadow mode below are still to do before the setting is raised above 0.
 
 ---
 
@@ -81,7 +81,7 @@ The database change touches how every table decides who may read it (`role_in()`
 - *Lost phone:* admin removes the factor; the person re-enrols. Two admins always, so an admin can reset the other.
 - *Temporary-password flow:* the forced password change stays first; enrolment comes straight after.
 - *Idle sign-out and "sign out everywhere":* unchanged; both simply return the person to the code step.
-- *Alex (AI assistant):* runs on the person's own token, so it inherits the `aal2` rule with no extra work.
+- *George (AI assistant):* runs on the person's own token, so it inherits the `aal2` rule with no extra work.
 - *Staff without a smartphone:* option 1 (email code) covers them.
 
 ### Decisions needed from you

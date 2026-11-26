@@ -21,16 +21,16 @@ const PATH = (() => {
 
 const mix = (pct: number, to: string) => `color-mix(in oklab, currentColor ${pct}%, ${to})`
 
-export default function AlexStar({ className }: { className?: string }) {
+export default function GeorgeStar({ className }: { className?: string }) {
   return (
     <svg className={className} viewBox="0 0 100 100" aria-hidden="true" focusable="false">
       <defs>
-        <linearGradient id="alex-star-fill" x1="0" y1="0" x2="0" y2="1">
+        <linearGradient id="george-star-fill" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" style={{ stopColor: mix(88, 'white') }} />
           <stop offset="1" style={{ stopColor: mix(90, 'black') }} />
         </linearGradient>
       </defs>
-      <path d={PATH} fill="url(#alex-star-fill)" />
+      <path d={PATH} fill="url(#george-star-fill)" />
     </svg>
   )
 }

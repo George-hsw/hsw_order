@@ -4,7 +4,7 @@ import type { Source } from './chat'
 
 export interface ChatSummary { id: string; title: string; updated_at: string }
 export interface StoredTurn { q: string; a: string; held?: boolean; photo?: boolean; sources?: Source[]; at?: string }
-export interface Shown { id: number; who: 'me' | 'alex'; text: string; photo?: string; note?: string; sources?: Source[]; restored: true }
+export interface Shown { id: number; who: 'me' | 'george'; text: string; photo?: string; note?: string; sources?: Source[]; restored: true }
 
 interface Sb {
   from(t: string): {
@@ -48,7 +48,7 @@ export function toShown(turns: StoredTurn[]): Shown[] {
   const out: Shown[] = []
   turns.forEach((t, i) => {
     out.push({ id: i * 2 + 1, who: 'me', text: t.q, photo: t.photo ? 'Photo attached' : undefined, restored: true })
-    out.push({ id: i * 2 + 2, who: 'alex', text: t.a, sources: Array.isArray(t.sources) && t.sources.length ? t.sources : undefined, note: t.held ? 'This answer was held back by a check.' : undefined, restored: true })
+    out.push({ id: i * 2 + 2, who: 'george', text: t.a, sources: Array.isArray(t.sources) && t.sources.length ? t.sources : undefined, note: t.held ? 'This answer was held back by a check.' : undefined, restored: true })
   })
   return out
 }

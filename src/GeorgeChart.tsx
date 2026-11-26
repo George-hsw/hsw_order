@@ -3,9 +3,9 @@ import { compact } from './lib/sales/model'
 import { dollars, type ChartSpec } from './lib/ai/chartFor'
 
 /** A chart inside the chat, drawn from the rows an answer was worked from (never from the model's words). Chart and table views, like the rest of the app. */
-export default function AlexChart({ spec }: { spec: ChartSpec }) {
+export default function GeorgeChart({ spec }: { spec: ChartSpec }) {
   return (
-    <div className="alex-chart">
+    <div className="george-chart">
       <ChartCard title={spec.title} sub={spec.sub} table={spec.table}
         legend={spec.kind === 'columns' && spec.series.length > 1 ? <Legend items={spec.series.map((s) => ({ tone: s.tone, label: s.name }))} /> : undefined}>
         {spec.kind === 'columns'

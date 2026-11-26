@@ -351,8 +351,8 @@ function Person({ p, stores, members, isOwner, onClose, onChanged }: { p: AppUse
           </div>
         </section>
 
-        <section aria-labelledby="alex-title">
-          <h3 id="alex-title">George assistant</h3>
+        <section aria-labelledby="george-title">
+          <h3 id="george-title">George assistant</h3>
           <p className="muted">{level === 'admin' ? 'Admins always have George.' : p.ai_enabled ? 'George is on: they see the star in the corner and can ask it about the stores they can already see.' : 'George is off. Turn it on for the people you want to try it first.'}</p>
           {level !== 'admin' && (
             <div className="actions quick">

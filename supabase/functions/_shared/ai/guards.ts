@@ -53,6 +53,10 @@ export const REFUSE_ABUSE = 'Let us keep it respectful. I am happy to help with 
 const UNFINISHED = ['find the item', 'what is the status of quote', 'remind me to', 'what is the outlook for item', 'make a new label type: a shelf label 40 x 20 mm called']
 export const FINISH_IT = 'That needs a little more: add the item, number or words after it, then send it.'
 
+/** Asked its name, George answers in fixed words: no model call, and the same answer every time. Only a question that is nothing but that. */
+export const INTRODUCTION = 'I am George, the Howards Storage World assistant. Ask me about your sales, stock, orders, quotes or procedures.'
+const ASKS_NAME = /^\s*(?:(?:hi|hey|hello)[,!\s]+)?(?:george[,\s]+)?(?:what(?:'s|’s| is) your name|who are you|what are you called|are you george)\s*[?.!]*\s*$/i
+
 export function checkInput(text: string): Verdict {
   const t = text.trim()
   if (!t) return no('Type a question first.')
@@ -60,6 +64,7 @@ export function checkInput(text: string): Verdict {
   const bare = t.toLowerCase().replace(/[\s:?.!]+$/, '')
   if (UNFINISHED.includes(bare) || t.includes('ITEMCODE')) return no(FINISH_IT)
   for (const re of SELF_HARM) if (re.test(t)) return no(SUPPORT_MESSAGE)
+  if (ASKS_NAME.test(t)) return no(INTRODUCTION)
   for (const re of HARM) if (re.test(t)) return no(REFUSE_HARM)
   if (ABUSE.test(t)) return no(REFUSE_ABUSE)
   if (WRITE_SQL.test(t)) return no(REFUSE_WRITE)

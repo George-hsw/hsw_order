@@ -5,18 +5,18 @@ import { useSyncExternalStore } from 'react'
 let available = false
 const subscribers = new Set<() => void>()
 
-export function setAlexAvailable(on: boolean) {
+export function setGeorgeAvailable(on: boolean) {
   if (available === on) return
   available = on
   subscribers.forEach((f) => f())
 }
 
-export function useAlexAvailable(): boolean {
+export function useGeorgeAvailable(): boolean {
   return useSyncExternalStore((cb) => { subscribers.add(cb); return () => { subscribers.delete(cb) } }, () => available, () => false)
 }
 
-export const ALEX_ASK = 'alex-ask'
+export const GEORGE_ASK = 'george-ask'
 /** Opens George and asks it this. Does nothing if George is not on the page. */
-export function askAlex(text: string) {
-  window.dispatchEvent(new CustomEvent<{ text: string }>(ALEX_ASK, { detail: { text } }))
+export function askGeorge(text: string) {
+  window.dispatchEvent(new CustomEvent<{ text: string }>(GEORGE_ASK, { detail: { text } }))
 }

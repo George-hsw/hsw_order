@@ -1,7 +1,7 @@
 // How George's answer reaches the screen. The server streams its steps as they happen (which tool is running, when the data is back), and sends the
 // answer text only after the checks have passed: a figure the data does not support must never be on screen, even for a moment. So the text is
 // revealed progressively here, from text that is already checked, and the steps are shown while the person waits.
-import type { AlexEvent } from './chat'
+import type { GeorgeEvent } from './chat'
 
 const LABELS: Record<string, string> = {
   get_sales_report: 'Looking at your sales',
@@ -18,7 +18,7 @@ const LABELS: Record<string, string> = {
 }
 
 /** What to tell the person while they wait, or null when an event changes nothing they should see. */
-export function statusFor(e: AlexEvent): string | null {
+export function statusFor(e: GeorgeEvent): string | null {
   if (e.type === 'start') return e.agent ? 'Working out what you need' : null
   if (e.type === 'tool_start') return `${LABELS[e.tool] ?? 'Looking at your data'}`
   if (e.type === 'tool_end') return 'Checking and writing the answer'
