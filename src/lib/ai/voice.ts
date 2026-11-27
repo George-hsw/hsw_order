@@ -1,5 +1,6 @@
-// Talking to George. The microphone records a short question, the server turns it into words (nothing is stored), and the words land in the message box for the
-// person to check and send. Reading answers aloud uses a voice that is built into the device, so an answer's figures are never sent anywhere to be spoken.
+// Talking to George. The microphone records a short question and the server turns it into words (nothing is stored). From the microphone button the words land in the
+// message box for the person to check and send; in talk mode (GeorgeTalk) a pause sends them and the answer is spoken. Talk mode can use a natural voice, which sends the
+// answer to a speech service that keeps nothing; the read-aloud button, and the backup, use a voice built into the device, which sends nothing.
 
 export const MAX_RECORD_SECONDS = 60
 
@@ -20,8 +21,39 @@ export function toBase64(bytes: Uint8Array): string {
 
 export interface Recording { stop: () => Promise<{ data: string; format: string } | null>; cancel: () => void }
 
-/** Starts the microphone. onLimit fires if the person is still recording at the time limit. Throws when the microphone is refused. */
-export async function startRecording(onLimit: () => void): Promise<Recording> {
+const PAUSE_MS = 1000 // this much quiet after speech ends the question
+const GIVE_UP_MS = 8000 // this long with no speech at all ends the turn with nothing sent
+const SPEECH_MS = 200 // shorter bursts are clicks and knocks, not speech
+
+/** Decides from the microphone's loudness (0 to 1) when a spoken question is over. The bar for speech rises with steady background noise. */
+export function turnWatcher(): (level: number, ms: number) => 'wait' | 'send' | 'quit' {
+  let floor = 1, voiced = 0, previous = 0, lastVoice = 0
+  return (level, ms) => {
+    floor = Math.min(floor, level)
+    if (level > Math.min(Math.max(floor * 3, 0.02), 0.08)) { voiced += ms - previous; lastVoice = ms }
+    previous = ms
+    if (voiced >= SPEECH_MS) return ms - lastVoice >= PAUSE_MS ? 'send' : 'wait'
+    return ms >= GIVE_UP_MS ? 'quit' : 'wait'
+  }
+}
+
+/** Reports the microphone's loudness about twenty times a second until the returned function is called. */
+function meter(stream: MediaStream, onLevel: (level: number) => void): () => void {
+  const audio = new AudioContext()
+  const analyser = audio.createAnalyser()
+  analyser.fftSize = 1024
+  audio.createMediaStreamSource(stream).connect(analyser)
+  void audio.resume()
+  const wave = new Float32Array(analyser.fftSize)
+  const timer = window.setInterval(() => {
+    analyser.getFloatTimeDomainData(wave)
+    onLevel(Math.sqrt(wave.reduce((sum, x) => sum + x * x, 0) / wave.length))
+  }, 50)
+  return () => { window.clearInterval(timer); void audio.close() }
+}
+
+/** Starts the microphone. onLimit fires if the person is still recording at the time limit; onLevel, if given, hears how loud it is. Throws when the microphone is refused. */
+export async function startRecording(onLimit: () => void, onLevel?: (level: number) => void): Promise<Recording> {
   const kind = pickFormat((t) => MediaRecorder.isTypeSupported(t))
   if (!kind) throw new Error('This browser cannot record.')
   const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
@@ -30,7 +62,9 @@ export async function startRecording(onLimit: () => void): Promise<Recording> {
   rec.ondataavailable = (e) => { if (e.data.size) parts.push(e.data) }
   rec.start()
   const timer = window.setTimeout(onLimit, MAX_RECORD_SECONDS * 1000)
-  const release = () => { window.clearTimeout(timer); stream.getTracks().forEach((t) => t.stop()) } // the microphone light goes out
+  const unmeter = onLevel ? meter(stream, onLevel) : null
+  let released = false
+  const release = () => { if (released) return; released = true; window.clearTimeout(timer); unmeter?.(); stream.getTracks().forEach((t) => t.stop()) } // the microphone light goes out
   return {
     stop: () => new Promise((resolve) => {
       if (rec.state === 'inactive') { release(); resolve(null); return }
@@ -51,20 +85,70 @@ export function localVoice(voices: { lang: string; localService: boolean; name: 
   return local.find((v) => /en-AU/i.test(v.lang)) ?? local.find((v) => /en-GB/i.test(v.lang)) ?? local[0] ?? null
 }
 
+// Talk mode speaks like a local. Code adds a few words around an answer and never rewrites it, so a figure cannot change.
+const OPENERS = ['Righto.', 'No worries.', 'Too easy.', 'Here you go, mate.']
+const SWAPS: [RegExp, string][] = [[/^You are welcome\./, 'No worries, mate.'], [/^Bye for now\./, 'See ya later.'], [/^Sorry, I did not quite get that\./, 'Sorry mate, I didn\u2019t quite catch that.']]
+// An answer that says something is missing or could not be done gets no cheery opener.
+const NOT_CHEERY = /^(sorry|i (am|could|can|do|did)|there (is|are) no|you have no|that\b)/i
+
+/** plain: a real answer, not a refusal or a failure (those are said exactly as written). turn picks the opener, so it varies. */
+export function aussie(text: string, plain: boolean, turn: number): string {
+  const swap = SWAPS.find(([from]) => from.test(text))
+  if (swap) return text.replace(swap[0], swap[1])
+  return !plain || !text || NOT_CHEERY.test(text) ? text : `${OPENERS[turn % OPENERS.length]} ${text}`
+}
+
 /** Answers as they should sound: no source markers or markup read out. */
 export const speakable = (text: string): string => text.replace(/\[\d+\]/g, '').replace(/[*_#`>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 600)
 
 export const canSpeak = (): boolean => typeof window !== 'undefined' && 'speechSynthesis' in window && !!localVoice(window.speechSynthesis.getVoices())
 
-export function speak(text: string): void {
-  const voice = localVoice(window.speechSynthesis.getVoices())
+let current: SpeechSynthesisUtterance | null = null // held so the browser cannot drop it before it reports that it has finished
+
+/** Says the text. onEnd fires once, when it has been said or cannot be (not after hush or a newer speak). */
+export function speak(text: string, onEnd?: () => void): void {
+  const voice = canSpeak() ? localVoice(window.speechSynthesis.getVoices()) : null
   const words = speakable(text)
-  if (!voice || !words) return
+  if (!voice || !words) { onEnd?.(); return }
   const u = new SpeechSynthesisUtterance(words)
   u.voice = voice as SpeechSynthesisVoice
   u.lang = voice.lang
   window.speechSynthesis.cancel()
+  current = u
+  u.onend = u.onerror = () => { if (current === u) { current = null; onEnd?.() } }
   window.speechSynthesis.speak(u)
 }
 
-export const hush = (): void => { if (typeof window !== 'undefined' && 'speechSynthesis' in window) window.speechSynthesis.cancel() }
+/** An answer in at most two pieces, so a long one starts playing while the rest is still being made. A decimal point never splits. */
+export function pieces(text: string): string[] {
+  const words = speakable(text)
+  const cut = words.length > 160 ? [...words.matchAll(/[.!?] (?=[A-Z])/g)].map((m) => m.index + 1).find((i) => i >= 40) : undefined
+  return !words ? [] : cut ? [words.slice(0, cut), words.slice(cut + 1)] : [words]
+}
+
+let player: HTMLAudioElement | null = null
+let saying = 0 // hush() or a newer say() makes an older one stop
+
+/** Says the text in a natural voice from clip(), falling back to the device voice for whatever could not be fetched or played. onEnd fires once, unless hushed. */
+export async function say(text: string, clip: (piece: string) => Promise<string>, onEnd: () => void): Promise<void> {
+  hush()
+  const mine = saying
+  const parts = pieces(text)
+  const clips = parts.map((p) => { const c = clip(p); c.catch(() => undefined); return c }) // asked for together, played in order
+  for (let i = 0; i < parts.length; i++) {
+    try {
+      const data = await clips[i]
+      if (mine !== saying) return
+      await new Promise<void>((done, failed) => {
+        player = new Audio(`data:audio/mpeg;base64,${data}`)
+        player.onended = () => done()
+        player.onerror = () => failed(new Error('could not play'))
+        player.play().catch(failed)
+      })
+      if (mine !== saying) return
+    } catch { if (mine === saying) speak(parts.slice(i).join(' '), onEnd); return }
+  }
+  onEnd()
+}
+
+export const hush = (): void => { saying++; player?.pause(); player = null; current = null; if (typeof window !== 'undefined' && 'speechSynthesis' in window) window.speechSynthesis.cancel() }

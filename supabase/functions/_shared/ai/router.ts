@@ -5,7 +5,7 @@ import type { AgentName } from './types.ts'
 
 const AGENTS: AgentName[] = ['sales', 'orders', 'ops', 'quotes', 'analytics', 'space', 'planner', 'labels']
 const KEYWORDS: Record<AgentName, RegExp[]> = {
-  sales: [/\bsales?\b/i, /\bsold\b/i, /\brevenue\b/i, /\bturnover\b/i, /\baverage weekly\b/i, /\bbest sell/i, /\brank/i, /\btrend(ing|s)?\b/i, /\b(mov(ers?|ed|ing)|risers?|fallers?)\b/i, /\btakings\b/i, /\b(outlook|forecast|projection)\b/i, /\b(graphs?|charts?|plots?)\b/i],
+  sales: [/\bsales?\b/i, /\bsold\b/i, /\brevenue\b/i, /\bturnover\b/i, /\baverage weekly\b/i, /\b(best|top|most)[- ]?(sell\w*|sold)\b/i, /\bbsold\b/i, /\brank/i, /\btrend(ing|s)?\b/i, /\b(mov(ers?|ed|ing)|risers?|fallers?)\b/i, /\btakings\b/i, /\b(outlook|forecast|projection)\b/i, /\b(graphs?|charts?|plots?)\b/i],
   orders: [/\borders?\b/i, /\bstock\b/i, /\bshipped\b/i, /\bshipment\b/i, /\bon hand\b/i, /\bpurchase order\b/i, /\bpo\b/i, /\bout of stock\b/i],
   ops: [/\bmanual\b/i, /\bprocedure\b/i, /\bhow do (i|we)\b/i, /\bprocess\b/i, /\bpolicy\b/i, /\bsteps?\b/i, /\bupdate\b.*\bprocedure\b/i],
   quotes: [/\bquotes?\b/i, /\binvoices?\b/i, /\bdeposit\b/i, /\bpayments?\b/i, /\bcustomers?\b/i, /\bcustomer orders?\b/i, /\b(owing|unpaid|outstanding|overdue)\b/i, /\b(quote|invoice)s?\s*(no\.?|number|#)?\s*:?\s*(\d{3,8}|[A-Za-z]{2,4}-[A-Za-z]{2,5}-\d{3,8})\b/i],
@@ -30,6 +30,8 @@ export function keywordRoute(q: string): AgentName | 'tie' | null {
 
 /** What George says when it cannot tell what is being asked, or is asked what it can do: what it is for, with questions to copy. */
 export const CLARIFY = 'I am not sure what you are asking. I can help with sales and graphs, stock and orders, quotes and invoices, what to do today and reminders, shelf labels, store procedures, and measuring a space. Try "Sales last week", "Show me a graph of sales", "Which invoices are overdue?" or "How do I open the store?".'
+/** Said when George cannot tell what is meant: one sentence that asks, the way a person would. */
+export const UNCLEAR = 'Sorry, I did not quite get that. Is it about sales, stock, orders or quotes, and which item or week?'
 const ASKS_FOR_HELP = /^(hi|hello|hey|help|hi there|g'?day)[!. ]*$|\bwh?a?t? (else )?(can|could) you (do|help)|\belse can you (do|help)|\bwhat do you do\b|\bhow can you help|\bwhat are you\b|\bwho are you\b/i
 
 /** Words that say how to show something rather than what about. */
@@ -50,10 +52,11 @@ export async function route(q: string, opts: GatewayOpts, hint?: AgentName | nul
   if (continuing) return { agent: continuing, by: 'chat' }
   // The start screen belongs to no single agent, so it cannot decide: an unrecognised question there is settled by the small model or answered with a clarifying question,
   // never handed to the day plan.
-  if (hint && hint !== 'planner') return { agent: hint, by: 'page' }
+  // Nor do the order screens: handing them every unrecognised question answered it with order data, whatever was asked.
+  if (hint && hint !== 'planner' && hint !== 'orders') return { agent: hint, by: 'page' }
   const res = await callModel('router-small', {
     messages: [
-      { role: 'system', content: `Pick the one best agent for the question. Reply with JSON only: {"agent":"${AGENTS.join('|')}|none"}.` },
+      { role: 'system', content: `Pick the one best agent for the question. sales: sales figures and which items sell. orders: stock orders to suppliers, stock on hand, finding an item. quotes: customer quotes and invoices. ops: store procedures. planner: what to do today, reminders. Use none when the question is unclear or fits no agent. Reply with JSON only: {"agent":"${AGENTS.join('|')}|none"}.` },
       { role: 'user', content: q },
     ],
     maxTokens: 20,
@@ -62,5 +65,5 @@ export async function route(q: string, opts: GatewayOpts, hint?: AgentName | nul
     const m = res.reply.content.match(/"agent"\s*:\s*"(\w+)"/)
     if (m && (AGENTS as string[]).includes(m[1])) return { agent: m[1] as AgentName, by: 'model' }
   }
-  return { agent: null, clarify: CLARIFY }
+  return { agent: null, clarify: UNCLEAR }
 }

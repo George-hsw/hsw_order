@@ -502,7 +502,7 @@ begin
     perform pg_temp.expect('no free model is marked as safe for real data', mv = 0);
     perform pg_temp.denied('a free model cannot be marked real, even by an admin or by SQL', $q$insert into ai_models (alias, fallback_rank, provider, model_id, data_class, status) values ('chat-primary', 5, 'openrouter', 'some/model:free', 'real', 'draft')$q$);
     select count(*) into mv from ai_models where provider = 'openrouter' and status = 'active';
-    perform pg_temp.expect('the OpenRouter registry is in place, speech models included', mv = 13);
+    perform pg_temp.expect('the OpenRouter registry is in place, speech models included', mv = 16);
     select count(*) into mv from ai_models where alias = 'transcribe' and data_class = 'real' and approved;
     perform pg_temp.expect('the real-data speech model waits for an admin to approve it', mv = 0);
     select count(*) into mv from ai_models m where provider in ('nvidia', 'ollama') and alias in ('chat-primary','router-small','think','vision','judge') and fallback_rank <= 2;

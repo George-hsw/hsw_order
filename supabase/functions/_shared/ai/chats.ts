@@ -45,6 +45,9 @@ export function conversationFrom(turns: unknown): ChatMessage[] {
 /** Added to the instructions only when earlier turns are sent. */
 export const CONVERSATION_RULE = '\n<conversation>Earlier turns of this chat come before the latest question. Use them only to understand what the person means. Every figure and item code in your answer must come from the data returned for the latest question; if it is not there, say you do not have it.</conversation>'
 
+/** How every model-written answer should sound: a colleague answering the question, not a report about the data. */
+export const STYLE_RULE = '\n<manner>Talk like a helpful colleague speaking aloud. Answer only what was asked, first, in one or two short sentences; add a list only when a list was asked for. Leave out other figures, timestamps and any mention of data, tools or rows. If you cannot answer it, say so in one friendly sentence and ask what they meant.</manner>'
+
 /** What the chat was last about: the agent that gave the latest real answer. A follow-up the words cannot place stays with it. */
 export function lastAgentFrom(turns: unknown): string {
   if (!Array.isArray(turns)) return ''

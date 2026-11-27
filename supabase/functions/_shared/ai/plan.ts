@@ -22,12 +22,16 @@ const RULES: { agent: AgentName; re: RegExp; tool: string; args: Record<string, 
   // Outlook: what to expect. An item code in the question picks one item; without one it is the store's sales. Both are answered from a template, worked out in code.
   { agent: 'sales', re: /\b(forecast|outlook|expect(ed)?|projection|run out|runs out|how long will|will (it|they|we) last|next (few |\d+ )?weeks?|coming weeks?|demand)\b[^.?]*\b(?:[A-Za-z]{2,5}\d{3,6}|item\s+(?:no\.?\s*|number\s*|code\s*)?[A-Za-z0-9-]{3,14})\b|\b(?:[A-Za-z]{2,5}\d{3,6}|item\s+(?:no\.?\s*|number\s*|code\s*)?[A-Za-z0-9-]{3,14})\b[^.?]*\b(forecast|outlook|expect(ed)?|run out|runs out|next (few |\d+ )?weeks?|demand)\b/i, tool: 'item_outlook', args: (q) => { const m = q.match(/\b([A-Za-z]{2,5}\d{3,6})\b/) ?? q.match(/\bitem\s+(?:no\.?\s*|number\s*|code\s*)?([A-Za-z0-9-]{3,14})\b/i); return m ? { item_code: m[1].toUpperCase() } : {} } },
   { agent: 'sales', re: /\b(forecast|outlook|projection|expected sales|next (13|thirteen|few|\d+) weeks?|coming weeks?|next quarter)\b/i, tool: 'sales_outlook', args: {} },
+  // The best sellers of the latest week.
+  { agent: 'sales', re: /\b(best|top|most)[- ]?(sell\w*|sold)\b|\bbsold\b|\btop (\d+ )?items?\b/i, tool: 'get_item_sales', args: {} },
   // Sales analyst: what moved (items), the direction over time, and a comparison with the week before and last year. These need reasoning in words, so no template: a model writes it up from the code-made figures.
   { agent: 'sales', re: /\b(movers?|risers?|fallers?|drove|driving|drivers?)\b|\bwhich items?\b.*\b(moved|up|down|rose|fell|grew|dropped|changed)\b|\bbiggest (gain|drop|change)s?\b/i, tool: 'item_movers', args: {} },
   { agent: 'sales', re: /\btrend(ing|s)?\b|\b(over|across) the (last|past) (few |\d+ )?weeks\b|\blast (\d+|few) weeks\b|\bweek by week\b|\brecent weeks\b/i, tool: 'sales_trend', args: weeksIn },
   { agent: 'sales', re: /\b(compar\w*|versus|vs\.?|against|difference|changed?|why|how come|dropped?|fell|rose|better|worse|down on|up on)\b/i, tool: 'compare_weeks', args: {} },
   { agent: 'sales', re: /\b(last|previous) week\b.*\bsales?\b|\bsales?\b.*\b(last|previous) week\b/i, tool: 'get_sales_report', args: { week: 'latest' } },
   { agent: 'sales', re: /\bsales?\b.*\bthis week\b|\bthis week\b.*\bsales?\b/i, tool: 'get_sales_report', args: { week: 'latest' } },
+  // "what are my sales", with nothing more, means the latest week.
+  { agent: 'sales', re: /^\s*(?:(?:what|how)(?:'s|’s| is| are| was| were)?|show(?: me)?|tell me)\s+(?:my|our|the)\s+sales\s*[?.!]*\s*$/i, tool: 'get_sales_report', args: { week: 'latest' } },
   { agent: 'sales', re: /\baverage\b.*\bsales?\b|\bsales?\b.*\baverage\b/i, tool: 'avg_sales', args: {} },
   // Quote supporter: lookups of what is saved. A number-like token picks one document; wording picks a list. Anything else goes to the small model.
   { agent: 'quotes', re: new RegExp(`\\b(?:enough|in stock|available|stock|cover|supply)\\b[^.?]*\\b(?:quote|invoice|order|document)\\b[^.?]*?${DOC_NO}|\\b(?:quote|invoice|order|document)\\b[^.?]*?${DOC_NO}[^.?]*\\b(?:enough|in stock|available|stock|cover|supply)\\b`, 'i'), tool: 'check_quote_stock', args: docNumber },
@@ -54,13 +58,16 @@ export function rulePlan(q: string, agent: AgentRow, hasTemplate: (tool: string)
   return r ? { tool: r.tool, args: typeof r.args === 'function' ? r.args(q) : r.args, narrate: hasTemplate(r.tool) ? 'template' : 'model', by: 'rule' } : null
 }
 
+// Where fetching something anyway gave an answer about the wrong thing, the planner may say that nothing fits.
+const mayDecline = (a: AgentRow) => a.agent === 'sales' || a.agent === 'orders'
+
 /** Small model plans from the question only. Its answer is validated: only this agent's own tools, only simple string/number parameters. */
 export async function modelPlan(q: string, agent: AgentRow, gw: GatewayOpts, hasTemplate: (tool: string) => boolean, paramsOf?: (tool: string) => Record<string, { type?: string }>): Promise<Plan | null> {
   // Each tool is listed with the parameters it has, so a small model does not borrow another tool's (live test 2026-11-25: sales_trend asked for week and status)
   const toolList = agent.allowed_tools.map((t) => { const ps = Object.keys(paramsOf?.(t) ?? {}); return ps.length ? `${t}(${ps.join(', ')})` : t }).join(', ')
   const res = await callModel('router-small', {
     messages: [
-      { role: 'system', content: `Choose one tool for the question. Tools: ${toolList}. Use only the parameters listed for the tool you choose. Reply with JSON only: {"tool":"<name>","args":{}}. Use week "latest" or "previous", status "open", "copied", "ordered" or "received" when relevant. For check_space give width_mm, depth_mm and height_mm in millimetres (convert metres and centimetres) and items as "CODE:qty,CODE:qty". Add levels for the number of shelves in a shelf unit or cupboard, and uncertainty_pct only when the question says the size was measured from a photo. For find_items or the manuals give a short query. No other text.` },
+      { role: 'system', content: `Choose one tool for the question. Tools: ${toolList}.${mayDecline(agent) ? ' If none of them would answer what was asked, or the question is unclear, reply {"tool":"none"}.' : ''} Use only the parameters listed for the tool you choose. Reply with JSON only: {"tool":"<name>","args":{}}. Use week "latest" or "previous", status "open", "copied", "ordered" or "received" when relevant. For check_space give width_mm, depth_mm and height_mm in millimetres (convert metres and centimetres) and items as "CODE:qty,CODE:qty". Add levels for the number of shelves in a shelf unit or cupboard, and uncertainty_pct only when the question says the size was measured from a photo. For find_items or the manuals give a short query. No other text.` },
       { role: 'user', content: q },
     ],
     maxTokens: 60,
@@ -70,6 +77,7 @@ export async function modelPlan(q: string, agent: AgentRow, gw: GatewayOpts, has
   if (!m) return null
   try {
     const j = JSON.parse(m[0]) as { tool?: unknown; args?: unknown }
+    if (j.tool === 'none' && mayDecline(agent)) return { tool: 'none', args: {}, narrate: 'template', by: 'model' }
     if (typeof j.tool !== 'string' || !agent.allowed_tools.includes(j.tool)) return null
     const args: Record<string, unknown> = {}
     const own = paramsOf?.(j.tool) // what the chosen tool actually takes: anything else the model added is dropped, and a value of the wrong kind is converted or dropped (it can only narrow the call, never widen it)

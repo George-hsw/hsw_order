@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { STYLE_RULE } from './chats'
 import { CONVERSATION, conversationFrom } from './chats'
 import { acceptRewrite } from './followup'
 import { Breaker } from './gateway'
@@ -73,6 +74,6 @@ describe('the model that writes the answer sees the conversation, and still cann
   })
   it('a new chat sends no history and no conversation rule', async () => {
     const m = (await run('Sales were 10 units.', [])).asked[0]
-    expect(m[0].content).toBe('sys'); expect(m[1]).toEqual({ role: 'user', content: 'sales please' })
+    expect(m[0].content).toBe(`sys${STYLE_RULE}`); expect(m[1]).toEqual({ role: 'user', content: 'sales please' })
   })
 })

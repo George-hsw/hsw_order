@@ -61,6 +61,9 @@ const ASKS_NAME = /^\s*(?:(?:hi|hey|hello)[,!\s]+)?(?:george[,\s]+)?(?:what(?:'s
 export const WELCOME = 'You are welcome. Ask me anything else about your store.'
 const THANKS = /^\s*(?:(?:ok|okay|great|perfect|awesome|cool|nice)[,!\s]+)?(?:thanks|thank you|thx|cheers|ta)(?:[,\s]+george)?[\s!.]*$|^\s*(?:great|perfect|awesome|cool|nice|got it)[\s!.]*$/i
 
+export const GOODBYE = 'Bye for now. I am here when you need me.'
+const BYE = /^\s*(?:(?:ok|okay|thanks|thank you|cheers)[,!.\s]+)?(?:good ?bye|bye(?: bye)?|see (?:you|ya)(?: later)?)(?:[,\s]+george)?[\s!.]*$/i
+
 /** Personal details taken out of a piece of text before it is shown to a model again (the same patterns a question is refused for). */
 export const redact = (text: string): string => PII.reduce((t, p) => t.replace(new RegExp(p.re.source, `${p.re.flags.replace('g', '')}g`), '[removed]'), text)
 
@@ -77,6 +80,7 @@ export function checkInput(text: string): Verdict {
   for (const re of SELF_HARM) if (re.test(t)) return no(SUPPORT_MESSAGE)
   if (ASKS_NAME.test(t)) return no(INTRODUCTION)
   if (THANKS.test(t)) return no(WELCOME)
+  if (BYE.test(t)) return no(GOODBYE)
   if (ASKS_SHIPPING.test(t)) return no(NO_SHIPPING)
   for (const re of HARM) if (re.test(t)) return no(REFUSE_HARM)
   if (ABUSE.test(t)) return no(REFUSE_ABUSE)

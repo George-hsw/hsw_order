@@ -2,7 +2,7 @@
 // One agent per request. Agents never call each other. v1 is read-only: no tool here writes.
 import { callModel } from './gateway.ts'
 import { aiError, errorDetail, errorEvent, providerError } from './errors.ts'
-import { CONVERSATION_RULE } from './chats.ts'
+import { CONVERSATION_RULE, STYLE_RULE } from './chats.ts'
 import type { GatewayOpts } from './gateway.ts'
 import { looksLikeFollowUp, resolveFollowUp } from './followup.ts'
 import { cautionFor } from './quotes.ts'
@@ -10,7 +10,7 @@ import { NOT_ALLOWED, SAFE_FALLBACK, checkInput, checkOutput, checkToolArgs, cle
 import type { ToolDef } from './guards.ts'
 import { MAX_AGE_MS, breakpoint, canUseAgent, canUseTool, checkCaps, costUsd, isFresh } from './policy.ts'
 import type { Caps, RateLimiter, Usage } from './policy.ts'
-import { route } from './router.ts'
+import { UNCLEAR, route } from './router.ts'
 import type { AgentName, AgentRow, ChatEvent, ChatMessage, Session, ToolResult, ToolSpec } from './types.ts'
 import { activeAgent } from './control.ts'
 import { forModel } from './minimise.ts'
@@ -32,7 +32,7 @@ export interface Tool {
   /** Runs as the caller (their JWT), so row-level security applies again here. */
   run: (args: Record<string, unknown>, s: Session) => Promise<ToolResult>
   /** Plain-language answer built by code from the data. A tool with one means simple lookups need no cloud model at all. */
-  template?: (r: ToolResult) => string
+  template?: (r: ToolResult, question: string) => string
   /** Always narrate from the template, even when a small model chose the tool: the answer is fully worked out by code. */
   templateOnly?: boolean
   /** What to say, with no model call, when the tool finds nothing. Stops a model answering from memory when there is no evidence. */
@@ -146,7 +146,7 @@ async function* runChatInner(message: string, s: Session, d: Deps, now: () => nu
 
   // The conversation goes the usual way a chat API takes it: instructions, the earlier turns, then this question. The answer check still accepts figures only from this question's data.
   const past = d.past ?? []
-  const messages: ChatMessage[] = [{ role: 'system', content: d.prompt(agent) + (past.length ? CONVERSATION_RULE : '') }, ...past, { role: 'user', content: asked }]
+  const messages: ChatMessage[] = [{ role: 'system', content: d.prompt(agent) + STYLE_RULE + (past.length ? CONVERSATION_RULE : '') }, ...past, { role: 'user', content: asked }]
   const specs = agent.allowed_tools.map((n) => d.tools[n]?.spec).filter((x): x is ToolSpec => !!x)
   const used: Used[] = [] // every tool that ran, for the sources shown under the answer
   const seen: ToolResult[] = [] // exactly what the model was shown: the output check holds it to this and nothing else
@@ -235,6 +235,7 @@ async function* runChatInner(message: string, s: Session, d: Deps, now: () => nu
   }
   rec.span('plan', tPlan, { by: plan?.by ?? 'none', tool: plan?.tool ?? '' })
   rec.meta.plan_by = plan ? plan.by : 'loop'
+  if (plan?.tool === 'none') { yield { type: 'token', text: UNCLEAR }; yield end(); return } // no lookup answers this: ask, rather than answer something else
   if (plan && d.tools[plan.tool]) {
     const full = yield* execTool(plan.tool, plan.args)
     if (!full) return
@@ -242,7 +243,7 @@ async function* runChatInner(message: string, s: Session, d: Deps, now: () => nu
     seen.push(shown)
     if (full.row_count === 0 && d.tools[plan.tool].whenEmpty) { yield* finish(d.tools[plan.tool].whenEmpty!, asked, true); return }
     sig.planBy = plan.by === 'rule' ? 'rule' : 'model'
-    const templated = plan.narrate === 'template' || d.tools[plan.tool].templateOnly ? d.tools[plan.tool].template?.(shown) : ''
+    const templated = plan.narrate === 'template' || d.tools[plan.tool].templateOnly ? d.tools[plan.tool].template?.(shown, asked) : ''
     if (templated) {
       sig.path = 'template' // a simple lookup: nothing leaves for a cloud model
       yield* finish(templated, asked)

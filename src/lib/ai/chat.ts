@@ -97,6 +97,16 @@ export async function transcribeAudio(api: GeorgeApi, audio: { data: string; for
   return j.text
 }
 
+/** An answer as a recording (mp3, base64). Throws when no natural voice can be had; the caller then uses the device's own voice. */
+export async function fetchSpeech(api: GeorgeApi, speech: { text: string; voice: string }, storeId?: string, f: typeof fetch = fetch): Promise<string> {
+  const h = await headers(api)
+  if (!h) throw new Error('Please sign in again.')
+  const r = await f(api.url, { method: 'POST', headers: h, body: JSON.stringify({ speech, ...(storeId ? { store_id: storeId } : {}) }) })
+  const j = (r.ok ? await r.json().catch(() => null) : null) as { audio?: unknown } | null
+  if (typeof j?.audio !== 'string' || !j.audio) throw new Error('The voice is not available right now.')
+  return j.audio
+}
+
 export async function measurePhoto(api: GeorgeApi, image: string, storeId?: string, f: typeof fetch = fetch): Promise<Measured> {
   const h = await headers(api)
   if (!h) throw new Error('Please sign in again.')

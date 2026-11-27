@@ -68,7 +68,7 @@ describe('real tools', () => {
   it('sales: latest week for the caller\'s store only, with a template that uses only data', async () => {
     const { t, r } = await run('get_sales_report')
     expect(r.rows).toHaveLength(1); expect((r.rows[0] as Row).week).toBe(45); expect((r.rows[0] as Row).ty_sales).toBe(50000.5)
-    expect(t.template!(forModel(r, t.def))).toBe(`Week 45 (year 2026): sales were $50000.5 against $40000 the year before, from 300 transactions and 900 units. Data as of ${new Date(`${now.slice(0, 10)}T23:59:59Z`).toISOString()}.`)
+    expect(t.template!(forModel(r, t.def))).toBe(`In week 45 you sold $50000.5. The same week last year was $40000. Data as of ${new Date(`${now.slice(0, 10)}T23:59:59Z`).toISOString()}.`)
     expect(((await run('get_sales_report', { week: 'previous' })).r.rows[0] as Row).week).toBe(44)
   })
   it('sales: never returns another store\'s figures', async () => {

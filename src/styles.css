@@ -1279,6 +1279,31 @@ label.btn[aria-disabled="true"] { opacity: 0.5; pointer-events: none; }
 .george-mic:disabled { opacity: 0.45; cursor: default; }
 .george-mic:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 .george-mic ~ .george-send { margin-left: 0; }
+.george-mic ~ .george-talk-start { margin-left: 0; }
+.george-log[hidden], .george-form[hidden] { display: none; }
+/* Talk mode: the star in two soft rings. The rings follow the person's voice while listening, the star turns while thinking and the whole mark beats while George speaks. */
+.george-talk { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: var(--space-md); padding: var(--space-md); text-align: center; }
+.george-talk p, .george-talk small { margin: 0; }
+.george-orb { position: relative; display: grid; place-items: center; flex: none; width: 11rem; height: 11rem; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--color-accent); cursor: pointer; }
+.george-orb:disabled { cursor: default; }
+.george-orb:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.george-orb i { position: absolute; inset: 0; border-radius: 50%; background: var(--color-accent-soft); transform: scale(calc(0.72 + var(--level, 0) * 0.28)); transition: transform var(--dur-micro) var(--ease-out); }
+.george-orb i + i { inset: var(--space-lg); background: color-mix(in srgb, var(--color-accent) 28%, var(--color-paper-2)); transform: scale(calc(0.82 + var(--level, 0) * 0.3)); }
+.george-orb svg { position: relative; width: 4.5rem; height: 4.5rem; transform: scale(calc(1 + var(--level, 0) * 0.2)); transition: transform var(--dur-micro) var(--ease-out); }
+.george-orb.paused { color: var(--color-muted); }
+.george-talk-words { display: grid; gap: var(--space-2xs); max-width: 100%; overflow-wrap: anywhere; }
+@media (prefers-reduced-motion: no-preference) {
+  .george-orb.thinking svg { animation: george-orb-turn calc(var(--dur-long) * 6) linear infinite; }
+  .george-orb.thinking i { animation: george-orb-breathe calc(var(--dur-long) * 4) var(--ease-in-out) infinite; }
+  .george-orb.speaking svg { animation: george-orb-beat calc(var(--dur-long) * 2) var(--ease-in-out) infinite; }
+  .george-orb.speaking i { animation: george-orb-ripple calc(var(--dur-long) * 3) var(--ease-in-out) infinite; }
+  .george-orb.speaking i + i { animation-delay: calc(var(--dur-long) * -1); }
+  @keyframes george-orb-turn { to { transform: rotate(360deg); } }
+  @keyframes george-orb-breathe { 50% { opacity: 0.45; } }
+  @keyframes george-orb-beat { 35% { transform: scale(1.18); } 65% { transform: scale(0.96); } }
+  @keyframes george-orb-ripple { 0%, 100% { transform: scale(0.72); } 50% { transform: scale(1); } }
+}
+@media (prefers-reduced-motion: reduce) { .george-orb i { transform: scale(0.86); transition: none; } .george-orb svg { transform: none; transition: none; } }
 .george-voice { flex: 1 1 100%; order: 3; color: var(--color-muted); }
 /* Read aloud is an icon so the header fits a phone: struck through when off, with sound waves and the accent when on */
 .george-rate .quiet, .george-aloud { flex: none; }

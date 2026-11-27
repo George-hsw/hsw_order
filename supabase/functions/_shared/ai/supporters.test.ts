@@ -266,7 +266,8 @@ describe('page awareness: the screen is a hint, never an override', () => {
   it('with no deciding word, or a tie, the screen decides (and no model call is needed)', async () => {
     expect(await route('how are we doing?', gw, 'sales')).toEqual({ agent: 'sales', by: 'page' })
     expect(await route('Is there enough stock for quote 1042?', gw, 'orders')).toMatchObject({ agent: 'quotes' }) // two keywords for quotes beat one for orders
-    expect(await route('what about the invoice stock', gw, 'orders')).toEqual({ agent: 'orders', by: 'page' }) // a tie: the screen breaks it
+    expect(await route('what about the invoice stock', gw, 'quotes')).toEqual({ agent: 'quotes', by: 'page' }) // a tie: the screen breaks it
+    expect(await route('what about the invoice stock', gw, 'orders')).toMatchObject({ agent: null }) // except an order screen: it asks
   })
   it('a clear keyword always wins over the screen', async () => {
     expect(await route('what is low on stock?', gw, 'sales')).toEqual({ agent: 'orders', by: 'keyword' })

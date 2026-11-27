@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ChangeEvent, type CSSProperties, type FormEvent } from 'react'
 import GeorgeQuote from './GeorgeQuote'
+import GeorgeTalk, { type Spoken } from './GeorgeTalk'
 import { canRecord, canSpeak, hush, speak, startRecording, type Recording } from './lib/ai/voice'
 import { answerFlow, startFlow, startIntent, summary, type Flow, type Option, type QuoteContext, type Reply } from './lib/ai/quoteFlow'
 import { loadQuoteContext } from './lib/ai/quoteContext'
@@ -14,7 +15,7 @@ import { statusFor } from './lib/ai/stream'
 import { agentForPage } from './lib/ai/page'
 import { supabase, DEMO } from './lib/supabase'
 import { useToast } from './Toast'
-import { ask, loadChips, measurePhoto, sendFeedback, transcribeAudio } from './lib/ai/chat'
+import { ask, fetchSpeech, loadChips, measurePhoto, sendFeedback, transcribeAudio } from './lib/ai/chat'
 import type { GeorgeEvent, Source, Start } from './lib/ai/chat'
 import { isImageFile, prepareImage } from './lib/ai/image'
 import { readLabel } from './lib/ai/ocr'
@@ -76,6 +77,7 @@ export default function George({ page }: { page?: string }) {
   // Voice: one recording at a time; the words come back into the message box to be checked before they are sent.
   const recording = useRef<Recording | null>(null)
   const [voice, setVoice] = useState<'idle' | 'starting' | 'recording' | 'hearing'>('idle')
+  const [talking, setTalking] = useState(false) // talk mode: speak, hear the answer, speak again
   const [aloud, setAloud] = useState(() => { try { return localStorage.getItem(ALOUD_KEY) === '1' } catch { return false } })
   const toggleAloud = () => { const on = !aloud; setAloud(on); if (!on) hush(); try { localStorage.setItem(ALOUD_KEY, on ? '1' : '0') } catch { /* the choice just is not remembered */ } }
   async function finishRecording() {
@@ -171,7 +173,7 @@ export default function George({ page }: { page?: string }) {
     document.addEventListener('pointerdown', away); document.addEventListener('keydown', esc)
     return () => { document.removeEventListener('pointerdown', away); document.removeEventListener('keydown', esc) }
   }, [peek])
-  useEffect(() => { log.current?.scrollTo({ top: log.current.scrollHeight }) }, [turns])
+  useEffect(() => { log.current?.scrollTo({ top: log.current.scrollHeight }) }, [turns, talking])
   useEffect(() => () => { if (attached) URL.revokeObjectURL(attached.url) }, [attached])
 
   if (start === null) return null
@@ -179,10 +181,10 @@ export default function George({ page }: { page?: string }) {
   const lastGeorge = [...turns].reverse().find((x) => x.who === 'george' && x.text)?.id // the rating buttons belong to the newest answer only
   const follow = nextChips(chips, turns.flatMap((t) => (t.who === 'me' ? [t.text] : [])), [...turns].reverse().find((t) => t.who === 'george' && t.agent)?.agent)
 
-  const close = () => { recording.current?.cancel(); recording.current = null; setVoice('idle'); hush(); setOpen(false) }
+  const close = () => { recording.current?.cancel(); recording.current = null; setVoice('idle'); setTalking(false); hush(); setOpen(false) }
   const enter = () => { setPeek(false); setOpen(true) }
 
-  const newChat = () => { if (busy) return; hush(); endFlow(); setTurns([]); chatId.current = null; last.current = null; setView('chat'); input.current?.focus() }
+  const newChat = () => { if (busy) return; setTalking(false); hush(); endFlow(); setTurns([]); chatId.current = null; last.current = null; setView('chat'); input.current?.focus() }
   // Another store is another set of figures, so the conversation starts again and the suggestions are fetched for it.
   function changeStore(id: string) {
     if (busy || id === store) return
@@ -192,7 +194,7 @@ export default function George({ page }: { page?: string }) {
     loadChips(api, fetch, hint, id).then((s) => { if (s) setStart(s) }).catch(() => undefined)
     toast.info(`George now answers for ${start?.stores?.find((x) => x.id === id)?.name ?? 'that store'}.`)
   }
-  async function showHistory() { setView('history'); setChats(null); setChats(await listChats(history)) }
+  async function showHistory() { setTalking(false); setView('history'); setChats(null); setChats(await listChats(history)) }
   async function reopen(c: ChatSummary) {
     if (busy) return
     const stored = await openChat(history, c.id)
@@ -219,7 +221,8 @@ export default function George({ page }: { page?: string }) {
     finally { setPreparing(false) }
   }
 
-  async function run(req: Request) {
+  /** Sends one question. Returns what to say back; with quiet, the caller does the saying. */
+  async function run(req: Request, quiet = false): Promise<Spoken> {
     const id = next.current++
     last.current = req
     setView('chat')
@@ -248,11 +251,23 @@ export default function George({ page }: { page?: string }) {
       else if (e.type === 'end' && e.degraded) patch((t) => ({ ...t, note: t.note ? `${t.note}. Showing figures only, the assistant is busy.` : 'Showing figures only, the assistant is busy.' }))
     }
     let spoken = '' // the answer's words, to read aloud once it has all arrived
+    let instead = '' // what the screen says when there is no answer (refused, or failed)
+    let check = false // the answer came with something to look at and save
+    let held = false // refused or failed: said exactly as written
     const message = [req.text, req.line].filter(Boolean).join('\n')
-    const listen = (e: GeorgeEvent) => { if (e.type === 'token') spoken = `${spoken} ${e.text}`; else if (e.type === 'end' && aloud && canSpeak()) speak(spoken); onEvent(e) }
+    const listen = (e: GeorgeEvent) => {
+      if (e.type === 'token') spoken = `${spoken} ${e.text}`
+      else if (e.type === 'breakpoint' || (e.type === 'guardrail_block' && e.layer !== 'output')) instead = e.reason
+      else if (e.type === 'error') instead = e.message
+      else if (e.type === 'tool_end' && (e.result.draft || e.result.reminder || e.result.label_type)) check = true
+      else if (e.type === 'end' && aloud && !quiet && canSpeak()) speak(spoken)
+      if (e.type === 'breakpoint' || e.type === 'guardrail_block' || e.type === 'error') held = true
+      onEvent(e)
+    }
     try { await ask(api, message, listen, abort.current.signal, fetch, req.image, chatId.current ?? undefined, hint, store) }
-    catch (err) { if (!abort.current.signal.aborted) patch((t) => ({ ...t, text: err instanceof Error ? err.message : 'George could not answer. Please try again.', failed: true })) }
+    catch (err) { if (!abort.current.signal.aborted) { held = true; instead = err instanceof Error ? err.message : 'George could not answer. Please try again.'; patch((t) => ({ ...t, text: instead, failed: true })) } }
     finally { setBusy(false); input.current?.focus() }
+    return { text: spoken.trim() || instead, check, plain: !held }
   }
 
   async function send(message: string) {
@@ -270,6 +285,12 @@ export default function George({ page }: { page?: string }) {
     if (photo && !start!.photo && !line) toast.info('Photo search is not switched on, and I could not read a code on the label. Type what you are looking for.')
     if (!q && !line && !(photo && start!.photo)) return
     await run({ text: q, image: photo && start!.photo ? photo.dataUrl : undefined, line })
+  }
+  // A spoken question in talk mode. Making a quote moves back to the chat, where customer details are typed.
+  async function answerAloud(words: string): Promise<Spoken | null> {
+    const intent = startIntent(words)
+    if (intent) { setTalking(false); await beginFlow(words, intent.docType); return null }
+    return run({ text: words.slice(0, 500), line: '' }, true)
   }
   async function rate(t: Turn, rating: 1 | -1) {
     if (!t.trace || t.rated) return
@@ -317,7 +338,8 @@ export default function George({ page }: { page?: string }) {
               <select name="georgeStore" value={store ?? ''} disabled={busy} onChange={(e) => changeStore(e.target.value)}>{start.stores.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
             </label>
           )}
-          <div className="george-log" ref={log} role="log" aria-live="polite">
+          {talking && <GeorgeTalk clip={(speech) => fetchSpeech(api, speech, store)} hear={(audio) => transcribeAudio(api, audio, store)} answer={answerAloud} onDone={() => setTalking(false)} />}
+          <div className="george-log" ref={log} role="log" aria-live="polite" hidden={talking}>
             {view === 'history' ? (
               <div className="george-history">
                 <p className="muted">Your earlier chats. Only you can see them, and they are removed after 90 days.</p>
@@ -375,7 +397,7 @@ export default function George({ page }: { page?: string }) {
             ))}
             </>}
           </div>
-          {view === 'chat' && turns.length > 0 && follow.length > 0 && !busy && !making && <div className="george-more" role="group" aria-label="What next">{follow.map((c) => <button key={c.id} type="button" className="george-pill" onClick={() => pick(c)}>{c.label}{c.prefill ? '…' : ''}</button>)}{chips.some((c) => c.id === 'space-fit') && <button type="button" className="george-pill" onClick={() => setMeasuring(true)}>Measure a space</button>}</div>}
+          {!talking && view === 'chat' && turns.length > 0 && follow.length > 0 && !busy && !making && <div className="george-more" role="group" aria-label="What next">{follow.map((c) => <button key={c.id} type="button" className="george-pill" onClick={() => pick(c)}>{c.label}{c.prefill ? '…' : ''}</button>)}{chips.some((c) => c.id === 'space-fit') && <button type="button" className="george-pill" onClick={() => setMeasuring(true)}>Measure a space</button>}</div>}
           {(attached || preparing) && (
             <div className="george-attached">
               {attached ? <img src={attached.url} alt="The photo you attached" /> : <span className="skeleton"><i /></span>}
@@ -384,7 +406,7 @@ export default function George({ page }: { page?: string }) {
             </div>
           )}
           {measuring && <SpaceMeasure onMeasure={(photo) => measurePhoto(api, photo, store)} onClose={() => setMeasuring(false)} onUse={(q) => { setMeasuring(false); setText(q); input.current?.focus() }} />}
-          <form className="george-form" onSubmit={submit}>
+          <form className="george-form" onSubmit={submit} hidden={talking}>
             <label className="visually-hidden" htmlFor="george-q">Your question</label>
             <input id="george-q" ref={input} value={text} maxLength={500} autoComplete="off" placeholder="Message George" onChange={(e) => setText(e.target.value)} disabled={busy} />
             <div className="george-form-row">
@@ -396,6 +418,11 @@ export default function George({ page }: { page?: string }) {
               {start.voice && canRecord() && !making && (
                 <button type="button" className={`george-mic${voice === 'recording' ? ' on' : ''}`} aria-pressed={voice === 'recording'} aria-label={voice === 'recording' ? 'Stop recording' : 'Ask by voice'} disabled={busy || voice === 'starting' || voice === 'hearing'} onClick={() => void mic()}>
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM19 11a7 7 0 0 1-14 0M12 18v3" /></svg>
+                </button>
+              )}
+              {start.voice && canRecord() && !making && (
+                <button type="button" className="george-mic george-talk-start" aria-label="Talk with George" title="Talk with George" disabled={busy || preparing || voice !== 'idle'} onClick={() => { hush(); setView('chat'); setTalking(true) }}>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 10v4M7.5 6v12M12 3v18M16.5 7v10M21 10v4" /></svg>
                 </button>
               )}
               {voice !== 'idle' && <small className="george-voice" role="status">{voice === 'recording' ? 'Listening. Tap the microphone to stop.' : voice === 'hearing' ? 'Writing it down…' : 'Starting the microphone…'}</small>}

@@ -12,7 +12,7 @@ import { shouldSample } from './judge.ts'
 import { isAgentName } from './router.ts'
 import { exportOtlp } from './trace.ts'
 import { MAX_IMAGE_CHARS, describePhoto, validImage, withPhoto } from './photo.ts'
-import { transcribe, validAudio } from './voice.ts'
+import { synthesize, transcribe, validAudio, validSpeech } from './voice.ts'
 import { spaceTools } from './space.ts'
 import { embedFor, ragTools } from './rag.ts'
 import { measureFromPhoto } from './measure.ts'
@@ -77,18 +77,20 @@ async function handleChatInner(req: Request, d: HandlerDeps): Promise<Response> 
 
   const raw = await req.text()
   if (raw.length > MAX_IMAGE_CHARS + MAX_BODY) return reply(413, { error: 'Too large' })
-  let body: { message?: unknown; store_id?: unknown; suggestions?: unknown; image?: unknown; chat_id?: unknown; page?: unknown; measure?: unknown; audio?: unknown }
+  let body: { message?: unknown; store_id?: unknown; suggestions?: unknown; image?: unknown; chat_id?: unknown; page?: unknown; measure?: unknown; audio?: unknown; speech?: unknown }
   try { body = JSON.parse(raw) } catch { return reply(raw.length > MAX_BODY ? 413 : 400, { error: raw.length > MAX_BODY ? 'Too large' : 'Bad request' }) }
   const wantsChips = body.suggestions === true
   const wantsMeasure = body.measure === true // a camera photo to measure: no question, one photo
   const wantsVoice = body.audio !== undefined // a recording to turn into words: no question yet
+  const wantsSpeech = body.speech !== undefined // words to be spoken aloud: an answer already on the person's screen
+  if (wantsSpeech && !validSpeech(body.speech)) return reply(400, { error: 'That cannot be spoken.' })
   // Which screen the person is on, as the name of that screen's agent. It is a hint only; anything that is not a real agent name is ignored.
   const pageAgent = isAgentName(body.page) ? body.page : undefined
   if (wantsVoice && !validAudio(body.audio)) return reply(400, { error: 'That recording cannot be used. Try again, a little shorter.' })
-  if (!wantsChips && !wantsMeasure && !wantsVoice && typeof body.message !== 'string') return reply(400, { error: 'Bad request' })
+  if (!wantsChips && !wantsMeasure && !wantsVoice && !wantsSpeech && typeof body.message !== 'string') return reply(400, { error: 'Bad request' })
   if (wantsMeasure && typeof body.image !== 'string') return reply(400, { error: 'Take a photo to measure.' })
   // Only a photo may make the request big: the words are always short.
-  if (!wantsChips && !wantsMeasure && !wantsVoice && (body.message as string).length > MAX_BODY) return reply(413, { error: 'Too large' })
+  if (!wantsChips && !wantsMeasure && !wantsVoice && !wantsSpeech && (body.message as string).length > MAX_BODY) return reply(413, { error: 'Too large' })
   if (body.image !== undefined && !validImage(body.image)) return reply(400, { error: 'That photo cannot be used. Send a JPEG, PNG or WebP photo.' })
   if (body.image === undefined && !wantsVoice && raw.length > MAX_BODY) return reply(413, { error: 'Too large' }) // only a photo or a recording may make the request big
 
@@ -186,6 +188,17 @@ async function handleChatInner(req: Request, d: HandlerDeps): Promise<Response> 
     audit({ traceId: '', agent: '', tool: 'voice', outcome: heard.ok ? 'ok' : 'error', tokensIn: heard.ok ? heard.tokensIn : undefined, costUsd: heard.ok ? heard.costUsd : undefined, detail: { model: heard.ok ? heard.model : '' } })
     await Promise.allSettled(auditRows)
     return heard.ok ? reply(200, { text: heard.text }) : reply(503, { error: heard.why })
+  }
+
+  // An answer spoken aloud: the words go to the chosen voice model once and the recording comes straight back. Neither is stored. Same limits as a typed question.
+  if (wantsSpeech) {
+    const cap = checkCaps({ userDay: Number(usage.user_day), storeMonth: Number(usage.store_month), globalMonth: Number(usage.global_month), request: 0 }, d.env.caps ?? DEFAULT_CAPS)
+    if (!cap.ok) return reply(429, { error: 'The usage limit has been reached.' })
+    const started = Date.now()
+    const said = await synthesize(body.speech as { text: string; voice: string }, { models, providers, dataClass: d.env.dataClass, timeoutMs: d.env.timeoutMs ?? 15_000, breaker: d.breaker, onFallback: (f) => d.onFallback?.(`${f.alias}: ${f.from} -> ${f.to ?? 'none'} (${f.reason})`) })
+    audit({ traceId: '', agent: '', tool: 'speech', outcome: said.ok ? 'ok' : 'error', tokensIn: said.ok ? said.tokensIn : undefined, costUsd: said.ok ? said.costUsd : undefined, detail: { ms: Date.now() - started, ...(said.ok ? { model: said.model } : { error: said.why }) } })
+    await Promise.allSettled(auditRows)
+    return said.ok ? reply(200, { audio: said.audio }) : reply(503, { error: 'The voice is not available right now.' })
   }
 
   // Measuring from the camera: the photo goes to the spatial model once (never stored); what comes back is checked and rounded by code (measure.ts).

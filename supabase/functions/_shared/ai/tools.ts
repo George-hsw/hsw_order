@@ -55,10 +55,13 @@ export function buildTools(db: Db, analytics?: AnalyticsFns): Record<string, Too
       const pick = a.week === 'previous' ? rows.slice(1, 2) : rows.slice(0, 1)
       return { rows: pick, as_of: await salesAsOf(pick[0]), row_count: pick.length }
     },
-    template: (r) => {
+    // Only what was asked: the sales figure, unless the question is about transactions or units.
+    template: (r, question) => {
       const w = r.rows[0] as Row | undefined
       if (!w) return 'There are no sales figures loaded for your store yet.'
-      return `Week ${w.week} (year ${w.fy}): sales were $${money(num(w.ty_sales))} against $${money(num(w.ly_sales))} the year before, from ${w.ty_trans} transactions and ${w.qty_sold} units. Data as of ${r.as_of}.`
+      if (/\b(transactions?|customers?)\b/i.test(question)) return `In week ${w.week} you had ${w.ty_trans} transactions. Data as of ${r.as_of}.`
+      if (/\bunits?\b|\bhow many items\b/i.test(question)) return `In week ${w.week} you sold ${w.qty_sold} units. Data as of ${r.as_of}.`
+      return `In week ${w.week} you sold $${money(num(w.ty_sales))}. The same week last year was $${money(num(w.ly_sales))}. Data as of ${r.as_of}.`
     },
   }
 
@@ -72,7 +75,7 @@ export function buildTools(db: Db, analytics?: AnalyticsFns): Record<string, Too
       const avg = rows.length ? rows.reduce((t, r) => t + num(r.ty_sales), 0) / rows.length : 0
       return { rows, as_of: await salesAsOf(rows[0]), row_count: rows.length, summary: { weeks: rows.length, average_weekly_sales: Math.round(avg * 100) / 100 } }
     },
-    template: (r) => (r.summary?.weeks ? `Average weekly sales over the last ${r.summary.weeks} loaded weeks were $${money(r.summary.average_weekly_sales)}. Data as of ${r.as_of}.` : 'There are no sales figures loaded for your store yet.'),
+    template: (r) => (r.summary?.weeks ? `You are averaging $${money(r.summary.average_weekly_sales)} a week over the last ${r.summary.weeks} weeks. Data as of ${r.as_of}.` : 'There are no sales figures loaded for your store yet.'),
   }
 
   const get_item_sales: Tool = {
@@ -87,6 +90,15 @@ export function buildTools(db: Db, analytics?: AnalyticsFns): Record<string, Too
       rows = rows.sort((x, y) => num(y.net_sales) - num(x.net_sales)).slice(0, 10)
       return { rows, as_of: await salesAsOf(w), row_count: rows.length, summary: { week: num(w.week) } }
     },
+    // One best seller when one was asked about, the top three when several were.
+    template: (r, question) => {
+      const rows = r.rows as Row[]
+      if (!rows.length) return 'I do not have item sales for that in the latest week.'
+      const week = r.summary?.week
+      const one = (x: Row) => `${x.description || x.item_code} (${x.item_code}), ${x.qty} sold for $${money(num(x.net_sales))}`
+      if (rows.length === 1 || !/\b(items|products|sellers|top \d+)\b/i.test(question)) return `In week ${week} your top seller by sales value was ${one(rows[0])}. Data as of ${r.as_of}.`
+      return `Your top sellers by sales value in week ${week}:\n${rows.slice(0, 3).map((x) => `- ${one(x)}`).join('\n')}\nData as of ${r.as_of}.`
+    },
   }
 
   // ---------- Orders ----------
@@ -100,6 +112,7 @@ export function buildTools(db: Db, analytics?: AnalyticsFns): Record<string, Too
       const rows = await ok<Row[]>(q.order('created_at', { ascending: false }).limit(num(a.limit) || 20))
       return { rows, as_of: nowIso(), row_count: rows.length }
     },
+    whenEmpty: 'You have no stock orders like that right now.',
     template: (r) => (r.row_count ? `You have ${r.row_count} matching order${r.row_count === 1 ? '' : 's'}, ${r.summary?.total_units ?? 0} units in total. Data as of ${r.as_of}.` : 'No matching orders.'),
   }
 

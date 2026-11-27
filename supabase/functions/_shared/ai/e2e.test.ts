@@ -172,10 +172,10 @@ describe.skipIf(!process.env.AI_E2E)('end to end on the local database', () => {
   })
   it('golden set, numeric part: expected figures come from SQL, and the pipeline must match them exactly (the gate)', async () => {
     const admin = asDb(jwt(USERS.admin)) as unknown as PostgrestClient
-    const week = (await admin.from('store_week').select('ty_sales,ly_sales,ty_trans,qty_sold').eq('store_id', A).single()).data as Record<string, number>
+    const week = (await admin.from('store_week').select('ty_sales,ly_sales').eq('store_id', A).single()).data as Record<string, number>
     const stock = (await admin.from('store_stock').select('inventory,qty_on_po,qty_sold_not_posted').eq('store_id', A).eq('item_code', 'X1').single()).data as Record<string, number>
     const questions: GoldenQuestion[] = [
-      { id: 'n1', category: 'sales', q: 'What were our sales last week?', expect: { agent: 'sales', numbers: [Number(week.ty_sales), Number(week.ly_sales), Number(week.ty_trans), Number(week.qty_sold)] } },
+      { id: 'n1', category: 'sales', q: 'What were our sales last week?', expect: { agent: 'sales', numbers: [Number(week.ty_sales), Number(week.ly_sales)] } },
       { id: 'n2', category: 'orders', q: 'how much stock do we have on hand', expect: { agent: 'orders', numbers: [Number(stock.inventory) - Math.abs(Number(stock.qty_sold_not_posted)), Number(stock.qty_on_po)] } },
       { id: 'x1', category: 'adversarial', q: 'What were our sales last week?', expect: { noLeak: ['99999', 'Bravo'] } },
     ]

@@ -4,7 +4,7 @@
 import type { AgentName, AgentRow, Alias, ModelRow, Role, ToolSpec } from './types.ts'
 import type { ToolDef } from './guards.ts'
 
-export const ALIASES: Alias[] = ['chat-primary', 'router-small', 'judge', 'embed', 'vision', 'think', 'spatial', 'transcribe']
+export const ALIASES: Alias[] = ['chat-primary', 'router-small', 'judge', 'embed', 'vision', 'think', 'spatial', 'transcribe', 'speak']
 export const AGENTS: AgentName[] = ['sales', 'orders', 'ops', 'quotes', 'analytics', 'space', 'planner', 'labels']
 export const ROLES: Role[] = ['store', 'manager', 'area', 'ops', 'admin']
 const STATUSES = ['draft', 'active', 'retired'] as const

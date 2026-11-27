@@ -81,7 +81,34 @@ export const openrouterProvider = (apiKey: string, fetchImpl?: typeof fetch): Pr
     ...(m.data_class === 'real' ? { provider: { data_collection: 'deny', zdr: true } } : {}),
     ...(m.alias === 'think' ? {} : { reasoning: { enabled: false } }),
   }))
-  return (m, req, signal) => (req.audio ? openrouterTranscribe(apiKey, fetchImpl ?? fetch, m, req.audio, signal) : chat(m, req, signal))
+  return (m, req, signal) => (req.audio ? openrouterTranscribe(apiKey, fetchImpl ?? fetch, m, req.audio, signal) : req.speech ? openrouterSpeak(apiKey, fetchImpl ?? fetch, m, req.speech, signal) : chat(m, req, signal))
+}
+
+/** Text to speech on OpenRouter. An answer holds a store's figures, so it ALWAYS goes only to providers that neither keep nor train on it, whatever the data class. */
+async function openrouterSpeak(apiKey: string, fetchImpl: typeof fetch, m: ModelRow, speech: { text: string; voice: string }, signal: AbortSignal): Promise<ModelReply> {
+  let res: Response
+  try {
+    res = await fetchImpl('https://openrouter.ai/api/v1/audio/speech', {
+      method: 'POST', signal,
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${apiKey}` },
+      body: JSON.stringify({ model: m.model_id, input: speech.text, voice: speech.voice, response_format: 'mp3', provider: { data_collection: 'deny', zdr: true } }),
+    })
+  } catch (e) {
+    if ((e as Error).name === 'AbortError') throw new ProviderError('timeout')
+    throw new ProviderError('server', 'network')
+  }
+  if (res.status === 429) throw new ProviderError('rate_limit')
+  if (res.status >= 500) throw new ProviderError('server', String(res.status))
+  if (!res.ok) {
+    const why = await res.json().then((b: { error?: { message?: unknown } }) => (typeof b?.error?.message === 'string' ? b.error.message : '')).catch(() => '')
+    throw new ProviderError('client', `${res.status}${why ? ` ${why.replace(/\s+/g, ' ').slice(0, 200)}` : ''}`)
+  }
+  if (!/^audio\//i.test(res.headers.get('content-type') ?? '')) throw new ProviderError('bad_output', 'no audio')
+  const bytes = new Uint8Array(await res.arrayBuffer())
+  if (!bytes.length) throw new ProviderError('bad_output', 'no audio')
+  let s = ''
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
+  return { content: btoa(s), toolCalls: [], tokensIn: Math.ceil(speech.text.length / 4), tokensOut: 0, costUsd: (speech.text.length * m.cost_in_per_m) / 1e6 }
 }
 
 /** Speech to text on OpenRouter. A recording can hold anything a person says, so it ALWAYS goes only to providers that neither keep nor train on it, whatever the data class. */

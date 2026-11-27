@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { localVoice, pickFormat, speakable, toBase64 } from './voice'
+import { localVoice, pickFormat, speakable, toBase64, turnWatcher, aussie, pieces } from './voice'
 
 describe('voice in the browser', () => {
   it('records in the first format the browser can make, named as the speech service knows it', () => {
@@ -15,6 +15,36 @@ describe('voice in the browser', () => {
     const v = (lang: string, localService: boolean, name: string) => ({ lang, localService, name })
     expect(localVoice([v('en-AU', false, 'online'), v('en-US', true, 'us'), v('en-AU', true, 'au')])?.name).toBe('au')
     expect(localVoice([v('en-GB', false, 'online'), v('fr-FR', true, 'fr')])).toBeNull()
+  })
+  // Feeds the watcher one loudness reading every 50 ms and returns the first thing it decides, with the time.
+  const hear = (levels: [number, number][]) => { // [loudness, for how many ms]
+    const watch = turnWatcher(); let ms = 0
+    for (const [level, length] of levels) for (const end = ms + length; ms < end; ms += 50) { const v = watch(level, ms); if (v !== 'wait') return { v, ms } }
+    return { v: 'wait', ms }
+  }
+  it('sends once the person has spoken and then paused', () => { expect(hear([[0.005, 1000], [0.2, 1500], [0.005, 3000]])).toEqual({ v: 'send', ms: 3450 }) })
+  it('keeps listening through a short pause for breath', () => { expect(hear([[0.2, 800], [0.005, 800], [0.2, 800]]).v).toBe('wait') })
+  it('gives up when nobody speaks, and does not take a single click for speech', () => {
+    expect(hear([[0.005, 9000]])).toEqual({ v: 'quit', ms: 8000 })
+    expect(hear([[0.005, 500], [0.4, 50], [0.005, 9000]]).v).toBe('quit')
+  })
+  it('hears speech over steady shop noise', () => { expect(hear([[0.03, 1000], [0.2, 1000], [0.03, 3000]]).v).toBe('send') })
+  it('adds a local opener to an answer without touching its words', () => {
+    expect(aussie('In week 21 you sold $32,084.66.', true, 0)).toBe('Righto. In week 21 you sold $32,084.66.')
+    expect(aussie('In week 21 you sold $32,084.66.', true, 1)).toBe('No worries. In week 21 you sold $32,084.66.')
+    expect(aussie('You are welcome. Ask me anything else about your store.', false, 0)).toBe('No worries, mate. Ask me anything else about your store.')
+  })
+  it('says refusals, failures, crisis support and "nothing found" exactly as written', () => {
+    const support = 'I am sorry you are going through that, and I am not the right help for it.'
+    expect(aussie(support, false, 0)).toBe(support)
+    expect(aussie('George could not answer. Please try again.', false, 0)).toBe('George could not answer. Please try again.')
+    expect(aussie('You have no open reminders.', true, 0)).toBe('You have no open reminders.')
+  })
+  it('speaks a long answer in two pieces without splitting a figure', () => {
+    expect(pieces('In week 21 you sold $32,084.66.')).toEqual(['In week 21 you sold $32,084.66.'])
+    const long = `In week 21 you sold $32,084.66 across the whole store. ${'The same week last year was higher than that. '.repeat(4)}`.trim()
+    const two = pieces(long)
+    expect(two).toHaveLength(2); expect(two[0]).toBe('In week 21 you sold $32,084.66 across the whole store.'); expect(two.join(' ')).toBe(long)
   })
   it('does not read source markers or markup', () => { expect(speakable('Sales were up [1]. **Good** news.')).toBe('Sales were up . Good news.') })
 })
