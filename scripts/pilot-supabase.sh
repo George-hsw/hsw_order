@@ -25,7 +25,7 @@ cli() {
 case "${1:-}" in
   push)
     : "${SUPABASE_ACCESS_TOKEN:?SUPABASE_ACCESS_TOKEN is missing in .env.supabase}" "${SUPABASE_DB_PASSWORD:?SUPABASE_DB_PASSWORD is missing in .env.supabase}"
-    cli db push --remote="$PROJECT_REF" --password "$SUPABASE_DB_PASSWORD" --yes
+    cli db push --remote="$PROJECT_REF" --password "$SUPABASE_DB_PASSWORD" --include-all --yes
     ;;
   deploy)
     : "${SUPABASE_ACCESS_TOKEN:?SUPABASE_ACCESS_TOKEN is missing in .env.supabase}"

@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # The upgrade, rehearsed: a throwaway database is built as the LIVE version has it (the migrations on main), filled with made-up data, photographed, upgraded with every
 # newer migration, and photographed again. With every new switch off, the numbers and what each role can see must be identical. Local only, no real data. Needs Docker.
-# From the repo root: bash ai/tests/upgrade.sh [last-live-migration-number, default 44]
+# From the repo root: bash ai/tests/upgrade.sh [last-live-migration-number, default 44] [later numbers also live, default "78"]
 set -euo pipefail
 LIVE=${1:-44}
+ALSO=${2:-78} # reached the live database ahead of the numbers before it
 NAME=hsw_upgrade_pg
 OUT=$(mktemp -d)
 trap 'docker rm -f "$NAME" >/dev/null 2>&1 || true' EXIT
@@ -16,7 +17,8 @@ sed -n "/^psql_ <<'SQL'$/,/^SQL$/p" ai/tests/run-local.sh | sed '1d;$d' | psql_
 
 number() { basename "$1" | cut -d_ -f1 | sed 's/^0*//'; }
 before=0; after=0
-for f in $(ls supabase/migrations/*.sql | sort); do [ "$(number "$f")" -le "$LIVE" ] && { psql_ < "$f"; before=$((before + 1)); }; done
+is_live() { local n; n=$(number "$1"); [ "$n" -le "$LIVE" ] || [[ " $ALSO " == *" $n "* ]]; }
+for f in $(ls supabase/migrations/*.sql | sort); do if is_live "$f"; then psql_ < "$f"; before=$((before + 1)); fi; done
 psql_ < ai/tests/upgrade_seed.sql > /dev/null
 
 # What must not change: the row counts of every live table, the Needs list, the low-stock bell, the closure need, and what each role can see through row security.
@@ -45,7 +47,7 @@ SQL
   done
 }
 photo > "$OUT/before.txt"
-for f in $(ls supabase/migrations/*.sql | sort); do [ "$(number "$f")" -gt "$LIVE" ] && { psql_ < "$f" 2>"$OUT/err.txt" || { echo "UPGRADE FAILED at $f"; cat "$OUT/err.txt"; exit 1; }; after=$((after + 1)); }; done
+for f in $(ls supabase/migrations/*.sql | sort); do if ! is_live "$f"; then psql_ < "$f" 2>"$OUT/err.txt" || { echo "UPGRADE FAILED at $f"; cat "$OUT/err.txt"; exit 1; }; after=$((after + 1)); fi; done
 photo > "$OUT/after.txt"
 
 echo "live migrations: $before, new migrations applied over the data: $after"

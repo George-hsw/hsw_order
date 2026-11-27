@@ -23,7 +23,8 @@ jobs:
           version: latest
       - run: supabase link --project-ref "$PROJECT_REF"
       # The CLI defaults to a local database and asks before changing production: aim it at the linked project, answer yes.
-      - run: supabase db push --remote --yes
+      # --include-all: 078 reached the live database before 045 to 077, which the CLI otherwise refuses as older than what is there.
+      - run: supabase db push --remote --include-all --yes
       - env:
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
           MAIL_FROM: ${{ secrets.MAIL_FROM }}
