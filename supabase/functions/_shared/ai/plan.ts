@@ -1,6 +1,7 @@
 // The decision step. Which tool, with what parameters? Decided from the question alone (no data), by rules first and a small, fast model
 // second. A plan lets the code fetch the data directly, then either narrate it from a template (no cloud call at all) or make one
 // cloud call over the minimised data, instead of a slow back-and-forth.
+import { USE_CASES } from './catalogue.ts'
 import { callModel } from './gateway.ts'
 import type { GatewayOpts } from './gateway.ts'
 import type { AgentName, AgentRow } from './types.ts'
@@ -22,8 +23,11 @@ const RULES: { agent: AgentName; re: RegExp; tool: string; args: Record<string, 
   // Outlook: what to expect. An item code in the question picks one item; without one it is the store's sales. Both are answered from a template, worked out in code.
   { agent: 'sales', re: /\b(forecast|outlook|expect(ed)?|projection|run out|runs out|how long will|will (it|they|we) last|next (few |\d+ )?weeks?|coming weeks?|demand)\b[^.?]*\b(?:[A-Za-z]{2,5}\d{3,6}|item\s+(?:no\.?\s*|number\s*|code\s*)?[A-Za-z0-9-]{3,14})\b|\b(?:[A-Za-z]{2,5}\d{3,6}|item\s+(?:no\.?\s*|number\s*|code\s*)?[A-Za-z0-9-]{3,14})\b[^.?]*\b(forecast|outlook|expect(ed)?|run out|runs out|next (few |\d+ )?weeks?|demand)\b/i, tool: 'item_outlook', args: (q) => { const m = q.match(/\b([A-Za-z]{2,5}\d{3,6})\b/) ?? q.match(/\bitem\s+(?:no\.?\s*|number\s*|code\s*)?([A-Za-z0-9-]{3,14})\b/i); return m ? { item_code: m[1].toUpperCase() } : {} } },
   { agent: 'sales', re: /\b(forecast|outlook|projection|expected sales|next (13|thirteen|few|\d+) weeks?|coming weeks?|next quarter)\b/i, tool: 'sales_outlook', args: {} },
-  // The best sellers of the latest week.
+  // The lowest and the best sellers of the latest week.
+  { agent: 'sales', re: /\b(least|lowest|worst|slowest|poorest)[- ]?(sell\w*|so(ld|ild|lid)\b|perfor\w*)/i, tool: 'get_item_sales', args: { order: 'lowest' } },
   { agent: 'sales', re: /\b(best|top|most)[- ]?(sell\w*|sold)\b|\bbsold\b|\btop (\d+ )?items?\b/i, tool: 'get_item_sales', args: {} },
+  // Sales over a month.
+  { agent: 'sales', re: /^(?!.*\b(compar\w*|versus|vs\.?|why|trend\w*)\b).*(\b(sales?|sell|sold|takings|revenue)\b.*\b(this|last) month\b|\b(this|last) month(?:'s)?\b.*\b(sales?|takings|revenue)\b)/i, tool: 'get_sales_report', args: {} },
   // Sales analyst: what moved (items), the direction over time, and a comparison with the week before and last year. These need reasoning in words, so no template: a model writes it up from the code-made figures.
   { agent: 'sales', re: /\b(movers?|risers?|fallers?|drove|driving|drivers?)\b|\bwhich items?\b.*\b(moved|up|down|rose|fell|grew|dropped|changed)\b|\bbiggest (gain|drop|change)s?\b/i, tool: 'item_movers', args: {} },
   { agent: 'sales', re: /\btrend(ing|s)?\b|\b(over|across) the (last|past) (few |\d+ )?weeks\b|\blast (\d+|few) weeks\b|\bweek by week\b|\brecent weeks\b/i, tool: 'sales_trend', args: weeksIn },
@@ -57,12 +61,12 @@ export function rulePlan(q: string, agent: AgentRow, hasTemplate: (tool: string)
 }
 
 // Where fetching something anyway gave an answer about the wrong thing, the planner may say that nothing fits.
-const mayDecline = (a: AgentRow) => a.agent === 'sales' || a.agent === 'orders'
+const mayDecline = (a: AgentRow) => a.agent !== 'ops' // the manuals are searched, and say themselves when they hold nothing
 
 /** Small model plans from the question only. Its answer is validated: only this agent's own tools, only simple string/number parameters. */
 export async function modelPlan(q: string, agent: AgentRow, gw: GatewayOpts, hasTemplate: (tool: string) => boolean, paramsOf?: (tool: string) => Record<string, { type?: string }>): Promise<Plan | null> {
   // Each tool is listed with the parameters it has, so a small model does not borrow another tool's (live test 2026-11-25: sales_trend asked for week and status)
-  const toolList = agent.allowed_tools.map((t) => { const ps = Object.keys(paramsOf?.(t) ?? {}); return ps.length ? `${t}(${ps.join(', ')})` : t }).join(', ')
+  const toolList = agent.allowed_tools.map((t) => { const ps = Object.keys(paramsOf?.(t) ?? {}); return `${ps.length ? `${t}(${ps.join(', ')})` : t}${USE_CASES[t] ? `: ${USE_CASES[t].answers}` : ''}` }).join('; ')
   const res = await callModel('router-small', {
     messages: [
       { role: 'system', content: `Choose one tool for the question. Tools: ${toolList}.${mayDecline(agent) ? ' If none of them would answer what was asked, or the question is unclear, reply {"tool":"none"}.' : ''} Use only the parameters listed for the tool you choose. Reply with JSON only: {"tool":"<name>","args":{}}. Use week "latest" or "previous", status "open", "copied", "ordered" or "received" when relevant. For check_space give width_mm, depth_mm and height_mm in millimetres (convert metres and centimetres) and items as "CODE:qty,CODE:qty". Add levels for the number of shelves in a shelf unit or cupboard, and uncertainty_pct only when the question says the size was measured from a photo. For find_items or the manuals give a short query. No other text.` },

@@ -240,7 +240,7 @@ async function handleChatInner(req: Request, d: HandlerDeps): Promise<Response> 
           // A saved agent row may still name a tool the app no longer has: it is never offered to a model.
           agents: checkAgents(usable, Object.keys(tools)).rows, tools, prompt: (a) => (PROMPTS[`${a.agent}@${a.prompt_version}`] ?? '') + toneBlock(tone),
           audit, usage: () => ({ request: 0, userDay: Number(usage.user_day), storeMonth: Number(usage.store_month), globalMonth: Number(usage.global_month) }), caps,
-          rate: d.rate, cache: d.cache, dataVersion, otherStores: others, history, past, pageAgent,
+          rate: d.rate, cache: d.cache, dataVersion, otherStores: others, history, past, pageAgent, rewrite: true,
           lastAgent: isAgentName(lastAgent) ? lastAgent : null, onUnderstood: (q) => { recorder.understood = q },
           // One trace per request, however it ended: written as the caller (row-level security ties it to them) and optionally sent on as OpenTelemetry.
           trace: (t, startedAt) => {

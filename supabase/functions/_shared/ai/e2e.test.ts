@@ -91,7 +91,7 @@ describe.skipIf(!process.env.AI_E2E)('end to end on the local database', () => {
     const traces = (await (asDb(jwt(USERS.admin)) as unknown as PostgrestClient).from('ai_traces').select('trace_id,agent,path,outcome,level,confidence,store_id').eq('user_id', USERS.a1.id).order('at', { ascending: false }).limit(1)).data as { trace_id: string; agent: string; path: string; outcome: string; level: string; store_id: string; confidence: number }[]
     expect(traces[0]).toMatchObject({ agent: 'sales', path: 'template', outcome: 'ok', level: 'high', store_id: A })
     const spans = (await (asDb(jwt(USERS.admin)) as unknown as PostgrestClient).from('ai_spans').select('name').eq('trace_id', traces[0].trace_id).order('seq')).data as { name: string }[]
-    expect(spans.map((x) => x.name)).toEqual(['route', 'plan', 'tool', 'guard'])
+    expect(spans.map((x) => x.name)).toEqual(['model', 'route', 'plan', 'tool', 'guard']) // the request is rewritten first
     expect(((await (asDb(jwt(USERS.a1)) as unknown as PostgrestClient).from('ai_traces').select('trace_id')).data as unknown[])).toEqual([]) // a person cannot read traces
   })
   it('an admin picks the store to ask about and sees only that store; a store manager cannot pick another store; only the admin is offered the picker', async () => {
@@ -121,7 +121,8 @@ describe.skipIf(!process.env.AI_E2E)('end to end on the local database', () => {
 
     // a follow-up that means nothing alone is understood from the stored question, and answered for the same store
     const follow = await (await ask('a1', 'and the previous week?', { chat_id: id })).text()
-    expect(follow).toContain('50000.5'); expect(follow).not.toContain('99999'); expect(follow).toContain(`"chatId":"${id}"`)
+    // only one week is loaded here, so there is no week before to report: it says so, and never answers with this week instead
+    expect(follow).toContain('I have no sales loaded'); expect(follow).not.toContain('50000.5'); expect(follow).not.toContain('99999'); expect(follow).toContain(`"chatId":"${id}"`)
     const row2 = (await mine.from('ai_sessions').select('turns').eq('id', id!).single()).data as { turns: { q: string }[] }
     expect(row2.turns.map((t) => t.q)).toEqual(['What were our sales last week?', 'and the previous week?'])
 

@@ -1,0 +1,61 @@
+// Everything George can answer, in one place. A tool that is not here cannot be added (catalogue.test.ts), so each new use case says up front:
+//   answers  what it can tell the person, and where it stops. The small model that picks a tool reads this, not just the tool's name.
+//   needs    the detail it cannot work without. Missing: George asks for it, instead of running something that fails.
+//   periods  the time periods it can really work out. A question about any other period is told so, never answered with a different one.
+//   examples questions code must get right on its own, with no model: they are the test set. Add every real question that went wrong.
+// A question none of these answers gets one sentence saying so. George never fetches something else instead.
+import { measureOf, periodOf } from './period.ts'
+import type { PeriodKind } from './period.ts'
+import type { AgentName } from './types.ts'
+
+export interface UseCase { agent: AgentName; answers: string; needs?: { arg: string; ask: string }; periods?: PeriodKind[]; examples: string[] }
+
+const ANY_PERIOD: PeriodKind[] = ['week', 'previous', 'month', 'last_month', 'named', 'weeks']
+const WEEK_ONLY: PeriodKind[] = ['week', 'previous']
+
+const WHICH_DOC = 'Which quote or invoice is it? Give me its number.'
+
+export const USE_CASES: Record<string, UseCase> = {
+  get_sales_report: { agent: 'sales', answers: 'store sales for a week, a month or the last few weeks, with transactions or units', periods: ANY_PERIOD, examples: ['What are my sales', 'how was my sales ?', 'What were our sales last week?', 'What were our sales this month?'] },
+  avg_sales: { agent: 'sales', answers: 'average weekly store sales', examples: ['What is our average weekly sales?'] },
+  get_item_sales: { agent: 'sales', answers: 'the best or lowest selling items for a week, a month or the last few weeks (order "lowest" for least sold), or one item by code. Only items that sold', periods: ANY_PERIOD, examples: ['most sold item this month', 'top selling items last month', 'what is the bestselling item trhis week', 'What is the mosty bsold item this week?', 'What are our top selling items?', 'what is my least soild item this week?', 'What is my least sold item?', 'What are my lowest performnig items', 'worst sellers'] },
+  compare_weeks: { agent: 'sales', answers: 'the latest week against the week before and last year', periods: WEEK_ONLY, examples: ['Compare our sales last week with the week before and last year'] },
+  sales_trend: { agent: 'sales', answers: 'store sales week by week over several weeks, and graphs of them. Nothing about single items', examples: ['What is the trend in our sales over the last 8 weeks?', 'Show me a graph of sales'] },
+  item_movers: { agent: 'sales', answers: 'items whose sales rose or fell most against the week before. Not which items sell least', periods: WEEK_ONLY, examples: ['Which items moved the most compared with the week before?'] },
+  item_outlook: { agent: 'sales', answers: 'what to expect from ONE item over 13 weeks and how long its stock lasts. Needs an item code', needs: { arg: 'item_code', ask: 'Which item? Give me its item code.' }, examples: ['What is the outlook for item ECH100?'] },
+  sales_outlook: { agent: 'sales', answers: 'expected store sales over the next 13 weeks', examples: ['What is our sales outlook for the next 13 weeks?'] },
+  get_orders: { agent: 'orders', answers: 'stock orders to suppliers and their status. Nothing about sales', examples: ['Which orders have been ordered in NAV?'] },
+  get_stock: { agent: 'orders', answers: 'stock on hand and on order: one item by code, or the items with the least stock', examples: ['Which items have the least stock on hand?'] },
+  find_items: { agent: 'orders', answers: 'an item code from words, a code or a barcode', needs: { arg: 'query', ask: 'What is the item called? A few words, its code or its barcode.' }, examples: [] },
+  draft_order: { agent: 'orders', answers: 'a draft stock order for one vendor, for the person to check', examples: ['Draft an order for vendor V100'] },
+  find_quotes: { agent: 'quotes', answers: 'lists of quotes, invoices and customer orders: open, unpaid, overdue or expired', examples: ['Which invoices are overdue?'] },
+  get_quote: { agent: 'quotes', answers: 'one quote or invoice by number', needs: { arg: 'doc_number', ask: WHICH_DOC }, examples: ['What is the status of quote 1042?'] },
+  quote_summary: { agent: 'quotes', answers: 'counts and values of quotes and invoices', examples: ['Give me a summary of our quotes and invoices'] },
+  check_quote_stock: { agent: 'quotes', answers: 'whether stock covers one quote or customer order', needs: { arg: 'doc_number', ask: WHICH_DOC }, examples: ['Is there enough stock for quote 1042?'] },
+  daily_brief: { agent: 'planner', answers: 'what needs attention today', examples: ['What should I do today?'] },
+  my_reminders: { agent: 'planner', answers: 'the person\'s open reminders', examples: ['What are my reminders?'] },
+  draft_reminder: { agent: 'planner', answers: 'a new reminder from what the person said, for them to save', needs: { arg: 'text', ask: 'What should I remind you about, and when?' }, examples: ['Remind me to call Pat tomorrow at 3pm'] },
+  list_label_types: { agent: 'labels', answers: 'the label types the store can print', examples: ['What label types can I print?'] },
+  flagged_logins: { agent: 'analytics', answers: 'flagged sign-ins', examples: [] },
+  analytics_by_store: { agent: 'analytics', answers: 'app use by store', examples: [] },
+  check_space: { agent: 'space', answers: 'whether items fit a space of a given size', examples: [] },
+  latest_manual: { agent: 'ops', answers: 'a store procedure from the manuals', examples: [] },
+  latest_update: { agent: 'ops', answers: 'the latest store updates', examples: [] },
+}
+
+/** An answer that only says it cannot answer: nothing fetched for it belongs on the screen (no chart, no sources). */
+export const saysItCannot = (text: string): boolean => text.length < 240 && /^\W*(?:sorry[\s,.!]+(?:mate[\s,.!]+)?(?:but\s+)?)?(?:i(?:'m| am)?\s+)?(?:can(?:no|['’])?t|cannot|not able to|unable to|do not have|don['’]t have)\b/i.test(text.trim())
+export const CANNOT_ANSWER = 'Sorry, I can’t answer that one yet. I can help with sales, stock, orders, quotes, reminders and labels.'
+
+/** The request in its final shape: the planner's arguments, with the period and measure set from the words by code. refuse: the period cannot be worked out. */
+export function structure(tool: string, planned: Record<string, unknown>, question: string): { args: Record<string, unknown> } | { refuse: string } {
+  const periods = USE_CASES[tool]?.periods
+  const p = periodOf(question)
+  if (tool === 'avg_sales') return { args: p?.kind === 'weeks' ? { ...planned, weeks: p.weeks } : planned }
+  if (!periods) return { args: planned }
+  if (p && !periods.includes(p.kind)) return { refuse: periods.includes('month') ? 'Sorry, I can’t work that out for that time period yet. Ask me about a week, a month or the last few weeks.' : 'Sorry, I can only do that for the latest week or the week before so far.' }
+  const { period: _p, month: _m, weeks: _w, measure: _s, ...args } = planned // a model's own idea of the period or measure is dropped
+  if (p && p.kind !== 'week' && periods.includes('month')) { args.period = p.kind; if (p.weeks) args.weeks = p.weeks; if (p.month) args.month = p.month } // the latest week is what a tool does when told nothing
+  if (tool === 'get_item_sales' && measureOf(question) === 'value') args.measure = 'value'
+  return { args }
+}

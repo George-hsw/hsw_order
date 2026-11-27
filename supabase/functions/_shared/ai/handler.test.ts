@@ -12,8 +12,8 @@ const now = new Date().toISOString()
 const tables = (): Record<string, Row[]> => ({
   app_users: [{ user_id: 'u1', active: true, is_admin: false, sees_all_sales: false, is_operations: false, must_change_password: false }, { user_id: 'u9', active: true, is_admin: false, sees_all_sales: false, is_operations: false, must_change_password: false }],
   store_members: [{ user_id: 'u1', store_id: A, role: 'manager' }],
-  store_week: [{ store_id: A, fy: 2026, week: 45, ty_sales: 50000.5, ly_sales: 40000, ty_trans: 300, basket: 1, qty_sold: 900, gp_ty: 1 }, { store_id: B, fy: 2026, week: 45, ty_sales: 99999, ly_sales: 1, ty_trans: 1, basket: 1, qty_sold: 1, gp_ty: 1 }],
-  sales_weeks: [{ fy: 2026, week: 45, week_end: now.slice(0, 10) }],
+  store_week: [{ store_id: A, fy: 2026, week: 45, ty_sales: 50000.5, ly_sales: 40000, ty_trans: 300, basket: 1, qty_sold: 900, gp_ty: 1 }, { store_id: A, fy: 2026, week: 44, ty_sales: 50000.5, ly_sales: 39000, ty_trans: 290, basket: 1, qty_sold: 850, gp_ty: 1 }, { store_id: B, fy: 2026, week: 45, ty_sales: 99999, ly_sales: 1, ty_trans: 1, basket: 1, qty_sold: 1, gp_ty: 1 }],
+  sales_weeks: [{ fy: 2026, week: 45, week_end: now.slice(0, 10) }, { fy: 2026, week: 44, week_end: now.slice(0, 10) }],
   ai_models: [
     { alias: 'chat-primary', fallback_rank: 1, provider: 'nvidia', model_id: 'SET_ME', data_class: 'synthetic', supports_tools: true, cost_in_per_m: 0, cost_out_per_m: 0, status: 'draft', approved: true },
     { alias: 'chat-primary', fallback_rank: 2, provider: 'ollama', model_id: 'qwen3:8b', data_class: 'synthetic', supports_tools: true, cost_in_per_m: 0, cost_out_per_m: 0, status: 'active', approved: true },
@@ -49,10 +49,17 @@ function fakeDb(rpc: Record<string, unknown> = {}) {
 const mk = (over: Partial<HandlerDeps> & { rpc?: Record<string, unknown> } = {}) => {
   const { db, inserted } = fakeDb(over.rpc)
   const calls: string[] = []
+  const rewrites: string[] = [] // step one of every request: kept apart from the planning and answering calls
   const deps: HandlerDeps = {
     getUser: async (tok) => (tok === 'good' ? { id: 'u1', email: 'a@b.c' } : tok === 'nostore' ? { id: 'u9', email: 'n@b.c' } : null),
     dbFor: () => db, env: { dataClass: 'synthetic' }, rate: new RateLimiter(100), breaker: new Breaker(),
     fetchImpl: (async (_u: unknown, init: { body: string }) => {
+      const tidy = init.body.includes('You tidy up questions')
+      if (tidy) {
+        rewrites.push(init.body)
+        const asked = (JSON.parse(init.body) as { messages: { content: string }[] }).messages[1].content.replace(/<\/?request>/g, '')
+        return new Response(JSON.stringify({ choices: [{ message: { content: asked } }], usage: { prompt_tokens: 0, completion_tokens: 0 } }), { status: 200 })
+      }
       calls.push(init.body)
       const router = init.body.includes('Choose one tool')
       const content = router ? '{"tool":"get_sales_report","args":{}}' : 'Sales were $50000.5.'
@@ -60,7 +67,7 @@ const mk = (over: Partial<HandlerDeps> & { rpc?: Record<string, unknown> } = {})
     }) as unknown as typeof fetch,
     ...over,
   }
-  return { deps, inserted, calls }
+  return { deps, inserted, calls, rewrites }
 }
 const post = (body: unknown, token = 'good', method = 'POST') => new Request('http://x/ai-chat', { method, headers: token ? { authorization: `Bearer ${token}` } : {}, body: method === 'POST' ? (typeof body === 'string' ? body : JSON.stringify(body)) : undefined })
 const events = async (res: Response) => (await res.text()).split('\n\n').filter(Boolean).map((b) => ({ type: b.match(/^event: (.+)$/m)![1], data: JSON.parse(b.match(/^data: (.+)$/m)![1]) }))
@@ -97,11 +104,12 @@ describe('ai-chat handler', () => {
     await run('100'); expect(keys()).toHaveLength(1) // same data, same entry
     await run('200'); expect(keys()).toHaveLength(2) // new data, a fresh lookup
   })
-  it('answers a simple question from a template with no model call, streams events, and writes audit rows as the caller', async () => {
-    const { deps, inserted, calls } = mk()
+  it('answers a simple question from a template with no planning or answering call, streams events, and writes audit rows as the caller', async () => {
+    const { deps, inserted, calls, rewrites } = mk()
     const res = await handleChat(post({ message: 'What were our sales last week?' }), deps)
     expect(res.headers.get('content-type')).toBe('text/event-stream')
     const ev = await events(res)
+    expect(rewrites).toHaveLength(1)
     expect(ev.map((e) => e.type)).toEqual(['start', 'start', 'tool_start', 'tool_end', 'token', 'sources', 'confidence', 'end'])
     expect(ev.find((e) => e.type === 'token')!.data.text).toContain('$50,000.50')
     expect(calls).toHaveLength(0)

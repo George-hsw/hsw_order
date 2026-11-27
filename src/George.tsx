@@ -241,6 +241,7 @@ export default function George({ page }: { page?: string }) {
       else if (e.type === 'tool_end' && !e.result.draft && chartFor(e.tool, e.result)) patch((t) => ({ ...t, chart: chartFor(e.tool, e.result) ?? t.chart }))
       else if (e.type === 'tool_end' && e.result.draft && Array.isArray(e.result.rows)) patch((t) => ({ ...t, draft: { meta: e.result.draft!, lines: e.result.rows as DraftLine[] } }))
       else if (e.type === 'tool_end' && e.result.as_of) patch((t) => ({ ...t, note: staleNote(e.result.as_of) ?? t.note }))
+      else if (e.type === 'no_answer') patch((t) => ({ ...t, chart: undefined, draft: undefined, reminder: undefined, note: undefined }))
       else if (e.type === 'sources') patch((t) => ({ ...t, sources: e.items }))
       else if (e.type === 'confidence') patch((t) => ({ ...t, conf: { level: e.level, reasons: e.reasons } }))
       // A held-back answer is followed by its own plain-words text, so that block says nothing on screen; every other block is the message itself.
@@ -255,6 +256,7 @@ export default function George({ page }: { page?: string }) {
     const message = [req.text, req.line].filter(Boolean).join('\n')
     const listen = (e: GeorgeEvent) => {
       if (e.type === 'token') spoken = `${spoken} ${e.text}`
+      else if (e.type === 'no_answer') { held = true; check = false }
       else if (e.type === 'breakpoint' || (e.type === 'guardrail_block' && e.layer !== 'output')) instead = e.reason
       else if (e.type === 'error') instead = e.message
       else if (e.type === 'tool_end' && (e.result.draft || e.result.reminder)) check = true

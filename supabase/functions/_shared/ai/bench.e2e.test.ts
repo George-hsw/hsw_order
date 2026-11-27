@@ -38,7 +38,7 @@ describe.skipIf(!process.env.AI_BENCH)('benchmark: latency, tokens and cost on t
           dbFor: (t: string) => new PostgrestClient(URL_, { headers: { Authorization: `Bearer ${t}` } }) as unknown as Db,
           env: { dataClass: 'synthetic' as const, nvidiaKey: process.env.NVIDIA_API_KEY, ollamaUrl: 'http://127.0.0.1:11434', timeoutMs: 60_000 },
           rate: new RateLimiter(10_000), breaker: new Breaker(), judgeRate: 0,
-          onTrace: (t) => { trace = { path: t.path, tier: t.spans.find((s) => s.name === 'model')?.attrs?.tier as string ?? '', outcome: t.outcome, latency_ms: 0, tokens_in: t.tokens_in, tokens_out: t.tokens_out, cost_usd: t.cost_usd } },
+          onTrace: (t) => { trace = { path: t.path, tier: t.spans.find((s) => s.name === 'model' && s.attrs?.step !== 'rewrite')?.attrs?.tier as string ?? '', outcome: t.outcome, latency_ms: 0, tokens_in: t.tokens_in, tokens_out: t.tokens_out, cost_usd: t.cost_usd } },
         })
         await res.text() // read to the last event: the time the person waits
         const ms = Date.now() - t0

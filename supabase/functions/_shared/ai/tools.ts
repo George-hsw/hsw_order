@@ -12,6 +12,7 @@ import type { DocRow } from './quotes.ts'
 import { briefText, buildBrief } from './planner.ts'
 import { labelFor, parseWhen, zonedToUtc } from './when.ts'
 import { MAX_AGE_MS } from './policy.ts'
+import { MONTHS, monthOfWeek } from './period.ts'
 
 // deno-lint-ignore no-explicit-any
 export interface Db { from(table: string): any; rpc(fn: string, args?: Record<string, unknown>): PromiseLike<{ data: any; error: { message: string } | null }> }
@@ -32,6 +33,18 @@ async function ok<T>(p: PromiseLike<{ data: T; error: { message: string } | null
 const num = (v: unknown) => Number(v) || 0
 const money = (n: number) => (Math.round(n * 100) / 100).toString()
 const nowIso = () => new Date().toISOString()
+/** Every row, not just the first page: the database hands back at most 1,000 at a time, and a store can hold more items than that. */
+async function allRows<T>(query: () => unknown): Promise<T[]> {
+  const out: T[] = []
+  for (let from = 0; from < 50_000; from += 1000) {
+    // deno-lint-ignore no-explicit-any
+    const q = query() as any
+    const page = await ok<T[]>(q.range ? q.range(from, from + 999) : q)
+    out.push(...page)
+    if (!q.range || page.length < 1000) break
+  }
+  return out
+}
 export const LABELS = [
   { name: 'Shelf strip', size: '58 x 25 mm', per_sheet: 33 },
   { name: 'Hook', size: '45 x 30 mm', per_sheet: 36 },
@@ -51,22 +64,57 @@ export function buildTools(db: Db, analytics?: AnalyticsFns): Record<string, Too
     return r[0]?.week_end ? new Date(`${r[0].week_end}T23:59:59Z`).toISOString() : null
   }
 
+  /** The loaded weeks (newest first) a period covers, with the numbers an answer needs to name it. */
+  const weeksFor = async (store: unknown, a: Record<string, unknown>): Promise<{ weeks: Row[]; latest: Row | undefined; label: Record<string, number> }> => {
+    const recent = await weekRows(store, 26)
+    const kind = String(a.period ?? (a.week === 'previous' ? 'previous' : 'week'))
+    let weeks = recent.slice(0, 1), month = 0, current = 0
+    if (kind === 'previous') weeks = recent.slice(1, 2)
+    else if (kind === 'weeks') weeks = recent.slice(0, Math.max(1, Math.min(num(a.weeks) || 4, 13)))
+    else if (kind === 'month' || kind === 'last_month' || kind === 'named') {
+      const [y, m] = new Date().toLocaleDateString('en-CA', { timeZone: 'Australia/Melbourne' }).split('-').map(Number)
+      month = kind === 'named' ? num(a.month) : kind === 'month' ? m : m === 1 ? 12 : m - 1
+      const year = month > m ? y - 1 : y // the latest time that month came round
+      current = month === m ? 1 : 0
+      const ends = await ok<Row[]>(db.from('sales_weeks').select('fy,week,week_end').order('week_end', { ascending: false }).limit(60))
+      const wanted = new Set(ends.filter((e) => { if (!e.week_end) return false; const x = monthOfWeek(String(e.week_end)); return x.month === month && x.year === year }).map((e) => `${e.fy}-${e.week}`))
+      weeks = recent.filter((w) => wanted.has(`${w.fy}-${w.week}`))
+    }
+    return { weeks, latest: recent[0], label: { week: num(weeks[0]?.week), from_week: num(weeks[weeks.length - 1]?.week), weeks: weeks.length, month, current, span: kind === 'weeks' ? 1 : 0, loaded: recent.length ? 1 : 0 } }
+  }
+  /** "week 21", "November so far (weeks 19 to 21)", "the last 4 weeks (weeks 18 to 21)". */
+  const periodName = (s: Record<string, number> | undefined): string => {
+    const x = s ?? {}
+    const range = x.weeks > 1 ? `weeks ${x.from_week} to ${x.week}` : `week ${x.week}`
+    if (x.month) return `${MONTHS[x.month - 1]}${x.current ? ' so far' : ''} (${range})`
+    if (x.span && x.weeks > 1) return `the last ${x.weeks} weeks (${range})`
+    return range
+  }
+  const noWeeks = (s: Record<string, number> | undefined) => `I have no sales loaded for ${s?.month ? `${MONTHS[s.month - 1]}${s.current ? ' yet' : ''}` : 'that period'}.`
+
   const get_sales_report: Tool = {
-    def: { name: 'get_sales_report', params: { week: { type: 'string' } }, rowCap: 2, costFields: ['gp_ty'], modelFields: ['fy', 'week', 'ty_sales', 'ly_sales', 'ty_trans', 'basket', 'qty_sold'] },
-    spec: { name: 'get_sales_report', description: 'Weekly sales for the store: this year and last year sales, transactions, basket, units. week is "latest" (default) or "previous".', parameters: { type: 'object', properties: { week: { type: 'string', enum: ['latest', 'previous'] } } } },
+    def: { name: 'get_sales_report', params: { week: { type: 'string' }, period: { type: 'string' }, weeks: { type: 'number', max: 13 }, month: { type: 'number', max: 12 } }, rowCap: 2, costFields: ['gp_ty'], modelFields: ['fy', 'week', 'ty_sales', 'ly_sales', 'ty_trans', 'basket', 'qty_sold'] },
+    spec: { name: 'get_sales_report', description: 'Weekly sales for the store: this year and last year sales, transactions, basket, units. week is "latest" (default) or "previous".', parameters: { type: 'object', properties: { week: { type: 'string', enum: ['latest', 'previous'] }, period: { type: 'string', enum: ['week', 'previous', 'month', 'last_month', 'named', 'weeks'] }, weeks: { type: 'number' }, month: { type: 'number' } } } },
     freshness: 'sales',
     run: async (a): Promise<ToolResult> => {
-      const rows = await weekRows(a.store_id, 2)
-      const pick = a.week === 'previous' ? rows.slice(1, 2) : rows.slice(0, 1)
-      return { rows: pick, as_of: await salesAsOf(pick[0]), row_count: pick.length }
+      const p = await weeksFor(a.store_id, a)
+      let rows = p.weeks
+      if (rows.length > 1) { // several weeks become one row of totals
+        const sum = (k: string) => Math.round(p.weeks.reduce((t, w) => t + num(w[k]), 0) * 100) / 100
+        const trans = sum('ty_trans')
+        rows = [{ fy: p.weeks[0].fy, week: p.weeks[0].week, ty_sales: sum('ty_sales'), ly_sales: sum('ly_sales'), ty_trans: trans, basket: trans ? Math.round((sum('ty_sales') / trans) * 100) / 100 : 0, qty_sold: sum('qty_sold'), gp_ty: sum('gp_ty') }]
+      }
+      // How fresh the DATA is: asking about an older period does not make it stale.
+      return { rows, as_of: await salesAsOf(p.latest), row_count: rows.length, summary: p.label }
     },
     // Only what was asked: the sales figure, unless the question is about transactions or units.
     template: (r, question) => {
       const w = r.rows[0] as Row | undefined
-      if (!w) return 'There are no sales figures loaded for your store yet.'
-      if (/\b(transactions?|customers?)\b/i.test(question)) return `In week ${w.week} you had ${w.ty_trans} transactions. Data as of ${r.as_of}.`
-      if (/\bunits?\b|\bhow many items\b/i.test(question)) return `In week ${w.week} you sold ${w.qty_sold} units. Data as of ${r.as_of}.`
-      return `In week ${w.week} you sold $${money(num(w.ty_sales))}. The same week last year was $${money(num(w.ly_sales))}. Data as of ${r.as_of}.`
+      if (!w) return r.summary?.loaded ? noWeeks(r.summary) : 'There are no sales figures loaded for your store yet.'
+      const when = periodName(r.summary)
+      if (/\b(transactions?|customers?)\b/i.test(question)) return `In ${when} you had ${w.ty_trans} transactions. Data as of ${r.as_of}.`
+      if (/\bunits?\b|\bhow many items\b/i.test(question)) return `In ${when} you sold ${w.qty_sold} units. Data as of ${r.as_of}.`
+      return `In ${when} you sold $${money(num(w.ty_sales))}. The same ${num(r.summary?.weeks) > 1 ? 'weeks' : 'week'} last year was $${money(num(w.ly_sales))}. Data as of ${r.as_of}.`
     },
   }
 
@@ -84,25 +132,47 @@ export function buildTools(db: Db, analytics?: AnalyticsFns): Record<string, Too
   }
 
   const get_item_sales: Tool = {
-    def: { name: 'get_item_sales', params: { item_code: { type: 'string' } }, rowCap: 10, modelFields: ['item_code', 'description', 'qty', 'net_sales', 'store_rank', 'inventory'] },
-    spec: { name: 'get_item_sales', description: 'Item sales for the latest loaded week: the store\'s top 10 items by sales, or one item by item_code.', parameters: { type: 'object', properties: { item_code: { type: 'string' } } } },
+    def: { name: 'get_item_sales', params: { item_code: { type: 'string' }, order: { type: 'string' }, measure: { type: 'string' }, period: { type: 'string' }, weeks: { type: 'number', max: 13 }, month: { type: 'number', max: 12 } }, rowCap: 10, modelFields: ['item_code', 'description', 'qty', 'net_sales', 'store_rank', 'inventory'] },
+    spec: { name: 'get_item_sales', description: 'Item sales for the store over a period: the top 10 items by units or sales value (order "lowest" for the 10 lowest among the items that sold), or one item by item_code.', parameters: { type: 'object', properties: { item_code: { type: 'string' }, order: { type: 'string', enum: ['highest', 'lowest'] }, measure: { type: 'string', enum: ['units', 'value'] }, period: { type: 'string', enum: ['week', 'previous', 'month', 'last_month', 'named', 'weeks'] }, weeks: { type: 'number' }, month: { type: 'number' } } } },
     freshness: 'sales',
+    templateOnly: true, // the ranking, the period and the measure are all worked out by code
     run: async (a): Promise<ToolResult> => {
-      const w = (await weekRows(a.store_id, 1))[0]
-      if (!w) return { rows: [], as_of: null, row_count: 0 }
-      let rows = await ok<Row[]>(db.rpc('store_item_sales', { p_store: a.store_id, p_fy: w.fy, p_week: w.week }))
-      if (typeof a.item_code === 'string') rows = rows.filter((r) => r.item_code === a.item_code)
-      rows = rows.sort((x, y) => num(y.net_sales) - num(x.net_sales)).slice(0, 10)
-      return { rows, as_of: await salesAsOf(w), row_count: rows.length, summary: { week: num(w.week) } }
+      const p = await weeksFor(a.store_id, a)
+      if (!p.latest) return { rows: [], as_of: null, row_count: 0 }
+      const perWeek = await Promise.all(p.weeks.map((w) => allRows<Row>(() => db.rpc('store_item_sales', { p_store: a.store_id, p_fy: w.fy, p_week: w.week }))))
+      const totals = new Map<string, Row>()
+      for (const week of perWeek) for (const r of week) { // newest week first, so stock and rank are the latest ones
+        const t = totals.get(String(r.item_code))
+        if (!t) totals.set(String(r.item_code), { ...r })
+        else { t.qty = num(t.qty) + num(r.qty); t.net_sales = Math.round((num(t.net_sales) + num(r.net_sales)) * 100) / 100 }
+      }
+      let rows = [...totals.values()]
+      if (rows.length && p.weeks.length > 1) for (const r of rows) delete r.store_rank // a one-week rank says nothing about several weeks
+      const one = typeof a.item_code === 'string'
+      if (one) rows = rows.filter((r) => r.item_code === a.item_code)
+      const lowest = a.order === 'lowest' && !one
+      const byValue = a.measure === 'value'
+      if (!one) rows = rows.filter((r) => num(r.qty) > 0) // returns and items with no sale are neither "sold most" nor "sold least"
+      const [first, second] = byValue ? ['net_sales', 'qty'] : ['qty', 'net_sales']
+      rows.sort((x, y) => (num(x[first]) - num(y[first]) || num(x[second]) - num(y[second])) * (lowest ? 1 : -1))
+      const tied = rows.length ? rows.filter((r) => num(r[first]) === num(rows[0][first])).length : 0
+      rows = rows.slice(0, 10)
+      return { rows, as_of: await salesAsOf(p.latest), row_count: rows.length, summary: { ...p.label, lowest: lowest ? 1 : 0, by_value: byValue ? 1 : 0, tied } }
     },
-    // One best seller when one was asked about, the top three when several were.
+    // One item when one was asked about, the top three when several were. Ties are said, not hidden.
     template: (r, question) => {
       const rows = r.rows as Row[]
-      if (!rows.length) return 'I do not have item sales for that in the latest week.'
-      const week = r.summary?.week
+      const s = r.summary ?? {}
+      if (!rows.length) return s.loaded && !s.weeks ? noWeeks(s) : 'I do not have item sales for that in that period.'
+      const when = periodName(s)
       const one = (x: Row) => `${x.description || x.item_code} (${x.item_code}), ${x.qty} sold for $${money(num(x.net_sales))}`
-      if (rows.length === 1 || !/\b(items|products|sellers|top \d+)\b/i.test(question)) return `In week ${week} your top seller by sales value was ${one(rows[0])}. Data as of ${r.as_of}.`
-      return `Your top sellers by sales value in week ${week}:\n${rows.slice(0, 3).map((x) => `- ${one(x)}`).join('\n')}\nData as of ${r.as_of}.`
+      const list = rows.slice(0, 3).map((x) => `- ${one(x)}`).join('\n')
+      const lowest = s.lowest === 1, byValue = s.by_value === 1
+      const what = byValue ? `${lowest ? 'lowest' : 'top'} by sales value` : lowest ? 'least sold' : 'most sold'
+      if (lowest && !byValue && num(s.tied) > 1) return `In ${when}, ${s.tied} items sold only ${rows[0].qty} each, the fewest of the items that sold. They include:\n${list}\nData as of ${r.as_of}.`
+      const many = rows.length > 1 && /\b(items|products|sellers|top \d+)\b/i.test(question)
+      if (many) return `Your ${what} items in ${when}:\n${list}\nData as of ${r.as_of}.`
+      return `In ${when} your ${what} item was ${one(rows[0])}${num(s.tied) > 1 ? `. ${num(s.tied) - 1} more sold the same number` : ''}. Data as of ${r.as_of}.`
     },
   }
 
@@ -126,9 +196,10 @@ export function buildTools(db: Db, analytics?: AnalyticsFns): Record<string, Too
     spec: { name: 'get_stock', description: 'Current stock for the store: one item by item_code, or the 20 lowest-stock items. actual_stock is inventory less units sold but not yet posted.', parameters: { type: 'object', properties: { item_code: { type: 'string' } } } },
     freshness: 'stock',
     run: async (a): Promise<ToolResult> => {
-      let q = db.from('store_stock').select('item_code,inventory,qty_sold_not_posted,qty_on_po,moq,store_cost').eq('store_id', a.store_id)
-      if (typeof a.item_code === 'string') q = q.eq('item_code', a.item_code)
-      const raw = await ok<Row[]>(q.limit(500))
+      const raw = await allRows<Row>(() => {
+        const q = db.from('store_stock').select('item_code,inventory,qty_sold_not_posted,qty_on_po,moq,store_cost').eq('store_id', a.store_id)
+        return typeof a.item_code === 'string' ? q.eq('item_code', a.item_code) : q.order('item_code', { ascending: true })
+      })
       // actual stock = inventory minus the size of Qty. Sold not Posted (migration 044): worked out here by code, never by the model
       const rows = raw.map((r) => ({ item_code: r.item_code, actual_stock: num(r.inventory) - Math.abs(num(r.qty_sold_not_posted)), qty_on_po: r.qty_on_po, moq: r.moq, store_cost: r.store_cost }))
         .sort((x, y) => x.actual_stock - y.actual_stock).slice(0, a.item_code ? 1 : 20)
@@ -262,8 +333,8 @@ export function buildTools(db: Db, analytics?: AnalyticsFns): Record<string, Too
       const w = await weekRows(a.store_id, 2)
       if (w.length < 2) return { rows: [], as_of: null, row_count: 0 }
       const [now, prev] = await Promise.all([
-        ok<Row[]>(db.rpc('store_item_sales', { p_store: a.store_id, p_fy: w[0].fy, p_week: w[0].week })),
-        ok<Row[]>(db.rpc('store_item_sales', { p_store: a.store_id, p_fy: w[1].fy, p_week: w[1].week })),
+        allRows<Row>(() => db.rpc('store_item_sales', { p_store: a.store_id, p_fy: w[0].fy, p_week: w[0].week })),
+        allRows<Row>(() => db.rpc('store_item_sales', { p_store: a.store_id, p_fy: w[1].fy, p_week: w[1].week })),
       ])
       const slim = (rs: Row[]) => rs.map((r) => ({ item_code: String(r.item_code), description: String(r.description ?? ''), qty: num(r.qty), net_sales: num(r.net_sales) }))
       const m = itemMovers(slim(now), slim(prev))
@@ -468,7 +539,7 @@ export function buildTools(db: Db, analytics?: AnalyticsFns): Record<string, Too
         (async () => ok<Row[]>(db.from('documents').select(DOC_COLS).eq('store_id', a.store_id).in('doc_type', [...QUOTE_TYPES]).limit(2000)))(), // a failing source (even one that throws at once) is named in the list, never fatal
         (async () => payments(a.store_id))(), // a failing source (even one that throws at once) is named in the list, never fatal
         (async () => ok<Row[]>(db.from('order_summaries').select('status,created_at').eq('store_id', a.store_id).eq('status', 'open').limit(500)))(), // a failing source (even one that throws at once) is named in the list, never fatal
-        (async () => ok<Row[]>(db.from('store_stock').select('inventory,qty_sold_not_posted').eq('store_id', a.store_id).limit(5000)))(), // a failing source (even one that throws at once) is named in the list, never fatal
+        (async () => allRows<Row>(() => db.from('store_stock').select('inventory,qty_sold_not_posted').eq('store_id', a.store_id).order('item_code', { ascending: true })))(), // a failing source (even one that throws at once) is named in the list, never fatal
         (async () => ok<Row[]>(db.from('sync_runs').select('finished_at').eq('store_id', a.store_id).eq('ok', true).order('finished_at', { ascending: false }).limit(1)))(), // a failing source (even one that throws at once) is named in the list, never fatal
         (async () => weekRows(a.store_id, 2))(), // a failing source (even one that throws at once) is named in the list, never fatal
         (async () => reminderRows(50))(), // a failing source (even one that throws at once) is named in the list, never fatal

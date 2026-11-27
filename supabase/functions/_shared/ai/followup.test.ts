@@ -91,7 +91,7 @@ describe('the orchestrator uses the standalone question', () => {
   const sess: Session = { userId: 'u1', email: 'a@b.c', roles: ['manager'], storeIds: ['s1'], storeId: 's1', admin: false }
   const rows = [{ units: 10 }]
   const tool: Tool = {
-    def: { name: 'get_sales_report', params: { week: { type: 'string' } }, rowCap: 50, modelFields: ['units'], sumFields: ['units'] },
+    def: { name: 'get_sales_report', params: { week: { type: 'string' }, period: { type: 'string' } }, rowCap: 50, modelFields: ['units'], sumFields: ['units'] },
     spec: { name: 'get_sales_report', description: 's', parameters: {} }, freshness: 'sales',
     run: async () => ({ rows, as_of: new Date().toISOString(), row_count: 1 }), template: () => 'Sales were 10 units.',
   }

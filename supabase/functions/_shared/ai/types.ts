@@ -70,6 +70,7 @@ export interface ToolResult { rows: unknown[]; as_of: string | null; row_count: 
 
 /** The events streamed to the UI (server-sent events). */
 export type ChatEvent =
+  | { type: 'no_answer' } // nothing fetched for this question belongs on the screen
   | { type: 'start'; traceId: string; agent?: string }
   | { type: 'token'; text: string }
   | { type: 'tool_start'; tool: string }

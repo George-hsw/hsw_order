@@ -12,7 +12,7 @@ const rowsOf = (r: { rows?: unknown[] }): Row[] => (Array.isArray(r.rows) ? (r.r
 export const dollars = (n: number) => `${n < 0 ? '−' : ''}$${Math.round(Math.abs(n)).toLocaleString('en-AU')}`
 const signed = (n: number) => `${n > 0 ? '+' : n < 0 ? '−' : ''}$${Math.round(Math.abs(n)).toLocaleString('en-AU')}`
 
-export function chartFor(tool: string, result: { rows?: unknown[] }): ChartSpec | null {
+export function chartFor(tool: string, result: { rows?: unknown[]; summary?: Record<string, number> }): ChartSpec | null {
   const rows = rowsOf(result)
   if (!rows.length) return null
 
@@ -80,7 +80,11 @@ export function chartFor(tool: string, result: { rows?: unknown[] }): ChartSpec 
   }
 
   if (tool === 'get_item_sales') {
-    return ranked('Top items', 'Units sold in the latest week', ['Item', 'Units'], rows.slice(0, 10).map((r, i) => ({ key: `${String(r.item_code)}${i}`, label: String(r.item_code ?? ''), sub: String(r.description ?? ''), value: num(r.qty), text: whole(num(r.qty)) })))
+    // titled and measured as the answer was: units or dollars, most or least, over the same weeks
+    const s = result.summary ?? {}
+    const byValue = s.by_value === 1
+    const when = num(s.weeks) > 1 ? `weeks ${s.from_week} to ${s.week}` : s.week ? `week ${s.week}` : 'the latest week'
+    return ranked(s.lowest === 1 ? 'Lowest items' : 'Top items', `${byValue ? 'Sales value' : 'Units sold'}, ${when}`, ['Item', byValue ? 'Sales' : 'Units'], rows.slice(0, 10).map((r, i) => ({ key: `${String(r.item_code)}${i}`, label: String(r.item_code ?? ''), sub: String(r.description ?? ''), value: num(byValue ? r.net_sales : r.qty), text: byValue ? dollars(num(r.net_sales)) : whole(num(r.qty)) })))
   }
 
   if (tool === 'get_orders') {

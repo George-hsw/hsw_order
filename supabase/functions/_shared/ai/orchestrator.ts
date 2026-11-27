@@ -11,6 +11,7 @@ import type { ToolDef } from './guards.ts'
 import { MAX_AGE_MS, breakpoint, canUseAgent, canUseTool, checkCaps, costUsd, isFresh } from './policy.ts'
 import type { Caps, RateLimiter, Usage } from './policy.ts'
 import { UNCLEAR, route } from './router.ts'
+import { CANNOT_ANSWER, USE_CASES, saysItCannot, structure } from './catalogue.ts'
 import type { AgentName, AgentRow, ChatEvent, ChatMessage, Session, ToolResult, ToolSpec } from './types.ts'
 import { activeAgent } from './control.ts'
 import { forModel } from './minimise.ts'
@@ -65,6 +66,8 @@ export interface Deps {
   past?: ChatMessage[]
   /** The agent that answered last in this chat: a follow-up the words cannot place stays with it. */
   lastAgent?: AgentName | null
+  /** Every request is first rewritten as a clear question (a small-model call), not only follow-ups. The handler turns this on. */
+  rewrite?: boolean
   /** Told the fuller question a follow-up was understood as, so the chat can remember it. */
   onUnderstood?: (question: string) => void
   /** The agent for the screen the person is on (a hint for routing only). Checked by the handler against the real agent names. */
@@ -121,15 +124,14 @@ async function* runChatInner(message: string, s: Session, d: Deps, now: () => nu
   if (!inV.ok) { yield await block('input', inV.reason); return }
   // A store this person cannot see: say so plainly, before any agent, tool or model is involved.
   if (mentionsOtherStore(message, d.otherStores)) { yield await block('policy', 'the question names a store outside their access'); return }
-  // A short follow-up ("and the week before?") is made standalone from the earlier questions of this chat. Anything that looks wrong falls back to the words as typed.
+  // Step one: the request is rewritten as a clear question (spelling fixed; a short follow-up made standalone from this chat's earlier questions).
+  // Anything that looks wrong in the rewrite falls back to the words as typed.
   let asked = message
-  if (d.history?.length) {
-    const tFollow = now()
-    const fu = await resolveFollowUp(message, d.history, d.otherStores, d.gateway, d.past)
-    if (fu.model) { tokensIn += fu.tokensIn; tokensOut += fu.tokensOut; cost += costUsd(fu.tokensIn, fu.tokensOut, fu.model.cost_in_per_m, fu.model.cost_out_per_m) }
-    if (fu.tried) rec.span('followup', tFollow, { changed: fu.changed })
-    if (fu.changed) { asked = fu.text; d.onUnderstood?.(asked) }
-  }
+  const tFollow = now()
+  const fu = await resolveFollowUp(message, d.history ?? [], d.otherStores, d.gateway, d.past, d.rewrite)
+  if (fu.model) { tokensIn += fu.tokensIn; tokensOut += fu.tokensOut; cost += costUsd(fu.tokensIn, fu.tokensOut, fu.model.cost_in_per_m, fu.model.cost_out_per_m) }
+  if (fu.tried) rec.span('model', tFollow, { step: 'rewrite', changed: fu.changed, tokens_in: fu.tokensIn, tokens_out: fu.tokensOut }) // the database allows only its known step names
+  if (fu.changed) { asked = fu.text; d.onUnderstood?.(asked) }
   // 4 pick an agent
   const tRoute = now()
   const hint = d.pageAgent && activeAgent(d.agents, d.pageAgent) && canUseAgent(activeAgent(d.agents, d.pageAgent)!, s) ? d.pageAgent : null
@@ -200,6 +202,11 @@ async function* runChatInner(message: string, s: Session, d: Deps, now: () => nu
   }
 
   async function* finish(text: string, question: string, fixed = false): AsyncGenerator<ChatEvent> {
+    // "I cannot answer that" is said once, in plain words, and whatever was fetched on the way is taken off the screen.
+    if (!fixed && saysItCannot(text)) {
+      await d.audit({ traceId, agent: agent!.agent, tool: '', outcome: 'ok', tokensIn, tokensOut, costUsd: cost, detail: { model: modelUsed, path: sig.path ?? 'model', noAnswer: true } })
+      yield { type: 'no_answer' }; yield { type: 'token', text: CANNOT_ANSWER }; yield end(); return
+    }
     const tGuard = now()
     rec.meta.path = fixed ? 'fixed' : sig.path ?? 'model'
     // fixed: a sentence written in code (such as "not in the manuals"), which has nothing to cite.
@@ -236,6 +243,14 @@ async function* runChatInner(message: string, s: Session, d: Deps, now: () => nu
   rec.span('plan', tPlan, { by: plan?.by ?? 'none', tool: plan?.tool ?? '' })
   rec.meta.plan_by = plan ? plan.by : 'loop'
   if (plan?.tool === 'none') { yield { type: 'token', text: UNCLEAR }; yield end(); return } // no lookup answers this: ask, rather than answer something else
+  // Step two: the plan gets its final shape (period and measure, read by code). Step three runs it.
+  if (plan) {
+    const shaped = structure(plan.tool, plan.args, asked)
+    if ('refuse' in shaped) { yield { type: 'token', text: shaped.refuse }; yield end(); return }
+    plan = { ...plan, args: shaped.args }
+  }
+  const need = plan ? USE_CASES[plan.tool]?.needs : undefined
+  if (need && !plan!.args[need.arg]) { yield { type: 'token', text: need.ask }; yield end(); return } // ask for the missing detail rather than run a lookup that must fail
   if (plan && d.tools[plan.tool]) {
     const full = yield* execTool(plan.tool, plan.args)
     if (!full) return
