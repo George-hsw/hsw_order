@@ -1332,3 +1332,15 @@ label.btn[aria-disabled="true"] { opacity: 0.5; pointer-events: none; }
 
 /* Two-step sign-in: the picture to scan sits on near-white paper with a quiet edge so a phone camera can read it in either theme */
 .mfa-qr { display: block; background: var(--color-paper-2); padding: var(--space-xs); border: var(--rule-hair) solid var(--color-rule); border-radius: var(--radius-card); max-width: 100%; height: auto; }
+/* The Order tables keep their column headings in view. Wide screens: the page scrolls and the headings stop under the top bar.
+   Narrower, where the table may need to scroll sideways, it scrolls in its own box. Phones show cards, each cell labelled. */
+@media (min-width: 44.01rem) {
+  table.book.range th, table.book.prep th { position: sticky; top: 0; z-index: var(--z-sticky); background: var(--color-paper-2); box-shadow: inset 0 calc(-1 * var(--rule-hair)) 0 var(--color-ink); }
+}
+@media (min-width: 44.01rem) and (max-width: 64rem) {
+  .tablewrap:has(> table.range, > table.prep) { overflow: auto; max-height: 70svh; }
+}
+@media (min-width: 64.01rem) {
+  .tablewrap:has(> table.range, > table.prep) { overflow: visible; }
+  table.book.range th, table.book.prep th { top: calc(64px + var(--rule-hair)); } /* under the top bar: its 64px row and its rule */
+}

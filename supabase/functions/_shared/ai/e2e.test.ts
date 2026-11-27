@@ -314,10 +314,10 @@ describe.skipIf(!process.env.AI_E2E)('Order supporter: drafts built from the sto
   const qtyOf = (d: ReturnType<typeof draftOf>, code: string) => d?.rows.find((r) => r.item_code === code)?.qty
   const as = (who: keyof typeof USERS) => asDb(jwt(USERS[who])) as unknown as PostgrestClient
 
-  it('drafts from sales and stock by the Order screen rules, with no rules set: 4 a week for 4 weeks of cover', async () => {
+  it('drafts from sales and stock by the Order screen rules, with no rules set: 4 a week for 12 weeks of cover', async () => {
     const d = draftOf(await events('c1', 'Please draft an order for vendor V100'))
     expect(d?.rows.map((r) => r.item_code).sort()).toEqual(['BEACH1', 'GEN1', 'PIC1'])
-    expect(qtyOf(d, 'BEACH1')).toBe(16); expect(qtyOf(d, 'PIC1')).toBe(16)
+    expect(qtyOf(d, 'BEACH1')).toBe(48); expect(qtyOf(d, 'PIC1')).toBe(48)
     expect(d?.draft?.vendor_no).toBe('V100')
   })
   it('only an admin or operations can write ordering rules: a manager and a store user are refused', async () => {
@@ -334,13 +334,13 @@ describe.skipIf(!process.env.AI_E2E)('Order supporter: drafts built from the sto
     expect((await admin.from('ai_item_themes').insert({ match_kind: 'category', match_value: 'Beach', theme: 'beach' })).error).toBeNull()
     expect((await admin.from('ai_order_rules').insert({ name: 'Beach stores, beach items', store_tag: 'beach', theme: 'beach', boost_pct: 50 })).error).toBeNull()
     const d = draftOf(await events('c1', 'draft an order for vendor V100'))
-    expect(qtyOf(d, 'BEACH1')).toBe(24) // 6 weeks of cover instead of 4
-    expect(qtyOf(d, 'PIC1')).toBe(16); expect(qtyOf(d, 'GEN1')).toBe(16)
+    expect(qtyOf(d, 'BEACH1')).toBe(72) // 18 weeks of cover instead of 12
+    expect(qtyOf(d, 'PIC1')).toBe(48); expect(qtyOf(d, 'GEN1')).toBe(48)
     expect(d?.rows.find((r) => r.item_code === 'BEACH1')?.why).toContain('Beach stores, beach items: +50% (a beach store, beach item)')
   })
   it('the same rule does nothing for a store that is not tagged beach', async () => {
     const d = draftOf(await events('d1', 'draft an order for vendor V100'))
-    expect(d?.rows.map((r) => r.item_code)).toEqual(['BEACH1']); expect(qtyOf(d, 'BEACH1')).toBe(200) // 50 a week for 4 weeks, no boost
+    expect(d?.rows.map((r) => r.item_code)).toEqual(['BEACH1']); expect(qtyOf(d, 'BEACH1')).toBe(600) // 50 a week for 12 weeks, no boost
   })
   it('drafts belong to the asker: a colleague and another store cannot read them, and nothing was ordered', async () => {
     const mine = await as('c1').from('ai_drafts').select('id,status,store_id')

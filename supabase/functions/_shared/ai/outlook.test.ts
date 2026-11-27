@@ -1,10 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { itemOutlook, rate13, recentTrend, storeOutlook } from './outlook'
+import { coverFor, itemOutlook, rate13, recentTrend, storeOutlook } from './outlook'
 import { projectRate, outlook as appOutlook } from '../../../../src/lib/forecast'
+import { coverFor as appCoverFor } from '../../../../src/lib/insights'
 
 const flat = (n: number, q: number) => Array(n).fill(q)
 
 describe('the assistant and the Order screen do the same arithmetic', () => {
+  it('the same Hold choice for every saved target and number of weeks loaded', () => {
+    for (let saved = 1; saved <= 26; saved++) for (let loaded = 0; loaded <= 30; loaded++) expect([saved, loaded, coverFor(saved, loaded)]).toEqual([saved, loaded, appCoverFor(saved, loaded)])
+  })
   const histories = [flat(13, 6), [2, 4, 6, 8], [...flat(9, 10), ...flat(4, 20)], flat(26, 3), Array.from({ length: 20 }, (_, i) => (i * 7) % 11)]
   it.each(histories.map((h, i) => [i, h] as const))('history %i: same weekly rate, 13-week units, run-out and suggestion', (_i, h) => {
     expect(rate13(h)).toBe(projectRate(h, 'rate13'))

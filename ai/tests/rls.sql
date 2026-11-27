@@ -543,23 +543,23 @@ begin
     perform pg_temp.expect('those functions have a fixed search path', sa = 0);
   end;
 
-  -- vendor cover weeks reach the low-stock bell and the Needs list (migration 072): 10 on hand at 2 a week is 5 weeks of cover
+  -- vendor cover weeks reach the low-stock bell and the Needs list (migration 072): 30 on hand at 2 a week is 15 weeks of cover; targets follow the Hold choices (081)
   declare lo int; nd int; st uuid[] := array['aaaaaaaa-0000-0000-0000-000000000001']::uuid[];
   begin
     insert into items (code, description, vendor_no, status) values ('ZVC1', 'Vendor cover test item', 'VZVC', 'ACTIVE');
-    insert into store_stock (store_id, item_code, inventory, qty_on_po, transfer_in, qty_sold_not_posted, vendor_no, moq) values (st[1], 'ZVC1', 10, 0, 0, 0, 'VZVC', 1);
+    insert into store_stock (store_id, item_code, inventory, qty_on_po, transfer_in, qty_sold_not_posted, vendor_no, moq) values (st[1], 'ZVC1', 30, 0, 0, 0, 'VZVC', 1);
     insert into sales_weeks (fy, week) select 2099, g from generate_series(1, 5) g;
     insert into sales_item_week (fy, week, store_id, item_code, qty) select 2099, g, st[1], 'ZVC1', 2 from generate_series(1, 5) g;
     select coalesce(sum(items), 0) into lo from low_stock_by_vendor(st) where vendor_no = 'VZVC';
     select coalesce(sum(items), 0) into nd from order_needs(st) where vendor_no = 'VZVC';
-    perform pg_temp.expect('5 weeks of stock is enough for the store target of 4: not low, nothing to order', lo = 0 and nd = 0);
-    insert into vendor_cover (vendor_no, cover_weeks) values ('VZVC', 8);
+    perform pg_temp.expect('15 weeks of stock is enough for the store target of 12: not low, nothing to order', lo = 0 and nd = 0);
+    insert into vendor_cover (vendor_no, cover_weeks) values ('VZVC', 16);
     select coalesce(sum(items), 0) into lo from low_stock_by_vendor(st) where vendor_no = 'VZVC';
     select coalesce(sum(items), 0) into nd from order_needs(st) where vendor_no = 'VZVC';
-    perform pg_temp.expect('a vendor set to 8 weeks makes the same stock low in the bell and a need on the Needs list', lo = 1 and nd = 1);
+    perform pg_temp.expect('a vendor set to 16 weeks makes the same stock low in the bell and a need on the Needs list', lo = 1 and nd = 1);
     update vendor_cover set cover_weeks = 2 where vendor_no = 'VZVC';
     select coalesce(sum(items), 0) into lo from low_stock_by_vendor(st) where vendor_no = 'VZVC';
-    perform pg_temp.expect('and a vendor set to 2 weeks does not', lo = 0);
+    perform pg_temp.expect('and a vendor set to 2 weeks counts as 12, so it does not', lo = 0);
     delete from vendor_cover where vendor_no = 'VZVC';
     delete from sales_item_week where item_code = 'ZVC1'; delete from sales_weeks where fy = 2099;
     delete from store_stock where item_code = 'ZVC1'; delete from items where code = 'ZVC1';
@@ -641,13 +641,13 @@ begin
     insert into sales_item_week (fy, week, store_id, item_code, qty) select 2099, g, st[1], 'ZL1', (array[0,0,8,0,0,7,0,0,9,0,0,8,0])[g] from generate_series(1, 13) g;
     insert into sales_item_week (fy, week, store_id, item_code, qty) select 2099, g, st[1], 'ZS1', 2.5 from generate_series(1, 13) g;
     select coalesce(sum(units), 0) into u from order_needs(st) where vendor_no = 'VZ9';
-    perform pg_temp.expect('the setting starts at 0 and the quantities are the plain ones (19)', safety_z() = 0 and u = 19);
+    perform pg_temp.expect('the setting starts at 0 and the quantities are the plain ones (53)', safety_z() = 0 and u = 53);
     update order_settings set value = 1.04 where key = 'safety_z';
     select coalesce(sum(units), 0) into u from order_needs(st) where vendor_no = 'VZ9';
-    perform pg_temp.expect('z = 1.04: the lumpy item is ordered more, the steady one is not (19 becomes 23)', u = 23);
+    perform pg_temp.expect('z = 1.04: the lumpy item is ordered more, the steady one is not (53 becomes 63)', u = 63);
     update order_settings set value = 3 where key = 'safety_z';
     select coalesce(sum(units), 0) into u from order_needs(st) where vendor_no = 'VZ9';
-    perform pg_temp.expect('a very high z cannot add more than half again (the cap): still 23', u = 23);
+    perform pg_temp.expect('a very high z cannot add more than half again (the cap): 65', u = 65);
     update order_settings set value = 0 where key = 'safety_z';
     perform pg_temp.as_user(a1, 'a1@test.local');
     select value into z0 from order_settings where key = 'safety_z';

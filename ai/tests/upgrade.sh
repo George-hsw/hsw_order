@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # The upgrade, rehearsed: a throwaway database is built as the LIVE version has it (the migrations on main), filled with made-up data, photographed, upgraded with every
 # newer migration, and photographed again. With every new switch off, the numbers and what each role can see must be identical. Local only, no real data. Needs Docker.
-# From the repo root: bash ai/tests/upgrade.sh [last-live-migration-number, default 44] [later numbers also live, default "78"]
+# From the repo root: bash ai/tests/upgrade.sh [last-live-migration-number, default 44] [later numbers also live, default "78 80"]
 set -euo pipefail
 LIVE=${1:-44}
-ALSO=${2:-78} # reached the live database ahead of the numbers before it
+ALSO=${2:-"78 80"} # reached the live database ahead of the numbers before it
 NAME=hsw_upgrade_pg
 OUT=$(mktemp -d)
 trap 'docker rm -f "$NAME" >/dev/null 2>&1 || true' EXIT

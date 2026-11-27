@@ -110,14 +110,14 @@ export default function OrderRules() {
       {data.failed ? <LoadError what="the ordering rules" hint="Has migration 056 been applied?" retry={data.retry} /> : data.loading || !d ? <Loading /> : (
         <>
           <h3>Weeks of cover by vendor</h3>
-          <p className="muted">Match a vendor's lead time. A vendor with weeks set uses them on every store's Order screen and in George's outlook; a vendor with none uses each store's own target (4 weeks unless the store chose another).</p>
+          <p className="muted">Match a vendor's lead time. A vendor with weeks set uses them on every store's Order screen and in George's outlook; a vendor with none uses each store's own target (12 weeks unless the store chose another). Weeks are rounded up to a Hold choice: 12, then every 4.</p>
           {!d.coverReady ? <LoadError what="the weeks by vendor" hint="Has migration 065 been applied?" retry={data.retry} /> : (
             <>
               <ul className="findings">{d.covers.map((x) => <li key={x.vendor_no}><span className="chip">{x.cover_weeks} {x.cover_weeks === 1 ? 'week' : 'weeks'}</span><div><p>{x.vendor_no}</p></div><button type="button" className="quiet" onClick={() => void removeVendorCover(x)}>Remove</button></li>)}
                 {!d.covers.length && <li><div><p className="muted">No vendor has its own weeks yet.</p></div></li>}</ul>
               <div className="grid hints">
                 <label>Vendor<input list="order-vendors" value={vc.vendor} onChange={(e) => setVc({ ...vc, vendor: e.target.value })} placeholder="V100" /><datalist id="order-vendors">{d.vendors.map((v) => <option key={v} value={v} />)}</datalist></label>
-                <label>Weeks of cover<small>1 to 26. Setting a vendor again changes it.</small><input inputMode="numeric" value={vc.weeks} onChange={(e) => setVc({ ...vc, weeks: e.target.value })} /></label>
+                <label>Weeks of cover<small>1 to 26, under 12 counts as 12. Setting a vendor again changes it.</small><input inputMode="numeric" value={vc.weeks} onChange={(e) => setVc({ ...vc, weeks: e.target.value })} /></label>
               </div>
               <div className="actions"><button type="button" className="btn" onClick={() => void saveVendorCover()}>Save weeks</button></div>
             </>

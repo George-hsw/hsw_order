@@ -128,9 +128,9 @@ describe('safety stock', () => {
     expect(suggestLine(inp([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3], { safetyZ: 1.64 })).buffer).toBe(0) // slow
     expect(suggestLine(inp([0, 9, 0, 9, 0, 9, 0], { safetyZ: 1.64 })).buffer).toBe(0) // 7 weeks
   })
-  it('gives the same quantities as the database (ai/tests/rls.sql): 19 with no buffer, 23 with z = 1.04, the cap holding at z = 3', () => {
+  it('gives the same quantities as the database (ai/tests/rls.sql): over 12 weeks, 53 with no buffer, 63 with z = 1.04, 65 with z = 3', () => {
     const lumpy = [0, 0, 8, 0, 0, 7, 0, 0, 9, 0, 0, 8, 0], tot = lumpy.map((x) => x + 2.5)
-    const qty = (series: number[], z: number) => suggestLine(inp(series, { storeUnits: tot, safetyZ: z })).qty
-    for (const [z, want] of [[0, 19], [1.04, 23], [3, 23]] as const) expect(qty(lumpy, z) + qty(Array(13).fill(2.5), z)).toBe(want)
+    const qty = (series: number[], z: number) => suggestLine(inp(series, { storeUnits: tot, safetyZ: z, weeks: 12 })).qty
+    for (const [z, want] of [[0, 53], [1.04, 63], [3, 65]] as const) expect(qty(lumpy, z) + qty(Array(13).fill(2.5), z)).toBe(want)
   })
 })

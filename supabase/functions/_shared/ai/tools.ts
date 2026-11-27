@@ -6,7 +6,7 @@ import type { Session, ToolResult } from './types.ts'
 import { MAX_LINES, planOrder } from './order/context.ts'
 import type { Candidate, Rule } from './order/context.ts'
 import { compareWeeks, itemMovers, salesTrend } from './analyst.ts'
-import { DEFAULT_COVER, itemOutlook, storeOutlook } from './outlook.ts'
+import { DEFAULT_COVER, coverFor, itemOutlook, storeOutlook } from './outlook.ts'
 import { QUOTE_TYPES, STATUSES, enrich, lineCodes, stockCheck, summariseDocs } from './quotes.ts'
 import type { DocRow } from './quotes.ts'
 import { briefText, buildBrief } from './planner.ts'
@@ -287,7 +287,7 @@ export function buildTools(db: Db, analytics?: AnalyticsFns): Record<string, Too
         inventory: num(r.inventory), onOrder: num(r.on_order), transferIn: num(r.transfer_in), inOrder: num(r.in_order), waiting: num(r.waiting), moq: num(r.moq) || 1, unitCost: num(r.store_cost),
         themes: themesOf(String(r.item_code), String(r.category ?? ''), String(r.division ?? '')),
       }))
-      const { lines, skipped } = planOrder(cands, { weeks: num(inputs[0].cover_weeks) || 4, storeTags: tags, month: new Date().getMonth() + 1, safetyZ: num(zRows[0]?.value) }, rules)
+      const { lines, skipped } = planOrder(cands, { weeks: num(inputs[0].cover_weeks) || DEFAULT_COVER, storeTags: tags, month: new Date().getMonth() + 1, safetyZ: num(zRows[0]?.value) }, rules)
       if (!lines.length) return { rows: [], as_of, row_count: 0 }
       const saved = await ok<Row[]>(db.from('ai_drafts').insert({ store_id: a.store_id, kind: 'order', payload: { vendor_no: vendor, lines, skipped, tags } }).select('id'))
       const units = lines.reduce((t, l) => t + l.qty, 0)
@@ -370,7 +370,7 @@ export function buildTools(db: Db, analytics?: AnalyticsFns): Record<string, Too
       const s0 = stock[0]
       // head office's weeks for this item's vendor (its lead time) win over the store's own target, as on the Order screen; before migration 065 there is no table
       const vendorWeeks = typeof s0.vendor_no === 'string' && s0.vendor_no ? num((await ok<Row[]>(db.from('vendor_cover').select('cover_weeks').eq('vendor_no', s0.vendor_no).limit(1)).catch(() => []))[0]?.cover_weeks) : 0
-      const o = itemOutlook({ code, description: String(item[0]?.description ?? ''), history, inventory: num(s0.inventory) - Math.abs(num(s0.qty_sold_not_posted)), on_order: num(s0.qty_on_po), transfer_in: num(s0.transfer_in), moq: num(s0.moq) || 1, cover_target: vendorWeeks || num(prefs[0]?.cover_weeks) || DEFAULT_COVER })
+      const o = itemOutlook({ code, description: String(item[0]?.description ?? ''), history, inventory: num(s0.inventory) - Math.abs(num(s0.qty_sold_not_posted)), on_order: num(s0.qty_on_po), transfer_in: num(s0.transfer_in), moq: num(s0.moq) || 1, cover_target: coverFor(vendorWeeks || num(prefs[0]?.cover_weeks) || DEFAULT_COVER, history.length) })
       if (!o) return { rows: [], as_of: null, row_count: 0 }
       // the older of the two sources is how fresh the whole answer is
       const salesAt = await salesAsOf(cal[0]); const stockAt = (sync[0]?.finished_at as string) ?? null
