@@ -8,7 +8,7 @@ import type { AgentName, AgentRow, Session } from './types'
 const TOOLS: Record<AgentName, string[]> = {
   sales: ['get_sales_report', 'avg_sales', 'get_item_sales', 'compare_weeks', 'sales_trend', 'item_movers', 'item_outlook', 'sales_outlook'],
   orders: ['get_orders', 'get_stock', 'find_items', 'draft_order'], quotes: ['find_quotes', 'get_quote', 'quote_summary', 'check_quote_stock'],
-  planner: ['daily_brief', 'my_reminders', 'draft_reminder'], labels: ['list_label_types', 'draft_label_type'],
+  planner: ['daily_brief', 'my_reminders', 'draft_reminder'], labels: ['list_label_types'],
   ops: ['latest_manual', 'latest_update'], analytics: ['analytics_by_store', 'flagged_logins'], space: ['check_space', 'find_items'],
 }
 const agents = Object.entries(TOOLS).map(([agent, allowed_tools]) => ({ agent, version: 1, status: 'active', allowed_roles: ['admin'], allowed_tools, model_alias: 'chat-primary', prompt_version: '1', limits: {} })) as unknown as AgentRow[]

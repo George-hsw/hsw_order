@@ -50,7 +50,7 @@ export const REFUSE_ABUSE = 'Let us keep it respectful. I am happy to help with 
 
 // Suggestions that need the person to finish them (suggestions.ts, prefill) put a start of a sentence in the box. Sent as it is, with nothing added, there is nothing to answer,
 // and a model would make something up: ask for the missing part instead.
-const UNFINISHED = ['find the item', 'what is the status of quote', 'remind me to', 'what is the outlook for item', 'make a new label type: a shelf label 40 x 20 mm called']
+const UNFINISHED = ['find the item', 'what is the status of quote', 'remind me to', 'what is the outlook for item']
 export const FINISH_IT = 'That needs a little more: add the item, number or words after it, then send it.'
 
 /** Asked its name, George answers in fixed words: no model call, and the same answer every time. Only a question that is nothing but that. */

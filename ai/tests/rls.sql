@@ -153,38 +153,6 @@ begin
     delete from ai_reminders;
   end;
 
-  -- ---- Custom label types (063): a design at another size, fitting A4, per store or for all (admin) ----
-  declare t1 uuid; cnt int; k int;
-  begin
-    perform pg_temp.as_user(a1, 'a1@test.local');
-    insert into label_types (store_id, name, base, w, h, cols, rows) values (A, '  Small   tag ', 'shelf', 40, 20, 5, 13) returning id into t1;
-    perform pg_temp.expect('a store member makes a label type for their store', t1 is not null);
-    select count(*) into cnt from label_types where id = t1 and name = 'Small tag'; perform pg_temp.expect('with its name tidied', cnt = 1);
-    perform pg_temp.denied('a grid that does not fit A4 is refused', format($q$insert into label_types (store_id, name, base, w, h, cols, rows) values (%L, 'Too wide', 'shelf', 60, 20, 4, 5)$q$, A));
-    perform pg_temp.denied('a size outside the limits is refused', format($q$insert into label_types (store_id, name, base, w, h, cols, rows) values (%L, 'Tiny', 'shelf', 5, 5, 1, 1)$q$, A));
-    perform pg_temp.denied('an unknown base design is refused', format($q$insert into label_types (store_id, name, base, w, h, cols, rows) values (%L, 'Odd', 'banner', 50, 20, 2, 2)$q$, A));
-    perform pg_temp.denied('the same name twice in a store is refused', format($q$insert into label_types (store_id, name, base, w, h, cols, rows) values (%L, 'small TAG', 'hook', 40, 20, 5, 13)$q$, A));
-    perform pg_temp.denied('a type cannot be made for a store the person cannot use', format($q$insert into label_types (store_id, name, base, w, h, cols, rows) values (%L, 'Nope', 'shelf', 40, 20, 5, 13)$q$, B));
-    perform pg_temp.denied('only an admin makes one for every store', $q$insert into label_types (store_id, name, base, w, h, cols, rows) values (null, 'All stores', 'shelf', 40, 20, 5, 13)$q$);
-    for k in 1..9 loop insert into label_types (store_id, name, base, w, h, cols, rows) values (A, 'Type ' || k, 'hook', 45, 30, 4, 9); end loop;
-    perform pg_temp.denied('at most 10 custom types per store', format($q$insert into label_types (store_id, name, base, w, h, cols, rows) values (%L, 'Eleventh', 'hook', 45, 30, 4, 9)$q$, A));
-    -- a print made with a custom type is kept; anything that is neither a built-in design nor a custom id is refused
-    insert into label_jobs (store_id, template, lines) values (A, 'c:' || t1, '[]'::jsonb); perform pg_temp.expect('a print with a custom type is kept', true);
-    perform pg_temp.denied('a print with an unknown template is refused', format($q$insert into label_jobs (store_id, template, lines) values (%L, 'banner', '[]'::jsonb)$q$, A));
-    perform pg_temp.back();
-    perform pg_temp.as_user(b1, 'b1@test.local');
-    select count(*) into cnt from label_types; perform pg_temp.expect('another store sees none of them', cnt = 0);
-    perform pg_temp.back();
-    perform pg_temp.as_user(adm, 'admin@test.local');
-    insert into label_types (store_id, name, base, w, h, cols, rows) values (null, 'All stores', 'shelf', 40, 20, 5, 13); perform pg_temp.expect('an admin makes one for every store', true);
-    perform pg_temp.back();
-    perform pg_temp.as_user(b1, 'b1@test.local');
-    select count(*) into cnt from label_types where store_id is null; perform pg_temp.expect('and every store can see it', cnt = 1);
-    update label_types set w = 50 where store_id is null; select count(*) into cnt from label_types where store_id is null and w = 50; perform pg_temp.expect('but a store member cannot change it (the update does nothing)', cnt = 0);
-    perform pg_temp.back();
-    delete from label_jobs where template like 'c:%'; delete from label_types;
-  end;
-
   -- ---- Audit: append-only, tamper-proof identity, admin reads ----
   perform pg_temp.as_user(a1, 'a1@test.local');
   insert into ai_audit (store_id, agent, tool, outcome, row_count) values (A, 'sales', 'get_sales_report', 'ok', 1);

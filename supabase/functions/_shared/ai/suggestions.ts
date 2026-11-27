@@ -25,7 +25,6 @@ const CATALOGUE: Entry[] = [
   { id: 'planner-reminders', agent: 'planner', tool: 'my_reminders', label: 'My reminders', question: 'What are my reminders?' },
   { id: 'planner-remind', agent: 'planner', tool: 'draft_reminder', label: 'Remind me', question: 'Remind me to ', prefill: true },
   { id: 'labels-types', agent: 'labels', tool: 'list_label_types', label: 'Label types', question: 'What label types can I print?' },
-  { id: 'labels-new', agent: 'labels', tool: 'draft_label_type', label: 'New label type', question: 'Make a new label type: a shelf label 40 x 20 mm called ', prefill: true },
   { id: 'orders-ordered', agent: 'orders', tool: 'get_orders', label: 'Orders placed', question: 'Which orders have been ordered in NAV?' },
   { id: 'orders-stock', agent: 'orders', tool: 'get_stock', label: 'Lowest stock', question: 'Which items have the least stock on hand?' },
   { id: 'space-fit', agent: 'space', tool: 'check_space', label: 'Will it fit?', question: 'Will these fit in a space 2400 wide, 600 deep and 1800 high: ITEMCODE:1?', prefill: true },

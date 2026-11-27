@@ -10,7 +10,7 @@ export const SOURCE_LABEL: Record<string, string> = {
   compare_weeks: 'Weekly sales, this week against the week before and last year', sales_trend: 'Weekly sales over recent weeks', item_movers: 'Item sales, this week against the week before', item_outlook: 'Weekly item sales, stock and your cover target', sales_outlook: 'Weekly sales over the last 13 weeks',
   find_quotes: 'Saved quotes and invoices', get_quote: 'A saved quote or invoice and its payments', quote_summary: 'Saved quotes and invoices, counted', check_quote_stock: 'A saved quote and the store stock',
   daily_brief: 'Your quotes, invoices, orders, stock, sales and reminders', my_reminders: 'Your reminders', draft_reminder: 'What you asked to be reminded of',
-  list_label_types: 'Label types for your store', draft_label_type: 'The label size you asked for and the A4 sheet',
+  list_label_types: 'Label types for your store',
   get_sales_report: 'Weekly sales report', avg_sales: 'Average weekly sales', get_item_sales: 'Item sales',
   get_orders: 'Orders', draft_order: 'Sales, stock and your store\'s ordering rules', get_stock: 'Store stock', find_items: 'Item catalogue', check_space: 'Item sizes and the space you gave',
   latest_manual: 'Operations manuals', latest_update: 'Operations updates', flagged_logins: 'Sign-in checks', analytics_by_store: 'App usage records',

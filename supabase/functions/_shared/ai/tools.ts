@@ -10,7 +10,6 @@ import { DEFAULT_COVER, itemOutlook, storeOutlook } from './outlook.ts'
 import { QUOTE_TYPES, STATUSES, enrich, lineCodes, stockCheck, summariseDocs } from './quotes.ts'
 import type { DocRow } from './quotes.ts'
 import { briefText, buildBrief } from './planner.ts'
-import { BASES, MAX_TYPES_PER_STORE, draftLabelType, sizeText } from './labeltypes.ts'
 import { labelFor, parseWhen, zonedToUtc } from './when.ts'
 import { MAX_AGE_MS } from './policy.ts'
 
@@ -33,6 +32,12 @@ async function ok<T>(p: PromiseLike<{ data: T; error: { message: string } | null
 const num = (v: unknown) => Number(v) || 0
 const money = (n: number) => (Math.round(n * 100) / 100).toString()
 const nowIso = () => new Date().toISOString()
+export const LABELS = [
+  { name: 'Shelf strip', size: '58 x 25 mm', per_sheet: 33 },
+  { name: 'Hook', size: '45 x 30 mm', per_sheet: 36 },
+  { name: 'Clearance', size: '52 x 74 mm', per_sheet: 9 },
+  { name: 'Clearance strip', size: '70 x 28 mm', per_sheet: 18 },
+]
 const asNumber = (v: unknown) => (typeof v === 'number' ? v : undefined)
 
 export function buildTools(db: Db, analytics?: AnalyticsFns): Record<string, Tool> {
@@ -535,48 +540,17 @@ export function buildTools(db: Db, analytics?: AnalyticsFns): Record<string, Too
     },
   }
 
-  // ---------- Label maker: new label TYPES within the business standard. George prepares a draft; the person checks it and saves it. ----------
-  const typeRows = async (store: unknown): Promise<Row[]> => ok<Row[]>(db.from('label_types').select('id,name,base,w,h,cols,rows,store_id').or(`store_id.eq.${store},store_id.is.null`).order('name', { ascending: true }).limit(60))
-
+  // ---------- Labels: the four standard designs, with their size and how many fit on an A4 sheet (a test checks these equal the app's own). ----------
   const list_label_types: Tool = {
-    def: { name: 'list_label_types', params: {}, rowCap: 70, modelFields: ['name', 'design', 'size', 'per_sheet', 'where'], modelRows: 70 },
-    spec: { name: 'list_label_types', description: 'The label types this store can print: the four standard designs, and any custom types made for this store or for every store, with their size and how many fit on an A4 sheet.', parameters: { type: 'object', properties: {} } },
+    def: { name: 'list_label_types', params: {}, rowCap: 4, modelFields: ['name', 'size', 'per_sheet'], modelRows: 4 },
+    spec: { name: 'list_label_types', description: 'The four label types a store can print, with their size and how many fit on an A4 sheet.', parameters: { type: 'object', properties: {} } },
     freshness: 'default',
     templateOnly: true,
-    run: async (a): Promise<ToolResult> => {
-      const custom = await typeRows(a.store_id)
-      const standard = (Object.values(BASES)).map((b) => ({ name: b.name, design: b.name, size: sizeText(b.w, b.h), per_sheet: b.cols * b.rows, where: 'standard' }))
-      const mine = custom.map((c) => ({ name: String(c.name), design: BASES[c.base as keyof typeof BASES]?.name ?? String(c.base), size: sizeText(num(c.w), num(c.h)), per_sheet: num(c.cols) * num(c.rows), where: c.store_id ? 'your store' : 'every store' }))
-      const rows = [...standard, ...mine]
-      return { rows, as_of: nowIso(), row_count: rows.length, summary: { standard: standard.length, custom: mine.length } }
-    },
-    template: (r) => `You can print ${r.row_count} label types:\n${(r.rows as Row[]).map((x) => `- ${x.name}: ${x.design} design, ${x.size}, ${x.per_sheet} per A4 sheet (${x.where})`).join('\n')}`,
+    run: async (): Promise<ToolResult> => ({ rows: LABELS.map((x) => ({ ...x })), as_of: nowIso(), row_count: LABELS.length }),
+    template: (r) => `You can print ${r.row_count} label types:\n${(r.rows as Row[]).map((x) => `- ${x.name}: ${x.size}, ${x.per_sheet} per A4 sheet`).join('\n')}`,
   }
 
-  const draft_label_type: Tool = {
-    def: { name: 'draft_label_type', params: { text: { type: 'string', required: true } }, rowCap: 1, modelFields: ['ask', 'name', 'design', 'size', 'cols', 'rows', 'per_sheet', 'notes'], modelRows: 1 },
-    spec: { name: 'draft_label_type', description: 'Prepare a new label type from what the person asked, for example "a shelf label 40 x 20 mm called Small tag". It is one of the four standard designs at a different size, laid out on A4. It only prepares a draft that the person must check and save.', parameters: { type: 'object', properties: { text: { type: 'string' } }, required: ['text'] } },
-    freshness: 'default',
-    noCache: true,
-    templateOnly: true,
-    run: async (a): Promise<ToolResult> => {
-      const existing = await typeRows(a.store_id)
-      const own = existing.filter((c) => c.store_id)
-      if (own.length >= MAX_TYPES_PER_STORE) return { rows: [{ ask: `This store already has ${MAX_TYPES_PER_STORE} custom label types, which is the most. Delete one on the Labels screen first.` }], as_of: nowIso(), row_count: 1 }
-      const d = draftLabelType(String(a.text ?? '').slice(0, 300), [...Object.values(BASES).map((b) => b.name), ...existing.map((c) => String(c.name))]) // a custom type cannot reuse the name of a standard design
-      if (!d.ok) return { rows: [{ ask: d.ask }], as_of: nowIso(), row_count: 1 }
-      const x = d.draft
-      return { rows: [{ name: x.name, design: x.design, size: sizeText(x.w, x.h), cols: x.cols, rows: x.rows, per_sheet: x.per_sheet, notes: x.notes.join(' ') }], as_of: nowIso(), row_count: 1, label_type: { store_id: String(a.store_id), name: x.name, base: x.base, w: x.w, h: x.h, cols: x.cols, rows: x.rows } }
-    },
-    template: (r) => {
-      const x = r.rows[0] as Row | undefined
-      if (!x) return ''
-      if (x.ask) return String(x.ask)
-      return `I can add the label type “${x.name}”: the ${x.design} design at ${x.size}, ${x.cols} across and ${x.rows} down, ${x.per_sheet} labels per A4 sheet.${x.notes ? ` ${x.notes}` : ''} Check it, change anything you need, and tap Save. The standard designs are not changed, and nothing is saved until you do.`
-    },
-  }
-
-  return { list_label_types, draft_label_type, get_sales_report, avg_sales, get_item_sales, compare_weeks, sales_trend, item_movers, item_outlook, sales_outlook, get_orders, get_stock, find_items, draft_order, find_quotes, get_quote, quote_summary, check_quote_stock, daily_brief, my_reminders, draft_reminder, flagged_logins, analytics_by_store }
+  return { list_label_types, get_sales_report, avg_sales, get_item_sales, compare_weeks, sales_trend, item_movers, item_outlook, sales_outlook, get_orders, get_stock, find_items, draft_order, find_quotes, get_quote, quote_summary, check_quote_stock, daily_brief, my_reminders, draft_reminder, flagged_logins, analytics_by_store }
 }
 
 /** Reads everything the edge function needs to know about the caller from the database, never from the request body. */

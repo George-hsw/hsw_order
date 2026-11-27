@@ -66,7 +66,7 @@ describe('what George says when it does not know what you are asking', () => {
     }
   })
   it('the help text names real examples to copy', () => { expect(CLARIFY).toMatch(/Sales last week/); expect(CLARIFY).toMatch(/Show me a graph of sales/) })
-  it.each(['Find the item:', 'find the item', 'What is the status of quote ', 'Remind me to ', 'What is the outlook for item', 'Make a new label type: a shelf label 40 x 20 mm called ', 'Will these fit in a space 2400 wide, 600 deep and 1800 high: ITEMCODE:1?'])('an unfinished suggestion is sent back to be finished: %s', (q) => {
+  it.each(['Find the item:', 'find the item', 'What is the status of quote ', 'Remind me to ', 'What is the outlook for item', 'Will these fit in a space 2400 wide, 600 deep and 1800 high: ITEMCODE:1?'])('an unfinished suggestion is sent back to be finished: %s', (q) => {
     expect(reason(q)).toBe(FINISH_IT)
   })
   it('a finished one goes through, and ordinary questions that end in similar words do too', () => {

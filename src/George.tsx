@@ -24,13 +24,12 @@ import GeorgeChart from './GeorgeChart'
 import { chartFor, type ChartSpec } from './lib/ai/chartFor'
 import GeorgeDraft from './GeorgeDraft'
 import GeorgeReminder, { type ReminderDraft } from './GeorgeReminder'
-import GeorgeLabelType, { type LabelTypeDraft } from './GeorgeLabelType'
 import type { DraftLine, DraftMeta } from './lib/ai/draft'
 import { useConfirm } from './Confirm'
 import { deleteChat, listChats, openChat, toShown } from './lib/ai/history'
 import type { ChatSummary } from './lib/ai/history'
 
-interface Turn { options?: Option[]; card?: { quote: QuoteInput; computed: Computed }; noRetry?: boolean; chart?: ChartSpec; revealed?: boolean; at?: number; agent?: string; id: number; who: 'me' | 'george'; text: string; restored?: boolean; status?: string; note?: string; conf?: { level: 'high' | 'medium' | 'low'; reasons: string[] }; sources?: Source[]; draft?: { meta: DraftMeta; lines: DraftLine[] }; reminder?: ReminderDraft; labelType?: LabelTypeDraft; failed?: boolean; trace?: string; question?: string; rated?: boolean; photo?: string }
+interface Turn { options?: Option[]; card?: { quote: QuoteInput; computed: Computed }; noRetry?: boolean; chart?: ChartSpec; revealed?: boolean; at?: number; agent?: string; id: number; who: 'me' | 'george'; text: string; restored?: boolean; status?: string; note?: string; conf?: { level: 'high' | 'medium' | 'low'; reasons: string[] }; sources?: Source[]; draft?: { meta: DraftMeta; lines: DraftLine[] }; reminder?: ReminderDraft; failed?: boolean; trace?: string; question?: string; rated?: boolean; photo?: string }
 interface Attached { url: string; dataUrl: string; line: Promise<string> } // line: label codes read in the browser (the photo itself stays on the device for this)
 interface Request { text: string; image?: string; line: string }
 
@@ -232,9 +231,8 @@ export default function George({ page }: { page?: string }) {
     const patch = (f: (t: Turn) => Turn) => setTurns((all) => all.map((t) => (t.id === id + 0.5 ? f(t) : t)))
     abort.current = new AbortController()
     const onEvent = (e: GeorgeEvent) => {
-      // A reminder or a label type George prepared reaches the screen as a card to check and save. George saves neither.
+      // A reminder George prepared reaches the screen as a card to check and save. George does not save it.
       if (e.type === 'tool_end' && e.result.reminder) { const r = e.result.reminder; patch((t) => ({ ...t, reminder: r })) }
-      if (e.type === 'tool_end' && e.result.label_type) { const lt = e.result.label_type; patch((t) => ({ ...t, labelType: lt })) }
       const status = statusFor(e)
       if (status) patch((t) => (t.text ? t : { ...t, status }))
       if (e.type === 'chat') chatId.current = e.chatId
@@ -259,7 +257,7 @@ export default function George({ page }: { page?: string }) {
       if (e.type === 'token') spoken = `${spoken} ${e.text}`
       else if (e.type === 'breakpoint' || (e.type === 'guardrail_block' && e.layer !== 'output')) instead = e.reason
       else if (e.type === 'error') instead = e.message
-      else if (e.type === 'tool_end' && (e.result.draft || e.result.reminder || e.result.label_type)) check = true
+      else if (e.type === 'tool_end' && (e.result.draft || e.result.reminder)) check = true
       else if (e.type === 'end' && aloud && !quiet && canSpeak()) speak(spoken)
       if (e.type === 'breakpoint' || e.type === 'guardrail_block' || e.type === 'error') held = true
       onEvent(e)
@@ -372,7 +370,6 @@ export default function George({ page }: { page?: string }) {
                 {t.chart && <GeorgeChart spec={t.chart} />}
                 {t.draft && <GeorgeDraft key={t.draft.meta.id} meta={t.draft.meta} lines={t.draft.lines} />}
                 {t.reminder && <GeorgeReminder draft={t.reminder} />}
-                {t.labelType && <GeorgeLabelType draft={t.labelType} />}
                 {t.card && <GeorgeQuote quote={t.card.quote} computed={t.card.computed} onSave={saveFlow} active={t.id === lastCard} />}
                 {t.options && <div className="george-options" role="group" aria-label="Choose one">{t.options.map((o) => <button key={o.value} type="button" className="george-pill" onClick={() => stepFlow(o.value, o.label)}>{o.label}</button>)}</div>}
                 {t.who === 'george' && t.text && !t.failed && (t.at || t.note || (t.conf && t.conf.level !== 'high') || (t.sources && t.agent === 'ops') || (t.trace && t.id === lastGeorge && !busy)) && (

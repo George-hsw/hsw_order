@@ -4,9 +4,7 @@ import { jsPDF } from 'jspdf'
  * Price labels printed on A4 sheets, in the sizes of the two Excel templates
  * (HSWC_Master_label.xlsx and Howards_Clearance_Labels.xlsx). Prices are RRP including GST.
  */
-export type BuiltinId = 'shelf' | 'hook' | 'clearance' | 'strip'
-/** A standard design, or a custom label type ("c:" and its id): one of the standard designs at another size. */
-export type TemplateId = BuiltinId | `c:${string}`
+export type TemplateId = 'shelf' | 'hook' | 'clearance' | 'strip'
 
 export interface Template {
   id: TemplateId
@@ -17,8 +15,6 @@ export interface Template {
   cols: number
   rows: number
   clearance: boolean // shows a discount, so each label needs a Discount %
-  base?: BuiltinId // a custom type: the standard design it is drawn with
-  custom?: boolean
 }
 
 export const TEMPLATES: Template[] = [
@@ -27,10 +23,7 @@ export const TEMPLATES: Template[] = [
   { id: 'clearance', name: 'Clearance', hint: '52 × 74 mm', w: 52, h: 74, cols: 3, rows: 3, clearance: true },
   { id: 'strip', name: 'Clearance strip', hint: '70 × 28 mm', w: 70, h: 28, cols: 2, rows: 9, clearance: true },
 ]
-let customTypes: Template[] = []
-/** The custom types the screen has loaded for the store, so a type's id can be turned into its size anywhere (printing, the history). */
-export const setCustomTemplates = (list: Template[]) => { customTypes = list }
-export const templateOf = (id: TemplateId): Template => TEMPLATES.find((t) => t.id === id) ?? customTypes.find((t) => t.id === id) ?? TEMPLATES[0]
+export const templateOf = (id: TemplateId): Template => TEMPLATES.find((t) => t.id === id) ?? TEMPLATES[0]
 export const perSheet = (t: Template) => t.cols * t.rows
 
 /** One line in the print queue: an item and how many labels of it. */
@@ -194,12 +187,7 @@ export function buildLabelsPdf(labels: QueueItem[], t: Template, o: PrintOptions
       const x = left + (n % t.cols) * t.w
       const y = top + Math.floor(n / t.cols) * t.h
       doc.setDrawColor(...GREY).setLineWidth(0.1).setLineDashPattern([0.8, 0.8], 0).rect(x, y, t.w, t.h).setLineDashPattern([], 0) // a faint cut line
-      if (idx >= 0 && idx < labels.length) {
-        if (t.custom && t.base) {
-          drawScaled(doc, t.base, { x, y, w: t.w, h: t.h }, labels[idx], o)
-          doc.setDrawColor(...GREY).setLineWidth(0.1).setLineDashPattern([0.8, 0.8], 0).rect(x, y, t.w, t.h).setLineDashPattern([], 0) // the cut line again, over any fill
-        } else drawLabel(doc, t, x, y, labels[idx], o)
-      }
+      if (idx >= 0 && idx < labels.length) drawLabel(doc, t, x, y, labels[idx], o)
     }
   }
   return doc
@@ -214,7 +202,7 @@ function words(doc: jsPDF, s: string, w: number, size: number, bold: boolean, ma
   return cut
 }
 
-export function drawLabel(doc: jsPDF, t: Template, x: number, y: number, l: QueueItem, o: PrintOptions) {
+function drawLabel(doc: jsPDF, t: Template, x: number, y: number, l: QueueItem, o: PrintOptions) {
   const put = (s: string, px: number, py: number, size: number, bold: boolean, color: RGB, align: 'left' | 'right' | 'center' = 'left') => {
     doc.setFont('helvetica', bold ? 'bold' : 'normal').setFontSize(size).setTextColor(...color)
     doc.text(s, px, py, { align })
@@ -272,44 +260,4 @@ export function drawLabel(doc: jsPDF, t: Template, x: number, y: number, l: Queu
   doc.setDrawColor(...DARK).setLineWidth(0.3).line(rx, y + 14.6, rx + tw, y + 14.6)
   put(aud(now), x + t.w - PAD, y + 21.5, 20, true, DARK, 'right')
   put(`${l.code} · While stocks last`, rx, y + t.h - 2.2, 6.5, false, DARK)
-}
-
-// ---------- Custom label types: one of the four standard designs at another size ----------
-export interface LabelTypeRow { id: string; store_id: string | null; name: string; base: BuiltinId; w: number; h: number; cols: number; rows: number }
-export interface LabelTypeInput { store_id: string | null; name: string; base: BuiltinId; w: number; h: number; cols: number; rows: number }
-
-/** A saved custom type as a template. Its id is "c:" and the row's id, which is what a kept print stores. The design (and so the discount rule) is its base design's. */
-export const customTemplate = (r: LabelTypeRow): Template => ({
-  id: `c:${r.id}`, name: r.name, hint: `${r.w} × ${r.h} mm`, w: Number(r.w), h: Number(r.h), cols: Number(r.cols), rows: Number(r.rows),
-  clearance: templateOf(r.base).clearance, base: r.base, custom: true,
-})
-
-/**
- * Draws a standard design at another size. The design is drawn exactly as it is at its standard size, then scaled evenly to fit the cell and centred in it,
- * so a custom label is the same label (same layout, colours and price rule), only smaller or larger. Nothing about the design is changed.
- */
-export function drawScaled(doc: jsPDF, base: BuiltinId, cell: { x: number; y: number; w: number; h: number }, l: QueueItem, o: PrintOptions) {
-  const ref = templateOf(base)
-  const s = Math.min(cell.w / ref.w, cell.h / ref.h)
-  const ox = cell.x + (cell.w - ref.w * s) / 2, oy = cell.y + (cell.h - ref.h * s) / 2
-  const X = (v: number) => ox + v * s, Y = (v: number) => oy + v * s
-  const whole = (x: number, y: number, w: number, h: number) => x === 0 && y === 0 && w === ref.w && h === ref.h
-  type Args<K extends keyof jsPDF> = Parameters<jsPDF[K] extends (...a: infer A) => unknown ? (...a: A) => void : never>
-  // A stand-in for the page that the unchanged drawing code draws on: it moves and scales every position, size, font and line.
-  const pen = {
-    setFont: (...a: Args<'setFont'>) => { doc.setFont(...a); return pen },
-    setFontSize: (v: number) => { doc.setFontSize(v * s); return pen },
-    setTextColor: (...a: [number, number, number]) => { doc.setTextColor(...a); return pen },
-    setFillColor: (...a: [number, number, number]) => { doc.setFillColor(...a); return pen },
-    setDrawColor: (...a: [number, number, number]) => { doc.setDrawColor(...a); return pen },
-    setLineWidth: (v: number) => { doc.setLineWidth(v * s); return pen },
-    setLineDashPattern: (a: number[], p: number) => { doc.setLineDashPattern(a.map((v) => v * s), p * s); return pen },
-    text: (str: string, x: number, y: number, opts?: { align?: 'left' | 'right' | 'center' }) => { doc.text(str, X(x), Y(y), opts); return pen },
-    // The whole-label fill covers the real cell (the design may not be the cell's shape); the whole-label outline is the cut line, drawn by the caller.
-    rect: (x: number, y: number, w: number, h: number, style?: string) => { if (whole(x, y, w, h)) { if (style === 'F') doc.rect(cell.x, cell.y, cell.w, cell.h, 'F'); return pen } doc.rect(X(x), Y(y), w * s, h * s, style); return pen },
-    line: (x1: number, y1: number, x2: number, y2: number) => { doc.line(X(x1), Y(y1), X(x2), Y(y2)); return pen },
-    getTextWidth: (str: string) => doc.getTextWidth(str) / s,
-    splitTextToSize: (str: string, w: number) => doc.splitTextToSize(str, w * s),
-  }
-  drawLabel(pen as unknown as jsPDF, ref, 0, 0, l, o)
 }

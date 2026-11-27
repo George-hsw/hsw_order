@@ -234,9 +234,11 @@ async function handleChatInner(req: Request, d: HandlerDeps): Promise<Response> 
       }
       try {
         const caps = d.env.caps ?? DEFAULT_CAPS
+        const tools = { ...buildTools(db, d.analytics), ...(embed ? ragTools(db, embed) : {}), ...spaceTools(db) }
         for await (const e of runChat(question, session, {
           gateway: { models, providers, dataClass: d.env.dataClass, timeoutMs: d.env.timeoutMs ?? 20_000, breaker: d.breaker, onFallback: (f) => d.onFallback?.(`${f.alias}: ${f.from} -> ${f.to ?? 'none'} (${f.reason})`) },
-          agents: usable, tools: { ...buildTools(db, d.analytics), ...(embed ? ragTools(db, embed) : {}), ...spaceTools(db) }, prompt: (a) => (PROMPTS[`${a.agent}@${a.prompt_version}`] ?? '') + toneBlock(tone),
+          // A saved agent row may still name a tool the app no longer has: it is never offered to a model.
+          agents: checkAgents(usable, Object.keys(tools)).rows, tools, prompt: (a) => (PROMPTS[`${a.agent}@${a.prompt_version}`] ?? '') + toneBlock(tone),
           audit, usage: () => ({ request: 0, userDay: Number(usage.user_day), storeMonth: Number(usage.store_month), globalMonth: Number(usage.global_month) }), caps,
           rate: d.rate, cache: d.cache, dataVersion, otherStores: others, history, past, pageAgent,
           lastAgent: isAgentName(lastAgent) ? lastAgent : null, onUnderstood: (q) => { recorder.understood = q },

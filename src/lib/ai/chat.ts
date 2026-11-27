@@ -11,7 +11,7 @@ export type GeorgeEvent =
   | { type: 'start'; traceId: string; agent?: string }
   | { type: 'token'; text: string }
   | { type: 'tool_start'; tool: string }
-  | { type: 'tool_end'; tool: string; result: { row_count: number; as_of: string | null; rows?: unknown[]; draft?: DraftMeta; reminder?: { text: string; due_at: string; label: string }; label_type?: { store_id: string; name: string; base: 'shelf' | 'hook' | 'clearance' | 'strip'; w: number; h: number; cols: number; rows: number } } }
+  | { type: 'tool_end'; tool: string; result: { row_count: number; as_of: string | null; rows?: unknown[]; draft?: DraftMeta; reminder?: { text: string; due_at: string; label: string } } }
   | { type: 'guardrail_block'; layer: string; reason: string }
   | { type: 'breakpoint'; reason: string }
   | { type: 'sources'; items: Source[] }
