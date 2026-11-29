@@ -22,12 +22,14 @@ describe('voice in the browser', () => {
     for (const [level, length] of levels) for (const end = ms + length; ms < end; ms += 50) { const v = watch(level, ms); if (v !== 'wait') return { v, ms } }
     return { v: 'wait', ms }
   }
-  it('sends once the person has spoken and then paused', () => { expect(hear([[0.005, 1000], [0.2, 1500], [0.005, 3000]])).toEqual({ v: 'send', ms: 3450 }) })
+  it('sends once the person has spoken and then paused', () => { expect(hear([[0.005, 1000], [0.2, 1500], [0.005, 3000]])).toEqual({ v: 'send', ms: 3950 }) })
   it('keeps listening through a short pause for breath', () => { expect(hear([[0.2, 800], [0.005, 800], [0.2, 800]]).v).toBe('wait') })
   it('gives up when nobody speaks, and does not take a single click for speech', () => {
     expect(hear([[0.005, 9000]])).toEqual({ v: 'quit', ms: 8000 })
     expect(hear([[0.005, 500], [0.4, 50], [0.005, 9000]]).v).toBe('quit')
   })
+  it('does not send knocks and bumps, however many, as a question', () => { expect(hear([[0.005, 500], ...Array.from({ length: 8 }, (): [number, number][] => [[0.4, 100], [0.005, 600]]).flat(), [0.005, 9000]]).v).toBe('quit') })
+  it('lets a person pause to think in the middle of a question', () => { expect(hear([[0.2, 700], [0.005, 1300], [0.2, 700]]).v).toBe('wait') })
   it('hears speech over steady shop noise', () => { expect(hear([[0.03, 1000], [0.2, 1000], [0.03, 3000]]).v).toBe('send') })
   it('adds a local opener to an answer without touching its words', () => {
     expect(aussie('In week 21 you sold $32,084.66.', true, 0)).toBe('Righto. In week 21 you sold $32,084.66.')

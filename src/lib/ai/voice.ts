@@ -21,16 +21,22 @@ export function toBase64(bytes: Uint8Array): string {
 
 export interface Recording { stop: () => Promise<{ data: string; format: string } | null>; cancel: () => void }
 
-const PAUSE_MS = 1000 // this much quiet after speech ends the question
+const PAUSE_MS = 1500 // this much quiet after speech ends the question: long enough to think mid-sentence
 const GIVE_UP_MS = 8000 // this long with no speech at all ends the turn with nothing sent
-const SPEECH_MS = 200 // shorter bursts are clicks and knocks, not speech
+const BURST_MS = 150 // a shorter burst of sound is a click or a knock and counts for nothing
+const SPEECH_MS = 350 // this much speech in all before a recording is worth sending
 
 /** Decides from the microphone's loudness (0 to 1) when a spoken question is over. The bar for speech rises with steady background noise. */
 export function turnWatcher(): (level: number, ms: number) => 'wait' | 'send' | 'quit' {
-  let floor = 1, voiced = 0, previous = 0, lastVoice = 0
+  let floor = 1, voiced = 0, burst = 0, previous = 0, lastVoice = 0
   return (level, ms) => {
     floor = Math.min(floor, level)
-    if (level > Math.min(Math.max(floor * 3, 0.02), 0.08)) { voiced += ms - previous; lastVoice = ms }
+    if (level > Math.min(Math.max(floor * 3, 0.02), 0.08)) {
+      const step = ms - previous
+      const counted = burst >= BURST_MS
+      burst += step
+      if (burst >= BURST_MS) { voiced += counted ? step : burst; lastVoice = ms }
+    } else burst = 0
     previous = ms
     if (voiced >= SPEECH_MS) return ms - lastVoice >= PAUSE_MS ? 'send' : 'wait'
     return ms >= GIVE_UP_MS ? 'quit' : 'wait'

@@ -28,7 +28,7 @@ export interface ToolCall { id: string; name: string; args: Record<string, unkno
 export interface ToolSpec { name: string; description: string; parameters: Record<string, unknown> }
 
 /** images: data URLs sent with the LAST user message (vision models only). Never stored. */
-export interface ModelRequest { messages: ChatMessage[]; tools?: ToolSpec[]; maxTokens?: number; images?: string[]; /** a recording to turn into text (the transcribe alias); never stored */ audio?: { data: string; format: string }; /** words to be spoken (the speak alias); the reply's content is the recording in base64 */ speech?: { text: string; voice: string } }
+export interface ModelRequest { messages: ChatMessage[]; tools?: ToolSpec[]; maxTokens?: number; images?: string[]; /** a recording to turn into text (the transcribe alias); never stored */ audio?: { data: string; format: string; /** what the talk is likely about, to steer the spelling of the words heard */ hint?: string }; /** words to be spoken (the speak alias); the reply's content is the recording in base64 */ speech?: { text: string; voice: string } }
 export interface ModelReply { content: string; toolCalls: ToolCall[]; tokensIn: number; tokensOut: number; /** set when the provider reports the cost itself (speech is priced by the second) */ costUsd?: number }
 
 /** One row of ai_models. */

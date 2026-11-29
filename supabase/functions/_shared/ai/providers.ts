@@ -112,13 +112,14 @@ async function openrouterSpeak(apiKey: string, fetchImpl: typeof fetch, m: Model
 }
 
 /** Speech to text on OpenRouter. A recording can hold anything a person says, so it ALWAYS goes only to providers that neither keep nor train on it, whatever the data class. */
-async function openrouterTranscribe(apiKey: string, fetchImpl: typeof fetch, m: ModelRow, audio: { data: string; format: string }, signal: AbortSignal): Promise<ModelReply> {
+async function openrouterTranscribe(apiKey: string, fetchImpl: typeof fetch, m: ModelRow, audio: { data: string; format: string; hint?: string }, signal: AbortSignal): Promise<ModelReply> {
   let res: Response
   try {
     res = await fetchImpl('https://openrouter.ai/api/v1/audio/transcriptions', {
       method: 'POST', signal,
       headers: { 'content-type': 'application/json', authorization: `Bearer ${apiKey}` },
-      body: JSON.stringify({ model: m.model_id, input_audio: { data: audio.data, format: audio.format }, language: 'en', provider: { data_collection: 'deny', zdr: true } }),
+      // Not every provider reads the hint, so the ones that do are asked first; any other zero-retention provider still works without it.
+      body: JSON.stringify({ model: m.model_id, input_audio: { data: audio.data, format: audio.format }, language: 'en', ...(audio.hint ? { prompt: audio.hint, temperature: 0 } : {}), provider: { data_collection: 'deny', zdr: true, order: ['groq', 'together'] } }),
     })
   } catch (e) {
     if ((e as Error).name === 'AbortError') throw new ProviderError('timeout')

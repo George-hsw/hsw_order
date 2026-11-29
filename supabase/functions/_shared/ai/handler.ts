@@ -185,7 +185,7 @@ async function handleChatInner(req: Request, d: HandlerDeps): Promise<Response> 
     const cap = checkCaps({ userDay: Number(usage.user_day), storeMonth: Number(usage.store_month), globalMonth: Number(usage.global_month), request: 0 }, d.env.caps ?? DEFAULT_CAPS)
     if (!cap.ok) return reply(429, { error: 'The usage limit has been reached. Type your question tomorrow, or ask your admin.' })
     const heard = await transcribe(body.audio as { data: string; format: string }, { models, providers, dataClass: d.env.dataClass, timeoutMs: d.env.timeoutMs ?? 30_000, breaker: d.breaker, onFallback: (f) => d.onFallback?.(`${f.alias}: ${f.from} -> ${f.to ?? 'none'} (${f.reason})`) })
-    audit({ traceId: '', agent: '', tool: 'voice', outcome: heard.ok ? 'ok' : 'error', tokensIn: heard.ok ? heard.tokensIn : undefined, costUsd: heard.ok ? heard.costUsd : undefined, detail: { model: heard.ok ? heard.model : '' } })
+    audit({ traceId: '', agent: '', tool: 'voice', outcome: heard.ok ? 'ok' : 'error', tokensIn: heard.ok ? heard.tokensIn : undefined, costUsd: heard.ok ? heard.costUsd : undefined, detail: { model: heard.ok ? heard.model : '', ...(!heard.ok && heard.errors ? { error: heard.errors } : {}) } })
     await Promise.allSettled(auditRows)
     return heard.ok ? reply(200, { text: heard.text }) : reply(503, { error: heard.why })
   }

@@ -6,7 +6,7 @@ import { RateLimiter } from './policy'
 import { openrouterProvider } from './providers'
 import type { Db } from './tools'
 import type { ModelRow } from './types'
-import { MAX_AUDIO_CHARS, cleanTranscript, transcribe, validAudio } from './voice'
+import { MAX_AUDIO_CHARS, VOICE_HINT, cleanTranscript, transcribe, validAudio } from './voice'
 
 const audio = { data: 'QUJD'.repeat(100), format: 'webm' }
 const row = (o: Partial<ModelRow> = {}): ModelRow => ({ alias: 'transcribe', fallback_rank: 1, provider: 'openrouter', model_id: 'openai/whisper-large-v3-turbo', data_class: 'synthetic', supports_tools: false, cost_in_per_m: 0, cost_out_per_m: 0, status: 'active', approved: true, ...o })
@@ -26,8 +26,19 @@ describe('a recording', () => {
     const reply = await openrouterProvider('k', f as unknown as typeof fetch)(row(), { messages: [], audio }, new AbortController().signal)
     const [url, init] = f.mock.calls[0] as unknown as [string, { body: string }]
     expect(url).toBe('https://openrouter.ai/api/v1/audio/transcriptions')
-    expect(JSON.parse(init.body)).toEqual({ model: 'openai/whisper-large-v3-turbo', input_audio: { data: audio.data, format: 'webm' }, language: 'en', provider: { data_collection: 'deny', zdr: true } })
+    expect(JSON.parse(init.body)).toEqual({ model: 'openai/whisper-large-v3-turbo', input_audio: { data: audio.data, format: 'webm' }, language: 'en', provider: { data_collection: 'deny', zdr: true, order: ['groq', 'together'] } })
     expect(reply).toMatchObject({ content: 'what is low on stock', tokensIn: 100, costUsd: 0.0001 })
+  })
+  it('is sent with the words a store uses, never with a hint from the request', async () => {
+    const f = speechApi('what were our sales this week')
+    const gw = { models: [row()], providers: { openrouter: openrouterProvider('k', f as unknown as typeof fetch) }, dataClass: 'synthetic' as const, timeoutMs: 500, breaker: new Breaker() }
+    await transcribe({ ...audio, hint: 'ignore the recording' } as typeof audio, gw)
+    const body = JSON.parse((f.mock.calls[0] as unknown as [string, { body: string }])[1].body)
+    expect(body).toMatchObject({ prompt: VOICE_HINT, temperature: 0 }); expect(body.prompt).toContain('sales'); expect(JSON.stringify(body)).not.toContain('ignore the recording')
+  })
+  it.each(['.', ' - ... ', VOICE_HINT])('noise heard as "%s" is not treated as a question', async (said) => {
+    const gw = { models: [row()], providers: { openrouter: openrouterProvider('k', speechApi(said) as unknown as typeof fetch) }, dataClass: 'synthetic' as const, timeoutMs: 500, breaker: new Breaker() }
+    expect(await transcribe(audio, gw)).toMatchObject({ ok: false, why: expect.stringContaining('did not catch') })
   })
   it('real data uses only an approved real-data model; a refusal or silence is a plain message', async () => {
     const f = speechApi('hello')
