@@ -627,20 +627,23 @@ export function buildTools(db: Db, analytics?: AnalyticsFns): Record<string, Too
 /** Reads everything the edge function needs to know about the caller from the database, never from the request body. */
 export async function sessionFor(db: Db, userId: string, email: string, requestedStore: string | null): Promise<Session | null> {
   const person = (await ok<Row[]>(db.from('app_users').select('active,is_admin,sees_all_sales,is_operations,must_change_password').eq('user_id', userId).limit(1)))[0]
-  if (!person || !person.active || person.must_change_password) return null
+  // The main admin is an admin by sign-in email, with or without the tick on their own record: ask the database, as the app and RLS do.
+  const owner = (await db.rpc('is_owner')).data === true
+  if (!owner && (!person || !person.active || person.must_change_password)) return null
+  const admin = owner || !!person?.is_admin
   const mine = await ok<Row[]>(db.from('store_members').select('store_id,role').eq('user_id', userId))
   const roles = new Set<Session['roles'][number]>()
   for (const m of mine) roles.add(m.role === 'manager' ? 'manager' : 'store')
-  if (person.sees_all_sales) roles.add('area')
-  if (person.is_operations) roles.add('ops')
-  if (person.is_admin) roles.add('admin')
+  if (person?.sees_all_sales) roles.add('area')
+  if (person?.is_operations) roles.add('ops')
+  if (admin) roles.add('admin')
   const storeIds = mine.map((m) => m.store_id as string)
   // An admin, an operations person and an area manager see every store (Row Level Security still decides what each table lets them read), so they may pick any store.
-  const wide = !!(person.is_admin || person.sees_all_sales || person.is_operations)
+  const wide = !!(admin || person?.sees_all_sales || person?.is_operations)
   const stores = wide ? (await ok<Row[]>(db.from('stores').select('id,name').eq('active', true).order('name').limit(300)).catch(() => [] as Row[])).map((r) => ({ id: String(r.id), name: String(r.name ?? '') })) : []
   if (wide) for (const st of stores) if (!storeIds.includes(st.id)) storeIds.push(st.id)
   // A requested store must look like a uuid before it is used: for an admin it goes straight into query filters.
   const wanted = requestedStore && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(requestedStore) ? requestedStore : null
-  const storeId = wanted && (person.is_admin || storeIds.includes(wanted)) ? wanted : mine[0]?.store_id ? String(mine[0].store_id) : storeIds[0] ?? null
-  return { userId, email, roles: [...roles], storeIds, storeId, admin: !!person.is_admin, ...(wide ? { stores } : {}) }
+  const storeId = wanted && (admin || storeIds.includes(wanted)) ? wanted : mine[0]?.store_id ? String(mine[0].store_id) : storeIds[0] ?? null
+  return { userId, email, roles: [...roles], storeIds, storeId, admin, ...(wide ? { stores } : {}) }
 }

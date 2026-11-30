@@ -49,6 +49,12 @@ describe('which stores a person may pick', () => {
     expect(ops.storeId).toBe(S1)
     expect((await sessionFor(people({ is_operations: true }), 'u', 'a@b.c', "x' or true --"))!.storeId).toBe(S1)
   })
+  it('the main admin counts as an admin without the tick on their record, because the database says so', async () => {
+    for (const db of [people({}), fakeDb({ app_users: [], store_members: [], stores })]) {
+      const s = (await sessionFor({ ...db, rpc: (fn: string) => Promise.resolve({ data: fn === 'is_owner', error: null }) } as typeof db, 'u', 'a@b.c', S2))!
+      expect(s).toMatchObject({ admin: true, storeId: S2, roles: ['admin'] })
+    }
+  })
   it('a person who is switched off, or who has to change their password, gets nothing', async () => {
     expect(await sessionFor(people({ active: false }), 'u', 'a@b.c', null)).toBeNull()
     expect(await sessionFor(people({ must_change_password: true }), 'u', 'a@b.c', null)).toBeNull()

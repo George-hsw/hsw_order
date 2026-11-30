@@ -40,7 +40,8 @@ export async function handleIngest(req: Request, d: IngestDeps): Promise<Respons
   // Only an active admin. (The database refuses anyone else's writes as well.)
   const person = await db.from('app_users').select('is_admin,active').eq('user_id', user.id).limit(1)
   const p = (person.data ?? [])[0] as { is_admin?: boolean; active?: boolean } | undefined
-  if (!p || p.is_admin !== true || p.active !== true) return reply(403, { error: 'Only an admin can add documents' })
+  const owner = (await db.rpc('is_owner')).data === true // the main admin needs no tick on their own record
+  if (!owner && (!p || p.is_admin !== true || p.active !== true)) return reply(403, { error: 'Only an admin can add documents' })
 
   const raw = await req.text()
   if (raw.length > MAX_REQUEST) return reply(413, { error: 'That request is too large' })
