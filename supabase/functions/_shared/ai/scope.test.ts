@@ -24,7 +24,7 @@ function fakeDb(data: Record<string, Row[]>): Db {
   }
 }
 const stores = [{ id: S1, name: 'Alpha', active: true }, { id: S2, name: 'Bravo', active: true }, { id: S3, name: 'Closed', active: false }]
-const people = (flags: Row, member: Row[] = []) => fakeDb({ app_users: [{ user_id: 'u', active: true, is_admin: false, sees_all_sales: false, is_operations: false, must_change_password: false, ...flags }], store_members: member.map((m) => ({ user_id: 'u', ...m })), stores })
+const people = (flags: Row, member: Row[] = []) => fakeDb({ app_users: [{ user_id: 'u', active: true, is_admin: false, sees_all_sales: false, is_operations: false, must_change_password: false, ...flags }], store_members: member.map((m) => ({ user_id: 'u', ...m })), stores, stores_basic: stores })
 
 describe('which stores a person may pick', () => {
   it('a store manager is held to their own store, whatever the request says', async () => {

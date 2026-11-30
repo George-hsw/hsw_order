@@ -89,6 +89,7 @@ export function ragTools(db: Db, embed: Embed, now: () => string = () => new Dat
     def: { name, params: { query: { type: 'string', required: true } }, rowCap: 5, modelFields: ['n', 'doc_title', 'version', 'heading', 'body'], modelRows: 5 },
     spec: { name, description: `Search the current ${what}. Returns the closest passages with their document, version and section. Cite them as [n].`, parameters: { type: 'object', properties: { query: { type: 'string' } }, required: ['query'] } },
     freshness: 'default',
+    whole: 'none',
     whenEmpty: kind === 'manual' ? 'I could not find that in the store manuals, so I will not guess. Try different words, or ask your area manager.' : 'I could not find any update notes about that.',
     run: async (a): Promise<ToolResult> => {
       const q = String(a.query ?? '').slice(0, 500)

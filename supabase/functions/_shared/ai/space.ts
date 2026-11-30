@@ -66,6 +66,7 @@ export function parseItems(text: string): { code: string; qty: number }[] {
 
 export function spaceTools(db: Db, now: () => string = () => new Date().toISOString()): Record<string, Tool> {
   const check_space: Tool = {
+    whole: 'none',
     def: {
       name: 'check_space',
       params: { width_mm: { type: 'number', required: true, max: 20000 }, depth_mm: { type: 'number', required: true, max: 20000 }, height_mm: { type: 'number', required: true, max: 6000 }, items: { type: 'string', required: true }, levels: { type: 'number', max: 20 }, uncertainty_pct: { type: 'number', max: 50 } },

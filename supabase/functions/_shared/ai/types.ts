@@ -11,9 +11,12 @@ export interface Session {
   email: string
   roles: Role[]
   storeIds: string[] // every store this person may see (RLS enforces the same set)
-  storeId: string | null // the store this conversation is bound to
+  storeId: string | null // the store this question is about; null: the whole business, or no store named yet
   admin: boolean
-  stores?: { id: string; name: string }[] // set only for people who see every store: what the store picker offers
+  ownStoreId?: string // for a person who sees many stores: the first store they belong to
+  stores?: { id: string; name: string }[] // set only for people who see every store: the names their words are matched against
+  whole?: 'all' | 'sales' // storeId is null and the whole business may be totalled: everything (admin), or sales only (area manager)
+  scopeLabel?: string // said in front of an answer, so the person knows which store (or the whole business) it is about
 }
 
 export interface ChatMessage {

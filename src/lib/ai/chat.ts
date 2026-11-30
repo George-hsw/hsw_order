@@ -4,8 +4,7 @@ import type { DraftMeta } from './draft'
 import type { Measured } from './measure'
 export interface Chip { id: string; label: string; question: string; agent: string; prefill?: boolean }
 export interface Source { n: number; label: string; as_of: string | null; rows: number; detail: string[] }
-export interface Store { id: string; name: string }
-export interface Start { chips: Chip[]; photo: boolean; voice?: boolean; stores?: Store[]; storeId?: string }
+export interface Start { chips: Chip[]; photo: boolean; voice?: boolean; many?: boolean }
 
 export type GeorgeEvent =
   | { type: 'start'; traceId: string; agent?: string }
@@ -44,23 +43,23 @@ const headers = async (api: GeorgeApi) => {
 }
 
 /** null means George is not switched on for this person (or they are signed out): the launcher stays hidden. photo: a vision model is available. */
-export async function loadChips(api: GeorgeApi, f: typeof fetch = fetch, page?: string, storeId?: string): Promise<Start | null> {
+export async function loadChips(api: GeorgeApi, f: typeof fetch = fetch, page?: string): Promise<Start | null> {
   const h = await headers(api)
   if (!h) return null
   try {
-    const r = await f(api.url, { method: 'POST', headers: h, body: JSON.stringify({ suggestions: true, ...(page ? { page } : {}), ...(storeId ? { store_id: storeId } : {}) }) })
+    const r = await f(api.url, { method: 'POST', headers: h, body: JSON.stringify({ suggestions: true, ...(page ? { page } : {}) }) })
     if (!r.ok) return null
-    const j = (await r.json()) as { suggestions?: Chip[]; photo?: boolean; voice?: boolean; stores?: Store[]; store_id?: string }
-    return { chips: Array.isArray(j.suggestions) ? j.suggestions : [], photo: j.photo === true, ...(j.voice === true ? { voice: true } : {}), ...(Array.isArray(j.stores) && j.stores.length > 1 ? { stores: j.stores, storeId: j.store_id } : {}) }
+    const j = (await r.json()) as { suggestions?: Chip[]; photo?: boolean; voice?: boolean; many?: boolean }
+    return { chips: Array.isArray(j.suggestions) ? j.suggestions : [], photo: j.photo === true, ...(j.voice === true ? { voice: true } : {}), ...(j.many === true ? { many: true } : {}) }
   } catch { return null }
 }
 
 /** Streams one answer. Throws only for a failed request; guardrail and error events arrive as events. */
-export async function ask(api: GeorgeApi, message: string, onEvent: (e: GeorgeEvent) => void, signal?: AbortSignal, f: typeof fetch = fetch, image?: string, chatId?: string, page?: string, storeId?: string): Promise<void> {
+export async function ask(api: GeorgeApi, message: string, onEvent: (e: GeorgeEvent) => void, signal?: AbortSignal, f: typeof fetch = fetch, image?: string, chatId?: string, page?: string): Promise<void> {
   const h = await headers(api)
   if (!h) throw new Error('Please sign in again.')
   // Only the chat's id travels: the server reads the earlier questions itself, from the person's own stored chat.
-  const r = await f(api.url, { method: 'POST', headers: h, body: JSON.stringify({ message, ...(image ? { image } : {}), ...(chatId ? { chat_id: chatId } : {}), ...(page ? { page } : {}), ...(storeId ? { store_id: storeId } : {}) }), signal })
+  const r = await f(api.url, { method: 'POST', headers: h, body: JSON.stringify({ message, ...(image ? { image } : {}), ...(chatId ? { chat_id: chatId } : {}), ...(page ? { page } : {}) }), signal })
   if (!r.ok || !r.body) throw new Error(r.status === 429 ? 'Too many questions. Wait a moment.' : r.status === 503 ? await photoMessage(r) : r.status === 403 ? 'George is not switched on for you.' : 'George could not answer. Please try again.')
   const reader = r.body.getReader(); const dec = new TextDecoder(); let buf = ''
   for (;;) {
@@ -85,11 +84,11 @@ export async function sendFeedback(
 }
 
 /** Sends one camera photo to be measured. The photo is shrunk on the device first and is not kept by the server. Throws with a plain message. */
-export async function transcribeAudio(api: GeorgeApi, audio: { data: string; format: string }, storeId?: string, f: typeof fetch = fetch): Promise<string> {
+export async function transcribeAudio(api: GeorgeApi, audio: { data: string; format: string }, f: typeof fetch = fetch): Promise<string> {
   const h = await headers(api)
   if (!h) throw new Error('Please sign in again.')
   let r: Response
-  try { r = await f(api.url, { method: 'POST', headers: h, body: JSON.stringify({ audio, ...(storeId ? { store_id: storeId } : {}) }) }) } catch { throw new Error('Voice needs a connection. Check it, or type your question.') }
+  try { r = await f(api.url, { method: 'POST', headers: h, body: JSON.stringify({ audio }) }) } catch { throw new Error('Voice needs a connection. Check it, or type your question.') }
   if (r.status === 429) throw new Error('Too many requests. Wait a moment.')
   if (r.status === 403) throw new Error('George is not switched on for you.')
   if (!r.ok) throw new Error(await photoMessage(r))
@@ -99,20 +98,20 @@ export async function transcribeAudio(api: GeorgeApi, audio: { data: string; for
 }
 
 /** An answer as a recording (mp3, base64). Throws when no natural voice can be had; the caller then uses the device's own voice. */
-export async function fetchSpeech(api: GeorgeApi, speech: { text: string; voice: string }, storeId?: string, f: typeof fetch = fetch): Promise<string> {
+export async function fetchSpeech(api: GeorgeApi, speech: { text: string; voice: string }, f: typeof fetch = fetch): Promise<string> {
   const h = await headers(api)
   if (!h) throw new Error('Please sign in again.')
-  const r = await f(api.url, { method: 'POST', headers: h, body: JSON.stringify({ speech, ...(storeId ? { store_id: storeId } : {}) }) })
+  const r = await f(api.url, { method: 'POST', headers: h, body: JSON.stringify({ speech }) })
   const j = (r.ok ? await r.json().catch(() => null) : null) as { audio?: unknown } | null
   if (typeof j?.audio !== 'string' || !j.audio) throw new Error('The voice is not available right now.')
   return j.audio
 }
 
-export async function measurePhoto(api: GeorgeApi, image: string, storeId?: string, f: typeof fetch = fetch): Promise<Measured> {
+export async function measurePhoto(api: GeorgeApi, image: string, f: typeof fetch = fetch): Promise<Measured> {
   const h = await headers(api)
   if (!h) throw new Error('Please sign in again.')
   let r: Response
-  try { r = await f(api.url, { method: 'POST', headers: h, body: JSON.stringify({ measure: true, image, ...(storeId ? { store_id: storeId } : {}) }) }) } catch { throw new Error('Measuring needs a connection. Check it and try again.') }
+  try { r = await f(api.url, { method: 'POST', headers: h, body: JSON.stringify({ measure: true, image }) }) } catch { throw new Error('Measuring needs a connection. Check it and try again.') }
   if (r.status === 429) throw new Error('Too many requests. Wait a moment.')
   if (r.status === 403) throw new Error('George is not switched on for you.')
   if (!r.ok) throw new Error(await photoMessage(r))

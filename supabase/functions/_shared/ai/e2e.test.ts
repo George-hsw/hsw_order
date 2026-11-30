@@ -94,17 +94,34 @@ describe.skipIf(!process.env.AI_E2E)('end to end on the local database', () => {
     expect(spans.map((x) => x.name)).toEqual(['model', 'route', 'plan', 'tool', 'guard']) // the request is rewritten first
     expect(((await (asDb(jwt(USERS.a1)) as unknown as PostgrestClient).from('ai_traces').select('trace_id')).data as unknown[])).toEqual([]) // a person cannot read traces
   })
-  it('an admin picks the store to ask about and sees only that store; a store manager cannot pick another store; only the admin is offered the picker', async () => {
-    const as = async (who: keyof typeof USERS, store?: string) => (await ask(who, 'What were our sales last week?', store ? { store_id: store } : {})).text()
-    const forA = await as('admin', A), forB = await as('admin', B)
-    expect(forA).toContain('50000.5'); expect(forA).not.toContain('99999')
-    expect(forB).toContain('99999'); expect(forB).not.toContain('50000.5')
-    const manager = await as('a1', B) // asks for Bravo, is answered for Alpha
-    expect(manager).toContain('50000.5'); expect(manager).not.toContain('99999')
-    const chips = async (who: keyof typeof USERS) => (await (await handleChat(new Request('http://x/ai-chat', { method: 'POST', headers: { authorization: `Bearer ${jwt(USERS[who])}` }, body: JSON.stringify({ suggestions: true }) }), deps())).json()) as { stores?: { id: string; name: string }[]; store_id?: string }
-    const adminStart = await chips('admin')
-    expect(adminStart.stores!.map((x) => x.id)).toEqual(expect.arrayContaining([A, B])); expect(adminStart.store_id).toBeTruthy()
-    expect((await chips('a1')).stores).toBeUndefined() // one store: no picker
+  it('an admin is answered for the whole business, or for the store they name; a store manager is held to their own', async () => {
+    const as = async (who: keyof typeof USERS, q: string, extra: Record<string, unknown> = {}) => (await ask(who, q, extra)).text()
+    const all = await as('admin', 'What were our sales last week?')
+    expect(all).toContain('For the whole business:'); expect(all).toContain('176999.5') // Alpha 50000.5 + Bravo 99999 + Echo 12000 + Foxtrot 15000
+    const bravo = await as('admin', 'What were sales at Bravo Store last week?')
+    expect(bravo).toContain('For Bravo Store:'); expect(bravo).toContain('99999'); expect(bravo).not.toContain('50000.5')
+    const manager = await as('a1', 'What were our sales last week?', { store_id: B }) // asks for Bravo, is answered for Alpha
+    expect(manager).toContain('50000.5'); expect(manager).not.toContain('99999'); expect(manager).not.toContain('For ')
+    expect(await as('a1', 'What were sales at Bravo Store last week?')).toContain('do not have permission')
+    expect(await as('admin', 'draft an order for vendor V100')).toContain('Which store?')
+    const chips = async (who: keyof typeof USERS) => (await (await handleChat(new Request('http://x/ai-chat', { method: 'POST', headers: { authorization: `Bearer ${jwt(USERS[who])}` }, body: JSON.stringify({ suggestions: true }) }), deps())).json()) as { many?: boolean; stores?: unknown }
+    expect(await chips('admin')).toMatchObject({ many: true }); expect((await chips('admin')).stores).toBeUndefined()
+    expect((await chips('a1')).many).toBeUndefined()
+  })
+  it('whole-business lookups add up every store in the database, and a store person gets only their own through the same call', async () => {
+    type Week = { data: { item_code: string; qty: number }[] }
+    const adminDb = asDb(jwt(USERS.admin)) as unknown as PostgrestClient
+    const admin = buildTools(asDb(jwt(USERS.admin))), whole = { userId: USERS.admin.id, email: USERS.admin.email, roles: ['admin' as const], storeIds: [A], storeId: null, admin: true, whole: 'all' as const }
+    const run = (name: string, args: Record<string, unknown> = {}) => admin[name].run({ ...args, store_id: null, limit: 20 }, whole)
+    const rows = ((await adminDb.from('sales_item_week').select('item_code,qty').eq('item_code', 'BEACH1').eq('fy', 2026).eq('week', 45)) as unknown as Week).data
+    expect(rows.length).toBeGreaterThan(1) // sold in more than one store
+    const summed = ((await asDb(jwt(USERS.admin)).rpc('ai_business_item_sales', { p_fy: 2026, p_week: 45 })) as unknown as Week).data
+    expect(Number(summed.find((r) => r.item_code === 'BEACH1')!.qty)).toBe(rows.reduce((t, r) => t + Number(r.qty), 0))
+    expect(((await asDb(jwt(USERS.a1)).rpc('ai_business_item_sales', { p_fy: 2026, p_week: 45 })) as unknown as Week).data.map((r) => r.item_code)).not.toContain('BEACH1')
+    expect((await run('get_item_sales')).rows[0]).toMatchObject({ item_code: 'BEACH1' })
+    expect((await run('get_stock', { item_code: 'X1' })).rows[0]).toMatchObject({ item_code: 'X1', actual_stock: 1013, qty_on_po: 2 }) // Alpha 14 + Bravo 999
+    for (const name of ['compare_weeks', 'sales_trend', 'item_movers', 'sales_outlook', 'avg_sales', 'find_quotes', 'quote_summary']) expect((await run(name)).row_count, name).toBeGreaterThan(0)
+    await run('get_orders')
   })
   it('Bravo\'s manager gets Bravo\'s figures', async () => {
     const text = await (await ask('b1', 'What were our sales last week?')).text()

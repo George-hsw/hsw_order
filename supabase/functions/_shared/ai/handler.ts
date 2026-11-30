@@ -21,7 +21,8 @@ import { suggestionsFor } from './suggestions.ts'
 import { aiError, errorDetail, errorEvent } from './errors.ts'
 import { checkAgents, checkModels } from './config.ts'
 import type { ConfigProblem } from './config.ts'
-import { TurnRecorder, isUuid, memoryFrom, lastAgentFrom, conversationFrom } from './chats.ts'
+import { TurnRecorder, isUuid, memoryFrom, storeFrom, lastAgentFrom, conversationFrom } from './chats.ts'
+import { resolveScope } from './scope.ts'
 import { buildTools, sessionFor } from './tools.ts'
 import type { AnalyticsFns, Db } from './tools.ts'
 import type { AgentRow, ChatEvent, ChatMessage, DataClass, ModelRow, Provider } from './types.ts'
@@ -116,14 +117,14 @@ async function handleChatInner(req: Request, d: HandlerDeps): Promise<Response> 
   const enabled = await db.rpc('ai_ok')
   if (enabled.error || enabled.data !== true) return reply(403, { error: 'The assistant is not switched on for you' })
   const session = await sessionFor(db, user.id, user.email, typeof body.store_id === 'string' ? body.store_id : null)
-  if (!session || !session.storeId) return reply(403, { error: 'No store to answer for' })
+  if (!session || (!session.storeId && !session.stores?.length)) return reply(403, { error: 'No store to answer for' })
 
   if (wantsChips) {
     const active = await activeAgents()
     const models = await loadModels()
     const embed = embedFor(models, d.env.ollamaUrl, d.fetchImpl)
     // photo: whether a vision model is usable for this data class, so the screen only sends a photo when it can be read.
-    return reply(200, { ...(session.stores && session.stores.length > 1 ? { stores: session.stores, store_id: session.storeId } : {}), suggestions: suggestionsFor(active.filter((a: AgentRow) => (a.agent !== 'ops' || embed) && (a.agent !== 'analytics' || d.analytics)), session, 10, pageAgent), photo: chainFor('vision', models, d.env.dataClass).length > 0, voice: !!d.env.openrouterKey && chainFor('transcribe', models, d.env.dataClass).length > 0 })
+    return reply(200, { ...(session.stores?.length ? { many: true } : {}), suggestions: suggestionsFor(active.filter((a: AgentRow) => (a.agent !== 'ops' || embed) && (a.agent !== 'analytics' || d.analytics)), session, 10, pageAgent), photo: chainFor('vision', models, d.env.dataClass).length > 0, voice: !!d.env.openrouterKey && chainFor('transcribe', models, d.env.dataClass).length > 0 })
   }
 
   // The earlier questions of this chat, read from the person's own stored chat (Row Level Security: only theirs) and only when it is for this store.
@@ -131,9 +132,23 @@ async function handleChatInner(req: Request, d: HandlerDeps): Promise<Response> 
   let history: string[] = []
   let lastAgent = ''
   let past: ChatMessage[] = []
+  // A person who sees many stores keeps one chat across them; which store each question is about is worked out from their words (scope.ts).
+  const many = !!session.stores?.length
+  let keptStore: string | undefined
   if (isUuid(body.chat_id)) {
     const row = await db.from('ai_sessions').select('id,store_id,turns').eq('id', body.chat_id).then((r: { data: { store_id: string | null; turns: unknown }[] | null }) => r.data?.[0] ?? null)
-    if (row && row.store_id === session.storeId) { history = memoryFrom(row.turns); lastAgent = lastAgentFrom(row.turns); past = conversationFrom(row.turns) }
+    if (row && row.store_id === (many ? null : session.storeId)) { history = memoryFrom(row.turns); lastAgent = lastAgentFrom(row.turns); past = conversationFrom(row.turns); keptStore = storeFrom(row.turns) }
+  }
+  let askFirst: string | undefined
+  let turnStore: string | undefined
+  if (many && typeof body.message === 'string') {
+    const whole = session.admin ? 'all' as const : session.roles.includes('area') ? 'sales' as const : undefined
+    const scope = resolveScope(body.message, session.stores!, keptStore)
+    if (scope.kind === 'ask') { askFirst = scope.text; turnStore = keptStore }
+    else if (scope.kind === 'store') { session.storeId = scope.id; session.scopeLabel = scope.name; turnStore = scope.id }
+    else if (whole) { session.storeId = null; session.whole = whole; session.scopeLabel = 'the whole business'; turnStore = '' }
+    // Someone who cannot total the business (operations) starts on their own store if they have one; otherwise a lookup that needs a store asks for it.
+    else { session.storeId = session.ownStoreId ?? null; session.scopeLabel = session.stores!.find((x) => x.id === session.storeId)?.name }
   }
 
   // One shared per-minute count across every function instance. If the database cannot answer, the in-memory limit still applies.
@@ -223,11 +238,12 @@ async function handleChatInner(req: Request, d: HandlerDeps): Promise<Response> 
       const enc = new TextEncoder()
       const send = (e: ChatEvent) => controller.enqueue(enc.encode(`event: ${e.type}\ndata: ${JSON.stringify(e)}\n\n`))
       const recorder = new TurnRecorder()
+      recorder.store = turnStore
       const saveTurn = async () => {
         const t = recorder.turn(body.message as string, typeof body.image === 'string')
         if (!t) return
         try {
-          const r = await db.rpc('ai_session_append', { p_id: isUuid(body.chat_id) ? body.chat_id : null, p_store: session.storeId, p_title: (body.message as string).trim().slice(0, 80), p_turn: t })
+          const r = await db.rpc('ai_session_append', { p_id: isUuid(body.chat_id) ? body.chat_id : null, p_store: many ? null : session.storeId, p_title: (body.message as string).trim().slice(0, 80), p_turn: t })
           if (!r.error && isUuid(r.data)) send({ type: 'chat', chatId: r.data })
           else console.error('[ai] chat not saved')
         } catch { console.error('[ai] chat not saved') } // saving history must never reach the answer
@@ -241,7 +257,7 @@ async function handleChatInner(req: Request, d: HandlerDeps): Promise<Response> 
           agents: checkAgents(usable, Object.keys(tools)).rows, tools, prompt: (a) => (PROMPTS[`${a.agent}@${a.prompt_version}`] ?? '') + toneBlock(tone),
           audit, usage: () => ({ request: 0, userDay: Number(usage.user_day), storeMonth: Number(usage.store_month), globalMonth: Number(usage.global_month) }), caps,
           rate: d.rate, cache: d.cache, dataVersion, otherStores: others, history, past, pageAgent, rewrite: true,
-          lastAgent: isAgentName(lastAgent) ? lastAgent : null, onUnderstood: (q) => { recorder.understood = q },
+          lastAgent: isAgentName(lastAgent) ? lastAgent : null, askFirst, onUnderstood: (q) => { recorder.understood = q },
           // One trace per request, however it ended: written as the caller (row-level security ties it to them) and optionally sent on as OpenTelemetry.
           trace: (t, startedAt) => {
             try { d.onTrace?.(t) } catch { /* a reporting hook must never affect an answer */ }

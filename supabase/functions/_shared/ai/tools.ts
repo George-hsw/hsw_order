@@ -55,8 +55,36 @@ const asNumber = (v: unknown) => (typeof v === 'number' ? v : undefined)
 
 export function buildTools(db: Db, analytics?: AnalyticsFns): Record<string, Tool> {
   // ---------- Sales ----------
-  const weekRows = async (store: unknown, limit: number): Promise<Row[]> =>
-    ok<Row[]>(db.from('store_week').select('fy,week,ty_sales,ly_sales,ty_trans,basket,qty_sold,gp_ty').eq('store_id', store).order('fy', { ascending: false }).order('week', { ascending: false }).limit(limit))
+  const WEEK_COLS = 'fy,week,ty_sales,ly_sales,ty_trans,basket,qty_sold,gp_ty'
+  const cents = (n: number) => Math.round(n * 100) / 100
+  const weekRows = async (store: unknown, limit: number): Promise<Row[]> => {
+    if (store) return ok<Row[]>(db.from('store_week').select(WEEK_COLS).eq('store_id', store).order('fy', { ascending: false }).order('week', { ascending: false }).limit(limit))
+    // The whole business: every store the person may read (row-level security), added up week by week.
+    const all = await allRows<Row>(() => db.from('store_week').select(WEEK_COLS).order('fy', { ascending: false }).order('week', { ascending: false }).order('store_name', { ascending: true }))
+    const weeks = new Map<string, Row>()
+    for (const r of all) {
+      const key = `${r.fy}-${r.week}`
+      const t = weeks.get(key) ?? { fy: r.fy, week: r.week, ty_sales: 0, ly_sales: 0, ty_trans: 0, basket: 0, qty_sold: 0, gp_ty: 0 }
+      for (const k of ['ty_sales', 'ly_sales', 'ty_trans', 'qty_sold', 'gp_ty']) t[k] = cents(num(t[k]) + num(r[k]))
+      t.basket = num(t.ty_trans) ? cents(num(t.ty_sales) / num(t.ty_trans)) : 0
+      weeks.set(key, t)
+    }
+    return [...weeks.values()].slice(0, limit)
+  }
+  const itemWeek = (store: unknown, w: Row): Promise<Row[]> =>
+    allRows<Row>(() => (store ? db.rpc('store_item_sales', { p_store: store, p_fy: w.fy, p_week: w.week }) : db.rpc('ai_business_item_sales', { p_fy: w.fy, p_week: w.week })))
+  /** One store's rows, or every row the person may read when the question is about the whole business. */
+  // deno-lint-ignore no-explicit-any
+  const inStore = (q: any, store: unknown) => (store ? q.eq('store_id', store) : q)
+  /** When the stock figures are from. For several stores it is the one synced longest ago, so an old sync is never passed off as new. */
+  const stockAsOf = async (store: unknown, only?: string[]): Promise<string | null> => {
+    const runs = await ok<Row[]>(inStore(db.from('sync_runs').select('store_id,finished_at'), store).eq('ok', true).order('finished_at', { ascending: false }).limit(store ? 1 : 1000))
+    if (store) return (runs[0]?.finished_at as string) ?? null
+    const latest = new Map<string, string>()
+    for (const r of runs) if (r.store_id && !latest.has(String(r.store_id))) latest.set(String(r.store_id), String(r.finished_at))
+    const times = (only ?? [...latest.keys()]).map((id) => latest.get(id)).filter((t): t is string => !!t).sort()
+    return times[0] ?? null
+  }
   // As of the end of the week reported. (report_uploads is admin-only, but sales_weeks is readable by anyone who works in a store.)
   const salesAsOf = async (w: Row | undefined): Promise<string | null> => {
     if (!w) return null
@@ -96,6 +124,7 @@ export function buildTools(db: Db, analytics?: AnalyticsFns): Record<string, Too
     def: { name: 'get_sales_report', params: { week: { type: 'string' }, period: { type: 'string' }, weeks: { type: 'number', max: 13 }, month: { type: 'number', max: 12 } }, rowCap: 2, costFields: ['gp_ty'], modelFields: ['fy', 'week', 'ty_sales', 'ly_sales', 'ty_trans', 'basket', 'qty_sold'] },
     spec: { name: 'get_sales_report', description: 'Weekly sales for the store: this year and last year sales, transactions, basket, units. week is "latest" (default) or "previous".', parameters: { type: 'object', properties: { week: { type: 'string', enum: ['latest', 'previous'] }, period: { type: 'string', enum: ['week', 'previous', 'month', 'last_month', 'named', 'weeks'] }, weeks: { type: 'number' }, month: { type: 'number' } } } },
     freshness: 'sales',
+    whole: 'sales',
     run: async (a): Promise<ToolResult> => {
       const p = await weeksFor(a.store_id, a)
       let rows = p.weeks
@@ -122,6 +151,7 @@ export function buildTools(db: Db, analytics?: AnalyticsFns): Record<string, Too
     def: { name: 'avg_sales', params: { weeks: { type: 'number', max: 52 } }, rowCap: 52, modelFields: ['fy', 'week', 'ty_sales'], modelRows: 13 },
     spec: { name: 'avg_sales', description: 'Average weekly sales for the store over the last N loaded weeks (default 13).', parameters: { type: 'object', properties: { weeks: { type: 'number' } } } },
     freshness: 'sales',
+    whole: 'sales',
     run: async (a): Promise<ToolResult> => {
       const n = Math.min(asNumber(a.weeks) ?? 13, 52)
       const rows = await weekRows(a.store_id, n)
@@ -135,11 +165,12 @@ export function buildTools(db: Db, analytics?: AnalyticsFns): Record<string, Too
     def: { name: 'get_item_sales', params: { item_code: { type: 'string' }, order: { type: 'string' }, measure: { type: 'string' }, period: { type: 'string' }, weeks: { type: 'number', max: 13 }, month: { type: 'number', max: 12 } }, rowCap: 10, modelFields: ['item_code', 'description', 'qty', 'net_sales', 'store_rank', 'inventory'] },
     spec: { name: 'get_item_sales', description: 'Item sales for the store over a period: the top 10 items by units or sales value (order "lowest" for the 10 lowest among the items that sold), or one item by item_code.', parameters: { type: 'object', properties: { item_code: { type: 'string' }, order: { type: 'string', enum: ['highest', 'lowest'] }, measure: { type: 'string', enum: ['units', 'value'] }, period: { type: 'string', enum: ['week', 'previous', 'month', 'last_month', 'named', 'weeks'] }, weeks: { type: 'number' }, month: { type: 'number' } } } },
     freshness: 'sales',
+    whole: 'sales',
     templateOnly: true, // the ranking, the period and the measure are all worked out by code
     run: async (a): Promise<ToolResult> => {
       const p = await weeksFor(a.store_id, a)
       if (!p.latest) return { rows: [], as_of: null, row_count: 0 }
-      const perWeek = await Promise.all(p.weeks.map((w) => allRows<Row>(() => db.rpc('store_item_sales', { p_store: a.store_id, p_fy: w.fy, p_week: w.week }))))
+      const perWeek = await Promise.all(p.weeks.map((w) => itemWeek(a.store_id, w)))
       const totals = new Map<string, Row>()
       for (const week of perWeek) for (const r of week) { // newest week first, so stock and rank are the latest ones
         const t = totals.get(String(r.item_code))
@@ -181,8 +212,9 @@ export function buildTools(db: Db, analytics?: AnalyticsFns): Record<string, Too
     def: { name: 'get_orders', params: { status: { type: 'string' } }, rowCap: 20, costFields: ['cost'], modelFields: ['status', 'nav_ref', 'created_at', 'ordered_at', 'lines', 'units'], sumFields: ['units'] },
     spec: { name: 'get_orders', description: 'Stock orders for the store, newest first. status is open, copied, ordered or received (optional).', parameters: { type: 'object', properties: { status: { type: 'string', enum: ['open', 'copied', 'ordered', 'received'] } } } },
     freshness: 'orders',
+    whole: 'all',
     run: async (a): Promise<ToolResult> => {
-      let q = db.from('order_summaries').select('status,nav_ref,created_at,ordered_at,lines,units,cost').eq('store_id', a.store_id)
+      let q = inStore(db.from('order_summaries').select('status,nav_ref,created_at,ordered_at,lines,units,cost'), a.store_id)
       if (typeof a.status === 'string') q = q.eq('status', a.status)
       const rows = await ok<Row[]>(q.order('created_at', { ascending: false }).limit(num(a.limit) || 20))
       return { rows, as_of: nowIso(), row_count: rows.length }
@@ -195,11 +227,19 @@ export function buildTools(db: Db, analytics?: AnalyticsFns): Record<string, Too
     def: { name: 'get_stock', params: { item_code: { type: 'string' } }, rowCap: 20, costFields: ['store_cost'], modelFields: ['item_code', 'actual_stock', 'qty_on_po', 'moq'], modelRows: 20 },
     spec: { name: 'get_stock', description: 'Current stock for the store: one item by item_code, or the 20 lowest-stock items. actual_stock is inventory less units sold but not yet posted.', parameters: { type: 'object', properties: { item_code: { type: 'string' } } } },
     freshness: 'stock',
+    whole: 'all',
+    needsStore: (a) => typeof a.item_code !== 'string', // one item can be added up across stores; a lowest-stock list is one store's
     run: async (a): Promise<ToolResult> => {
       const raw = await allRows<Row>(() => {
-        const q = db.from('store_stock').select('item_code,inventory,qty_sold_not_posted,qty_on_po,moq,store_cost').eq('store_id', a.store_id)
-        return typeof a.item_code === 'string' ? q.eq('item_code', a.item_code) : q.order('item_code', { ascending: true })
+        const q = inStore(db.from('store_stock').select('store_id,item_code,inventory,qty_sold_not_posted,qty_on_po,moq,store_cost'), a.store_id)
+        return typeof a.item_code === 'string' ? q.eq('item_code', a.item_code).order('store_id', { ascending: true }) : q.order('item_code', { ascending: true })
       })
+      if (!a.store_id) {
+        if (!raw.length) return { rows: [], as_of: await stockAsOf(null), row_count: 0 }
+        const total = (f: (r: Row) => number) => raw.reduce((t, r) => t + f(r), 0)
+        const row = { item_code: String(raw[0].item_code), actual_stock: total((r) => num(r.inventory) - Math.abs(num(r.qty_sold_not_posted))), qty_on_po: total((r) => num(r.qty_on_po)) }
+        return { rows: [row], as_of: await stockAsOf(null, raw.map((r) => String(r.store_id))), row_count: 1, summary: { stores: raw.length } }
+      }
       // actual stock = inventory minus the size of Qty. Sold not Posted (migration 044): worked out here by code, never by the model
       const rows = raw.map((r) => ({ item_code: r.item_code, actual_stock: num(r.inventory) - Math.abs(num(r.qty_sold_not_posted)), qty_on_po: r.qty_on_po, moq: r.moq, store_cost: r.store_cost }))
         .sort((x, y) => x.actual_stock - y.actual_stock).slice(0, a.item_code ? 1 : 20)
@@ -208,7 +248,7 @@ export function buildTools(db: Db, analytics?: AnalyticsFns): Record<string, Too
     },
     template: (r) => {
       if (!r.rows.length) return 'I could not find that item in your store\'s stock.'
-      if (r.row_count === 1) { const s = r.rows[0] as Row; return `${s.item_code}: ${s.actual_stock} in stock, ${s.qty_on_po} on order. Data as of ${r.as_of}.` }
+      if (r.row_count === 1) { const s = r.rows[0] as Row; return `${s.item_code}: ${s.actual_stock} in stock${r.summary?.stores ? ` across ${r.summary.stores} stores` : ''}, ${s.qty_on_po} on order. Data as of ${r.as_of}.` }
       return ''
     },
   }
@@ -217,6 +257,7 @@ export function buildTools(db: Db, analytics?: AnalyticsFns): Record<string, Too
   const events = async (days: number): Promise<AppEventRow[]> =>
     ok<AppEventRow[]>(db.from('app_events').select('id,at,email,store_id,session_id,kind,detail,device,device_id').gte('at', new Date(Date.now() - days * 864e5).toISOString()).order('at', { ascending: false }).limit(5000))
   const flagged_logins: Tool = {
+    whole: 'none',
     def: { name: 'flagged_logins', params: { hours: { type: 'number', max: 168 } }, rowCap: 50, modelFields: ['severity', 'title', 'at'] },
     spec: { name: 'flagged_logins', description: 'Flagged sign-in findings (new device, overnight, bursts, far-away places) for the last N hours (default 24).', parameters: { type: 'object', properties: { hours: { type: 'number' } } } },
     freshness: 'orders',
@@ -228,6 +269,7 @@ export function buildTools(db: Db, analytics?: AnalyticsFns): Record<string, Too
     },
   }
   const analytics_by_store: Tool = {
+    whole: 'none',
     def: { name: 'analytics_by_store', params: { days: { type: 'number', max: 90 } }, rowCap: 50, modelFields: ['store', 'events', 'users', 'copied'] },
     spec: { name: 'analytics_by_store', description: 'App usage by store for the last N days (default 7): events, people, orders copied.', parameters: { type: 'object', properties: { days: { type: 'number' } } } },
     freshness: 'orders',
@@ -242,6 +284,7 @@ export function buildTools(db: Db, analytics?: AnalyticsFns): Record<string, Too
 
   // ---------- Catalogue search (used to match a described photo or a half-remembered name to item codes) ----------
   const find_items: Tool = {
+    whole: 'none',
     def: { name: 'find_items', params: { query: { type: 'string', required: true } }, rowCap: 10, modelFields: ['code', 'description', 'price'], modelRows: 10 },
     spec: { name: 'find_items', description: 'Search the item catalogue by words from the name, an item code or a barcode. Returns up to 10 active items with code, description and RRP.', parameters: { type: 'object', properties: { query: { type: 'string' } }, required: ['query'] } },
     freshness: 'default',
@@ -298,6 +341,7 @@ export function buildTools(db: Db, analytics?: AnalyticsFns): Record<string, Too
 
   // ---------- Sales analyst: comparisons, trends and movers, all worked out by code (analyst.ts) ----------
   const compare_weeks: Tool = {
+    whole: 'sales',
     def: { name: 'compare_weeks', params: {}, rowCap: 1, modelFields: ['fy', 'week', 'ty_sales', 'ly_sales', 'ty_trans', 'units', 'basket', 'vs_ly', 'vs_ly_pct', 'vs_ly_direction', 'prev_fy', 'prev_week', 'prev_sales', 'prev_trans', 'prev_units', 'prev_basket', 'vs_prev', 'vs_prev_pct', 'vs_prev_direction', 'trans_change', 'units_change', 'volume_effect', 'basket_effect'] },
     spec: { name: 'compare_weeks', description: 'The latest loaded week against the week before and the same week last year, with the change in dollars and percent, the change in transactions and basket, and how much of the dollar change came from more or fewer transactions (volume_effect) and from a bigger or smaller basket (basket_effect). Use for compare and why questions about sales.', parameters: { type: 'object', properties: {} } },
     freshness: 'sales',
@@ -311,6 +355,7 @@ export function buildTools(db: Db, analytics?: AnalyticsFns): Record<string, Too
   }
 
   const sales_trend: Tool = {
+    whole: 'sales',
     def: { name: 'sales_trend', params: { weeks: { type: 'number', max: 26 } }, rowCap: 26, modelFields: ['fy', 'week', 'ty_sales', 'ly_sales', 'vs_ly_pct', 'vs_ly_direction'], modelRows: 26 },
     spec: { name: 'sales_trend', description: 'Weekly sales for the last N loaded weeks (default 8, at most 26) with the total, average, best and worst week, how many weeks rose and fell, and the change over the period. Use for trend questions.', parameters: { type: 'object', properties: { weeks: { type: 'number' } } } },
     freshness: 'sales',
@@ -325,6 +370,7 @@ export function buildTools(db: Db, analytics?: AnalyticsFns): Record<string, Too
   }
 
   const item_movers: Tool = {
+    whole: 'sales',
     def: { name: 'item_movers', params: {}, rowCap: 10, modelFields: ['item_code', 'description', 'direction', 'qty', 'prev_qty', 'qty_change', 'sales', 'prev_sales', 'sales_change'], modelRows: 10 },
     spec: { name: 'item_movers', description: 'The items whose sales rose or fell the most between the latest loaded week and the week before: units, sales and the change. Use to explain what drove a change in sales.', parameters: { type: 'object', properties: {} } },
     freshness: 'sales',
@@ -332,10 +378,7 @@ export function buildTools(db: Db, analytics?: AnalyticsFns): Record<string, Too
     run: async (a): Promise<ToolResult> => {
       const w = await weekRows(a.store_id, 2)
       if (w.length < 2) return { rows: [], as_of: null, row_count: 0 }
-      const [now, prev] = await Promise.all([
-        allRows<Row>(() => db.rpc('store_item_sales', { p_store: a.store_id, p_fy: w[0].fy, p_week: w[0].week })),
-        allRows<Row>(() => db.rpc('store_item_sales', { p_store: a.store_id, p_fy: w[1].fy, p_week: w[1].week })),
-      ])
+      const [now, prev] = await Promise.all([itemWeek(a.store_id, w[0]), itemWeek(a.store_id, w[1])])
       const slim = (rs: Row[]) => rs.map((r) => ({ item_code: String(r.item_code), description: String(r.description ?? ''), qty: num(r.qty), net_sales: num(r.net_sales) }))
       const m = itemMovers(slim(now), slim(prev))
       return { rows: m.rows, as_of: await salesAsOf(w[0]), row_count: m.rows.length, summary: { ...m.summary, week: num(w[0].week), prev_week: num(w[1].week) } }
@@ -388,6 +431,7 @@ export function buildTools(db: Db, analytics?: AnalyticsFns): Record<string, Too
   }
 
   const sales_outlook: Tool = {
+    whole: 'sales',
     def: { name: 'sales_outlook', params: {}, rowCap: 1, modelFields: ['weeks_of_history', 'recent_weeks', 'horizon_weeks', 'average_weekly_sales', 'recent_average_weekly_sales', 'trend', 'next_13_weeks_sales'], modelRows: 1 },
     spec: { name: 'sales_outlook', description: 'The store\'s sales outlook for the next 13 weeks: the recent weekly average carried forward, and whether the last 4 weeks run above or below it. Flat, no seasonal lift.', parameters: { type: 'object', properties: {} } },
     freshness: 'sales',
@@ -411,9 +455,9 @@ export function buildTools(db: Db, analytics?: AnalyticsFns): Record<string, Too
   const DOC_COLS = 'id,doc_type,doc_number,status,total_cents,due_date,created_at,fulfilment,customer_name,valid_until:payload->>validUntil'
   const asDoc = (r: Row): DocRow => ({ id: String(r.id), doc_type: String(r.doc_type), doc_number: String(r.doc_number), status: String(r.status), total_cents: num(r.total_cents), due_date: (r.due_date as string) ?? null, created_at: String(r.created_at ?? ''), fulfilment: (r.fulfilment as string) ?? null, customer_name: String(r.customer_name ?? ''), payload: { validUntil: String(r.valid_until ?? ''), lines: Array.isArray(r.lines) ? (r.lines as never) : [] } })
   const payments = async (store: unknown, ids?: string[]): Promise<{ document_id: string; amount_cents: number; kind?: string; paid_on?: string }[]> => {
-    let q = db.from('payments').select('document_id,amount_cents,kind,paid_on').eq('store_id', store)
-    if (ids) q = q.in('document_id', ids)
-    return (await ok<Row[]>(q.limit(5000))).map((p) => ({ document_id: String(p.document_id), amount_cents: num(p.amount_cents), kind: String(p.kind ?? ''), paid_on: String(p.paid_on ?? '') }))
+    const query = () => { const q = inStore(db.from('payments').select('document_id,amount_cents,kind,paid_on'), store); return ids ? q.in('document_id', ids) : q }
+    const found = store ? await ok<Row[]>(query().limit(5000)) : await allRows<Row>(() => query().order('id', { ascending: true }))
+    return found.map((p) => ({ document_id: String(p.document_id), amount_cents: num(p.amount_cents), kind: String(p.kind ?? ''), paid_on: String(p.paid_on ?? '') }))
   }
   /** A document number as people say it ("1042") or as saved ("QUO-ALP-1042"). Only letters, digits and dashes reach the filter. */
   const findDoc = async (store: unknown, wanted: unknown, extra = ''): Promise<Row | null> => {
@@ -427,12 +471,13 @@ export function buildTools(db: Db, analytics?: AnalyticsFns): Record<string, Too
   const docFields = ['doc_type', 'doc_number', 'status', 'total', 'paid', 'balance', 'created_at', 'due_date', 'valid_until', 'fulfilment', 'overdue', 'expired']
 
   const find_quotes: Tool = {
+    whole: 'all',
     def: { name: 'find_quotes', params: { status: { type: 'string' }, doc_type: { type: 'string' }, only: { type: 'string' }, customer: { type: 'string' } }, rowCap: 20, modelFields: docFields, modelRows: 20 },
     spec: { name: 'find_quotes', description: 'Saved quotes, tax invoices and customer orders for the store, newest first. Optional: status (open, part_paid, paid, void), doc_type (Quote, Tax Invoice, Customer Order), only (overdue, expired or unpaid), customer (part of a name). Customer names are never shown to the model.', parameters: { type: 'object', properties: { status: { type: 'string', enum: [...STATUSES] }, doc_type: { type: 'string', enum: [...QUOTE_TYPES] }, only: { type: 'string', enum: ['overdue', 'expired', 'unpaid'] }, customer: { type: 'string' } } } },
     freshness: 'orders',
-    whenEmpty: 'I could not find any saved documents that match, in your store.',
+    whenEmpty: 'I could not find any saved documents that match.',
     run: async (a): Promise<ToolResult> => {
-      let q = db.from('documents').select(DOC_COLS).eq('store_id', a.store_id).in('doc_type', typeof a.doc_type === 'string' && (QUOTE_TYPES as readonly string[]).includes(a.doc_type) ? [a.doc_type] : [...QUOTE_TYPES])
+      let q = inStore(db.from('documents').select(DOC_COLS), a.store_id).in('doc_type', typeof a.doc_type === 'string' && (QUOTE_TYPES as readonly string[]).includes(a.doc_type) ? [a.doc_type] : [...QUOTE_TYPES])
       if (typeof a.status === 'string' && (STATUSES as readonly string[]).includes(a.status)) q = q.eq('status', a.status)
       const who = typeof a.customer === 'string' ? a.customer.replace(/[^A-Za-z0-9' -]/g, ' ').trim().slice(0, 40) : ''
       if (who.length >= 2) q = q.ilike('customer_name', `%${who}%`)
@@ -481,12 +526,14 @@ export function buildTools(db: Db, analytics?: AnalyticsFns): Record<string, Too
   }
 
   const quote_summary: Tool = {
+    whole: 'all',
     def: { name: 'quote_summary', params: {}, rowCap: 12, modelFields: ['doc_type', 'status', 'count', 'total'], modelRows: 12 },
     spec: { name: 'quote_summary', description: 'Counts and values of the store\'s quotes, invoices and customer orders: open quotes and their value, expired quotes, unpaid and overdue invoices and the balance owing, customer orders still to be ordered.', parameters: { type: 'object', properties: {} } },
     freshness: 'orders',
-    whenEmpty: 'There are no saved quotes or invoices in your store yet.',
+    whenEmpty: 'There are no saved quotes or invoices yet.',
     run: async (a): Promise<ToolResult> => {
-      const docs = (await ok<Row[]>(db.from('documents').select(DOC_COLS).eq('store_id', a.store_id).in('doc_type', [...QUOTE_TYPES]).limit(2000))).map(asDoc)
+      const saved = () => inStore(db.from('documents').select(DOC_COLS), a.store_id).in('doc_type', [...QUOTE_TYPES])
+      const docs = (a.store_id ? await ok<Row[]>(saved().limit(2000)) : await allRows<Row>(() => saved().order('id', { ascending: true }))).map(asDoc)
       if (!docs.length) return { rows: [], as_of: nowIso(), row_count: 0 }
       const s = summariseDocs(docs, await payments(a.store_id), today())
       return { rows: s.rows, as_of: nowIso(), row_count: s.rows.length, summary: s.summary }
@@ -576,6 +623,7 @@ export function buildTools(db: Db, analytics?: AnalyticsFns): Record<string, Too
   }
 
   const my_reminders: Tool = {
+    whole: 'none',
     def: { name: 'my_reminders', params: {}, rowCap: 20, modelFields: ['text', 'due', 'overdue'], modelRows: 20 },
     spec: { name: 'my_reminders', description: 'The person\'s own open reminders, earliest first, with when each is due and whether it is late.', parameters: { type: 'object', properties: {} } },
     noCache: true, // reads this person's private reminders: the shared cache key has no user in it, so nothing here may be cached
@@ -591,6 +639,7 @@ export function buildTools(db: Db, analytics?: AnalyticsFns): Record<string, Too
   }
 
   const draft_reminder: Tool = {
+    whole: 'none',
     def: { name: 'draft_reminder', params: { text: { type: 'string', required: true } }, rowCap: 1, modelFields: ['ask', 'text', 'due'], modelRows: 1 },
     spec: { name: 'draft_reminder', description: 'Prepare a reminder from what the person said, for example "remind me to call Pat tomorrow at 3pm". It only prepares a draft that the person must check and save. The date is worked out by code.', parameters: { type: 'object', properties: { text: { type: 'string' } }, required: ['text'] } },
     freshness: 'default',
@@ -613,6 +662,7 @@ export function buildTools(db: Db, analytics?: AnalyticsFns): Record<string, Too
 
   // ---------- Labels: the four standard designs, with their size and how many fit on an A4 sheet (a test checks these equal the app's own). ----------
   const list_label_types: Tool = {
+    whole: 'none',
     def: { name: 'list_label_types', params: {}, rowCap: 4, modelFields: ['name', 'size', 'per_sheet'], modelRows: 4 },
     spec: { name: 'list_label_types', description: 'The four label types a store can print, with their size and how many fit on an A4 sheet.', parameters: { type: 'object', properties: {} } },
     freshness: 'default',
@@ -640,10 +690,11 @@ export async function sessionFor(db: Db, userId: string, email: string, requeste
   const storeIds = mine.map((m) => m.store_id as string)
   // An admin, an operations person and an area manager see every store (Row Level Security still decides what each table lets them read), so they may pick any store.
   const wide = !!(admin || person?.sees_all_sales || person?.is_operations)
-  const stores = wide ? (await ok<Row[]>(db.from('stores').select('id,name').eq('active', true).order('name').limit(300)).catch(() => [] as Row[])).map((r) => ({ id: String(r.id), name: String(r.name ?? '') })) : []
+  // An area manager cannot read the stores table (addresses and bank details); stores_basic gives them the names.
+  const stores = wide ? (await ok<Row[]>(db.from(!admin && person?.sees_all_sales && !person?.is_operations ? 'stores_basic' : 'stores').select('id,name').eq('active', true).order('name').limit(300)).catch(() => [] as Row[])).map((r) => ({ id: String(r.id), name: String(r.name ?? '') })) : []
   if (wide) for (const st of stores) if (!storeIds.includes(st.id)) storeIds.push(st.id)
   // A requested store must look like a uuid before it is used: for an admin it goes straight into query filters.
   const wanted = requestedStore && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(requestedStore) ? requestedStore : null
   const storeId = wanted && (admin || storeIds.includes(wanted)) ? wanted : mine[0]?.store_id ? String(mine[0].store_id) : storeIds[0] ?? null
-  return { userId, email, roles: [...roles], storeIds, storeId, admin, ...(wide ? { stores } : {}) }
+  return { userId, email, roles: [...roles], storeIds, storeId, admin, ...(wide ? { stores, ...(mine[0]?.store_id ? { ownStoreId: String(mine[0].store_id) } : {}) } : {}) }
 }

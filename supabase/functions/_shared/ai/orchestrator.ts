@@ -40,7 +40,13 @@ export interface Tool {
   whenEmpty?: string
   /** Never served from or stored in the cache: the tool does something each time (a draft is saved), or must always be live. */
   noCache?: boolean
+  /** What it can do with no store: 'sales' totals sales the person may read, 'all' totals the business for an admin, 'none' never needed a store. Unset: needs one store. */
+  whole?: 'sales' | 'all' | 'none'
+  /** True when these arguments need one store even though the tool can total (one item's stock can be added up; a lowest-stock list cannot). */
+  needsStore?: (args: Record<string, unknown>) => boolean
 }
+
+export const WHICH_STORE = 'Which store? That one is worked out one store at a time, so ask again with the store’s name.'
 
 export interface AuditRow { traceId: string; agent: string; tool: string; outcome: 'ok' | 'denied' | 'blocked' | 'error'; rowCount?: number; tokensIn?: number; tokensOut?: number; costUsd?: number; detail?: Record<string, unknown> }
 
@@ -68,6 +74,8 @@ export interface Deps {
   lastAgent?: AgentName | null
   /** Every request is first rewritten as a clear question (a small-model call), not only follow-ups. The handler turns this on. */
   rewrite?: boolean
+  /** A question to send back before anything runs (the store meant is unclear). */
+  askFirst?: string
   /** Told the fuller question a follow-up was understood as, so the chat can remember it. */
   onUnderstood?: (question: string) => void
   /** The agent for the screen the person is on (a hint for routing only). Checked by the handler against the real agent names. */
@@ -124,6 +132,7 @@ async function* runChatInner(message: string, s: Session, d: Deps, now: () => nu
   if (!inV.ok) { yield await block('input', inV.reason); return }
   // A store this person cannot see: say so plainly, before any agent, tool or model is involved.
   if (mentionsOtherStore(message, d.otherStores)) { yield await block('policy', 'the question names a store outside their access'); return }
+  if (d.askFirst) { yield { type: 'token', text: d.askFirst }; yield end(); return }
   // Step one: the request is rewritten as a clear question (spelling fixed; a short follow-up made standalone from this chat's earlier questions).
   // Anything that looks wrong in the rewrite falls back to the words as typed.
   let asked = message
@@ -163,11 +172,13 @@ async function* runChatInner(message: string, s: Session, d: Deps, now: () => nu
     if (!tool || !canUseTool(agent!, name)) { yield await block('policy', `tool ${name} not allowed`, agent!.agent, name); return null }
     const a = checkToolArgs(tool.def, rawArgs, s)
     if (!a.ok) { yield await block('tool', a.reason, agent!.agent, name); return null }
+    const totals = tool.whole === 'none' || (!!s.whole && (tool.whole === 'sales' || (tool.whole === 'all' && s.whole === 'all')) && !tool.needsStore?.(a.args))
+    if (!s.storeId && !totals) { yield { type: 'token', text: WHICH_STORE }; yield end(); return null }
     yield { type: 'tool_start', tool: name }
     let out: ToolResult
     const tTool = now()
-    const key = d.cache && !tool.noCache ? toolKey(s, name, a.args, `${d.dataVersion ?? '0'}.${await storeVersion(d.cache, s.storeId ?? '')}`) : ''
-    const hit = d.cache && !tool.noCache ? parseResult(await d.cache.get(key)) : null
+    const key = d.cache && !tool.noCache && s.storeId ? toolKey(s, name, a.args, `${d.dataVersion ?? '0'}.${await storeVersion(d.cache, s.storeId ?? '')}`) : ''
+    const hit = key && d.cache ? parseResult(await d.cache.get(key)) : null
     if (hit) out = hit
     else {
       try {
@@ -180,7 +191,7 @@ async function* runChatInner(message: string, s: Session, d: Deps, now: () => nu
         return null
       }
       // Stored only when fresh, so the cache never holds a result that would be refused anyway.
-      if (d.cache && !tool.noCache && isFresh(out, MAX_AGE_MS[tool.freshness] ?? MAX_AGE_MS.default, now())) await d.cache.set(key, JSON.stringify(out), TOOL_TTL_S[tool.freshness] ?? TOOL_TTL_S.default)
+      if (key && d.cache && isFresh(out, MAX_AGE_MS[tool.freshness] ?? MAX_AGE_MS.default, now())) await d.cache.set(key, JSON.stringify(out), TOOL_TTL_S[tool.freshness] ?? TOOL_TTL_S.default)
     }
     const limit = MAX_AGE_MS[tool.freshness] ?? MAX_AGE_MS.default
     rec.span('tool', tTool, { tool: name, rows: out.row_count, cached: !!hit, fresh_ratio: out.as_of && limit ? Math.round(((now() - Date.parse(out.as_of)) / limit) * 100) / 100 : 0 })
@@ -218,7 +229,7 @@ async function* runChatInner(message: string, s: Session, d: Deps, now: () => nu
       conf = score({ ...sig, path: fixed ? 'fixed' : sig.path ?? 'model', planBy: sig.planBy ?? 'loop', support: ov.support } as Signals)
       // Held back, not guessed: below the agent's minimum a model-written answer is not shown (a template or fixed reply is code, so it is).
       if (!fixed && abstains(conf, agent!.limits.min_confidence ?? DEFAULT_MIN_CONFIDENCE)) { held = true; yield await block('output', `confidence too low (${conf.value})`, agent!.agent); yield { type: 'token', text: ABSTAIN_TEXT } }
-      else { const tail = agent!.agent === 'quotes' && !fixed ? cautionFor(used.map((u) => u.tool)) : ''; yield { type: 'token', text: tail ? `${cleanAnswer(text)} ${tail}` : cleanAnswer(text) }; if (modelUsed) d.onAnswer?.({ traceId, agent: agent!.agent, question, answer: text, evidence: seen, model: modelUsed }) }
+      else { const tail = agent!.agent === 'quotes' && !fixed ? cautionFor(used.map((u) => u.tool)) : ''; const about = s.scopeLabel && used.some((u) => d.tools[u.tool]?.whole !== 'none') ? `For ${s.scopeLabel}: ` : ''; yield { type: 'token', text: `${about}${tail ? `${cleanAnswer(text)} ${tail}` : cleanAnswer(text)}` }; if (modelUsed) d.onAnswer?.({ traceId, agent: agent!.agent, question, answer: text, evidence: seen, model: modelUsed }) }
     }
     rec.span('guard', tGuard, { ok: ov.ok && !held, level: conf.level, confidence: conf.value, ...(ov.ok ? {} : { reason: ov.reason }) }, ov.ok && !held ? 'ok' : 'blocked')
     if (!fixed && ov.ok && !held) { const items = buildSources(used); if (items.length) yield { type: 'sources', items } }
@@ -267,7 +278,7 @@ async function* runChatInner(message: string, s: Session, d: Deps, now: () => nu
     sig.path = 'model'
     const tModel = now()
     const choice = pickTier(asked, (a) => d.gateway.models.some((m) => m.alias === a && m.status === 'active')); rec.meta.tier = choice.tier
-    const res = await callModel(choice.tier === 'think' ? choice.alias : agent.model_alias, { maxTokens: choice.maxTokens, messages: [...messages, { role: 'user', content: `Data returned by ${plan.tool} (use only this):
+    const res = await callModel(choice.tier === 'think' ? choice.alias : agent.model_alias, { maxTokens: choice.maxTokens, messages: [...messages, { role: 'user', content: `Data returned by ${plan.tool}${s.scopeLabel ? ` for ${s.scopeLabel}` : ''} (use only this):
 ${JSON.stringify(shown)}` }] }, d.gateway) // not a tool-role message: there was no model tool call, and hosted APIs reject a tool message without a matching call id
     if (!res.reply) {
       const err = providerError(res.failures)

@@ -41,15 +41,11 @@ const history = supabase as unknown as Parameters<typeof listChats>[0]
 const api = { url: URL_, token: async () => (await supabase?.auth.getSession())?.data.session?.access_token ?? null }
 
 /** George, the assistant. The launcher only appears when the server says it is switched on for this person; the chips come from the server too. */
-const STORE_KEY = 'hsw.george.store'
 const ALOUD_KEY = 'hsw.george.aloud'
 
 export default function George({ page }: { page?: string }) {
   const hint = agentForPage(page) // the agent for the screen the person is on
   const [start, setStart] = useState<Start | null>(null) // null: not available, so nothing shows
-  // The store being asked about. Only people who see every store (admin, operations, area managers) are offered a choice; the server checks it again.
-  const [storeSel, setStoreSel] = useState<string | undefined>(() => { try { return localStorage.getItem(STORE_KEY) || undefined } catch { return undefined } })
-  const store = start?.stores?.some((x) => x.id === storeSel) ? storeSel : start?.storeId
   const [open, setOpen] = useState(false)
   const [peek, setPeek] = useState(false) // the star is tapped and its suggestions are showing
   const [turns, setTurns] = useState<Turn[]>([])
@@ -87,7 +83,7 @@ export default function George({ page }: { page?: string }) {
     try {
       const audio = await r.stop()
       if (!audio) { toast.info('Nothing was recorded. Try again.'); return }
-      const words = await transcribeAudio(api, audio, store)
+      const words = await transcribeAudio(api, audio)
       setText((t) => (t.trim() ? `${t.trim()} ${words}` : words).slice(0, 500))
     } catch (e) { toast.error(e instanceof Error ? e.message : 'Voice did not work. Type your question instead.') }
     finally { setVoice('idle'); window.setTimeout(() => input.current?.focus(), 0) }
@@ -116,8 +112,7 @@ export default function George({ page }: { page?: string }) {
     setBusy(true)
     try {
       flowData.current = await loadQuoteContext()
-      const picked = start?.stores?.find((x) => x.id === store)?.name
-      showReply(shown, startFlow(docType, flowData.current.ctx, picked))
+      showReply(shown, startFlow(docType, flowData.current.ctx))
     } catch { toast.error('Could not start it: the stores or the price list did not load. Try again.') }
     finally { setBusy(false); input.current?.focus() }
   }
@@ -138,7 +133,7 @@ export default function George({ page }: { page?: string }) {
     if (DEMO || !supabase) return
     let live = true
     // Ask the database first (a cheap call): only people the assistant is switched on for wake the assistant function at all.
-    Promise.resolve(supabase.rpc('ai_ok')).then((r) => (r.data === true ? loadChips(api, fetch, hint, storeSel) : null)).catch(() => null).then((s) => { if (live) setStart(s) })
+    Promise.resolve(supabase.rpc('ai_ok')).then((r) => (r.data === true ? loadChips(api, fetch, hint) : null)).catch(() => null).then((s) => { if (live) setStart(s) })
     return () => { live = false; abort.current?.abort() }
   }, [])
   useEffect(() => { if (open) input.current?.focus() }, [open])
@@ -158,7 +153,7 @@ export default function George({ page }: { page?: string }) {
     shownFor.current = hint
     if (start === null) return
     let live = true
-    loadChips(api, fetch, hint, store).then((s) => { if (live && s) setStart(s) }).catch(() => undefined)
+    loadChips(api, fetch, hint).then((s) => { if (live && s) setStart(s) }).catch(() => undefined)
     return () => { live = false }
   }, [hint]) // eslint-disable-line react-hooks/exhaustive-deps
   // Closing the chat puts focus back on the star (it is not on screen while the chat is open, so this waits for it to return).
@@ -184,15 +179,6 @@ export default function George({ page }: { page?: string }) {
   const enter = () => { setPeek(false); setOpen(true) }
 
   const newChat = () => { if (busy) return; setTalking(false); hush(); endFlow(); setTurns([]); chatId.current = null; last.current = null; setView('chat'); input.current?.focus() }
-  // Another store is another set of figures, so the conversation starts again and the suggestions are fetched for it.
-  function changeStore(id: string) {
-    if (busy || id === store) return
-    setStoreSel(id)
-    try { localStorage.setItem(STORE_KEY, id) } catch { /* the choice just is not remembered */ }
-    endFlow(); setTurns([]); chatId.current = null; last.current = null; setView('chat')
-    loadChips(api, fetch, hint, id).then((s) => { if (s) setStart(s) }).catch(() => undefined)
-    toast.info(`George now answers for ${start?.stores?.find((x) => x.id === id)?.name ?? 'that store'}.`)
-  }
   async function showHistory() { setTalking(false); setView('history'); setChats(null); setChats(await listChats(history)) }
   async function reopen(c: ChatSummary) {
     if (busy) return
@@ -264,7 +250,7 @@ export default function George({ page }: { page?: string }) {
       if (e.type === 'breakpoint' || e.type === 'guardrail_block' || e.type === 'error') held = true
       onEvent(e)
     }
-    try { await ask(api, message, listen, abort.current.signal, fetch, req.image, chatId.current ?? undefined, hint, store) }
+    try { await ask(api, message, listen, abort.current.signal, fetch, req.image, chatId.current ?? undefined, hint) }
     catch (err) { if (!abort.current.signal.aborted) { held = true; instead = err instanceof Error ? err.message : 'George could not answer. Please try again.'; patch((t) => ({ ...t, text: instead, failed: true })) } }
     finally { setBusy(false); input.current?.focus() }
     return { text: spoken.trim() || instead, check, plain: !held }
@@ -333,12 +319,7 @@ export default function George({ page }: { page?: string }) {
             </div>
             <button type="button" className="modal-x george-x" aria-label="Close George" onClick={close}>×</button>
           </header>
-          {start.stores && (
-            <label className="george-store"><span>Store</span>
-              <select name="georgeStore" value={store ?? ''} disabled={busy} onChange={(e) => changeStore(e.target.value)}>{start.stores.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
-            </label>
-          )}
-          {talking && <GeorgeTalk clip={(speech) => fetchSpeech(api, speech, store)} hear={(audio) => transcribeAudio(api, audio, store)} answer={answerAloud} onDone={() => setTalking(false)} />}
+          {talking && <GeorgeTalk clip={(speech) => fetchSpeech(api, speech)} hear={(audio) => transcribeAudio(api, audio)} answer={answerAloud} onDone={() => setTalking(false)} />}
           <div className="george-log" ref={log} role="log" aria-live="polite" hidden={talking}>
             {view === 'history' ? (
               <div className="george-history">
@@ -355,7 +336,7 @@ export default function George({ page }: { page?: string }) {
             ) : <>
             {turns.length === 0 && (
               <div className="george-hello">
-                <p>Ask about your store's sales, stock, orders and quotes, or attach a photo of an item or its label. To make one, say “new quote” or “new customer order”.</p>
+                <p>{start.many ? 'Ask about the whole business, or name a store: sales, stock, orders and quotes. You can also' : 'Ask about your store’s sales, stock, orders and quotes, or'} attach a photo of an item or its label. To make one, say “new quote” or “new customer order”.</p>
                 <small className="muted">Answers only from what you can see in this app.</small>
                 {chips.length === 0 ? <p>There are no quick questions for your account yet. Type your own below.</p>
                   : <ul className="george-try" aria-label="Suggested questions">
@@ -404,7 +385,7 @@ export default function George({ page }: { page?: string }) {
               {attached && <button type="button" className="quiet" onClick={() => setAttached(null)}>Remove</button>}
             </div>
           )}
-          {measuring && <SpaceMeasure onMeasure={(photo) => measurePhoto(api, photo, store)} onClose={() => setMeasuring(false)} onUse={(q) => { setMeasuring(false); setText(q); input.current?.focus() }} />}
+          {measuring && <SpaceMeasure onMeasure={(photo) => measurePhoto(api, photo)} onClose={() => setMeasuring(false)} onUse={(q) => { setMeasuring(false); setText(q); input.current?.focus() }} />}
           <form className="george-form" onSubmit={submit} hidden={talking}>
             <label className="visually-hidden" htmlFor="george-q">Your question</label>
             <input id="george-q" ref={input} value={text} maxLength={500} autoComplete="off" placeholder="Message George" onChange={(e) => setText(e.target.value)} disabled={busy} />

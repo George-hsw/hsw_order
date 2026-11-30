@@ -7,6 +7,8 @@ export const isUuid = (v: unknown): v is string => typeof v === 'string' && /^[0
 
 export interface StoredTurn {
   q: string; a: string; agent: string; level: string
+  /** For a person who sees many stores: the store this turn was about ('' for the whole business). */
+  store?: string
   /** The question as it was understood, when it was a follow-up ("this week?" stored with "how was my sales this week?"): what later follow-ups build on. */
   s?: string
   /** The answer was held back by a check: kept so the person sees what happened, never used as memory. */
@@ -23,6 +25,13 @@ export function memoryFrom(turns: unknown): string[] {
     .filter((t): t is StoredTurn => !!t && typeof t === 'object' && typeof (t as StoredTurn).q === 'string' && !!(t as StoredTurn).a && (t as StoredTurn).held !== true)
     .slice(-3)
     .map((t) => (typeof t.s === 'string' && t.s ? t.s : t.q).slice(0, 300)) // the understood form keeps the subject through a long run of follow-ups
+}
+
+/** The store the chat was last about ('' for the whole business), or undefined when no turn says. */
+export function storeFrom(turns: unknown): string | undefined {
+  if (!Array.isArray(turns)) return undefined
+  for (let i = turns.length - 1; i >= 0; i--) { const t = turns[i] as StoredTurn | null; if (t && typeof t === 'object' && typeof t.store === 'string') return t.store }
+  return undefined
 }
 
 /** How much of the conversation goes back to the model: enough to follow on, small enough to stay cheap and to limit what is sent. */
@@ -64,6 +73,8 @@ export class TurnRecorder {
   private sources: StoredTurn['sources'] = []
   /** Set by the orchestrator when the question was a follow-up and was understood as something fuller. */
   understood = ''
+  /** Set by the handler for a person who sees many stores. */
+  store: string | undefined
   constructor(private now: () => string = () => new Date().toISOString()) {}
   feed(e: ChatEvent): void {
     if (e.type === 'start' && e.agent) this.agent = e.agent
@@ -79,6 +90,6 @@ export class TurnRecorder {
    */
   turn(question: string, photo: boolean): StoredTurn | null {
     if (!this.a || this.blocked) return null
-    return { ...(this.understood && this.understood !== question ? { s: this.understood.slice(0, 300) } : {}), q: question.slice(0, 500), a: this.a.slice(0, 3000), agent: this.agent, level: this.level, held: this.held, photo, sources: this.sources, at: this.now() }
+    return { ...(this.store !== undefined ? { store: this.store } : {}), ...(this.understood && this.understood !== question ? { s: this.understood.slice(0, 300) } : {}), q: question.slice(0, 500), a: this.a.slice(0, 3000), agent: this.agent, level: this.level, held: this.held, photo, sources: this.sources, at: this.now() }
   }
 }
