@@ -10,6 +10,7 @@ import { callModel } from './gateway.ts'
 import type { GatewayOpts } from './gateway.ts'
 import { checkInput, codesIn, mentionsOtherStore, numbersIn } from './guards.ts'
 import { periodOf } from './period.ts'
+import { itemsIn } from './catalogue.ts'
 import type { ChatMessage, ModelRow } from './types.ts'
 
 const OPENERS = /^(and|also|what about|how about|what of|same (for|again)|then|now|but|ok(ay)?,?\s+(and|what|how)|why|how come|what if|more|compare|break ?(it )?down|(show|give)( me)?( it| that| this)?( as)?( a| the| in a)? ?(graph|chart|table|details?|more)|(as )?(a )?(graph|chart|table)|details?|which one|by (week|month|store|item|vendor|supplier|category|division|status))\b/i
@@ -36,6 +37,19 @@ export function joinPeriod(q: string, history: string[]): string | null {
   const last = [...history].reverse().find((h) => !ONLY_PERIOD.test(h)) // earlier time-only follow-ups are skipped: they carry no subject
   const base = last?.replace(PERIOD_IN, '').replace(/[\s?.!]+$/, '').trim()
   return base ? `${base} ${m[1].toLowerCase().replace(/\s+/g, ' ')}?` : null
+}
+
+const ONLY_ITEM = /^\s*(?:(?:and|what about|how about|what of|for|then|ok(?:ay)?),?\s+)*([A-Za-z]{2,5}\d{3,7})\s*[?.!]*\s*$/i
+const THAT_ITEM = /\b(that item|this item|that one|its|it)\b/i
+
+/** The item carried from the last question: "and PLT7005?" asks the same about another item; "and its stock?" is about the same one. null when it cannot be told. */
+export function joinItem(q: string, history: string[]): string | null {
+  const last = history[history.length - 1]
+  const codes = last ? itemsIn(last) : []
+  if (codes.length !== 1) return null
+  const only = ONLY_ITEM.exec(q)
+  if (only) return last.replace(new RegExp(codes[0], 'i'), only[1].toUpperCase())
+  return !itemsIn(q).length && looksLikeFollowUp(q) && THAT_ITEM.test(q) ? q.replace(THAT_ITEM, codes[0]) : null
 }
 
 /** The rewritten question if it is safe to use, otherwise null. Exported so the rules are tested on their own. */
@@ -74,7 +88,7 @@ export interface FollowUp { text: string; tried: boolean; changed: boolean; toke
 
 export async function resolveFollowUp(q: string, history: string[], otherStores: string[], gw: GatewayOpts, past: ChatMessage[] = [], tidy = false): Promise<FollowUp> {
   const same: FollowUp = { text: q, tried: false, changed: false, tokensIn: 0, tokensOut: 0 }
-  const joined = history.length ? joinPeriod(q, history) : null
+  const joined = history.length ? joinPeriod(q, history) ?? joinItem(q, history) : null
   if (joined && checkInput(joined).ok && !mentionsOtherStore(joined, otherStores)) return { ...same, text: joined, changed: true } // no model, no cost
   const continuing = history.length > 0 && looksLikeFollowUp(q)
   if (!continuing && (!tidy || AS_TYPED.test(q.trim()))) return same

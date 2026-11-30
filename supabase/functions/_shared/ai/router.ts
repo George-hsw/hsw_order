@@ -30,6 +30,15 @@ export function itemToOrder(q: string): { item_code: string; qty?: number } | nu
   return { item_code: m[2].toUpperCase(), ...(Number(m[1]) > 0 ? { qty: Number(m[1]) } : {}) }
 }
 
+const SECOND = /^(.{8,}?)(?:\?\s+(?:(?:and|also|plus)\s+)?|,?\s+(?:and|also|plus)\s+)((?:which|what|how|show|are|is|do|did|who|when|where|any)\b.{6,})$/i
+/** A question about two different topics, as its two parts. One lookup answers one topic, so the person is told the second part is still to ask. */
+export function splitQuestion(q: string): [string, string] | null {
+  const m = q.trim().match(SECOND)
+  if (!m || /\bremind/i.test(q)) return null
+  const a = keywordRoute(m[1]), b = keywordRoute(m[2])
+  return a && b && a !== b ? [m[1], m[2]] : null
+}
+
 export function keywordRoute(q: string): AgentName | 'tie' | null {
   // "Remind me to order PLT7007 next time" has no time to remind at: the item goes on the order, where it waits. With a time, it is a reminder.
   if (itemToOrder(q)) return /\bremind/i.test(q) && parseWhen(q, Date.now()).due !== null ? 'planner' : 'orders'

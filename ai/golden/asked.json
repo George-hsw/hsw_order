@@ -1,0 +1,14 @@
+{
+  "note": "Questions typed by staff, with what code alone must do with each. Figures are not listed here: they are checked against the database in e2e.test.ts. Add every real question that went wrong.",
+  "questions": [
+    { "q": "can you remind me to order plt007 whan ia m plavco9mng the vendor next tije", "agent": "orders", "tool": "draft_order", "item": "PLT007" },
+    { "q": "Show flagged logins this week", "agent": "analytics", "tool": "flagged_logins" },
+    { "q": "How much stock of PLT7007", "agent": "orders", "tool": "get_stock", "item": "PLT7007" },
+    { "q": "How many units of PLT7007 have we sold this month", "agent": "sales", "tool": "get_item_sales", "item": "PLT7007" },
+    { "q": "Sales of PLT7007 vs last year", "agent": "sales", "tool": "compare_weeks", "refused": true },
+    { "q": "how was my sales ?", "agent": "sales", "tool": "get_sales_report" },
+    { "q": "What is the mosty bsold item this week?", "agent": "sales", "tool": "get_item_sales" },
+    { "q": "What are my lowest performnig items", "agent": "sales", "tool": "get_item_sales" },
+    { "q": "Do I need to order anything this week?", "agent": "orders", "tool": "get_orders" }
+  ]
+}

@@ -10,8 +10,8 @@ import { NOT_ALLOWED, SAFE_FALLBACK, checkInput, checkOutput, checkToolArgs, cle
 import type { ToolDef } from './guards.ts'
 import { MAX_AGE_MS, breakpoint, canUseAgent, canUseTool, checkCaps, costUsd, isFresh } from './policy.ts'
 import type { Caps, RateLimiter, Usage } from './policy.ts'
-import { UNCLEAR, route } from './router.ts'
-import { CANNOT_ANSWER, USE_CASES, saysItCannot, structure } from './catalogue.ts'
+import { UNCLEAR, route, splitQuestion } from './router.ts'
+import { CANNOT_ANSWER, USE_CASES, forItem, saysItCannot, structure } from './catalogue.ts'
 import type { AgentName, AgentRow, ChatEvent, ChatMessage, Session, ToolResult, ToolSpec } from './types.ts'
 import { activeAgent } from './control.ts'
 import { forModel } from './minimise.ts'
@@ -103,14 +103,36 @@ export async function* runChat(message: string, s: Session, d: Deps): AsyncGener
   const rec = new Recorder(now, t0)
   const events: ChatEvent[] = []
   try {
-    for await (const e of runChatInner(message, s, d, now, t0, traceId, rec)) { events.push(e); yield e }
+    const left: { part?: string } = {} // the second half of a two-part question, said after the first is answered
+    let first: Extract<ChatEvent, { type: 'end' }> | undefined
+    for await (const e of runChatInner(message, s, d, now, t0, traceId, rec, left)) {
+      if (e.type === 'end' && left.part) { first = e; continue } // the answer is not over: the second part follows
+      events.push(e); yield e
+    }
+    if (first && left.part) for await (const e of secondPart(left.part, first)) { events.push(e); yield e }
   } finally {
     // The summary is written however the request ended (answer, refusal, error, or the client going away).
     try { await d.trace?.(summarise(traceId, message, events, rec, now() - t0), t0) } catch { /* observability must never break an answer */ }
   }
+
+  /**
+   * The second half of a two-part question, answered as its own question with every check a question gets. Its words, and anything it prepared, join the first
+   * answer. Its sources and confidence are left off, so the ones shown stay true to what they sit under. If it cannot be answered, the person is told which part.
+   */
+  async function* secondPart(part: string, first: Extract<ChatEvent, { type: 'end' }>): AsyncGenerator<ChatEvent> {
+    let said = false, end = first
+    yield { type: 'token', text: '\n\n' }
+    for await (const e of runChatInner(part, s, { ...d, history: [], past: [], rewrite: false, askFirst: undefined, onUnderstood: undefined }, now, now(), traceId, rec, {})) {
+      if (e.type === 'token') said = true
+      if (e.type === 'end') end = { ...e, tokensIn: first.tokensIn + e.tokensIn, tokensOut: first.tokensOut + e.tokensOut, costUsd: first.costUsd + e.costUsd, latencyMs: now() - t0, degraded: first.degraded || e.degraded }
+      else if (e.type === 'token' || e.type === 'tool_start' || e.type === 'tool_end') yield e
+    }
+    if (!said) yield { type: 'token', text: `I could not answer “${part}” here. Send it on its own.` }
+    yield end
+  }
 }
 
-async function* runChatInner(message: string, s: Session, d: Deps, now: () => number, t0: number, traceId: string, rec: Recorder): AsyncGenerator<ChatEvent> {
+async function* runChatInner(message: string, s: Session, d: Deps, now: () => number, t0: number, traceId: string, rec: Recorder, left: { part?: string }): AsyncGenerator<ChatEvent> {
   let tokensIn = 0, tokensOut = 0, cost = 0, modelUsed = ''
   // The audit keeps the exact technical reason. The person is only ever shown plain words: a permission message for anything outside their access,
   // and nothing about how a check works.
@@ -144,6 +166,8 @@ async function* runChatInner(message: string, s: Session, d: Deps, now: () => nu
   if (fu.model) { tokensIn += fu.tokensIn; tokensOut += fu.tokensOut; cost += costUsd(fu.tokensIn, fu.tokensOut, fu.model.cost_in_per_m, fu.model.cost_out_per_m) }
   if (fu.tried) rec.span('model', tFollow, { step: 'rewrite', changed: fu.changed, tokens_in: fu.tokensIn, tokens_out: fu.tokensOut }) // the database allows only its known step names
   if (fu.changed) { asked = fu.text; d.onUnderstood?.(asked) }
+  const two = splitQuestion(asked)
+  if (two) { asked = two[0]; left.part = `${two[1].charAt(0).toUpperCase()}${two[1].slice(1).replace(/[?.!\s]+$/, '')}?` }
   // 4 pick an agent
   const tRoute = now()
   const hint = d.pageAgent && activeAgent(d.agents, d.pageAgent) && canUseAgent(activeAgent(d.agents, d.pageAgent)!, s) ? d.pageAgent : null
@@ -260,6 +284,10 @@ async function* runChatInner(message: string, s: Session, d: Deps, now: () => nu
   if (plan?.tool === 'none') { yield { type: 'token', text: UNCLEAR }; yield end(); return } // no lookup answers this: ask, rather than answer something else
   // Step two: the plan gets its final shape (period and measure, read by code). Step three runs it.
   if (plan) {
+    const item = forItem(plan.tool, plan.args, asked, agent.allowed_tools, !!s.compare)
+    if ('refuse' in item) { yield { type: 'token', text: item.refuse }; yield end(); return }
+    if (item.tool !== plan.tool) plan = { ...plan, tool: item.tool, narrate: hasTemplate(item.tool) ? 'template' : 'model' }
+    plan = { ...plan, args: item.args }
     const shaped = structure(plan.tool, plan.args, asked)
     if ('refuse' in shaped) { yield { type: 'token', text: shaped.refuse }; yield end(); return }
     plan = { ...plan, args: shaped.args }
@@ -323,11 +351,13 @@ ${JSON.stringify(shown)}` }] }, d.gateway) // not a tool-role message: there was
     if (!res.reply.toolCalls.length) { yield* finish(res.reply.content, asked); return }
     messages.push({ role: 'assistant', content: res.reply.content, toolCalls: res.reply.toolCalls })
     for (const call of res.reply.toolCalls) {
-      const full = yield* execTool(call.name, call.args)
+      const item = forItem(call.name, call.args, asked, agent.allowed_tools, !!s.compare)
+      if ('refuse' in item) { yield { type: 'token', text: item.refuse }; yield end(); return }
+      const full = yield* execTool(item.tool, item.args)
       if (!full) return
-      const shown = forModel(full, d.tools[call.name].def)
+      const shown = forModel(full, d.tools[item.tool].def)
       seen.push(shown)
-      if (full.row_count === 0 && d.tools[call.name].whenEmpty) { yield* finish(d.tools[call.name].whenEmpty!, asked, true); return }
+      if (full.row_count === 0 && d.tools[item.tool].whenEmpty) { yield* finish(d.tools[item.tool].whenEmpty!, asked, true); return }
       messages.push({ role: 'tool', name: call.name, tool_call_id: call.id, content: JSON.stringify(shown) })
     }
   }

@@ -6,7 +6,7 @@ import { runChat } from './orchestrator.ts'
 import type { AuditRow } from './orchestrator.ts'
 import { nvidiaProvider, ollamaProvider, openrouterProvider } from './providers.ts'
 import { PROMPTS } from './prompts.generated.ts'
-import { RateLimiter, checkCaps } from './policy.ts'
+import { RateLimiter, checkCaps, costUsd } from './policy.ts'
 import type { Caps } from './policy.ts'
 import { shouldSample } from './judge.ts'
 import { isAgentName } from './router.ts'
@@ -15,6 +15,7 @@ import { MAX_IMAGE_CHARS, describePhoto, validImage, withPhoto } from './photo.t
 import { synthesize, transcribe, validAudio, validSpeech } from './voice.ts'
 import { spaceTools } from './space.ts'
 import { embedFor, ragTools } from './rag.ts'
+import { modelRephrase, modelRerank } from './rerank.ts'
 import { measureFromPhoto } from './measure.ts'
 import { toneBlock } from './tone.ts'
 import { suggestionsFor } from './suggestions.ts'
@@ -27,7 +28,7 @@ import { applyPrefs, continueReport, memoryReply, parseMemory } from './memory.t
 import type { Prefs } from './memory.ts'
 import { buildTools, sessionFor } from './tools.ts'
 import type { AnalyticsFns, Db } from './tools.ts'
-import type { AgentRow, ChatEvent, ChatMessage, DataClass, ModelRow, Provider } from './types.ts'
+import type { AgentRow, ChatEvent, ChatMessage, DataClass, ModelRow, Provider, ModelReply } from './types.ts'
 
 export const DEFAULT_CAPS: Caps = { request: 4000, userDay: 200_000, storeMonth: 5_000_000, globalMonth: 50_000_000 }
 
@@ -222,8 +223,9 @@ async function handleChatInner(req: Request, d: HandlerDeps): Promise<Response> 
   if (wantsVoice) {
     const cap = checkCaps({ userDay: Number(usage.user_day), storeMonth: Number(usage.store_month), globalMonth: Number(usage.global_month), request: 0 }, d.env.caps ?? DEFAULT_CAPS)
     if (!cap.ok) return reply(429, { error: 'The usage limit has been reached. Type your question tomorrow, or ask your admin.' })
+    const began = Date.now()
     const heard = await transcribe(body.audio as { data: string; format: string }, { models, providers, dataClass: d.env.dataClass, timeoutMs: d.env.timeoutMs ?? 30_000, breaker: d.breaker, onFallback: (f) => d.onFallback?.(`${f.alias}: ${f.from} -> ${f.to ?? 'none'} (${f.reason})`) })
-    audit({ traceId: '', agent: '', tool: 'voice', outcome: heard.ok ? 'ok' : 'error', tokensIn: heard.ok ? heard.tokensIn : undefined, costUsd: heard.ok ? heard.costUsd : undefined, detail: { model: heard.ok ? heard.model : '', ...(!heard.ok && heard.errors ? { error: heard.errors } : {}) } })
+    audit({ traceId: '', agent: '', tool: 'voice', outcome: heard.ok ? 'ok' : 'error', tokensIn: heard.ok ? heard.tokensIn : undefined, costUsd: heard.ok ? heard.costUsd : undefined, detail: { ms: Date.now() - began, model: heard.ok ? heard.model : '', ...(!heard.ok && heard.errors ? { error: heard.errors } : {}) } })
     await Promise.allSettled(auditRows)
     return heard.ok ? reply(200, { text: heard.text }) : reply(503, { error: heard.why })
   }
@@ -279,7 +281,10 @@ async function handleChatInner(req: Request, d: HandlerDeps): Promise<Response> 
       }
       try {
         const caps = d.env.caps ?? DEFAULT_CAPS
-        const tools = { ...buildTools(db, d.analytics), ...(embed ? ragTools(db, embed) : {}), ...spaceTools(db) }
+        // The two small model calls a manual search may make (reorder, search again): same privacy rules, and counted against the usage limits.
+        const searchModels = { models, providers, dataClass: d.env.dataClass, timeoutMs: d.env.timeoutMs ?? 20_000, breaker: d.breaker }
+        const searchUsed = (tool: string) => (r: ModelReply, m: ModelRow) => audit({ traceId: '', agent: 'ops', tool, outcome: 'ok', tokensIn: r.tokensIn, tokensOut: r.tokensOut, costUsd: costUsd(r.tokensIn, r.tokensOut, m.cost_in_per_m, m.cost_out_per_m), detail: { model: `${m.provider}:${m.model_id}` } })
+        const tools = { ...buildTools(db, d.analytics), ...(embed ? ragTools(db, embed, undefined, modelRerank(searchModels, searchUsed('rerank')), modelRephrase(searchModels, searchUsed('rephrase'))) : {}), ...spaceTools(db) }
         for await (const e of runChat(question, session, {
           gateway: { models, providers, dataClass: d.env.dataClass, timeoutMs: d.env.timeoutMs ?? 20_000, breaker: d.breaker, onFallback: (f) => d.onFallback?.(`${f.alias}: ${f.from} -> ${f.to ?? 'none'} (${f.reason})`) },
           // A saved agent row may still name a tool the app no longer has: it is never offered to a model.

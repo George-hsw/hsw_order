@@ -10,8 +10,8 @@ import { ChartCard, ColumnChart, Legend, StatTile } from './Charts'
 import { supabase } from './lib/supabase'
 import { useLoad } from './lib/useLoad'
 import { reveal } from './lib/motion'
-import { METRIC_WORD, agentWord, byDay, dayLabel, guardWord, latestRuns, metricText, notAnswered, readNewest, subjectWord } from './lib/aiDash'
-import type { EvalRun, TraceLite } from './lib/aiDash'
+import { METRIC_WORD, agentWord, byDay, dayLabel, guardWord, latestRuns, metricText, notAnswered, readNewest, subjectWord, voiceSpeed } from './lib/aiDash'
+import type { EvalRun, TraceLite, VoiceRow } from './lib/aiDash'
 import { THRESHOLDS } from '../supabase/functions/_shared/ai/control'
 import { evaluateAlerts, DEFAULT_ALERTS } from '../supabase/functions/_shared/ai/alerts'
 import type { Alert, Health } from '../supabase/functions/_shared/ai/alerts'
@@ -43,7 +43,7 @@ export default function AiQuality({ onBack }: { onBack: () => void }) {
   const data = useLoad(async () => {
     if (!supabase) throw new Error('offline')
     const since = new Date(Date.now() - hours * 3_600_000).toISOString()
-    const [d, h, t, ev, ag, series, bad] = await Promise.all([
+    const [d, h, t, ev, ag, series, bad, said] = await Promise.all([
       supabase.rpc('ai_dashboard', { p_hours: hours }),
       supabase.rpc('ai_health', { p_hours: hours }),
       supabase.from('ai_traces').select('trace_id,at,agent,outcome,path,latency_ms,model,level,confidence,guard_layer,question,fell_back,cached').order('at', { ascending: false }).limit(25),
@@ -51,6 +51,7 @@ export default function AiQuality({ onBack }: { onBack: () => void }) {
       supabase.from('ai_agents').select('agent,version,status').order('agent'),
       readNewest<TraceLite>((from, to) => supabase!.from('ai_traces').select('at,latency_ms,outcome').gte('at', since).order('at', { ascending: false }).order('trace_id').range(from, to), 1000, 5000).catch(() => null),
       supabase.from('ai_traces').select('trace_id,at,agent,outcome,latency_ms,guard_layer,question').in('outcome', ['error', 'degraded']).gte('at', since).order('at', { ascending: false }).limit(10),
+      supabase.from('ai_audit').select('tool,outcome,detail').in('tool', ['voice', 'speech']).gte('at', since).order('at', { ascending: false }).limit(1000),
     ])
     if (d.error) throw new Error(d.error.message)
     // A part that could not be read is null, never empty: the screen says so instead of reporting that all is well.
@@ -58,6 +59,7 @@ export default function AiQuality({ onBack }: { onBack: () => void }) {
       dash: d.data as Dash, health: h.error ? null : (h.data as Health | null), traces: t.error ? null : ((t.data ?? []) as TraceRow[]),
       runs: ev.error ? null : latestRuns((ev.data ?? []) as EvalRun[]), agents: (ag.error ? [] : ag.data ?? []) as { agent: string; version: number; status: string }[],
       days: series ? byDay(series.rows) : null, daysCut: series?.truncated ?? false,
+      voice: said.error ? null : voiceSpeed((said.data ?? []) as VoiceRow[]),
       problems: bad.error ? null : ((bad.data ?? []) as Pick<TraceRow, 'trace_id' | 'at' | 'agent' | 'outcome' | 'latency_ms' | 'guard_layer' | 'question'>[]),
     }
   }, [hours])
@@ -156,6 +158,15 @@ export default function AiQuality({ onBack }: { onBack: () => void }) {
               {data.data!.days.length ? <ColumnChart label="Slowest 1 in 20 answers each day" cats={data.data!.days.map((x) => dayLabel(x.day))} fmt={(n) => `${n.toFixed(1)} s`} height={208} series={[{ name: 'Slowest 1 in 20', tone: 'ty', values: data.data!.days.map((x) => (x.p95 ?? 0) / 1000) }]} /> : <p className="viz-empty">No questions in this period.</p>}
             </ChartCard>
           )}
+
+          <section className="sheet viz-card">
+            <div className="viz-head"><div><h2>Voice speed</h2><p className="muted">The newest 1,000 voice steps in this period. The time to work out the answer is under Typical speed.</p></div></div>
+            {!data.data!.voice ? <LoadError what="the voice figures" retry={data.retry} /> : !data.data!.voice.some((v) => v.tries) ? <p className="viz-empty">No voice use in this period.</p> : (
+              <ul className="findings">{data.data!.voice.map((v) => (
+                <li key={v.tool}><span className={`chip ${v.failed ? 'warn' : 'paid'}`}>{v.failed ? `${v.failed} failed` : 'Working'}</span><div><p><b>{v.label}</b></p><p className="muted">{v.tries} tries, typical {ms(v.p50)}, slowest 1 in 20 {ms(v.p95)}.</p></div></li>
+              ))}</ul>
+            )}
+          </section>
 
           <section className="sheet viz-card">
             <div className="viz-head"><div><h2>Recent errors</h2><p className="muted">Answers that failed or fell back to figures only. Select one in Latest questions to see where it went wrong.</p></div></div>

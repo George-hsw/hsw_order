@@ -47,6 +47,35 @@ export const USE_CASES: Record<string, UseCase> = {
 export const saysItCannot = (text: string): boolean => text.length < 240 && /^\W*(?:sorry[\s,.!]+(?:mate[\s,.!]+)?(?:but\s+)?)?(?:i(?:'m| am)?\s+)?(?:can(?:no|['’])?t|cannot|not able to|unable to|do not have|don['’]t have)\b/i.test(text.trim())
 export const CANNOT_ANSWER = 'Sorry, I can’t answer that one yet. I can help with sales, stock, orders, quotes, reminders and labels.'
 
+// ---------- one named item ----------
+const ITEM_CODE = /\b(vendors?\s+|suppliers?\s+)?(?:(?:no\.?|number|#|code)\s*:?\s*)?\b(?!FY\d)([A-Za-z]{2,5}\d{3,7})\b/gi
+/** The item codes a question names. A vendor's code looks the same, so one introduced as a vendor or supplier is left out. */
+export const itemsIn = (q: string): string[] => [...new Set([...q.matchAll(ITEM_CODE)].filter((m) => !m[1]).map((m) => m[2].toUpperCase()))]
+
+/** These take an item code. */
+const BY_ITEM = new Set(['get_stock', 'get_item_sales', 'item_outlook', 'draft_order'])
+/** These answer for a whole store or list, so for a named item they would answer a different question. */
+const NOT_BY_ITEM = new Set(['compare_weeks', 'sales_trend', 'item_movers', 'avg_sales', 'get_orders', 'find_quotes', 'quote_summary', 'daily_brief'])
+/** The tool that answers the same thing for one item. */
+const ITEM_TOOL: Record<string, string> = { get_sales_report: 'get_item_sales', sales_outlook: 'item_outlook' }
+const COMPARES = /\b(compar\w*|versus|vs\.?|against|trend\w*|why|graphs?|charts?|year on year)\b/i
+const ONE_ITEM_OFFER = 'I can give its units and sales for a week, a month or the last few weeks, its stock, or its outlook.'
+
+/**
+ * A question that names an item is answered about that item or not at all: never with the store's figure in its place.
+ * allowed: the agent's own tools. compare: stores are being put side by side.
+ */
+export function forItem(tool: string, args: Record<string, unknown>, question: string, allowed: string[], compare = false): { tool: string; args: Record<string, unknown> } | { refuse: string } {
+  const codes = itemsIn(question)
+  const to = ITEM_TOOL[tool] ?? tool
+  if (!codes.length || (!BY_ITEM.has(to) && !NOT_BY_ITEM.has(tool))) return { tool, args }
+  if (codes.length > 1) return { refuse: `One item at a time, please. Which one: ${codes.join(' or ')}?` }
+  const cannot = { refuse: `Sorry, I can’t answer that for one item yet. For ${codes[0]}, ${ONE_ITEM_OFFER}` }
+  if (NOT_BY_ITEM.has(tool) || !allowed.includes(to) || (to === 'get_item_sales' && (compare || COMPARES.test(question)))) return cannot
+  const { words: _w, ...rest } = args
+  return { tool: to, args: { ...rest, item_code: codes[0] } }
+}
+
 /** The request in its final shape: the planner's arguments, with the period and measure set from the words by code. refuse: the period cannot be worked out. */
 export function structure(tool: string, planned: Record<string, unknown>, question: string): { args: Record<string, unknown> } | { refuse: string } {
   const periods = USE_CASES[tool]?.periods

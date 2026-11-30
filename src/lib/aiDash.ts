@@ -90,3 +90,14 @@ export async function readNewest<T>(page: (from: number, to: number) => PromiseL
   }
   return { rows, truncated: true }
 }
+
+export interface VoiceRow { tool: string; outcome: string; detail: { ms?: unknown } | null }
+/** How long each half of voice takes: hearing the question and making the spoken answer. Only attempts that worked count towards the times. */
+export function voiceSpeed(rows: VoiceRow[]): { tool: 'voice' | 'speech'; label: string; tries: number; failed: number; p50: number | null; p95: number | null }[] {
+  return ([['voice', 'Hearing the question'], ['speech', 'Making the spoken answer']] as const).map(([tool, label]) => {
+    const mine = rows.filter((r) => r.tool === tool)
+    const times = mine.filter((r) => r.outcome === 'ok' && typeof r.detail?.ms === 'number').map((r) => r.detail!.ms as number)
+    const at = (p: number) => percentile(times, p)
+    return { tool, label, tries: mine.length, failed: mine.filter((r) => r.outcome !== 'ok').length, p50: at(0.5), p95: at(0.95) }
+  })
+}

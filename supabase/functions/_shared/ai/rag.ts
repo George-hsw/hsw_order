@@ -5,6 +5,7 @@ import { ollamaBase } from './providers.ts'
 import type { Tool } from './orchestrator.ts'
 import type { Db } from './tools.ts'
 import type { ModelRow, ToolResult } from './types.ts'
+import type { Rephrase, Rerank } from './rerank.ts'
 
 export const EMBED_DIMS = 768
 /** Passages less similar than this (cosine, nomic-embed-text) are treated as "not in the manuals", unless the keyword search also found them. Measured on the
@@ -56,6 +57,8 @@ export function embedFor(models: ModelRow[], ollamaUrl: string | undefined, f: t
   return (ollamaUrl ? ollamaEmbed(ollamaUrl, models, f) : null) ?? supabaseEmbed(models)
 }
 export const vec = (v: number[]) => `[${v.join(',')}]`
+/** What a passage is embedded as: its document and section go with it, so a passage that never names its subject can still be found by it. */
+export const contextual = (title: string, c: { heading: string; body: string }) => `${title}\n${c.heading}\n${c.body}`
 
 // ---------- chunking ----------
 // (lives in chunk.ts so the admin screen can use it too)
@@ -70,7 +73,7 @@ export async function ingestDoc(db: Db, embed: Embed, d: DocInput): Promise<{ do
   const chunks = chunkMarkdown(d.markdown)
   if (chunks.length === 0) throw new Error('document is empty')
   const embedded = []
-  for (const c of chunks) embedded.push({ ...c, embedding: vec(await embed(`${c.heading}\n${c.body}`)) }) // embed first: a failure leaves nothing half loaded
+  for (const c of chunks) embedded.push({ ...c, embedding: vec(await embed(contextual(d.title, c))) }) // embed first: a failure leaves nothing half loaded
   const doc = await db.from('ai_docs').insert({ kind: d.kind, title: d.title, version: d.version, roles: d.roles ?? [], embed_model: d.embedModel ?? '', ...(d.publishedAt ? { published_at: d.publishedAt } : {}) }).select('id').single()
   if (doc.error) throw new Error(doc.error.message)
   const docId = doc.data.id as number
@@ -83,7 +86,7 @@ export async function ingestDoc(db: Db, embed: Embed, d: DocInput): Promise<{ do
 // ---------- tools ----------
 interface Match { doc_title: string; version: string; kind: string; published_at: string; heading: string; body: string; similarity: number; keyword_hit?: boolean }
 
-export function ragTools(db: Db, embed: Embed, now: () => string = () => new Date().toISOString()): Record<string, Tool> {
+export function ragTools(db: Db, embed: Embed, now: () => string = () => new Date().toISOString(), rerank?: Rerank, rephrase?: Rephrase): Record<string, Tool> {
   const make = (name: 'latest_manual' | 'latest_update', kind: 'manual' | 'update', what: string): Tool => ({
     // n numbers the passages so the answer can cite [1], [2]. The model sees the passage text and where it came from, nothing else.
     def: { name, params: { query: { type: 'string', required: true } }, rowCap: 5, modelFields: ['n', 'doc_title', 'version', 'heading', 'body'], modelRows: 5 },
@@ -93,11 +96,21 @@ export function ragTools(db: Db, embed: Embed, now: () => string = () => new Dat
     whenEmpty: kind === 'manual' ? 'I could not find that in the store manuals, so I will not guess. Try different words, or ask your area manager.' : 'I could not find any update notes about that.',
     run: async (a): Promise<ToolResult> => {
       const q = String(a.query ?? '').slice(0, 500)
-      // Vector search plus keyword search, merged in the database (codes and exact names are found by the keyword half).
-      const res = await db.rpc('ai_match_chunks_hybrid', { q: vec(await embed(q)), q_text: q, n: 5, p_kind: kind })
-      if (res.error) throw new Error(res.error.message)
       const bar = embed.minSimilarity ?? MIN_SIMILARITY
-      const rows = (res.data as Match[]).filter((m) => m.similarity >= bar || m.keyword_hit === true).map((m, i) => ({ n: i + 1, doc_title: m.doc_title, version: m.version, heading: m.heading, body: m.body, published_at: m.published_at, similarity: Math.round(m.similarity * 100) / 100 }))
+      // Vector search plus keyword search, merged in the database (codes and exact names are found by the keyword half).
+      const search = async (words: string): Promise<Match[]> => {
+        const res = await db.rpc('ai_match_chunks_hybrid', { q: vec(await embed(words)), q_text: words, n: rerank ? 20 : 5, p_kind: kind })
+        if (res.error) throw new Error(res.error.message)
+        return (res.data as Match[]).filter((m) => m.similarity >= bar || m.keyword_hit === true) // the bar is applied first: nothing later lets a weak passage in
+      }
+      let found = await search(q)
+      if (!found.length && rephrase) { // once more in other words, held to the same bar
+        const other = await rephrase(q).catch(() => '')
+        if (other) found = await search(other)
+      }
+      const order = rerank && found.length > 1 ? await rerank(q, found).catch(() => []) : []
+      const best = [...order.map((i) => found[i]), ...found.filter((_, i) => !order.includes(i))].slice(0, 5)
+      const rows = best.map((m, i) => ({ n: i + 1, doc_title: m.doc_title, version: m.version, heading: m.heading, body: m.body, published_at: m.published_at, similarity: Math.round(m.similarity * 100) / 100 }))
       // The index is read live, so it is as of now; the version and publish date travel with each passage.
       return { rows, as_of: now(), row_count: rows.length }
     },

@@ -17,6 +17,7 @@ import { MONTHS, monthOfWeek } from './period.ts'
 import { buildReport, parseReport, reportText } from './report.ts'
 import type { Ask, Dimensions } from './report.ts'
 import { NEEDS_ORDERING } from './plan.ts'
+import { itemsIn } from './catalogue.ts'
 
 // deno-lint-ignore no-explicit-any
 export interface Db { from(table: string): any; rpc(fn: string, args?: Record<string, unknown>): PromiseLike<{ data: any; error: { message: string } | null }> }
@@ -281,6 +282,11 @@ export function buildTools(db: Db, analytics?: AnalyticsFns): Record<string, Too
       if (said) return said
       const rows = r.rows as Row[]
       const s = r.summary ?? {}
+      const code = itemsIn(question)[0]
+      if (code && s.weeks) {
+        const x = rows[0]
+        return x ? `In ${periodName(s)} you sold ${x.qty} of ${x.description || code} (${code}) for $${money(num(x.net_sales))}. Data as of ${r.as_of}.` : `I have no sales for ${code} in ${periodName(s)}. Data as of ${r.as_of}.`
+      }
       if (!rows.length) return s.loaded && !s.weeks ? noWeeks(s) : 'I do not have item sales for that in that period.'
       const when = periodName(s)
       const one = (x: Row) => `${x.description || x.item_code} (${x.item_code}), ${x.qty} sold for $${money(num(x.net_sales))}`

@@ -16,7 +16,7 @@ Deno.serve(async (req) => {
       return data.user?.email ? { id: data.user.id, email: data.user.email.toLowerCase() } : null
     },
     dbFor: (token) => asCaller(token),
-    env: { ollamaUrl: Deno.env.get('OLLAMA_URL') || undefined },
+    env: { ollamaUrl: Deno.env.get('OLLAMA_URL') || undefined, openrouterKey: Deno.env.get('OPENROUTER_API_KEY') || undefined, dataClass: Deno.env.get('AI_DATA_CLASS') === 'real' ? 'real' : 'synthetic' },
   })
   return new Response(res.body, { status: res.status, headers: { ...cors, ...Object.fromEntries(res.headers) } })
 })
