@@ -1,5 +1,5 @@
 // The sales report. The words say what to group by and what to filter on; every figure and every remark is worked out here, never by a model.
-import { RANKS } from './scope.ts'
+import { RANKS, distance } from './scope.ts'
 import type { SalesReport } from './types.ts'
 
 export type By = 'store' | 'vendor' | 'category' | 'division' | 'status' | 'item'
@@ -23,6 +23,12 @@ export function parseReport(words: string, dims: Dimensions): Ask | { unknown: s
   for (const kind of ['category', 'division'] as const) {
     const hit = dims[kind].filter((v) => v.length >= 3 && q.includes(plain(v))).sort((a, b) => b.length - a.length)[0]
     if (hit && !(kind === 'division' && found.category && plain(found.category) === plain(hit))) found[kind] = hit
+  }
+  // A slip in a category or division name that can only mean one of them is taken as that one (the report's title says which).
+  if (!found.category && !found.division && REPORT_WORDS.test(words)) {
+    const said = q.trim().split(' ').filter((w) => !FILLER.has(w))
+    const near = (['category', 'division'] as const).flatMap((kind) => dims[kind].filter((v) => { const name = plain(v).trim(); const slip = name.length >= 9 ? 2 : name.length >= 6 ? 1 : 0; return slip > 0 && said.some((w) => distance(w, name) <= slip) }).map((v) => ({ kind, v })))
+    if (near.length === 1) found[near[0].kind] = near[0].v
   }
   const status = dims.status.find((v) => new RegExp(`\\bstatus (code )?${v.toLowerCase()}\\b|\\b${v.toLowerCase()} (status|items?|stock|products?)\\b`).test(q))
   if (status) found.status = status
@@ -85,7 +91,7 @@ export function buildReport(ask: Ask, data: Row[], comparable: boolean, period: 
     rows: sold.slice(0, 200),
     summary: { total_sales: sales, total_units: total('qty'), items_sold: data.reduce((t, r) => t + n(r.items), 0), groups: sold.length, ...(comparable ? { previous_sales: before, change_pct_size: Math.abs(pct(sales, before) ?? 0) } : {}) },
     report: {
-      title: [`by ${NAMES[ask.by]}`, ...filters, period].join(', '), by: ask.by, lowest: ask.lowest, comparable, insights,
+      title: [`by ${NAMES[ask.by]}`, ...filters, period].join(', '), by: ask.by, lowest: ask.lowest, comparable, insights, context: { by: ask.by, filters, period: again },
       ...(comparable ? { direction: sales >= before ? 'up' as const : 'down' as const } : {}), ...(rise ? { rise } : {}), ...(fall ? { fall } : {}),
       follow: others.slice(0, 3).map((b) => ({ label: `By ${NAMES[b]}`, question: [`Sales report by ${NAMES[b]}`, ...filters, again].filter(Boolean).join(', ') })),
     },

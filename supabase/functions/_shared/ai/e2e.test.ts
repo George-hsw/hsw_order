@@ -42,7 +42,7 @@ function jwt(u: { id: string; email: string }) {
   return `${body}.${createHmac('sha256', SECRET).update(body).digest('base64url')}`
 }
 const asDb = (token: string) => new PostgrestClient(URL_, { headers: { Authorization: `Bearer ${token}` } }) as unknown as Db
-const userOf = (token: string) => Object.values(USERS).find((u) => jwt(u) === token) ?? null
+const userOf = (token: string) => { const sub = (JSON.parse(Buffer.from(token.split('.')[1] ?? '', 'base64url').toString() || '{}') as { sub?: string }).sub; return Object.values(USERS).find((u) => u.id === sub) ?? null }
 
 const BLANK = String.fromCharCode(10, 10) // the blank line between server-sent events
 const OLLAMA = process.env.AI_E2E_OLLAMA ?? 'http://127.0.0.1:11434'
@@ -148,6 +148,24 @@ describe.skipIf(!process.env.AI_E2E)('end to end on the local database', () => {
     expect(mine).toContain(`${own} units`)
     const whole = await (await ask('admin', 'What do we need to reorder?')).text()
     expect(whole).toContain('For the whole business:'); expect(whole).toContain('Vendor V100')
+  })
+  it('a report carries on from a short reply, and what a person asks George to remember is theirs alone', async () => {
+    const say = async (who: keyof typeof USERS, q: string, chat?: string) => (await ask(who, q, chat ? { chat_id: chat } : {})).text()
+    const first = await say('e1', 'Sales report by category')
+    const chat = first.match(/"chatId":"([0-9a-f-]{36})"/)![1]
+    const items = await say('e1', 'by item', chat)
+    expect(items).toContain('by item'); expect(items).toContain('(Z1)')
+    const only = await say('e1', 'just Crates', chat)
+    expect(only).toContain('category Crates'); expect(only).toContain('(Z2): $500'); expect(only).not.toContain('(Z1)')
+    expect(await say('e1', 'from now on group reports by item')).toContain('group sales reports by item')
+    expect(await say('e1', 'Sales report')).toContain('Sales report by item')
+    expect(await say('e1', 'Sales report by category')).toContain('Sales report by category') // what is said wins
+    expect(await say('e1', 'what do you remember?')).toContain('group sales reports by item')
+    expect(await say('a1', 'what do you remember?')).toContain('not remembering anything')
+    const others = ((await asDb(jwt(USERS.admin)).from('ai_memory').select('key')) as unknown as { data: unknown[] }).data
+    expect(others).toEqual([]) // not even an admin
+    expect(await say('e1', 'forget everything')).toContain('forgotten everything')
+    expect(await say('e1', 'Sales report')).toContain('Sales report by category')
   })
   it('Bravo\'s manager gets Bravo\'s figures', async () => {
     const text = await (await ask('b1', 'What were our sales last week?')).text()

@@ -162,7 +162,7 @@ export function buildTools(db: Db, analytics?: AnalyticsFns): Record<string, Too
     const compare = ask.by === 'store' ? s.compare : undefined
     if (compare) data = data.filter((r) => compare.includes(String(r.key)))
     const x = p.label
-    const again = x.month ? `in ${MONTHS[x.month - 1]}` : x.span && x.weeks > 1 ? `for the last ${x.weeks} weeks` : wk(p.weeks[0]) !== wk(p.latest) ? 'last week' : ''
+    const again = x.month ? `in ${MONTHS[x.month - 1]}` : x.span && x.weeks > 1 ? `for the last ${x.weeks} weeks` : wk(p.weeks[0]) !== wk(p.latest) ? 'the week before' : ''
     const names = compare?.map((id) => s.stores?.find((st) => st.id === id)?.name).filter(Boolean).join(' and ')
     const built = buildReport(ask, data, comparable, periodName(x), names ? `${names}${again ? ` ${again}` : ''}` : again, !a.store_id)
     // Item sales do not always add up to the store results (some sales carry no item detail): said, so two totals are never a puzzle.

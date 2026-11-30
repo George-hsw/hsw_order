@@ -21,8 +21,10 @@ import { suggestionsFor } from './suggestions.ts'
 import { aiError, errorDetail, errorEvent } from './errors.ts'
 import { checkAgents, checkModels } from './config.ts'
 import type { ConfigProblem } from './config.ts'
-import { TurnRecorder, isUuid, memoryFrom, storeFrom, lastAgentFrom, conversationFrom } from './chats.ts'
-import { resolveScope } from './scope.ts'
+import { TurnRecorder, isUuid, memoryFrom, storeFrom, lastTurnFrom, reportFrom, lastAgentFrom, conversationFrom } from './chats.ts'
+import { answersAsk, resolveScope } from './scope.ts'
+import { applyPrefs, continueReport, memoryReply, parseMemory } from './memory.ts'
+import type { Prefs } from './memory.ts'
 import { buildTools, sessionFor } from './tools.ts'
 import type { AnalyticsFns, Db } from './tools.ts'
 import type { AgentRow, ChatEvent, ChatMessage, DataClass, ModelRow, Provider } from './types.ts'
@@ -135,15 +137,31 @@ async function handleChatInner(req: Request, d: HandlerDeps): Promise<Response> 
   // A person who sees many stores keeps one chat across them; which store each question is about is worked out from their words (scope.ts).
   const many = !!session.stores?.length
   let keptStore: string | undefined
+  let lastTurn: { q: string; a: string } | undefined
+  let lastReport: ReturnType<typeof reportFrom>
   if (isUuid(body.chat_id)) {
     const row = await db.from('ai_sessions').select('id,store_id,turns').eq('id', body.chat_id).then((r: { data: { store_id: string | null; turns: unknown }[] | null }) => r.data?.[0] ?? null)
-    if (row && row.store_id === (many ? null : session.storeId)) { history = memoryFrom(row.turns); lastAgent = lastAgentFrom(row.turns); past = conversationFrom(row.turns); keptStore = storeFrom(row.turns) }
+    if (row && row.store_id === (many ? null : session.storeId)) { history = memoryFrom(row.turns); lastAgent = lastAgentFrom(row.turns); past = conversationFrom(row.turns); keptStore = storeFrom(row.turns); lastTurn = lastTurnFrom(row.turns); lastReport = reportFrom(row.turns) }
   }
   let askFirst: string | undefined
+  let askedBefore: string | undefined // the question a "Did you mean…?" reply belongs to
   let turnStore: string | undefined
-  if (many && typeof body.message === 'string') {
+  // Memory (memory.ts), all in code: "remember…", "forget…" and "what do you remember" are answered here, as the caller, with their own rows only.
+  const memory = typeof body.message === 'string' ? parseMemory(body.message) : null
+  const prefs = async (): Promise<Prefs> => Object.fromEntries(((await db.from('ai_memory').select('key,value').eq('user_id', user.id)).data ?? []).map((r: { key: string; value: string }) => [r.key, r.value]))
+  if (memory) {
+    let saved: { error: unknown } = { error: null }
+    if (memory.kind === 'set') saved = await db.from('ai_memory').upsert(memory.items.map((i) => ({ user_id: user.id, key: i.key, value: i.value, updated_at: new Date().toISOString() })), { onConflict: 'user_id,key' })
+    if (memory.kind === 'forget') { const del = db.from('ai_memory').delete().eq('user_id', user.id); saved = await (memory.key ? del.eq('key', memory.key) : del) }
+    askFirst = saved.error ? 'I could not save that just now. Please try again.' : memoryReply(memory, memory.kind === 'list' ? await prefs() : {})
+    turnStore = keptStore
+  }
+  if (many && typeof body.message === 'string' && !memory) {
     const whole = session.admin ? 'all' as const : session.roles.includes('area') ? 'sales' as const : undefined
-    const scope = resolveScope(body.message, session.stores!, keptStore)
+    // A store's name sent in reply to "Did you mean…?" answers the question that was asked about.
+    const replied = answersAsk(body.message, lastTurn, session.stores!)
+    if (replied) askedBefore = replied.question
+    const scope = replied?.scope ?? resolveScope(body.message, session.stores!, keptStore)
     if (scope.kind === 'ask') { askFirst = scope.text; turnStore = keptStore }
     else if (scope.kind === 'store') { session.storeId = scope.id; session.scopeLabel = scope.name; turnStore = scope.id }
     else if (whole) { session.storeId = null; session.whole = whole; session.compare = scope.compare; session.scopeLabel = scope.compare ? undefined : 'the whole business'; turnStore = '' }
@@ -225,7 +243,12 @@ async function handleChatInner(req: Request, d: HandlerDeps): Promise<Response> 
   }
 
   // A photo is described once by the vision model (never stored), cleaned, and then handled as ordinary text by the guards and agents.
-  let question = body.message as string
+  let question = askedBefore ?? (body.message as string)
+  if (!memory && typeof body.message === 'string') {
+    // A short reply to a sales report ("by item", "just Crates", "and last month?") carries it on; a report with no grouping or period gets the person's own.
+    const carried = lastReport ? continueReport(question, lastReport) : null
+    question = carried ?? applyPrefs(question, /report|break ?down/i.test(question) ? await prefs().catch(() => ({})) : {})
+  }
   if (typeof body.image === 'string') {
     const seeing = await describePhoto(body.image, { models, providers, dataClass: d.env.dataClass, timeoutMs: d.env.timeoutMs ?? 20_000, breaker: d.breaker, onFallback: (f) => d.onFallback?.(`${f.alias}: ${f.from} -> ${f.to ?? 'none'} (${f.reason})`) })
     audit({ traceId: '', agent: '', tool: 'vision', outcome: seeing.ok ? 'ok' : 'error', tokensIn: seeing.ok ? seeing.tokensIn : undefined, tokensOut: seeing.ok ? seeing.tokensOut : undefined, detail: { model: seeing.ok ? seeing.model : '' } })
@@ -239,6 +262,7 @@ async function handleChatInner(req: Request, d: HandlerDeps): Promise<Response> 
       const send = (e: ChatEvent) => controller.enqueue(enc.encode(`event: ${e.type}\ndata: ${JSON.stringify(e)}\n\n`))
       const recorder = new TurnRecorder()
       recorder.store = turnStore
+      if (!memory && typeof body.message === 'string' && question !== body.message && typeof body.image !== 'string') recorder.understood = question
       const saveTurn = async () => {
         const t = recorder.turn(body.message as string, typeof body.image === 'string')
         if (!t) return

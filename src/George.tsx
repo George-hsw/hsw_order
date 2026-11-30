@@ -21,6 +21,7 @@ import { isImageFile, prepareImage } from './lib/ai/image'
 import { readLabel } from './lib/ai/ocr'
 import SpaceMeasure from './SpaceMeasure'
 import GeorgeChart from './GeorgeChart'
+import GeorgeMemory from './GeorgeMemory'
 import { chartFor, reportCsv, type ChartSpec } from './lib/ai/chartFor'
 import GeorgeDraft from './GeorgeDraft'
 import GeorgeReminder, { type ReminderDraft } from './GeorgeReminder'
@@ -332,6 +333,7 @@ export default function George({ page }: { page?: string }) {
           <div className="george-log" ref={log} role="log" aria-live="polite" hidden={talking}>
             {view === 'history' ? (
               <div className="george-history">
+                <GeorgeMemory />
                 <p className="muted">Your earlier chats. Only you can see them, and they are removed after 90 days.</p>
                 {chats === null ? <div className="skeleton" aria-label="Loading your chats"><i /><i /></div>
                   : chats.length === 0 ? <p>No earlier chats yet.</p>

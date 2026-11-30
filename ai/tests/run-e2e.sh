@@ -11,4 +11,4 @@ docker run -d --name hsw_ai_rest --link hsw_ai_pg -p 127.0.0.1:54330:3000 \
 docker exec -i hsw_ai_pg psql -q -U postgres -c "insert into public.items (code, description, price, status) values ('ANA0001', 'TOWEL TO GO BALI ANTHRACITE', 59.95, 'ACTIVE') on conflict do nothing;"
 for i in $(seq 1 30); do curl -s -o /dev/null http://127.0.0.1:54330/ && break; sleep 1; done
 trap 'docker rm -f hsw_ai_rest >/dev/null 2>&1' EXIT
-AI_E2E=1 AI_E2E_URL=http://127.0.0.1:54330 AI_E2E_SECRET="$SECRET" npx vitest run supabase/functions/_shared/ai/e2e.test.ts
+AI_E2E=1 AI_E2E_URL=http://127.0.0.1:54330 AI_E2E_SECRET="$SECRET" npx vitest run supabase/functions/_shared/ai/e2e.test.ts --testTimeout=60000

@@ -1,12 +1,15 @@
 // Stored chats. What goes into a turn, and what a later question may remember from the earlier ones.
 // The database function ai_session_append (migration 060) does the writing, as the caller, so the person's own Row Level Security applies.
 import { redact } from './guards.ts'
+import type { ReportContext } from './memory.ts'
 import type { ChatEvent, ChatMessage } from './types.ts'
 
 export const isUuid = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v)
 
 export interface StoredTurn {
   q: string; a: string; agent: string; level: string
+  /** What the sales report in this answer was grouped and filtered by, for a short reply that carries it on. */
+  r?: ReportContext
   /** For a person who sees many stores: the store this turn was about ('' for the whole business). */
   store?: string
   /** The question as it was understood, when it was a follow-up ("this week?" stored with "how was my sales this week?"): what later follow-ups build on. */
@@ -25,6 +28,18 @@ export function memoryFrom(turns: unknown): string[] {
     .filter((t): t is StoredTurn => !!t && typeof t === 'object' && typeof (t as StoredTurn).q === 'string' && !!(t as StoredTurn).a && (t as StoredTurn).held !== true)
     .slice(-3)
     .map((t) => (typeof t.s === 'string' && t.s ? t.s : t.q).slice(0, 300)) // the understood form keeps the subject through a long run of follow-ups
+}
+
+/** The sales report the latest answer was, if it was one. */
+export function reportFrom(turns: unknown): ReportContext | undefined {
+  const r = Array.isArray(turns) ? (turns[turns.length - 1] as StoredTurn | undefined)?.r : undefined
+  return r && typeof r.by === 'string' && Array.isArray(r.filters) && typeof r.period === 'string' ? r : undefined
+}
+
+/** The latest question and what was said to it, whatever it was. */
+export function lastTurnFrom(turns: unknown): { q: string; a: string } | undefined {
+  const t = Array.isArray(turns) ? (turns[turns.length - 1] as StoredTurn | undefined) : undefined
+  return t && typeof t.q === 'string' && typeof t.a === 'string' ? { q: t.q, a: t.a } : undefined
 }
 
 /** The store the chat was last about ('' for the whole business), or undefined when no turn says. */
@@ -75,12 +90,14 @@ export class TurnRecorder {
   understood = ''
   /** Set by the handler for a person who sees many stores. */
   store: string | undefined
+  private report: ReportContext | undefined
   constructor(private now: () => string = () => new Date().toISOString()) {}
   feed(e: ChatEvent): void {
     if (e.type === 'start' && e.agent) this.agent = e.agent
     else if (e.type === 'token') this.a = this.a ? `${this.a} ${e.text}` : e.text
     else if (e.type === 'sources') this.sources = e.items.slice(0, 10).map((s) => ({ n: s.n, label: s.label.slice(0, 120), as_of: s.as_of, rows: s.rows, detail: s.detail.slice(0, 5).map((d) => d.slice(0, 120)) }))
     else if (e.type === 'confidence') this.level = e.level
+    else if (e.type === 'tool_end' && e.result.report) this.report = e.result.report.context
     else if (e.type === 'guardrail_block') { if (e.layer === 'output') this.held = true; else this.blocked = true }
     else if (e.type === 'breakpoint' || e.type === 'error') this.blocked = true
   }
@@ -90,6 +107,6 @@ export class TurnRecorder {
    */
   turn(question: string, photo: boolean): StoredTurn | null {
     if (!this.a || this.blocked) return null
-    return { ...(this.store !== undefined ? { store: this.store } : {}), ...(this.understood && this.understood !== question ? { s: this.understood.slice(0, 300) } : {}), q: question.slice(0, 500), a: this.a.slice(0, 3000), agent: this.agent, level: this.level, held: this.held, photo, sources: this.sources, at: this.now() }
+    return { ...(this.report ? { r: this.report } : {}), ...(this.store !== undefined ? { store: this.store } : {}), ...(this.understood && this.understood !== question ? { s: this.understood.slice(0, 300) } : {}), q: question.slice(0, 500), a: this.a.slice(0, 3000), agent: this.agent, level: this.level, held: this.held, photo, sources: this.sources, at: this.now() }
   }
 }
