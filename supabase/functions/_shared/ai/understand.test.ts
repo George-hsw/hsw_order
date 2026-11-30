@@ -6,7 +6,7 @@ import { RateLimiter } from './policy'
 import { USE_CASES } from './catalogue'
 import { buildTools } from './tools'
 import type { Db } from './tools'
-import type { AgentRow, ChatMessage, ModelRow, Session } from './types'
+import type { AgentRow, ChatMessage, ModelRow, Session, ToolSpec } from './types'
 
 type Row = Record<string, unknown>
 const S: Session = { userId: 'u', email: 'a@b.c', roles: ['manager'], storeIds: ['s'], storeId: 's', admin: false }
@@ -41,15 +41,22 @@ const db: Db = {
 const agents = (['sales', 'orders', 'planner'] as const).map((a) => ({ agent: a, version: 1, status: 'active', allowed_roles: ['manager'], allowed_tools: Object.entries(USE_CASES).filter(([, u]) => u.agent === a).map(([t]) => t), model_alias: 'chat-primary', prompt_version: '1', limits: { max_tool_calls: 6, deadline_s: 30, tool_timeout_s: 10 } }) as AgentRow)
 const row = (alias: ModelRow['alias']): ModelRow => ({ alias, fallback_rank: 1, provider: 'p', model_id: alias, data_class: 'synthetic', status: 'active', supports_tools: true, cost_in_per_m: 0, cost_out_per_m: 0 })
 
+/** The stand-in model answers with tool calls, as a real one does: {steps} become lookups, {ask} the question tool, text stays text. */
+const asCalls = (reply: unknown) => {
+  if (typeof reply === 'string') return []
+  const r = reply as { ask?: string; steps?: { question: string; tool: string; args?: Row; item_name?: string }[] }
+  if (r.ask) return [{ id: '1', name: 'ask_person', args: { question: r.ask } }]
+  return (r.steps ?? []).map((x, i) => ({ id: String(i), name: x.tool, args: { question: x.question, ...x.args, ...(x.item_name ? { item_name: x.item_name } : {}) } }))
+}
 async function ask(message: string, reply: unknown, over: Partial<Deps> = {}) {
-  const calls: string[] = []; let seen = ''
+  const calls: string[] = []; let seen = ''; let offered: ToolSpec[] = []
   const deps: Deps = {
-    gateway: { models: [row('chat-primary')], providers: { p: async (_m, req) => { seen = req.messages.map((m) => m.content).join('\n'); calls.push('model'); return { content: typeof reply === 'string' ? reply : JSON.stringify(reply), toolCalls: [], tokensIn: 5, tokensOut: 5 } } }, dataClass: 'synthetic', timeoutMs: 500 },
+    gateway: { models: [row('chat-primary')], providers: { p: async (_m, req) => { seen = req.messages.map((m) => m.content).join('\n'); offered = req.tools ?? offered; calls.push('model'); return { content: typeof reply === 'string' ? reply : '', toolCalls: req.tools ? asCalls(reply) : [], tokensIn: 5, tokensOut: 5 } } }, dataClass: 'synthetic', timeoutMs: 500 },
     agents, tools: buildTools(db), prompt: () => 'sys', audit: () => {}, usage: () => ({ request: 0, userDay: 0, storeMonth: 0, globalMonth: 0 }), caps: { request: 4000, userDay: 1e6, storeMonth: 1e7, globalMonth: 1e8 }, rate: new RateLimiter(100), otherStores: ['Bravo Store'], understand: true, ...over,
   }
   let text = ''; const ran: { tool: string; item?: unknown }[] = []; let ends = 0
   for await (const e of runChat(message, S, deps)) { if (e.type === 'token') text += e.text; if (e.type === 'tool_end') ran.push({ tool: e.tool, item: (e.result.rows[0] as Row | undefined)?.item_code }); if (e.type === 'end') ends++ }
-  return { text, ran, ends, calls: calls.length, seen }
+  return { text, ran, ends, calls: calls.length, seen, offered }
 }
 const step = (question: string, tool: string, extra: Row = {}) => ({ question, tool, args: {}, ...extra })
 const talked = { history: ['How much stock of PLT7007'], past: [{ role: 'user', content: 'How much stock of PLT7007' }, { role: 'assistant', content: 'PLT7007: 14 in stock, 6 on order.' }] as ChatMessage[] }
@@ -60,6 +67,15 @@ describe('understand first', () => {
     expect(r.seen).toContain('PLT7007: 14 in stock')
     expect(r.ran).toEqual([{ tool: 'get_stock', item: 'PLT7007' }])
     expect(r.text).toMatch(/14 in stock, 6 on order/)
+  })
+  it('offers each lookup the person has as a described tool, plus one for asking, and says what is on screen', async () => {
+    const r = await ask('stock?', { ask: 'Which item?' }, { pageAgent: 'orders', screenVendor: 'PLT001' })
+    const names = r.offered.map((t) => t.name)
+    expect(names).toContain('get_stock'); expect(names).toContain('ask_person'); expect(names).not.toContain('flagged_logins')
+    const stock = r.offered.find((t) => t.name === 'get_stock')!
+    expect(stock.description).toMatch(/Use it for: .*For example:/)
+    expect(stock.parameters).toMatchObject({ required: ['question'], properties: { question: { type: 'string' }, item_name: { type: 'string' }, item_code: { type: 'string' } } })
+    expect(r.seen).toMatch(/<screen>Today is .*Screen open: orders\..*Vendor chosen on screen: PLT001\./)
   })
   it('finds an item named in words', async () => {
     const r = await ask('how meny belt hangrs have we got', { steps: [step('How much stock of the belt hangers do we have?', 'get_stock', { item_name: 'belt hangers' })] })

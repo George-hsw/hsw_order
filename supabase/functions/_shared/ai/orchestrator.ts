@@ -175,7 +175,8 @@ async function* runChatInner(message: string, s: Session, d: Deps, now: () => nu
     const read = await understand(message, {
       history: d.history ?? [], past: d.past ?? [], otherStores: d.otherStores, gateway: d.gateway,
       agents: d.agents.map((a) => activeAgent(d.agents, a.agent)).filter((a, i, all): a is AgentRow => !!a && all.indexOf(a) === i && canUseAgent(a, s)),
-      paramsOf: (t) => d.tools[t]?.def.params ?? {},
+      paramsOf: (t) => d.tools[t]?.def.params ?? {}, specOf: (t) => d.tools[t]?.spec,
+      screen: [`Today is ${new Date(now()).toLocaleDateString('en-AU', { timeZone: 'Australia/Melbourne', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}.`, d.pageAgent ? `Screen open: ${d.pageAgent}.` : '', s.scopeLabel ? `Asking about: ${s.scopeLabel}.` : '', d.screenVendor ? `Vendor chosen on screen: ${d.screenVendor}.` : ''].filter(Boolean).join(' '),
       findItems: async (words) => (d.tools.find_items ? ((await d.tools.find_items.run({ query: words, limit: 10 }, s)).rows as { code: string; description: string }[]) : []),
       used: (r, m) => { tokensIn += r.tokensIn; tokensOut += r.tokensOut; cost += costUsd(r.tokensIn, r.tokensOut, m.cost_in_per_m, m.cost_out_per_m) },
     }).catch(() => null)
