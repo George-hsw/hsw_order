@@ -1,6 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { advance } from './lib/ai/stream'
 
+/** George's words, with each "- " line set as a list line whose wrapped text lines up under itself. The bubble keeps the other line breaks. */
+export function Words({ text }: { text: string }) {
+  const lines = text.split('\n')
+  const item = (l?: string) => !!l?.startsWith('- ')
+  return <>{lines.map((l, i) => (item(l) ? <span key={i} className="george-li">{l.slice(2)}</span> : `${l}${i < lines.length - 1 && !item(lines[i + 1]) ? '\n' : ''}`))}</>
+}
+
 /**
  * An answer that has already passed every check, shown a few words at a time so the reply feels alive instead of landing all at once.
  * Screen readers get the whole text at once (the moving copy is hidden from them), and anyone who prefers reduced motion gets it instantly.
@@ -24,5 +31,5 @@ export default function Reveal({ text, onGrow, final = true, onDone }: { text: s
     const id = requestAnimationFrame(() => { setShown((s) => advance(s, text)); grow.current?.() })
     return () => cancelAnimationFrame(id)
   }, [shown, text, calm, final])
-  return <p><span aria-hidden="true">{text.slice(0, shown)}</span><span className="visually-hidden">{text}</span></p>
+  return <p><span aria-hidden="true"><Words text={text.slice(0, shown)} /></span><span className="visually-hidden">{text}</span></p>
 }

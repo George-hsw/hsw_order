@@ -1241,6 +1241,8 @@ label.btn[aria-disabled="true"] { opacity: 0.5; pointer-events: none; }
 .george-turn { display: grid; gap: var(--space-3xs); max-width: 88%; justify-items: start; }
 .george-turn > p { margin: 0; padding: var(--space-sm) var(--space-md); border-radius: var(--radius-entry); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 .george-turn.from-george > p { background: color-mix(in srgb, var(--color-paper-3) 62%, transparent); white-space: pre-line; }
+.george-li { display: block; padding-left: 1.1em; text-indent: -1.1em; }
+.george-li::before { content: '•'; display: inline-block; width: 1.1em; text-indent: 0; color: var(--color-muted); }
 .george-turn.from-me { align-self: flex-end; justify-items: end; }
 .george-turn.from-me > p { background: var(--color-accent); color: var(--color-accent-ink); }
 .george-turn.error > p { background: var(--color-error-soft); color: var(--color-error); }

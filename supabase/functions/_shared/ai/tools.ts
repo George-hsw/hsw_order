@@ -4,6 +4,7 @@
 import type { Tool } from './orchestrator.ts'
 import type { Session, ToolResult } from './types.ts'
 import { MAX_LINES, planOrder } from './order/context.ts'
+import { noOrderReason } from './order/vendorRules.ts'
 import type { Candidate, Rule } from './order/context.ts'
 import { compareWeeks, itemMovers, salesTrend } from './analyst.ts'
 import { DEFAULT_COVER, coverFor, itemOutlook, storeOutlook } from './outlook.ts'
@@ -378,7 +379,20 @@ export function buildTools(db: Db, analytics?: AnalyticsFns): Record<string, Too
       if (!analytics) throw new Error('analytics not available')
       const hours = Math.min(asNumber(a.hours) ?? 24, 168)
       const rows = analytics.findings(await events(Math.ceil(hours / 24) + 1), new Date(), hours).slice(0, 50)
-      return { rows, as_of: nowIso(), row_count: rows.length }
+      return { rows, as_of: nowIso(), row_count: rows.length, summary: { hours } }
+    },
+    templateOnly: true, // the counting and the layout are code's: one line for each kind of flag, most serious first
+    whenEmpty: 'No sign-ins were flagged in that time.',
+    template: (r) => {
+      const kinds = new Map<string, { n: number; at: string }>()
+      for (const x of r.rows as Row[]) { // already most serious first
+        const k = kinds.get(String(x.title)) ?? { n: 0, at: '' }
+        kinds.set(String(x.title), { n: k.n + 1, at: String(x.at) > k.at ? String(x.at) : k.at })
+      }
+      const hours = num(r.summary?.hours) || 24
+      const when = hours > 24 ? `${Math.round(hours / 24)} days` : `${hours} hours`
+      const lines = [...kinds].map(([title, k]) => `- ${title}: ${k.n}, latest ${labelFor(Date.parse(k.at))}`)
+      return `${r.rows.length} flag${r.rows.length === 1 ? '' : 's'} across all stores in the last ${when}:\n${lines.join('\n')}\nOpen Analytics to see who.`
     },
   }
   const analytics_by_store: Tool = {
@@ -414,9 +428,37 @@ export function buildTools(db: Db, analytics?: AnalyticsFns): Record<string, Too
 
 
   // ---------- Order supporter: a DRAFT for the person to confirm. Nothing is ordered here. ----------
+  /** One item the person named, as a one-line draft. A code that is not in the catalogue is never guessed: close ones are offered. */
+  const draftItem = async (store: unknown, code: string, wanted: number, as_of: string | null): Promise<ToolResult> => {
+    const say = (ask: string): ToolResult => ({ rows: [{ ask }], as_of, row_count: 1 })
+    const [stock, items] = await Promise.all([
+      ok<Row[]>(db.from('store_stock').select('vendor_no,moq,store_cost,inventory,qty_sold_not_posted,qty_on_po,po_blocked').eq('store_id', store).eq('item_code', code).limit(1)),
+      ok<Row[]>(db.from('items').select('description,division,status,blocked').eq('code', code).limit(1)),
+    ])
+    const s = stock[0], item = items[0]
+    if (!item) {
+      // the same letters, ending in the same digits: PLT007 finds PLT7007
+      const [, letters, digits] = code.match(/^([A-Z]+)(\d+)$/) ?? []
+      const near = letters ? await ok<Row[]>(db.from('items').select('code,description').ilike('code', `${letters}%${digits}`).eq('blocked', false).order('code', { ascending: true }).limit(5)) : []
+      return say(`I could not find item ${code}.${near.length ? ` Did you mean:\n${near.map((n) => `- ${n.code} ${n.description}`).join('\n')}\nSay “order” and the right code.` : ' Check the code and try again.'}`)
+    }
+    const vendor = String(s?.vendor_no ?? '')
+    if (!s || !vendor) return say(`${code} ${item.description} has no vendor in your store’s stock list, so I cannot add it to an order.`)
+    const why = item.blocked || s.po_blocked ? 'It is blocked for ordering.' : noOrderReason(vendor, String(item.status ?? ''))
+    if (why) return say(`${code} ${item.description} cannot be ordered. ${why}`)
+    const open = await ok<Row[]>(db.from('orders').select('id').eq('store_id', store).eq('vendor_no', vendor).in('status', ['open', 'copied']).limit(1))
+    const had = open[0] ? num((await ok<Row[]>(db.from('order_lines').select('qty').eq('order_id', open[0].id).eq('item_code', code).limit(1)))[0]?.qty) : 0
+    const moq = num(s.moq) || 1
+    const qty = wanted > 0 ? Math.floor(wanted) : moq
+    const reason = `You asked for this item. ${num(s.inventory) - Math.abs(num(s.qty_sold_not_posted))} in stock, ${num(s.qty_on_po)} on order, box of ${moq}.${had ? ` ${had} already in this order: adding makes ${had + qty}.` : ''}`
+    const lines = [{ item_code: code, description: String(item.description ?? ''), vendor_no: vendor, division: String(item.division ?? ''), qty, unit_cost: num(s.store_cost), why: reason, rules: [] as string[] }]
+    const saved = await ok<Row[]>(db.from('ai_drafts').insert({ store_id: store, kind: 'order', payload: { vendor_no: vendor, lines, skipped: 0, tags: [] } }).select('id'))
+    return { rows: lines, as_of, row_count: 1, summary: { one_item: 1, in_order: had }, draft: { id: String(saved[0].id), kind: 'order', store_id: String(store), vendor_no: vendor, skipped: 0, tags: [] } }
+  }
+
   const draft_order: Tool = {
-    def: { name: 'draft_order', params: { vendor_no: { type: 'string' } }, rowCap: MAX_LINES, costFields: ['unit_cost'], modelFields: ['item_code', 'qty'], modelRows: MAX_LINES },
-    spec: { name: 'draft_order', description: 'Prepare a draft order for one vendor from sales, stock and this store\'s own ordering rules. It only prepares a draft that the person must confirm. Needs vendor_no.', parameters: { type: 'object', properties: { vendor_no: { type: 'string' } }, required: ['vendor_no'] } },
+    def: { name: 'draft_order', params: { vendor_no: { type: 'string' }, item_code: { type: 'string' }, qty: { type: 'number', max: 9999 } }, rowCap: MAX_LINES, costFields: ['unit_cost'], modelFields: ['item_code', 'qty', 'ask'], modelRows: MAX_LINES },
+    spec: { name: 'draft_order', description: 'Prepare a draft order for one vendor from sales, stock and this store\'s own ordering rules. It only prepares a draft that the person must confirm. Needs vendor_no, or item_code (and qty if the person gave one) to put one named item on an order.', parameters: { type: 'object', properties: { vendor_no: { type: 'string' }, item_code: { type: 'string' }, qty: { type: 'number' } } } },
     freshness: 'stock',
     noCache: true, // saves a draft each time
     whenEmpty: 'There is nothing to draft. Either that vendor needs nothing right now, or I need its number: say "draft an order for vendor" and then the number.',
@@ -425,6 +467,8 @@ export function buildTools(db: Db, analytics?: AnalyticsFns): Record<string, Too
       const vendor = typeof a.vendor_no === 'string' && /^[A-Za-z0-9-]{1,20}$/.test(a.vendor_no.trim()) ? a.vendor_no.trim() : ''
       const sync = await ok<Row[]>(db.from('sync_runs').select('finished_at').eq('store_id', a.store_id).eq('ok', true).order('finished_at', { ascending: false }).limit(1))
       const as_of = (sync[0]?.finished_at as string) ?? null
+      const code = typeof a.item_code === 'string' ? a.item_code.trim().toUpperCase() : ''
+      if (/^[A-Z0-9-]{3,20}$/.test(code)) return draftItem(a.store_id, code, num(a.qty), as_of)
       if (!vendor) return { rows: [], as_of, row_count: 0 }
       const inputs = await ok<Row[]>(db.rpc('ai_order_inputs', { p_store: a.store_id, p_vendor: vendor }))
       if (!inputs.length) return { rows: [], as_of, row_count: 0 }
@@ -449,7 +493,12 @@ export function buildTools(db: Db, analytics?: AnalyticsFns): Record<string, Too
       const units = lines.reduce((t, l) => t + l.qty, 0)
       return { rows: lines, as_of, row_count: lines.length, summary: { lines: lines.length, units, left_out: skipped }, draft: { id: String(saved[0].id), kind: 'order', store_id: String(a.store_id), vendor_no: vendor, skipped, tags } }
     },
-    template: (r) => `I have prepared a draft order of ${r.summary?.lines ?? r.row_count} lines (${r.summary?.units ?? 0} units) for you to look over.${r.summary?.left_out ? ` ${r.summary.left_out} smaller lines were left out to keep it short.` : ''} Nothing is ordered until you tap Add to my order. Data as of ${r.as_of}.`,
+    template: (r) => {
+      const x = r.rows[0] as Row | undefined
+      if (x?.ask) return String(x.ask)
+      if (r.summary?.one_item) return `I have drafted ${x!.qty} x ${x!.item_code}.${r.summary.in_order ? ` Your order already has ${r.summary.in_order}.` : ''} Tap Add to my order and it waits on that vendor’s order until you place it. Nothing is added until you do. Data as of ${r.as_of}.`
+      return `I have prepared a draft order of ${r.summary?.lines ?? r.row_count} lines (${r.summary?.units ?? 0} units) for you to look over.${r.summary?.left_out ? ` ${r.summary.left_out} smaller lines were left out to keep it short.` : ''} Nothing is ordered until you tap Add to my order. Data as of ${r.as_of}.`
+    },
   }
 
   // ---------- Sales analyst: comparisons, trends and movers, all worked out by code (analyst.ts) ----------

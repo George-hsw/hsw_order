@@ -2,6 +2,7 @@
 import { callModel } from './gateway.ts'
 import type { GatewayOpts } from './gateway.ts'
 import type { AgentName } from './types.ts'
+import { parseWhen } from './when.ts'
 
 const AGENTS: AgentName[] = ['sales', 'orders', 'ops', 'quotes', 'analytics', 'space', 'planner', 'labels']
 const KEYWORDS: Record<AgentName, RegExp[]> = {
@@ -20,7 +21,18 @@ export type Route = { agent: AgentName; by: 'keyword' | 'chat' | 'model' | 'page
 /** The agent a screen belongs to, as sent by the browser. Anything else is ignored: the hint can only pick among real agents. */
 export const isAgentName = (v: unknown): v is AgentName => typeof v === 'string' && (AGENTS as string[]).includes(v)
 
+const ORDER_ITEM = /\b(?:add|put|(?:re-?)?order(?:ing)?)\s+(?:(\d{1,4})\s*(?:x\s*|of\s+|units?\s+of\s+)?)?(?:(?:the\s+)?(?:item|code)\s+)?([A-Za-z]{2,5}\d{3,7})\b/i
+/** Asking for ONE item to go on an order ("order PLT7007", "add 6 x PLT7007 to the order"). A question about the past is not a request. */
+export function itemToOrder(q: string): { item_code: string; qty?: number } | null {
+  if (/^\s*(when|did|have|has|was|were|how|why)\b/i.test(q)) return null
+  const m = q.match(ORDER_ITEM)
+  if (!m || (/^(add|put)/i.test(m[0]) && !/\border/i.test(q))) return null
+  return { item_code: m[2].toUpperCase(), ...(Number(m[1]) > 0 ? { qty: Number(m[1]) } : {}) }
+}
+
 export function keywordRoute(q: string): AgentName | 'tie' | null {
+  // "Remind me to order PLT7007 next time" has no time to remind at: the item goes on the order, where it waits. With a time, it is a reminder.
+  if (itemToOrder(q)) return /\bremind/i.test(q) && parseWhen(q, Date.now()).due !== null ? 'planner' : 'orders'
   const scores = AGENTS.map((a) => ({ a, n: KEYWORDS[a].filter((re) => re.test(q)).length })).filter((x) => x.n > 0)
   if (!scores.length) return null
   scores.sort((x, y) => y.n - x.n)

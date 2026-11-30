@@ -7,7 +7,7 @@ import { loadQuoteContext } from './lib/ai/quoteContext'
 import { saveNewDocument } from './lib/quoteSave'
 import type { Computed, QuoteInput } from './lib/quote'
 import GeorgeStar from './GeorgeStar'
-import Reveal from './Reveal'
+import Reveal, { Words } from './Reveal'
 import { byTime, nextChips, AGENT_LABEL } from './lib/ai/chips'
 import { staleNote } from './lib/ai/fresh'
 import { GEORGE_ASK, setGeorgeAvailable } from './lib/ai/ask'
@@ -362,7 +362,7 @@ export default function George({ page }: { page?: string }) {
             {turns.map((t) => (
               <div key={t.id} className={`george-turn from-${t.who}${t.failed ? ' error' : ''}`}>
                 {t.who === 'george' && !t.text && busy ? <div className="george-wait" role="status" aria-label="George is working"><GeorgeStar className="george-working" />{t.status && <small className="george-status" aria-hidden="true">{t.status}</small>}</div>
-                  : t.who === 'george' && t.text && !t.restored && !t.revealed ? <Reveal text={t.text} final={!busy} onDone={() => setTurns((all) => all.map((x) => (x.id === t.id ? { ...x, revealed: true } : x)))} onGrow={() => log.current?.scrollTo({ top: log.current.scrollHeight })} /> : <p>{t.text}</p>}
+                  : t.who === 'george' && t.text && !t.restored && !t.revealed ? <Reveal text={t.text} final={!busy} onDone={() => setTurns((all) => all.map((x) => (x.id === t.id ? { ...x, revealed: true } : x)))} onGrow={() => log.current?.scrollTo({ top: log.current.scrollHeight })} /> : <p>{t.who === 'george' ? <Words text={t.text} /> : t.text}</p>}
                 {t.photo && <small>{t.photo}</small>}
                 {t.chart && <GeorgeChart spec={t.chart} />}
                 {t.report && t.report.rows.length > 0 && (

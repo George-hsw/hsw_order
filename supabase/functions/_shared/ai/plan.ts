@@ -3,6 +3,7 @@
 // cloud call over the minimised data, instead of a slow back-and-forth.
 import { USE_CASES } from './catalogue.ts'
 import { callModel } from './gateway.ts'
+import { itemToOrder } from './router.ts'
 import type { GatewayOpts } from './gateway.ts'
 import type { AgentName, AgentRow } from './types.ts'
 
@@ -16,7 +17,9 @@ const weeksIn = (q: string): Record<string, unknown> => { const m = q.match(/\b(
 /** Asking what should be ordered, rather than about orders already made. */
 export const NEEDS_ORDERING = /\bneeds? to (be )?(re-?)?order(ed)?\b|\bwhat (should|do) (i|we) (need to )?(re-?)?order\b|\b(anything|something|any items?|any stock|what|which)\b[^.?]*\bto (re-?)?order\b|\bneeds? (re-?)?ordering\b|\bre-?order\b|\brunning low\b/i
 
-const RULES: { agent: AgentName; re: RegExp; tool: string; args: Record<string, unknown> | ((q: string) => Record<string, unknown>) }[] = [
+const RULES: { agent: AgentName; re: Pick<RegExp, 'test'>; tool: string; args: Record<string, unknown> | ((q: string) => Record<string, unknown>) }[] = [
+  // One item to go on an order: a draft with that item, for the person to confirm.
+  { agent: 'orders', re: { test: (q: string) => !!itemToOrder(q) }, tool: 'draft_order', args: (q) => ({ ...itemToOrder(q) }) },
   // A draft order for one vendor: the vendor number is read from the question, never guessed. Without one the tool asks for it.
   { agent: 'orders', re: /\b(draft|prepare|create|make|build|suggest|put together)\b.*\border\b|\border\b.*\b(for|from)\b.*\bvendor\b/i, tool: 'draft_order', args: (q) => { const m = q.match(/\bvendor\s*(?:no\.?|number|#|code)?\s*:?\s*([A-Za-z0-9-]{2,12})\b/i); return m ? { vendor_no: m[1] } : {} } },
   // A graph or chart was asked for: the same tools, with a longer default window. The chart itself is drawn by the browser from the tool's rows.
@@ -57,6 +60,7 @@ const RULES: { agent: AgentName; re: RegExp; tool: string; args: Record<string, 
   { agent: 'planner', re: /\breminders?\b/i, tool: 'my_reminders', args: {} },
   { agent: 'planner', re: /\bwhat (should|do) (i|we)\b|\b(my day|to-?do|agenda|priorit\w+|focus)\b|\btoday\b/i, tool: 'daily_brief', args: {} },
   { agent: 'labels', re: /\blabel\b/i, tool: 'list_label_types', args: {} },
+  { agent: 'analytics', re: /\bflagged\b/i, tool: 'flagged_logins', args: (q) => ({ hours: /\bweek\b|\b7 days\b/i.test(q) ? 168 : 24 }) },
   { agent: 'orders', re: /\bordered\b/i, tool: 'get_orders', args: { status: 'ordered' } },
   { agent: 'orders', re: /\b(stock|on hand)\b/i, tool: 'get_stock', args: {} },
 ]
