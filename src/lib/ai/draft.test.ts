@@ -50,6 +50,11 @@ describe('adding a draft to the order', () => {
     const r = await applyDraft('s1', 'V1', [choice('A'), choice('B')], d)
     expect(r.skipped).toEqual([{ code: 'A', why: 'not in the catalogue' }, { code: 'B', why: 'blocked' }])
   })
+  it('leaves out an item whose status cannot be ordered', async () => {
+    const { d, saved } = deps({ items: [item('A', { status: 'EX-APL' }), item('B', { status: 'TOS' })] })
+    const r = await applyDraft('s1', 'V1', [choice('A'), choice('B')], d)
+    expect(saved.map((s) => s.code)).toEqual(['B']); expect(r.skipped).toEqual([{ code: 'A', why: 'status EX-APL cannot be ordered' }])
+  })
   it('refuses a line that would pass the most one line can hold', async () => {
     const { d, saved } = deps({ existing: [{ item_code: 'A', qty: 99990, revision: 1 }] })
     const r = await applyDraft('s1', 'V1', [choice('A', { qty: 20 })], d)

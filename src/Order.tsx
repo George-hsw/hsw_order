@@ -29,7 +29,7 @@ interface Props { email: string; isAdmin?: boolean; multi: boolean; stores: Stor
 
 const STORE_KEY = 'hsw-orders-store'
 /** The status codes stores order by: the filter offers only these. */
-const STATUS_CHOICES = ['TOS', 'NEW', 'ACTIVE', 'CURRENT']
+const STATUS_CHOICES = ['TOS', 'NEW', 'ACTIVE']
 const PAGE = 100 // rows shown at a time: a vendor can have hundreds of items
 type CatLoad = { phase: 'loading' } | { phase: 'error' } | { phase: 'ready'; vendors: VendorOption[]; syncedAt?: string }
 type OrderLoad = { phase: 'loading' } | { phase: 'error' } | { phase: 'ready'; order: OrderRow | null } // null: nothing saved yet, so no order exists
@@ -242,7 +242,7 @@ export default function Order({ email, isAdmin = false, multi, stores, names, on
   const isTos = (p: Product) => p.item.status.trim().toUpperCase() === 'TOS'
   const isNew = (p: Product) => p.item.status.trim().toUpperCase() === 'NEW'
   // Items that cannot be ordered (blocked, excluded, PO-blocked) are not flagged low: the same rule as the bell.
-  const noOrder = (p: Product) => noOrderReason(vendor, p.item.status) // a status this vendor's items may not be ordered under (TOS for My Home Storage)
+  const noOrder = (p: Product) => noOrderReason(vendor, p.item.status) // a status this vendor's items may not be ordered under
   const orderable = (p: Product) => !p.item.blocked && !p.item.exclude_from_replen && !p.stock?.po_blocked && !blockedCodes.has(p.item.code) && !noOrder(p)
   const isLow = (p: Product) => orderable(p) && !!insightOf.get(p.item.code)?.low
   const lowCount = useMemo(() => range.filter(isLow).length, [range, insightOf]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -291,7 +291,7 @@ export default function Order({ email, isAdmin = false, multi, stores, names, on
   // Every held item for this vendor, and whether it is covered, for the Hold tab.
   const holdLines = useMemo<HoldLine[]>(() => range.flatMap((p) => {
     const min = holdOf.get(p.item.code)
-    if (!min) return []
+    if (!min || noOrder(p)) return []
     const inventory = Math.max(0, p.stock?.inventory ?? 0)
     const coming = Math.max(0, p.stock?.qty_on_po ?? 0) + Math.max(0, p.stock?.transfer_in ?? 0) + (lineOf.get(p.item.code)?.qty ?? 0)
     return [{ code: p.item.code, description: p.item.description, min, stock: p.stock?.inventory ?? 0, onOrder: coming, toOrder: holdQty(min, inventory + coming, p.stock?.moq ?? 1) }]
@@ -803,7 +803,7 @@ export default function Order({ email, isAdmin = false, multi, stores, names, on
           </div>
 
           {sheet && (
-            <ItemSheet key={sheet.product.item.code} storeId={storeId} product={sheet.product} focusQty={sheet.focusQty} existing={lineOf.get(sheet.product.item.code)} conflict={sheet.conflict}
+            <ItemSheet key={sheet.product.item.code} storeId={storeId} product={sheet.product} focusQty={sheet.focusQty} existing={lineOf.get(sheet.product.item.code)} conflict={sheet.conflict} refused={noOrder(sheet.product)}
               busy={pending > 0} onDone={sheetDone} onClose={() => setSheet(null)}
               onRemove={async () => { if (await save(sheet.product, 0, sheet.base)) { setScanMsg(`Removed ${sheet.product.item.description}`); setSheet(null) } }} />
           )}

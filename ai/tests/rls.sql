@@ -565,6 +565,26 @@ begin
     delete from store_stock where item_code = 'ZVC1'; delete from items where code = 'ZVC1';
   end;
 
+  -- order statuses (migration 082): ACTIVE, NEW and TOS can be ordered, My Home Storage only ACTIVE and NEW. Every item sells and has no stock.
+  declare lo int; nd int; ai text; st uuid[] := array['aaaaaaaa-0000-0000-0000-000000000001']::uuid[];
+  begin
+    insert into items (code, description, vendor_no, status)
+      select 'ZST-' || v || '-' || s, 'status test', v, s from unnest(array['VZST', 'MYHZ1']) v, unnest(array['ACTIVE', 'NEW', 'TOS', 'XNRX', 'EX-APL', '']) s;
+    insert into store_stock (store_id, item_code, inventory, qty_on_po, transfer_in, qty_sold_not_posted, vendor_no, moq) select st[1], code, 0, 0, 0, 0, vendor_no, 1 from items where code like 'ZST-%';
+    insert into sales_weeks (fy, week) select 2099, g from generate_series(1, 13) g;
+    insert into sales_item_week (fy, week, store_id, item_code, qty) select 2099, g, st[1], i.code, 2 from items i, generate_series(1, 13) g where i.code like 'ZST-%';
+    select coalesce(sum(items), 0) into nd from order_needs(st) where vendor_no = 'VZST';
+    select coalesce(sum(items), 0) into lo from low_stock_by_vendor(st) where vendor_no = 'VZST';
+    select string_agg(item_code, ' ' order by item_code) into ai from ai_order_inputs(st[1], 'VZST');
+    perform pg_temp.expect('a vendor is suggested only its ACTIVE, NEW and TOS items', nd = 3 and lo = 3 and ai = 'ZST-VZST-ACTIVE ZST-VZST-NEW ZST-VZST-TOS');
+    select coalesce(sum(items), 0) into nd from order_needs(st) where vendor_no = 'MYHZ1';
+    select coalesce(sum(items), 0) into lo from low_stock_by_vendor(st) where vendor_no = 'MYHZ1';
+    select string_agg(item_code, ' ' order by item_code) into ai from ai_order_inputs(st[1], 'MYHZ1');
+    perform pg_temp.expect('My Home Storage is suggested only its ACTIVE and NEW items', nd = 2 and lo = 2 and ai = 'ZST-MYHZ1-ACTIVE ZST-MYHZ1-NEW');
+    delete from sales_item_week where item_code like 'ZST-%'; delete from sales_weeks where fy = 2099;
+    delete from store_stock where item_code like 'ZST-%'; delete from items where code like 'ZST-%';
+  end;
+
   -- two-step sign-in (migration 073): off changes nothing; on needs the app code for the powerful rights; nobody is locked out of their store
   declare mm text; ok boolean; nd text; own uuid := 'dddddddd-0000-0000-0000-0000000000aa'; own_mail text := 'george.mridun@hsw.com.au';
           a1 uuid := 'a1a1a1a1-0000-0000-0000-000000000001'; a2 uuid := 'a2a2a2a2-0000-0000-0000-000000000003'; adm uuid := '99999999-0000-0000-0000-000000000009'; sa uuid := 'aaaaaaaa-0000-0000-0000-000000000001';

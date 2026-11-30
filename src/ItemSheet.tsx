@@ -12,6 +12,7 @@ interface Props {
   product: Product
   existing: OrderLine | undefined // the line already on the order, if any
   conflict: OrderLine | null | undefined // someone else changed the line while this was open (null = they removed it)
+  refused: string | null // why this item cannot be ordered: no quantity is offered, only taking an existing line off
   busy: boolean
   focusQty: boolean // after a scan the cursor goes straight to the quantity; from the list it does not, so the keyboard does not cover the facts
   onDone: (qty: number) => void
@@ -25,7 +26,7 @@ const num = (n: number | undefined) => (n === undefined ? '–' : String(n))
  * Item details: what the store holds, what is coming, what the item is, and then the quantity to add to the order.
  * Opened from a row's Details button or by scanning. Typing a quantity in the row itself never needs this.
  */
-export default function ItemSheet({ storeId, product, existing, conflict, busy, focusQty, onDone, onRemove, onClose }: Props) {
+export default function ItemSheet({ storeId, product, existing, conflict, refused, busy, focusQty, onDone, onRemove, onClose }: Props) {
   const { item, stock } = product
   const vendor = vendorOf(item, stock)
   const sales = useLoad(() => salesApi.itemHistory(storeId, product.item.code), [storeId, product.item.code])
@@ -40,7 +41,7 @@ export default function ItemSheet({ storeId, product, existing, conflict, busy, 
   const canDone = qty !== null && (qty > 0 || !!existing)
   const step = (d: number) => setText(String(Math.max(0, (qty ?? 0) + d)))
 
-  const submit = (e: React.FormEvent) => { e.preventDefault(); if (canDone && !busy) onDone(qty!) }
+  const submit = (e: React.FormEvent) => { e.preventDefault(); if (canDone && !busy && !refused) onDone(qty!) }
 
   const about: [string, string | null | undefined][] = [
     ['Barcode', item.barcode], ['Vendor item no.', item.vendor_item_no], ['Division', item.division], ['Category', item.category],
@@ -105,22 +106,24 @@ export default function ItemSheet({ storeId, product, existing, conflict, busy, 
         {existing && conflict === undefined && <p className="note">Already on this order: <b className="num">{existing.qty}</b>{existing.updated_by ? `, saved by ${existing.updated_by}` : ''}.</p>}
 
         <form onSubmit={submit}>
-          <label>Order quantity {moq > 1 && <small>minimum {moq}</small>}
-            <div className="stepper">
-              <button type="button" className="btn" aria-label="One fewer" onClick={() => step(-1)} disabled={(qty ?? 0) <= 0}>−</button>
-              <input ref={input} className="qty" name="qty" inputMode="numeric" autoComplete="off" aria-label="Order quantity" value={text}
-                onChange={(e) => setText(e.target.value)} />
-              <button type="button" className="btn" aria-label="One more" onClick={() => step(1)}>+</button>
-            </div>
-          </label>
-          {moq > 1 && <div className="actions quick"><button type="button" className="btn" onClick={() => step(moq)}>Add {moq}</button></div>}
-          {qty === null && <p className="bad">Enter a whole number, like 6.</p>}
-          {warnings.map((w) => <p key={w.text} className={'chk ' + w.level}>{w.text}</p>)}
-          {qty !== null && qty > 0 && stock && <p className="muted">Costs <span className="num">{money(lineCost(qty, stock.store_cost))}</span></p>}
+          {refused ? <p className="chk error">{refused}</p> : (<>
+            <label>Order quantity {moq > 1 && <small>minimum {moq}</small>}
+              <div className="stepper">
+                <button type="button" className="btn" aria-label="One fewer" onClick={() => step(-1)} disabled={(qty ?? 0) <= 0}>−</button>
+                <input ref={input} className="qty" name="qty" inputMode="numeric" autoComplete="off" aria-label="Order quantity" value={text}
+                  onChange={(e) => setText(e.target.value)} />
+                <button type="button" className="btn" aria-label="One more" onClick={() => step(1)}>+</button>
+              </div>
+            </label>
+            {moq > 1 && <div className="actions quick"><button type="button" className="btn" onClick={() => step(moq)}>Add {moq}</button></div>}
+            {qty === null && <p className="bad">Enter a whole number, like 6.</p>}
+            {warnings.map((w) => <p key={w.text} className={'chk ' + w.level}>{w.text}</p>)}
+            {qty !== null && qty > 0 && stock && <p className="muted">Costs <span className="num">{money(lineCost(qty, stock.store_cost))}</span></p>}
+          </>)}
           <div className="actions">
             {existing && <button type="button" className="btn danger" onClick={onRemove} disabled={busy}>Remove from order</button>}
             <button type="button" className="btn" onClick={onClose}>Cancel</button>
-            <button type="submit" className="btn primary" disabled={!canDone || busy}>{busy ? 'Saving…' : existing ? 'Update order' : 'Add to order'}</button>
+            {!refused && <button type="submit" className="btn primary" disabled={!canDone || busy}>{busy ? 'Saving…' : existing ? 'Update order' : 'Add to order'}</button>}
           </div>
         </form>
       </div>

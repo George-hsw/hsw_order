@@ -1,6 +1,7 @@
 // Turning an George draft into a real order, only when a person taps Add. It uses the Order screen's own functions (open_order and save_line), so every
 // existing check applies: store access, the revision check that stops two people overwriting each other, and the audit trail. George itself never writes an order.
 import type { ItemRow, OrderLine } from './../supabase'
+import { noOrderReason } from '../vendorRules'
 
 export interface DraftLine { item_code: string; description: string; vendor_no: string; division: string; qty: number; unit_cost?: number; why: string; rules: string[] }
 export interface DraftMeta { id: string; kind: 'order'; store_id: string; vendor_no: string; skipped: number; tags: string[] }
@@ -41,6 +42,7 @@ export async function applyDraft(storeId: string, vendor: string, cs: Choice[], 
     const item = items.get(code)
     if (!item) { out.skipped.push({ code, why: 'not in the catalogue' }); continue }
     if (item.blocked) { out.skipped.push({ code, why: 'blocked' }); continue }
+    if (noOrderReason(vendor, item.status)) { out.skipped.push({ code, why: `status ${item.status || 'not set'} cannot be ordered` }); continue }
     const existing = have.get(code)
     const qty = (existing?.qty ?? 0) + wholeQty(c.qty)
     if (qty > MAX_QTY) { out.skipped.push({ code, why: 'too many for one line' }); continue }
