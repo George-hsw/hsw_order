@@ -121,3 +121,6 @@ insert into public.sales_item_week (fy, week, store_id, item_code, qty, net_sale
   select 2026, w, 'ffffffff-0000-0000-0000-000000000007', 'FOX100', case when w >= 43 then 10 else 6 end, 100 from generate_series(34, 45) w on conflict do nothing;
 insert into public.store_stock (store_id, item_code, inventory, qty_on_po, moq, store_cost, vendor_no, qty_sold_not_posted)
   values ('ffffffff-0000-0000-0000-000000000007', 'FOX100', 20, 6, 6, 10, 'V9', -2) on conflict do nothing;
+
+-- Items from NAV carry a status, and only ACTIVE, NEW and TOS can be ordered (migration 082).
+update public.items set status = 'ACTIVE' where coalesce(status, '') = '';
