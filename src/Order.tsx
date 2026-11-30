@@ -99,7 +99,7 @@ export default function Order({ email, isAdmin = false, multi, stores, names, on
     const memoKey = email + '|' + storeId
     const memo = vendorMemo.get(memoKey)
     if (memo) { setDrafts(memo.drafts); setCatLoad({ phase: 'ready', vendors: memo.vendors, syncedAt: memo.syncedAt }) } else setCatLoad({ phase: 'loading' })
-    Promise.all([api.vendors(storeId), api.drafts(storeId)])
+    Promise.all([api.orderVendors(storeId), api.drafts(storeId)])
       .then(([v, d]) => { vendorMemo.set(memoKey, { vendors: v.options, syncedAt: v.syncedAt, drafts: d }); if (!live) return; setDrafts(d); setCatLoad({ phase: 'ready', vendors: v.options, syncedAt: v.syncedAt }) })
       .catch(() => live && !memo && setCatLoad({ phase: 'error' }))
     return () => { live = false }
@@ -225,10 +225,11 @@ export default function Order({ email, isAdmin = false, multi, stores, names, on
   const vendors = cat?.vendors ?? []
   const draftOf = useMemo(() => new Map(drafts.map((d) => [d.vendor_no, d])), [drafts])
   const blockedCodes = useMemo(() => new Set((blocked ?? []).map((b) => b.item_code)), [blocked])
+  // An item whose status cannot be ordered is not shown or searchable at all, for anyone, unless it is already on this order: then it stays, marked, so it can be taken off.
   // A blocked item is left out of everything the store orders from, unless it is already on this order or was jumped to: then it stays, marked, so it can be taken off.
   // The admin sees every item, blocked ones marked: it is still never suggested, so Needs ordering and the bell stay the same.
   const seesBlocked = isAdmin
-  const range = useMemo(() => (vendor ? rangeList.filter((p) => !blockedCodes.has(p.item.code) || seesBlocked || lines.some((l) => l.item_code === p.item.code) || jump?.item === p.item.code) : []), [vendor, rangeList, blockedCodes, lines, jump?.item, seesBlocked])
+  const range = useMemo(() => (vendor ? rangeList.filter((p) => lines.some((l) => l.item_code === p.item.code) || (!noOrderReason(vendor, p.item.status) && (!blockedCodes.has(p.item.code) || seesBlocked || jump?.item === p.item.code))) : []), [vendor, rangeList, blockedCodes, lines, jump?.item, seesBlocked])
   const lineOf = useMemo(() => new Map(lines.map((l) => [l.item_code, l])), [lines])
   const enough = !!rates && rates.weeks >= MIN_WEEKS
   const loadedWeeks = loadedWeeksOf(rates) // weeks of item sales loaded
@@ -310,15 +311,11 @@ export default function Order({ email, isAdmin = false, multi, stores, names, on
   }, [range])
   useEffect(() => { setStatus('') }, [vendor])
 
-  // Ex-APL items are left out unless the Status filter is set to EX-APL, or the item is already on this order.
-  const isHiddenExApl = (p: Product) => status === '' && (p.item.status ?? '').trim().toUpperCase() === 'EX-APL' && !lineOf.has(p.item.code)
-  const exAplHidden = useMemo(() => range.filter(isHiddenExApl).length, [range, status, lineOf]) // eslint-disable-line react-hooks/exhaustive-deps
   const rows = useMemo(() => {
     const hit = find.trim() ? new Set(searchItems(range.map((p) => p.item), find, 100000).map((i) => i.code)) : null
     const shown = range.filter((p) => {
       if (hit && !hit.has(p.item.code)) return false
       if (status && (p.item.status ?? '').trim().toUpperCase() !== status) return false
-      if (isHiddenExApl(p)) return false
       const on = lineOf.has(p.item.code)
       if (show === 'low') return isLow(p)
       if (show === 'new') return isNew(p)
@@ -516,6 +513,7 @@ export default function Order({ email, isAdmin = false, multi, stores, names, on
             <label className="inline">Vendor
               <select name="vendor" data-tourtarget="vendor" value={vendor} onChange={(e) => chooseVendor(e.target.value)}>
                 <option value="">Choose a vendor…</option>
+                {vendor && !vendors.some((v) => v.vendor === vendor) && <option value={vendor}>{vendor}</option>}
                 {vendors.map((v) => {
                   const d = draftOf.get(v.vendor)
                   return <option key={v.vendor} value={v.vendor}>{v.vendor} ({v.items}){d && d.lines > 0 ? `, ${d.lines} on order` : ''}</option>
@@ -658,9 +656,9 @@ export default function Order({ email, isAdmin = false, multi, stores, names, on
                   </div>
                   <div className="filters">
                     <div className="segmented" role="group" aria-label="Show items">
-                      <button type="button" aria-pressed={show === 'all'} onClick={() => setShow('all')}>All ({range.length - exAplHidden})</button>
+                      <button type="button" aria-pressed={show === 'all'} onClick={() => setShow('all')}>All ({range.length})</button>
                       <button type="button" aria-pressed={show === 'ordered'} onClick={() => setShow('ordered')}>On order ({orderedCount})</button>
-                      <button type="button" aria-pressed={show === 'not'} onClick={() => setShow('not')}>Not ordered ({range.length - orderedCount - exAplHidden})</button>
+                      <button type="button" aria-pressed={show === 'not'} onClick={() => setShow('not')}>Not ordered ({range.length - orderedCount})</button>
                       {enough && <button type="button" aria-pressed={show === 'low'} onClick={() => setShow('low')}>Low stock ({lowCount})</button>}
                       {newCount > 0 && <button type="button" aria-pressed={show === 'new'} onClick={() => setShow('new')}>New ({newCount})</button>}
                       {promoCount > 0 && <button type="button" aria-pressed={show === 'promo'} onClick={() => setShow('promo')}>Promotion ({promoCount})</button>}
@@ -713,7 +711,7 @@ export default function Order({ email, isAdmin = false, multi, stores, names, on
                 </div>
 
                 {range.length === 0 ? (
-                  <div className="state"><p>No items for {vendor}</p><p className="muted">This store has no stock records with that vendor.</p></div>
+                  <div className="state"><p>No items for {vendor}</p><p className="muted">This store has no items from that vendor with a status that can be ordered.</p></div>
                 ) : rows.length === 0 ? (
                   <div className="state"><p>Nothing to show</p><p className="muted">Try another search or filter.</p></div>
                 ) : (

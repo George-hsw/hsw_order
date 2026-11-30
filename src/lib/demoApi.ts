@@ -7,7 +7,7 @@ import { suggestLine, type OrderNeed } from './suggest'
 import type { OrderData, OrdersApi } from './api'
 import { ConflictError, CountConflictError } from './api'
 import { demoDocs, demoItems, demoLines, demoOrder, demoStock, demoStores } from './demo'
-import { applyLine, findByScan, rangeFor, searchItems, totals, vendorOptions } from './order'
+import { applyLine, findByScan, rangeFor, searchItems, totals, vendorOf, vendorOptions } from './order'
 import { noOrderReason } from './vendorRules'
 import { countTotals, sidesToPost, splitAdjustments } from './stocktake'
 import type { CountLine, CountRow, CountSummary, OrderLine, OrderRow, OrderSummary, SyncRun } from './supabase'
@@ -48,6 +48,11 @@ const wait = <T,>(v: T) => new Promise<T>((r) => setTimeout(() => r(v), 120))
 
 export const demoApi: OrdersApi = {
   vendors: (storeId) => wait({ options: vendorOptions(demoItems(), demoStock(storeId)), syncedAt: demoStock(storeId)[0]?.synced_at }),
+  orderVendors(storeId) {
+    const stock = demoStock(storeId)
+    const items = demoItems().filter((i) => !noOrderReason(vendorOf(i, stock.find((s) => s.item_code === i.code)), i.status))
+    return wait({ options: vendorOptions(items, stock), syncedAt: stock[0]?.synced_at })
+  },
   range: (storeId, vendor) => wait(rangeFor(demoItems(), demoStock(storeId), vendor)),
 
   async findOrder(storeId, vendor) {

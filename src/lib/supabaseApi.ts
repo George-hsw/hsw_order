@@ -45,20 +45,24 @@ async function labelQueueOf(storeId: string): Promise<QueueItem[]> {
     .map((r) => ({ code: r.item_code, description: r.description, price: r.price === null ? null : Number(r.price), barcode: r.barcode ?? undefined, qty: r.qty, discount: r.discount }))
 }
 
+/** A store's vendors with their item counts, from one of the two database lists: every item, or only those that can be ordered. */
+async function vendorList(fn: 'store_vendors' | 'order_vendors', storeId: string): Promise<VendorList> {
+  // Two tiny requests at once: the vendors with their item counts, and when this store last synced.
+  const [vendorRes, syncRes] = await Promise.all([
+    db().rpc(fn, { p_store: storeId }),
+    db().from('sync_runs').select('finished_at').eq('store_id', storeId).eq('ok', true).not('finished_at', 'is', null)
+      .order('finished_at', { ascending: false }).limit(1),
+  ])
+  if (vendorRes.error) throw new Error(vendorRes.error.message)
+  const options = ((vendorRes.data ?? []) as { vendor_no: string; items: number | string }[]).map((r) => ({ vendor: r.vendor_no, items: Number(r.items) }))
+  const syncedAt = (syncRes.data?.[0] as { finished_at: string } | undefined)?.finished_at
+  if (syncedAt) lastSync.set(storeId, syncedAt)
+  return { options, syncedAt }
+}
+
 export const supabaseApi: OrdersApi = {
-  async vendors(storeId): Promise<VendorList> {
-    // Two tiny requests at once: the vendors with their item counts, and when this store last synced.
-    const [vendorRes, syncRes] = await Promise.all([
-      db().rpc('store_vendors', { p_store: storeId }),
-      db().from('sync_runs').select('finished_at').eq('store_id', storeId).eq('ok', true).not('finished_at', 'is', null)
-        .order('finished_at', { ascending: false }).limit(1),
-    ])
-    if (vendorRes.error) throw new Error(vendorRes.error.message)
-    const options = ((vendorRes.data ?? []) as { vendor_no: string; items: number | string }[]).map((r) => ({ vendor: r.vendor_no, items: Number(r.items) }))
-    const syncedAt = (syncRes.data?.[0] as { finished_at: string } | undefined)?.finished_at
-    if (syncedAt) lastSync.set(storeId, syncedAt)
-    return { options, syncedAt }
-  },
+  vendors: (storeId) => vendorList('store_vendors', storeId),
+  orderVendors: (storeId) => vendorList('order_vendors', storeId),
 
   async range(storeId, vendor): Promise<Product[]> {
     const key = storeId + '|' + vendor

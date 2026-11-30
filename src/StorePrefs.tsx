@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { api } from './lib/api'
 import { trackError } from './lib/analytics/track'
 import { useToast } from './Toast'
+import { noOrderReason } from './lib/vendorRules'
 import type { BlockedItem } from './lib/supabase'
 import type { Product } from './lib/order'
 
@@ -30,7 +31,7 @@ export default function StorePrefs({ storeId, storeName, email, canManage, block
     asked.current = v
     if (v.length < 2) { setHits([]); return }
     const t = setTimeout(() => {
-      api.findItems(storeId, v).then((r) => { if (asked.current === v) setHits(r) }).catch((e) => trackError('blocked search', e))
+      api.findItems(storeId, v).then((r) => { if (asked.current === v) setHits(r.filter((h) => !noOrderReason(h.stock?.vendor_no ?? h.item.vendor_no, h.item.status))) }).catch((e) => trackError('blocked search', e))
     }, 220)
     return () => clearTimeout(t)
   }, [text, storeId])
