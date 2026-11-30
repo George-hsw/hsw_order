@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { TurnRecorder, isUuid, memoryFrom } from './chats'
 import { acceptRewrite, looksLikeFollowUp, resolveFollowUp } from './followup'
+import { NOT_ALLOWED } from './guards'
 import { RateLimiter } from './policy'
 import { runChat } from './orchestrator'
 import type { Deps, Tool } from './orchestrator'
@@ -79,6 +80,18 @@ describe('stored chats', () => {
     ['an error', { type: 'error', message: 'x' }],
   ] as [string, ChatEvent][])('stores nothing after %s (a refused question may hold personal details)', (_n, e) => {
     const r = new TurnRecorder(); feed(r, [{ type: 'token', text: 'x' }, e]); expect(r.turn('q', false)).toBeNull()
+  })
+  it.each([
+    ['a lookup that was stopped', { type: 'guardrail_block', layer: 'tool', reason: 'That data is out of date, so I will not guess.' }, 'That data is out of date, so I will not guess.'],
+    ['a lookup that failed', { type: 'error', message: 'That data is unavailable right now.', category: 'tool', code: 'tool_failed', retryable: true }, 'That data is unavailable right now.'],
+  ] as [string, ChatEvent, string][])('remembers the question after %s, with what the person was told', (_n, e, told) => {
+    const r = new TurnRecorder(); feed(r, [e])
+    expect(r.turn('how much stock of PLT7007', false)).toMatchObject({ q: 'how much stock of PLT7007', a: told, held: false })
+    expect(memoryFrom([r.turn('how much stock of PLT7007', false)])).toEqual(['how much stock of PLT7007'])
+  })
+  it('does not remember a question refused for what it asked to see', () => {
+    const r = new TurnRecorder(); feed(r, [{ type: 'guardrail_block', layer: 'tool', reason: NOT_ALLOWED }])
+    expect(r.turn('q', false)).toBeNull()
   })
   it('stores nothing when there was no answer, and marks a held-back answer', () => {
     expect(new TurnRecorder().turn('q', false)).toBeNull()

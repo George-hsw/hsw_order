@@ -272,7 +272,9 @@ async function handleChatInner(req: Request, d: HandlerDeps): Promise<Response> 
       const recorder = new TurnRecorder()
       recorder.store = turnStore
       if (!memory && typeof body.message === 'string' && question !== body.message && typeof body.image !== 'string') recorder.understood = question
+      let saved = false
       const saveTurn = async () => {
+        saved = true
         const t = recorder.turn(body.message as string, typeof body.image === 'string')
         if (!t) return
         try {
@@ -307,6 +309,7 @@ async function handleChatInner(req: Request, d: HandlerDeps): Promise<Response> 
           // Judging happens later in a background job, so the person never waits for it. Only minimised evidence is queued, and it is cleared when done.
           onAnswer: (a) => { if (shouldSample(a.traceId, d.judgeRate ?? 0.05)) auditRows.push(Promise.resolve(db.from('ai_jobs').insert({ kind: 'judge', payload: { trace_id: a.traceId, agent: a.agent, question: a.question, answer: a.answer, evidence: a.evidence, judged: a.model } })).catch(() => {})) },
         })) { recorder.feed(e); if (e.type === 'end') await saveTurn(); send(e) }
+        if (!saved) await saveTurn() // a lookup that could not be run ends without 'end': the question is still part of the chat
       } catch {
         send(errorEvent(aiError('internal')))
       } finally {

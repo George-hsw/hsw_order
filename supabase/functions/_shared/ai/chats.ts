@@ -1,6 +1,6 @@
 // Stored chats. What goes into a turn, and what a later question may remember from the earlier ones.
 // The database function ai_session_append (migration 060) does the writing, as the caller, so the person's own Row Level Security applies.
-import { redact } from './guards.ts'
+import { NOT_ALLOWED, redact } from './guards.ts'
 import type { ReportContext } from './memory.ts'
 import type { ChatEvent, ChatMessage } from './types.ts'
 
@@ -85,6 +85,7 @@ export function lastAgentFrom(turns: unknown): string {
 /** Watches one request's events and produces the turn to store, or null when there is nothing worth storing. */
 export class TurnRecorder {
   private a = ''; private agent = ''; private level = ''; private held = false; private blocked = false
+  private failed = '' // what the person was told when the lookup itself could not be run
   private sources: StoredTurn['sources'] = []
   /** Set by the orchestrator when the question was a follow-up and was understood as something fuller. */
   understood = ''
@@ -98,15 +99,19 @@ export class TurnRecorder {
     else if (e.type === 'sources') this.sources = e.items.slice(0, 10).map((s) => ({ n: s.n, label: s.label.slice(0, 120), as_of: s.as_of, rows: s.rows, detail: s.detail.slice(0, 5).map((d) => d.slice(0, 120)) }))
     else if (e.type === 'confidence') this.level = e.level
     else if (e.type === 'tool_end' && e.result.report) this.report = e.result.report.context
+    else if (e.type === 'guardrail_block' && e.layer === 'tool' && e.reason !== NOT_ALLOWED) this.failed = e.reason
     else if (e.type === 'guardrail_block') { if (e.layer === 'output') this.held = true; else this.blocked = true }
+    else if (e.type === 'error' && e.code === 'tool_failed') this.failed = e.message
     else if (e.type === 'breakpoint' || e.type === 'error') this.blocked = true
   }
   /**
    * Nothing is stored when the question was refused or failed: a refused question may hold personal details (that is why it was refused),
-   * and a failure has no answer. A held-back answer is stored, marked, so the history matches what the person saw.
+   * and a model or app failure has no answer. A question whose lookup could not be run is stored with what the person was told, so the next message keeps
+   * its subject. A held-back answer is stored, marked, so the history matches what the person saw.
    */
   turn(question: string, photo: boolean): StoredTurn | null {
-    if (!this.a || this.blocked) return null
-    return { ...(this.report ? { r: this.report } : {}), ...(this.store !== undefined ? { store: this.store } : {}), ...(this.understood && this.understood !== question ? { s: this.understood.slice(0, 300) } : {}), q: question.slice(0, 500), a: this.a.slice(0, 3000), agent: this.agent, level: this.level, held: this.held, photo, sources: this.sources, at: this.now() }
+    const a = this.a || this.failed
+    if (!a || this.blocked) return null
+    return { ...(this.report ? { r: this.report } : {}), ...(this.store !== undefined ? { store: this.store } : {}), ...(this.understood && this.understood !== question ? { s: this.understood.slice(0, 300) } : {}), q: question.slice(0, 500), a: a.slice(0, 3000), agent: this.agent, level: this.level, held: this.held, photo, sources: this.sources, at: this.now() }
   }
 }
