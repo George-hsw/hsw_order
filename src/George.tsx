@@ -13,6 +13,7 @@ import { staleNote } from './lib/ai/fresh'
 import { GEORGE_ASK, setGeorgeAvailable } from './lib/ai/ask'
 import { statusFor } from './lib/ai/stream'
 import { agentForPage } from './lib/ai/page'
+import { screenContext } from './lib/ai/screen'
 import { supabase, DEMO } from './lib/supabase'
 import { useToast } from './Toast'
 import { ask, fetchSpeech, loadChips, measurePhoto, sendFeedback, transcribeAudio } from './lib/ai/chat'
@@ -66,6 +67,7 @@ export default function George({ page }: { page?: string }) {
   const [chats, setChats] = useState<ChatSummary[] | null>(null) // null: loading
   const [confirmAsk, confirmDialog] = useConfirm()
   const chatId = useRef<string | null>(null) // the stored chat this conversation belongs to; the server gives it back after the first answer
+  const told = useRef<string>() // the screen's store as of the last answered question: a different one now outranks the store the chat was about
   const toast = useToast()
   const next = useRef(1)
   const input = useRef<HTMLInputElement>(null)
@@ -186,13 +188,13 @@ export default function George({ page }: { page?: string }) {
   const close = () => { recording.current?.cancel(); recording.current = null; setVoice('idle'); setTalking(false); hush(); setOpen(false) }
   const enter = () => { setPeek(false); setOpen(true) }
 
-  const newChat = () => { if (busy) return; setTalking(false); hush(); endFlow(); setTurns([]); chatId.current = null; last.current = null; setView('chat'); input.current?.focus() }
+  const newChat = () => { if (busy) return; setTalking(false); hush(); endFlow(); setTurns([]); chatId.current = null; told.current = undefined; last.current = null; setView('chat'); input.current?.focus() }
   async function showHistory() { setTalking(false); setView('history'); setChats(null); setChats(await listChats(history)) }
   async function reopen(c: ChatSummary) {
     if (busy) return
     const stored = await openChat(history, c.id)
     if (!stored) { toast.error('That chat could not be opened.'); setChats((all) => (all ?? []).filter((x) => x.id !== c.id)); return }
-    endFlow(); setTurns(toShown(stored)); next.current = stored.length * 2 + 2; chatId.current = c.id; last.current = null; setView('chat')
+    endFlow(); setTurns(toShown(stored)); next.current = stored.length * 2 + 2; chatId.current = c.id; told.current = undefined; last.current = null; setView('chat')
   }
   async function remove(c: ChatSummary) {
     if (!(await confirmAsk({ title: 'Delete this chat?', body: <p>“{c.title || 'Chat'}” is removed for good. Nobody else could see it.</p>, confirmLabel: 'Delete chat', danger: true }))) return
@@ -224,13 +226,14 @@ export default function George({ page }: { page?: string }) {
     setTurns((t) => [...t, { id, who: 'me', text: shown, photo: req.image ? 'Photo attached' : req.line ? 'Label read from photo' : undefined }, { id: id + 0.5, who: 'george', text: '', at: Date.now() }])
     const patch = (f: (t: Turn) => Turn) => setTurns((all) => all.map((t) => (t.id === id + 0.5 ? f(t) : t)))
     abort.current = new AbortController()
+    const screen = screenContext() // the store (and vendor) chosen on the screen behind George
     const onEvent = (e: GeorgeEvent) => {
       // A reminder George prepared reaches the screen as a card to check and save. George does not save it.
       if (e.type === 'tool_end' && e.result.report) { const r = e.result.report; patch((t) => ({ ...t, report: { rows: (e.result.rows ?? []) as Record<string, unknown>[], comparable: r.comparable, follow: r.follow } })) }
       if (e.type === 'tool_end' && e.result.reminder) { const r = e.result.reminder; patch((t) => ({ ...t, reminder: r })) }
       const status = statusFor(e)
       if (status) patch((t) => (t.text ? t : { ...t, status }))
-      if (e.type === 'chat') chatId.current = e.chatId
+      if (e.type === 'chat') { chatId.current = e.chatId; told.current = screen.storeId }
       else if (e.type === 'start' && e.traceId) patch((t) => ({ ...t, trace: e.traceId, question: shown, agent: e.agent }))
       else if (e.type === 'token') patch((t) => ({ ...t, text: t.text ? `${t.text} ${e.text}` : e.text }))
       else if (e.type === 'tool_end' && !e.result.draft && chartFor(e.tool, e.result)) patch((t) => ({ ...t, chart: chartFor(e.tool, e.result) ?? t.chart }))
@@ -259,7 +262,7 @@ export default function George({ page }: { page?: string }) {
       if (e.type === 'breakpoint' || e.type === 'guardrail_block' || e.type === 'error') held = true
       onEvent(e)
     }
-    try { await ask(api, message, listen, abort.current.signal, fetch, req.image, chatId.current ?? undefined, hint) }
+    try { await ask(api, message, listen, abort.current.signal, fetch, req.image, chatId.current ?? undefined, hint, { ...screen, changed: screen.storeId !== told.current }) }
     catch (err) { if (!abort.current.signal.aborted) { held = true; instead = err instanceof Error ? err.message : 'George could not answer. Please try again.'; patch((t) => ({ ...t, text: instead, failed: true })) } }
     finally { setBusy(false); input.current?.focus() }
     return { text: spoken.trim() || instead, check, plain: !held }
@@ -345,7 +348,7 @@ export default function George({ page }: { page?: string }) {
             ) : <>
             {turns.length === 0 && (
               <div className="george-hello">
-                <p>{start.many ? 'Ask about the whole business, or name a store: sales, stock, orders and quotes. You can also' : 'Ask about your store’s sales, stock, orders and quotes, or'} attach a photo of an item or its label. To make one, say “new quote” or “new customer order”.</p>
+                <p>{start.many ? 'Ask about sales, stock, orders and quotes: I answer for the store chosen on your screen. Name another store, or say “all stores”. You can also' : 'Ask about your store’s sales, stock, orders and quotes, or'} attach a photo of an item or its label. To make one, say “new quote” or “new customer order”.</p>
                 <small className="muted">Answers only from what you can see in this app.</small>
                 {chips.length === 0 ? <p>There are no quick questions for your account yet. Type your own below.</p>
                   : <ul className="george-try" aria-label="Suggested questions">

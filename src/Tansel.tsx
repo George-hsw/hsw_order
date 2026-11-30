@@ -7,6 +7,7 @@ import type { StoreRow } from './lib/supabase'
 import { useToast } from './Toast'
 import { useConfirm } from './Confirm'
 import type { Line } from './lib/quote'
+import { useShareScreen } from './lib/ai/screen'
 
 const STORE_KEY = 'hsw-orders-store'
 const KEEP_KEY = 'hsw-tansel'
@@ -69,6 +70,7 @@ export default function Tansel({ stores, multi, draftKey, onQuote }: { stores: S
 
   useEffect(() => { if (r.fits) track('tansel_fit', { product: c.product }, storeId) }, [r.fits, c.product, storeId])
 
+  useShareScreen(storeId)
   const changeStore = (id: string) => { setStoreId(id); try { localStorage.setItem(STORE_KEY, id) } catch { /* ignore */ } }
   const copyCodes = async () => {
     const text = r.codes.map((x) => `${x.code}\t${x.qty}`).join('\n')

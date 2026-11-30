@@ -81,6 +81,8 @@ export interface Deps {
   onUnderstood?: (question: string) => void
   /** The agent for the screen the person is on (a hint for routing only). Checked by the handler against the real agent names. */
   pageAgent?: AgentName
+  /** The vendor chosen on that screen, checked by the handler. A draft order that names no vendor is for this one. */
+  screenVendor?: string
   rowThreshold?: number
   stepThrough?: boolean
   now?: () => number
@@ -261,6 +263,7 @@ async function* runChatInner(message: string, s: Session, d: Deps, now: () => nu
     const shaped = structure(plan.tool, plan.args, asked)
     if ('refuse' in shaped) { yield { type: 'token', text: shaped.refuse }; yield end(); return }
     plan = { ...plan, args: shaped.args }
+    if (plan.tool === 'draft_order' && !plan.args.vendor_no && d.screenVendor) plan = { ...plan, args: { ...plan.args, vendor_no: d.screenVendor } }
     // A tool that reads a report's grouping and filters from the words is given the question itself, never a model's version of it.
     if (d.tools[plan.tool]?.def.params.words) plan = { ...plan, args: { ...plan.args, words: asked.slice(0, 500) } }
   }

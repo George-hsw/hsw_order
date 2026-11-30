@@ -15,6 +15,7 @@ import { DEMO, type StoreRow } from './lib/supabase'
 import { api } from './lib/api'
 import { trackError } from './lib/analytics/track'
 import { useLoad } from './lib/useLoad'
+import { useShareScreen } from './lib/ai/screen'
 
 const STORE_KEY = 'hsw-orders-store' // the same store Price check and the Order tab last used
 let moving = false // the old on-device queue is being moved: never twice at once
@@ -32,6 +33,7 @@ export default function Labels({ stores, names }: { stores: StoreRow[]; names: R
   const [items, setItems] = useState<Item[]>([])
   const [storeId, setStoreId] = useState(() => { try { const s = localStorage.getItem(STORE_KEY); if (s && stores.some((x) => x.id === s)) return s } catch { /* ignore */ } return stores[0]?.id ?? '' })
   const [draft, setDraft] = useState<Draft | null>(null)
+  useShareScreen(storeId)
   const jobs = useLoad(() => (storeId ? api.listLabelJobs(storeId) : Promise.resolve([] as LabelJob[])), [storeId], !!storeId)
   const waiting = useLoad(() => (storeId ? api.labelQueue(storeId) : Promise.resolve([] as QueueItem[])), [storeId], !!storeId)
   const [live, setLive] = useState<{ storeId: string; queue: QueueItem[] } | null>(null) // the newest queue heard of; tagged so another store's never shows

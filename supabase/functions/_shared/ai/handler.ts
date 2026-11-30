@@ -78,7 +78,7 @@ async function handleChatInner(req: Request, d: HandlerDeps): Promise<Response> 
 
   const raw = await req.text()
   if (raw.length > MAX_IMAGE_CHARS + MAX_BODY) return reply(413, { error: 'Too large' })
-  let body: { message?: unknown; store_id?: unknown; suggestions?: unknown; image?: unknown; chat_id?: unknown; page?: unknown; measure?: unknown; audio?: unknown; speech?: unknown }
+  let body: { message?: unknown; store_id?: unknown; suggestions?: unknown; image?: unknown; chat_id?: unknown; page?: unknown; screen_changed?: unknown; vendor_no?: unknown; measure?: unknown; audio?: unknown; speech?: unknown }
   try { body = JSON.parse(raw) } catch { return reply(raw.length > MAX_BODY ? 413 : 400, { error: raw.length > MAX_BODY ? 'Too large' : 'Bad request' }) }
   const wantsChips = body.suggestions === true
   const wantsMeasure = body.measure === true // a camera photo to measure: no question, one photo
@@ -87,6 +87,8 @@ async function handleChatInner(req: Request, d: HandlerDeps): Promise<Response> 
   if (wantsSpeech && !validSpeech(body.speech)) return reply(400, { error: 'That cannot be spoken.' })
   // Which screen the person is on, as the name of that screen's agent. It is a hint only; anything that is not a real agent name is ignored.
   const pageAgent = isAgentName(body.page) ? body.page : undefined
+  // The vendor chosen on the screen, used only when the question needs one and names none. Anything that is not a vendor number is ignored.
+  const screenVendor = typeof body.vendor_no === 'string' && /^[A-Za-z0-9-]{1,20}$/.test(body.vendor_no) ? body.vendor_no : undefined
   if (wantsVoice && !validAudio(body.audio)) return reply(400, { error: 'That recording cannot be used. Try again, a little shorter.' })
   if (!wantsChips && !wantsMeasure && !wantsVoice && !wantsSpeech && typeof body.message !== 'string') return reply(400, { error: 'Bad request' })
   if (wantsMeasure && typeof body.image !== 'string') return reply(400, { error: 'Take a photo to measure.' })
@@ -143,7 +145,10 @@ async function handleChatInner(req: Request, d: HandlerDeps): Promise<Response> 
   let turnStore: string | undefined
   if (many && typeof body.message === 'string') {
     const whole = session.admin ? 'all' as const : session.roles.includes('area') ? 'sales' as const : undefined
-    const scope = resolveScope(body.message, session.stores!, keptStore)
+    // The store chosen on the screen (only one this person may see) stands in when the words name none. It outranks the chat's store when it has
+    // just been chosen, or when the chat has none; otherwise a store named earlier is kept for the follow-up.
+    const onScreen = session.stores!.some((x) => x.id === body.store_id) ? body.store_id as string : undefined
+    const scope = resolveScope(body.message, session.stores!, onScreen && (body.screen_changed === true || !keptStore) ? onScreen : keptStore)
     if (scope.kind === 'ask') { askFirst = scope.text; turnStore = keptStore }
     else if (scope.kind === 'store') { session.storeId = scope.id; session.scopeLabel = scope.name; turnStore = scope.id }
     else if (whole) { session.storeId = null; session.whole = whole; session.compare = scope.compare; session.scopeLabel = scope.compare ? undefined : 'the whole business'; turnStore = '' }
@@ -256,7 +261,7 @@ async function handleChatInner(req: Request, d: HandlerDeps): Promise<Response> 
           // A saved agent row may still name a tool the app no longer has: it is never offered to a model.
           agents: checkAgents(usable, Object.keys(tools)).rows, tools, prompt: (a) => (PROMPTS[`${a.agent}@${a.prompt_version}`] ?? '') + toneBlock(tone),
           audit, usage: () => ({ request: 0, userDay: Number(usage.user_day), storeMonth: Number(usage.store_month), globalMonth: Number(usage.global_month) }), caps,
-          rate: d.rate, cache: d.cache, dataVersion, otherStores: others, history, past, pageAgent, rewrite: true,
+          rate: d.rate, cache: d.cache, dataVersion, otherStores: others, history, past, pageAgent, screenVendor, rewrite: true,
           lastAgent: isAgentName(lastAgent) ? lastAgent : null, askFirst, onUnderstood: (q) => { recorder.understood = q },
           // One trace per request, however it ended: written as the caller (row-level security ties it to them) and optionally sent on as OpenTelemetry.
           trace: (t, startedAt) => {

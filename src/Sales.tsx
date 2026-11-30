@@ -14,6 +14,7 @@ import {
 import { useLoad } from './lib/useLoad'
 import type { StoreRow } from './lib/supabase'
 import { reveal } from './lib/motion'
+import { useShareScreen } from './lib/ai/screen'
 
 export interface OrderJump { storeId: string; vendor: string; item: string; show?: 'low' | 'new' }
 interface Props { email: string; isAdmin: boolean; seesAll: boolean; stores: StoreRow[]; allStores: StoreRow[]; onOrder?: (j: OrderJump) => void; start?: { storeId: string; code: string } | null }
@@ -35,6 +36,7 @@ export default function Sales({ email, isAdmin, seesAll, stores, allStores, onOr
   const [from, setFrom] = useState<number | null>(null) // custom range, as week keys
   const [to, setTo] = useState<number | null>(null)
   const [itemCode, setItemCode] = useState<string | null>(start?.code ?? null) // an item sent here from the Items list or Price check
+  useShareScreen(sub === 'all' || sub === 'upload' ? '' : storeId) // those two are not about one store
   const weeks = useLoad(() => salesApi.weeks(), [])
   const history = useLoad(() => salesApi.history(storeId), [storeId], !!storeId)
   const store = stores.find((s) => s.id === storeId)

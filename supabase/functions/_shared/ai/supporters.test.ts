@@ -292,3 +292,21 @@ describe('page awareness: the screen is a hint, never an override', () => {
     expect(suggestionsFor(all, s, 10, 'ops')).toEqual(suggestionsFor(all, s, 10)) // a screen whose agent this person cannot use changes nothing
   })
 })
+
+describe('the vendor chosen on the screen', () => {
+  const orders: AgentRow = { agent: 'orders', version: 2, status: 'active', allowed_roles: ['manager'], allowed_tools: ['draft_order'], model_alias: 'chat-primary', prompt_version: '1.2.0', limits: { max_tool_calls: 6, deadline_s: 30, tool_timeout_s: 10 } }
+  const asked = async (q: string, screenVendor?: string) => {
+    let used: unknown = null
+    const draft = tools().draft_order
+    const deps: Deps = {
+      gateway: { models: [], providers: {}, dataClass: 'synthetic', timeoutMs: 500 },
+      agents: [orders], tools: { draft_order: { ...draft, run: async (a) => { used = a.vendor_no; return { rows: [], as_of: new Date().toISOString(), row_count: 0 } } } }, prompt: () => 'sys', audit: () => {},
+      usage: () => ({ request: 0, userDay: 0, storeMonth: 0, globalMonth: 0 }), caps: { request: 4000, userDay: 1e6, storeMonth: 1e7, globalMonth: 1e8 },
+      rate: new RateLimiter(100), otherStores: [], screenVendor,
+    }
+    for await (const _ of runChat(q, sess, deps)) { /* only the lookup is checked */ }
+    return used
+  }
+  it('is used for a draft order that names none', async () => { expect(await asked('Draft an order', 'V200')).toBe('V200') })
+  it('gives way to a vendor named in the question', async () => { expect(await asked('Draft an order for vendor V100', 'V200')).toBe('V100') })
+})

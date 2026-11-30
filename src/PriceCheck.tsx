@@ -9,6 +9,7 @@ import { divisionLabel } from './lib/sales/model'
 import type { StoreRow } from './lib/supabase'
 import type { OrderJump } from './Sales'
 import type { Line } from './lib/quote'
+import { useShareScreen } from './lib/ai/screen'
 
 const STORE_KEY = 'hsw-orders-store' // the same store the Order tab last used
 const LIVE_MIN = 2 // characters before matches start to come up
@@ -33,6 +34,7 @@ export default function PriceCheck({ stores, multi, onOrder, onQuote, onSales }:
   const typed = useRef('') // what is in the box now: a typed search that comes back after the person has typed more is dropped
   typed.current = text.trim()
 
+  useShareScreen(storeId)
   const store = stores.find((s) => s.id === storeId)
 
   /** `live` is a search made while typing: it never opens an item by itself and is not counted as a lookup. */

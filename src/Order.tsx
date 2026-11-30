@@ -24,6 +24,7 @@ import { track, trackError } from './lib/analytics/track'
 import { beep, primeAudio } from './lib/beep'
 import { SHOW_SALES, SORT_LABEL, findByScan, isStale, itemWarnings, moqNote, lineCost, money, parseQty, searchItems, sortProducts, stockBelow, syncedLabel, totals, type Product, type SortBy, type VendorOption } from './lib/order'
 import { DEMO, type BlockedItem, type OrderLine, type OrderRow, type OrderSummary, type StoreRow } from './lib/supabase'
+import { useShareScreen } from './lib/ai/screen'
 
 interface Props { email: string; isAdmin?: boolean; multi: boolean; stores: StoreRow[]; names: Record<string, string>; onSaved: () => void; canManage?: (storeId: string) => boolean; jump?: { storeId: string; vendor: string; item: string; show?: 'low' | 'new' } | null }
 
@@ -87,6 +88,7 @@ export default function Order({ email, isAdmin = false, multi, stores, names, on
   const [needFailed, setNeedFailed] = useState(false) // the list could not be worked out (too slow, or offline), so what shows may be out of date
   const [needAttempt, setNeedAttempt] = useState(0)
 
+  useShareScreen(storeId, vendor)
   const who = (e: string | null) => (e ? names[e.toLowerCase()] ?? e : '')
   const refreshDrafts = useCallback(() => { api.drafts(storeId).then(setDrafts).catch(() => { /* the list is a convenience */ }) }, [storeId])
 
