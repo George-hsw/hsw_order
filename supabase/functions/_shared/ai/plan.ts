@@ -13,6 +13,9 @@ const DOC_NO = '(?:\\d{3,8}|[A-Za-z]{2,4}-[A-Za-z]{2,5}-\\d{3,8})'
 const docNumber = (q: string): Record<string, unknown> => { const m = q.match(new RegExp(`\\b(?:quote|invoice|order|document|no\\.?|number|#)\\s*(?:no\\.?|number|#)?\\s*:?\\s*(${DOC_NO})\\b`, 'i')); return m ? { doc_number: m[1] } : {} }
 const weeksIn = (q: string): Record<string, unknown> => { const m = q.match(/\b(\d{1,2})\s*weeks?\b/i); return { weeks: m ? Math.min(Math.max(Number(m[1]), 2), 26) : 8 } }
 
+/** Asking what should be ordered, rather than about orders already made. */
+export const NEEDS_ORDERING = /\bneeds? to (be )?(re-?)?order(ed)?\b|\bwhat (should|do) (i|we) (need to )?(re-?)?order\b|\b(anything|something|any items?|any stock|what|which)\b[^.?]*\bto (re-?)?order\b|\bneeds? (re-?)?ordering\b|\bre-?order\b|\brunning low\b/i
+
 const RULES: { agent: AgentName; re: RegExp; tool: string; args: Record<string, unknown> | ((q: string) => Record<string, unknown>) }[] = [
   // A draft order for one vendor: the vendor number is read from the question, never guessed. Without one the tool asks for it.
   { agent: 'orders', re: /\b(draft|prepare|create|make|build|suggest|put together)\b.*\border\b|\border\b.*\b(for|from)\b.*\bvendor\b/i, tool: 'draft_order', args: (q) => { const m = q.match(/\bvendor\s*(?:no\.?|number|#|code)?\s*:?\s*([A-Za-z0-9-]{2,12})\b/i); return m ? { vendor_no: m[1] } : {} } },
@@ -23,6 +26,9 @@ const RULES: { agent: AgentName; re: RegExp; tool: string; args: Record<string, 
   // Outlook: what to expect. An item code in the question picks one item; without one it is the store's sales. Both are answered from a template, worked out in code.
   { agent: 'sales', re: /\b(forecast|outlook|expect(ed)?|projection|run out|runs out|how long will|will (it|they|we) last|next (few |\d+ )?weeks?|coming weeks?|demand)\b[^.?]*\b(?:[A-Za-z]{2,5}\d{3,6}|item\s+(?:no\.?\s*|number\s*|code\s*)?[A-Za-z0-9-]{3,14})\b|\b(?:[A-Za-z]{2,5}\d{3,6}|item\s+(?:no\.?\s*|number\s*|code\s*)?[A-Za-z0-9-]{3,14})\b[^.?]*\b(forecast|outlook|expect(ed)?|run out|runs out|next (few |\d+ )?weeks?|demand)\b/i, tool: 'item_outlook', args: (q) => { const m = q.match(/\b([A-Za-z]{2,5}\d{3,6})\b/) ?? q.match(/\bitem\s+(?:no\.?\s*|number\s*|code\s*)?([A-Za-z0-9-]{3,14})\b/i); return m ? { item_code: m[1].toUpperCase() } : {} } },
   { agent: 'sales', re: /\b(forecast|outlook|projection|expected sales|next (13|thirteen|few|\d+) weeks?|coming weeks?|next quarter)\b/i, tool: 'sales_outlook', args: {} },
+  { agent: 'orders', re: NEEDS_ORDERING, tool: 'get_orders', args: {} },
+  // A sales report, or sales grouped or filtered: the grouping and the filters are read from the words by the tool.
+  { agent: 'sales', re: /\bsales? report\b|\breport\b.*\bsales?\b|\bbreak ?down\b|\bby (store|shop|vendor|supplier|category|division|status)s?\b|\b(vendors?|suppliers?|categor(y|ies)|divisions?)\b|\b(which|what|best|worst|top|bottom)\b[^.?]*\b(stores?|shops?)\b|\b(compare|rank)\b[^.?]*\b(stores|shops)\b/i, tool: 'get_sales_report', args: {} },
   // The lowest and the best sellers of the latest week.
   { agent: 'sales', re: /\b(least|lowest|worst|slowest|poorest)[- ]?(sell\w*|so(ld|ild|lid)\b|perfor\w*)/i, tool: 'get_item_sales', args: { order: 'lowest' } },
   { agent: 'sales', re: /\b(best|top|most)[- ]?(sell\w*|sold)\b|\bbsold\b|\btop (\d+ )?items?\b/i, tool: 'get_item_sales', args: {} },

@@ -471,8 +471,11 @@ begin
     perform pg_temp.denied('a free model cannot be marked real, even by an admin or by SQL', $q$insert into ai_models (alias, fallback_rank, provider, model_id, data_class, status) values ('chat-primary', 5, 'openrouter', 'some/model:free', 'real', 'draft')$q$);
     select count(*) into mv from ai_models where provider = 'openrouter' and status = 'active';
     perform pg_temp.expect('the OpenRouter registry is in place, speech models included', mv = 16);
-    select count(*) into mv from ai_models where alias = 'transcribe' and data_class = 'real' and approved;
-    perform pg_temp.expect('the real-data speech model waits for an admin to approve it', mv = 0);
+    select count(*) into mv from unnest(array['router-small','chat-primary','transcribe','speak']) as k(kind)
+      where not exists (select 1 from ai_models m where m.alias = k.kind and m.status = 'active' and m.data_class = 'real' and m.approved);
+    perform pg_temp.expect('the text and voice models the owner approved for real data are usable (085)', mv = 0);
+    select count(*) into mv from ai_models where alias in ('vision','spatial') and provider = 'openrouter' and data_class = 'real' and fallback_rank > 1 and approved;
+    perform pg_temp.expect('the photo models still wait for approval', mv = 0);
     select count(*) into mv from ai_models m where provider in ('nvidia', 'ollama') and alias in ('chat-primary','router-small','think','vision','judge') and fallback_rank <= 2;
     perform pg_temp.expect('the direct NVIDIA and Ollama rows moved down behind the OpenRouter ones', mv = 0);
   end;
@@ -692,8 +695,8 @@ begin
   begin
     select count(*) into zr from ai_models where data_class = 'real' and provider = 'openrouter' and model_id like 'google/gemini-2.5%';
     perform pg_temp.expect('no real-data row uses a Gemini 2.5 model (none has a zero-retention endpoint)', zr = 0);
-    select count(*) into zr from ai_models where model_id in ('openai/gpt-6-luna', 'nvidia/nemotron-3.5-lightning', 'nvidia/nemotron-3.5-super-vl', 'google/gemini-3.5-flash', 'google/gemini-3.1-pro-preview') and approved;
-    perform pg_temp.expect('the replacement rows are not approved until an admin approves them', zr = 0);
+    select count(*) into zr from ai_models where model_id in ('nvidia/nemotron-3.5-super-vl', 'google/gemini-3.5-flash', 'google/gemini-3.1-pro-preview') and data_class = 'real' and approved;
+    perform pg_temp.expect('the photo models stay unapproved until the owner approves them (the text models were, in 085)', zr = 0);
   end;
 
   -- the temporary password (migration 076): the change screen still works, and nobody who signs in can read its hash

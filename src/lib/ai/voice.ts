@@ -111,11 +111,28 @@ export const canSpeak = (): boolean => typeof window !== 'undefined' && 'speechS
 
 let current: SpeechSynthesisUtterance | null = null // held so the browser cannot drop it before it reports that it has finished
 
-/** Says the text. onEnd fires once, when it has been said or cannot be (not after hush or a newer speak). */
-export function speak(text: string, onEnd?: () => void): void {
-  const voice = canSpeak() ? localVoice(window.speechSynthesis.getVoices()) : null
+export const NO_VOICE = 'I could not say that aloud: no voice is available on this device. The answer is in the chat.'
+
+/** A browser loads its voices after the page does: asked too early the list is empty, so wait a moment for it. */
+function voicesReady(then: () => void): void {
+  const synth = window.speechSynthesis
+  let done = false
+  const go = () => { if (done) return; done = true; window.clearTimeout(timer); synth.removeEventListener('voiceschanged', go); then() }
+  const timer = window.setTimeout(go, 1500)
+  synth.addEventListener('voiceschanged', go)
+}
+
+/** Says the text. onEnd fires once, when it has been said or cannot be (not after hush or a newer speak). onSilent: there is no voice to say it with. */
+export function speak(text: string, onEnd?: () => void, onSilent?: () => void): void {
   const words = speakable(text)
-  if (!voice || !words) { onEnd?.(); return }
+  if (!words) { onEnd?.(); return }
+  const has = typeof window !== 'undefined' && 'speechSynthesis' in window
+  if (has && !window.speechSynthesis.getVoices().length) { const mine = saying; voicesReady(() => { if (mine === saying) utter(words, onEnd, onSilent) }); return }
+  utter(words, onEnd, onSilent)
+}
+function utter(words: string, onEnd?: () => void, onSilent?: () => void): void {
+  const voice = canSpeak() ? localVoice(window.speechSynthesis.getVoices()) : null
+  if (!voice) { onSilent?.(); onEnd?.(); return }
   const u = new SpeechSynthesisUtterance(words)
   u.voice = voice as SpeechSynthesisVoice
   u.lang = voice.lang
@@ -136,7 +153,7 @@ let player: HTMLAudioElement | null = null
 let saying = 0 // hush() or a newer say() makes an older one stop
 
 /** Says the text in a natural voice from clip(), falling back to the device voice for whatever could not be fetched or played. onEnd fires once, unless hushed. */
-export async function say(text: string, clip: (piece: string) => Promise<string>, onEnd: () => void): Promise<void> {
+export async function say(text: string, clip: (piece: string) => Promise<string>, onEnd: () => void, onSilent?: () => void): Promise<void> {
   hush()
   const mine = saying
   const parts = pieces(text)
@@ -152,7 +169,7 @@ export async function say(text: string, clip: (piece: string) => Promise<string>
         player.play().catch(failed)
       })
       if (mine !== saying) return
-    } catch { if (mine === saying) speak(parts.slice(i).join(' '), onEnd); return }
+    } catch { if (mine === saying) speak(parts.slice(i).join(' '), onEnd, onSilent); return }
   }
   onEnd()
 }

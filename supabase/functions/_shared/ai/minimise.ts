@@ -19,7 +19,7 @@ export function forModel(r: ToolResult, def: ToolDef): ToolResult {
   const summary: Record<string, number> = { ...(r.summary ?? {}) }
   for (const f of def.sumFields ?? []) summary[`total_${f}`] = Math.round(all.reduce((t, row) => t + (Number(row[f]) || 0), 0) * 100) / 100
   if (all.length > cap) summary.rows_not_shown = all.length - cap
-  return { rows, as_of: r.as_of, row_count: r.row_count, ...(Object.keys(summary).length ? { summary } : {}) }
+  return { rows, as_of: r.as_of, row_count: r.row_count, ...(r.report ? { report: r.report } : {}), ...(r.exact ? { exact: true } : {}), ...(Object.keys(summary).length ? { summary } : {}) }
 }
 
 /** Roughly what leaves the building: a size to log and cap. */

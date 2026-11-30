@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ChangeEvent, type CSSProperties, type FormEvent } from 'react'
 import GeorgeQuote from './GeorgeQuote'
 import GeorgeTalk, { type Spoken } from './GeorgeTalk'
-import { canRecord, canSpeak, hush, speak, startRecording, type Recording } from './lib/ai/voice'
+import { NO_VOICE, canRecord, canSpeak, hush, speak, startRecording, type Recording } from './lib/ai/voice'
 import { answerFlow, startFlow, startIntent, summary, type Flow, type Option, type QuoteContext, type Reply } from './lib/ai/quoteFlow'
 import { loadQuoteContext } from './lib/ai/quoteContext'
 import { saveNewDocument } from './lib/quoteSave'
@@ -21,7 +21,7 @@ import { isImageFile, prepareImage } from './lib/ai/image'
 import { readLabel } from './lib/ai/ocr'
 import SpaceMeasure from './SpaceMeasure'
 import GeorgeChart from './GeorgeChart'
-import { chartFor, type ChartSpec } from './lib/ai/chartFor'
+import { chartFor, reportCsv, type ChartSpec } from './lib/ai/chartFor'
 import GeorgeDraft from './GeorgeDraft'
 import GeorgeReminder, { type ReminderDraft } from './GeorgeReminder'
 import type { DraftLine, DraftMeta } from './lib/ai/draft'
@@ -29,7 +29,7 @@ import { useConfirm } from './Confirm'
 import { deleteChat, listChats, openChat, toShown } from './lib/ai/history'
 import type { ChatSummary } from './lib/ai/history'
 
-interface Turn { options?: Option[]; card?: { quote: QuoteInput; computed: Computed }; noRetry?: boolean; chart?: ChartSpec; revealed?: boolean; at?: number; agent?: string; id: number; who: 'me' | 'george'; text: string; restored?: boolean; status?: string; note?: string; conf?: { level: 'high' | 'medium' | 'low'; reasons: string[] }; sources?: Source[]; draft?: { meta: DraftMeta; lines: DraftLine[] }; reminder?: ReminderDraft; failed?: boolean; trace?: string; question?: string; rated?: boolean; photo?: string }
+interface Turn { report?: { rows: Record<string, unknown>[]; comparable: boolean; follow: { label: string; question: string }[] }; options?: Option[]; card?: { quote: QuoteInput; computed: Computed }; noRetry?: boolean; chart?: ChartSpec; revealed?: boolean; at?: number; agent?: string; id: number; who: 'me' | 'george'; text: string; restored?: boolean; status?: string; note?: string; conf?: { level: 'high' | 'medium' | 'low'; reasons: string[] }; sources?: Source[]; draft?: { meta: DraftMeta; lines: DraftLine[] }; reminder?: ReminderDraft; failed?: boolean; trace?: string; question?: string; rated?: boolean; photo?: string }
 interface Attached { url: string; dataUrl: string; line: Promise<string> } // line: label codes read in the browser (the photo itself stays on the device for this)
 interface Request { text: string; image?: string; line: string }
 
@@ -39,6 +39,14 @@ const URL_ = `${(import.meta.env.VITE_SUPABASE_URL as string | undefined) ?? ''}
 // The earlier-chats helpers only need select, delete and equality, so they take a small shape instead of the whole client type.
 const history = supabase as unknown as Parameters<typeof listChats>[0]
 const api = { url: URL_, token: async () => (await supabase?.auth.getSession())?.data.session?.access_token ?? null }
+
+/** The report as a spreadsheet file, made on the device from the rows already on screen. */
+function downloadReport(r: { rows: Record<string, unknown>[]; comparable: boolean }) {
+  const url = URL.createObjectURL(new Blob(['\uFEFF', reportCsv(r.rows, r.comparable)], { type: 'text/csv' }))
+  const a = document.createElement('a')
+  a.href = url; a.download = `sales-report-${new Date().toLocaleDateString('en-CA')}.csv`; a.click()
+  URL.revokeObjectURL(url)
+}
 
 /** George, the assistant. The launcher only appears when the server says it is switched on for this person; the chips come from the server too. */
 const ALOUD_KEY = 'hsw.george.aloud'
@@ -218,6 +226,7 @@ export default function George({ page }: { page?: string }) {
     abort.current = new AbortController()
     const onEvent = (e: GeorgeEvent) => {
       // A reminder George prepared reaches the screen as a card to check and save. George does not save it.
+      if (e.type === 'tool_end' && e.result.report) { const r = e.result.report; patch((t) => ({ ...t, report: { rows: (e.result.rows ?? []) as Record<string, unknown>[], comparable: r.comparable, follow: r.follow } })) }
       if (e.type === 'tool_end' && e.result.reminder) { const r = e.result.reminder; patch((t) => ({ ...t, reminder: r })) }
       const status = statusFor(e)
       if (status) patch((t) => (t.text ? t : { ...t, status }))
@@ -227,7 +236,7 @@ export default function George({ page }: { page?: string }) {
       else if (e.type === 'tool_end' && !e.result.draft && chartFor(e.tool, e.result)) patch((t) => ({ ...t, chart: chartFor(e.tool, e.result) ?? t.chart }))
       else if (e.type === 'tool_end' && e.result.draft && Array.isArray(e.result.rows)) patch((t) => ({ ...t, draft: { meta: e.result.draft!, lines: e.result.rows as DraftLine[] } }))
       else if (e.type === 'tool_end' && e.result.as_of) patch((t) => ({ ...t, note: staleNote(e.result.as_of) ?? t.note }))
-      else if (e.type === 'no_answer') patch((t) => ({ ...t, chart: undefined, draft: undefined, reminder: undefined, note: undefined }))
+      else if (e.type === 'no_answer') patch((t) => ({ ...t, chart: undefined, report: undefined, draft: undefined, reminder: undefined, note: undefined }))
       else if (e.type === 'sources') patch((t) => ({ ...t, sources: e.items }))
       else if (e.type === 'confidence') patch((t) => ({ ...t, conf: { level: e.level, reasons: e.reasons } }))
       // A held-back answer is followed by its own plain-words text, so that block says nothing on screen; every other block is the message itself.
@@ -246,7 +255,7 @@ export default function George({ page }: { page?: string }) {
       else if (e.type === 'breakpoint' || (e.type === 'guardrail_block' && e.layer !== 'output')) instead = e.reason
       else if (e.type === 'error') instead = e.message
       else if (e.type === 'tool_end' && (e.result.draft || e.result.reminder)) check = true
-      else if (e.type === 'end' && aloud && !quiet && canSpeak()) speak(spoken)
+      else if (e.type === 'end' && aloud && !quiet) speak(spoken, undefined, () => toast.error(NO_VOICE))
       if (e.type === 'breakpoint' || e.type === 'guardrail_block' || e.type === 'error') held = true
       onEvent(e)
     }
@@ -351,6 +360,12 @@ export default function George({ page }: { page?: string }) {
                   : t.who === 'george' && t.text && !t.restored && !t.revealed ? <Reveal text={t.text} final={!busy} onDone={() => setTurns((all) => all.map((x) => (x.id === t.id ? { ...x, revealed: true } : x)))} onGrow={() => log.current?.scrollTo({ top: log.current.scrollHeight })} /> : <p>{t.text}</p>}
                 {t.photo && <small>{t.photo}</small>}
                 {t.chart && <GeorgeChart spec={t.chart} />}
+                {t.report && t.report.rows.length > 0 && (
+                  <div className="george-options" role="group" aria-label="More on this report">
+                    {t.report.follow.map((f) => <button key={f.label} type="button" className="george-pill" disabled={busy} onClick={() => void send(f.question)}>{f.label}</button>)}
+                    <button type="button" className="george-pill" onClick={() => downloadReport(t.report!)}>Download CSV</button>
+                  </div>
+                )}
                 {t.draft && <GeorgeDraft key={t.draft.meta.id} meta={t.draft.meta} lines={t.draft.lines} />}
                 {t.reminder && <GeorgeReminder draft={t.reminder} />}
                 {t.card && <GeorgeQuote quote={t.card.quote} computed={t.card.computed} onSave={saveFlow} active={t.id === lastCard} />}

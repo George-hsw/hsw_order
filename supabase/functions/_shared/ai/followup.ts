@@ -12,7 +12,7 @@ import { checkInput, codesIn, mentionsOtherStore, numbersIn } from './guards.ts'
 import { periodOf } from './period.ts'
 import type { ChatMessage, ModelRow } from './types.ts'
 
-const OPENERS = /^(and|also|what about|how about|what of|same (for|again)|then|now|but|ok(ay)?,?\s+(and|what|how)|why|how come|what if|more|compare|break ?(it )?down|(show|give)( me)?( it| that| this)?( as)?( a| the| in a)? ?(graph|chart|table|details?|more)|(as )?(a )?(graph|chart|table)|details?|which one|by (week|month|store|item))\b/i
+const OPENERS = /^(and|also|what about|how about|what of|same (for|again)|then|now|but|ok(ay)?,?\s+(and|what|how)|why|how come|what if|more|compare|break ?(it )?down|(show|give)( me)?( it| that| this)?( as)?( a| the| in a)? ?(graph|chart|table|details?|more)|(as )?(a )?(graph|chart|table)|details?|which one|by (week|month|store|item|vendor|supplier|category|division|status))\b/i
 const REFERS = /\b(it|its|them|those|these|that|this|they|there|the same|the other)\b/i
 const PERIOD = /^((last|this|next|previous|the|that)\s+(week|month|year|fortnight|quarter)|yesterday|today|before that|the (week|month) before)\b/i
 

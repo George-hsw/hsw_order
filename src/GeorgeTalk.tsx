@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import GeorgeStar from './GeorgeStar'
-import { aussie, hush, say, startRecording, turnWatcher, type Recording } from './lib/ai/voice'
+import { NO_VOICE, aussie, hush, say, startRecording, turnWatcher, type Recording } from './lib/ai/voice'
 
 export interface Spoken { text: string; check: boolean; plain: boolean } // check: something to look at in the chat; plain: a real answer, not a refusal or failure
 
@@ -33,7 +33,10 @@ export default function GeorgeTalk(props: Props) {
   function pause(why = '') { drop(); setProblem(why); setStage('paused') }
 
   // George's natural voice; the computer's own voice takes over if it cannot be had.
-  const aloud = (text: string, after: () => void) => void say(text, (piece) => latest.current.clip({ text: piece, voice: 'george' }), after)
+  const aloud = (text: string, after: () => void) => {
+    let silent = false
+    void say(text, (piece) => latest.current.clip({ text: piece, voice: 'george' }), () => (silent ? pause(NO_VOICE) : after()), () => { silent = true })
+  }
 
   async function listen() {
     drop()

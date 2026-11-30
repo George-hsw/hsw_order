@@ -123,6 +123,32 @@ describe.skipIf(!process.env.AI_E2E)('end to end on the local database', () => {
     for (const name of ['compare_weeks', 'sales_trend', 'item_movers', 'sales_outlook', 'avg_sales', 'find_quotes', 'quote_summary']) expect((await run(name)).row_count, name).toBeGreaterThan(0)
     await run('get_orders')
   })
+  it('a sales report is grouped and filtered by the words, added up in the database, and limited to what the person may read', async () => {
+    const mine = await (await ask('e1', 'Sales report by category')).text() // Echo, week 45: Tubs $900 (was $300), Crates $500 (was $1,000)
+    for (const part of ['by category', '$1,400', 'up 7.7%', 'Tubs: $900', 'Crates: $500', 'Biggest rise: Tubs, up $600', '"follow"']) expect(mine, part).toContain(part)
+    const filtered = await (await ask('e1', 'sales for category Crates')).text()
+    expect(filtered).toContain('category Crates'); expect(filtered).toContain('(Z2): $500'); expect(filtered).not.toContain('(Z1)')
+    expect(await (await ask('e1', 'sales for category Bedroom')).text()).toContain('no category called')
+    const whole = await (await ask('admin', 'Sales report by category')).text()
+    expect(whole).toContain('For the whole business:'); expect(whole).toContain('Beach') // sold by Charlie and Delta, which Echo cannot see
+    expect(mine).not.toContain('Beach')
+  })
+  it('stores are ranked and compared from the store results, and a store person sees only their own', async () => {
+    const all = await (await ask('admin', 'Which store sold the most?')).text()
+    for (const part of ['by store', 'Bravo Store: $99,999', 'Alpha Store: $50,000.5', 'Foxtrot Store']) expect(all, part).toContain(part)
+    const two = await (await ask('admin', 'Compare Alpha Store and Echo Store')).text()
+    expect(two).toContain('Total $62,000.5'); expect(two).not.toContain('Bravo Store')
+    const mine = await (await ask('e1', 'Which store sold the most?')).text()
+    expect(mine).toContain('Echo Store'); expect(mine).not.toContain('Bravo')
+  })
+  it('"do I need to order anything" is answered by the Order screen rule, by vendor', async () => {
+    const mine = await (await ask('c1', 'Do i need to order anything for this week?')).text()
+    expect(mine).toContain('Vendor V100'); expect(mine).toContain('to order')
+    const own = ((await asDb(jwt(USERS.c1)).rpc('order_needs', { p_stores: [C] })) as unknown as { data: { units: number }[] }).data.reduce((t, r) => t + Number(r.units), 0)
+    expect(mine).toContain(`${own} units`)
+    const whole = await (await ask('admin', 'What do we need to reorder?')).text()
+    expect(whole).toContain('For the whole business:'); expect(whole).toContain('Vendor V100')
+  })
   it('Bravo\'s manager gets Bravo\'s figures', async () => {
     const text = await (await ask('b1', 'What were our sales last week?')).text()
     expect(text).toContain('99999'); expect(text).not.toContain('50000.5')

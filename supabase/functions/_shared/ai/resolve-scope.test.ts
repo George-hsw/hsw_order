@@ -18,10 +18,9 @@ describe('which store the words mean', () => {
   it('asks, never guesses, when the name is unclear', () => {
     expect(ask('sales at Brokvale last week')).toMatchObject({ kind: 'ask', text: expect.stringContaining('Did you mean Brookvale') })
     expect(ask('sales at Macquarie')).toMatchObject({ kind: 'ask', text: expect.stringMatching(/Macquarie Park or Port Macquarie/) })
-    expect(ask('compare Brookvale and Richmond')).toMatchObject({ kind: 'ask', text: expect.stringContaining('one store or the whole business') })
   })
-  it.each([['which store sold the most?'], ['sales by store last week'], ['best performing stores']])('%s: ranking stores is said to be not possible yet', (q) => { expect(ask(q)).toMatchObject({ kind: 'ask', text: expect.stringContaining('cannot rank or compare') }) })
-  it('app usage by store is not a sales ranking', () => { expect(ask('app usage by store this week')).toEqual({ kind: 'all' }) })
+  it('two stores named side by side are compared across the business', () => { expect(ask('compare Brookvale and Richmond')).toEqual({ kind: 'all', compare: ['s0', 's5'] }) })
+  it.each([['which store sold the most?'], ['sales by store last week'], ['best performing stores']])('%s: answered across the business, even in a chat about one store', (q) => { expect(ask(q, 's0')).toEqual({ kind: 'all' }) })
   it('the chat remembers the last store said, and the whole business', () => {
     expect(storeFrom([{ store: 's0' }, { q: 'x' }])).toBe('s0'); expect(storeFrom([{ store: 's0' }, { store: '' }])).toBe(''); expect(storeFrom([{ q: 'x' }])).toBeUndefined()
   })

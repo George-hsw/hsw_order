@@ -16,6 +16,7 @@ import type { AgentName, AgentRow, ChatEvent, ChatMessage, Session, ToolResult, 
 import { activeAgent } from './control.ts'
 import { forModel } from './minimise.ts'
 import { modelPlan, rulePlan } from './plan.ts'
+import type { Plan } from './plan.ts'
 import { ABSTAIN_TEXT, DEFAULT_MIN_CONFIDENCE, abstains, score } from './confidence.ts'
 import type { Signals } from './confidence.ts'
 import { Recorder, summarise } from './trace.ts'
@@ -146,7 +147,8 @@ async function* runChatInner(message: string, s: Session, d: Deps, now: () => nu
   const hint = d.pageAgent && activeAgent(d.agents, d.pageAgent) && canUseAgent(activeAgent(d.agents, d.pageAgent)!, s) ? d.pageAgent : null
   // The conversation stays on its topic: a follow-up whose words name no topic goes to whoever answered last (and only if this person may still use it).
   const last = d.lastAgent && looksLikeFollowUp(message) && activeAgent(d.agents, d.lastAgent) && canUseAgent(activeAgent(d.agents, d.lastAgent)!, s) ? d.lastAgent : null
-  const r = await route(asked, d.gateway, hint, last)
+  // Stores put side by side are a sales report, whatever other words the question uses.
+  const r = s.compare ? { agent: 'sales' as const, by: 'keyword' as const } : await route(asked, d.gateway, hint, last)
   rec.span('route', tRoute, { by: 'by' in r ? r.by : 'clarify', agent: r.agent ?? '' })
   if ('by' in r) rec.meta.route_by = r.by
   if (!r.agent) { yield { type: 'token', text: r.clarify }; yield end(); return }
@@ -241,7 +243,7 @@ async function* runChatInner(message: string, s: Session, d: Deps, now: () => nu
   // The decision step: a plan from the question alone (rules, then the small model). No data has been fetched or sent anywhere yet.
   const hasTemplate = (t: string) => !!d.tools[t]?.template
   const tPlan = now()
-  let plan = rulePlan(asked, agent, hasTemplate)
+  let plan: Plan | null = s.compare && agent.allowed_tools.includes('get_sales_report') ? { tool: 'get_sales_report', args: {}, narrate: 'template', by: 'rule' } : rulePlan(asked, agent, hasTemplate)
   if (!plan) {
     const pk = d.cache ? await planKey(agent.agent, agent.version, asked) : ''
     const cached = d.cache ? await d.cache.get(pk) : null
@@ -259,6 +261,8 @@ async function* runChatInner(message: string, s: Session, d: Deps, now: () => nu
     const shaped = structure(plan.tool, plan.args, asked)
     if ('refuse' in shaped) { yield { type: 'token', text: shaped.refuse }; yield end(); return }
     plan = { ...plan, args: shaped.args }
+    // A tool that reads a report's grouping and filters from the words is given the question itself, never a model's version of it.
+    if (d.tools[plan.tool]?.def.params.words) plan = { ...plan, args: { ...plan.args, words: asked.slice(0, 500) } }
   }
   const need = plan ? USE_CASES[plan.tool]?.needs : undefined
   if (need && !plan!.args[need.arg]) { yield { type: 'token', text: need.ask }; yield end(); return } // ask for the missing detail rather than run a lookup that must fail
@@ -269,7 +273,7 @@ async function* runChatInner(message: string, s: Session, d: Deps, now: () => nu
     seen.push(shown)
     if (full.row_count === 0 && d.tools[plan.tool].whenEmpty) { yield* finish(d.tools[plan.tool].whenEmpty!, asked, true); return }
     sig.planBy = plan.by === 'rule' ? 'rule' : 'model'
-    const templated = plan.narrate === 'template' || d.tools[plan.tool].templateOnly ? d.tools[plan.tool].template?.(shown, asked) : ''
+    const templated = plan.narrate === 'template' || d.tools[plan.tool].templateOnly || shown.report || shown.exact ? d.tools[plan.tool].template?.(shown, asked) : ''
     if (templated) {
       sig.path = 'template' // a simple lookup: nothing leaves for a cloud model
       yield* finish(templated, asked)

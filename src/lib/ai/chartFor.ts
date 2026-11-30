@@ -12,9 +12,30 @@ const rowsOf = (r: { rows?: unknown[] }): Row[] => (Array.isArray(r.rows) ? (r.r
 export const dollars = (n: number) => `${n < 0 ? '−' : ''}$${Math.round(Math.abs(n)).toLocaleString('en-AU')}`
 const signed = (n: number) => `${n > 0 ? '+' : n < 0 ? '−' : ''}$${Math.round(Math.abs(n)).toLocaleString('en-AU')}`
 
-export function chartFor(tool: string, result: { rows?: unknown[]; summary?: Record<string, number> }): ChartSpec | null {
+/** A report's rows as a table: on screen under the chart, and in the download. */
+export function reportTable(rows: Record<string, unknown>[], comparable: boolean): TableData {
+  return {
+    head: ['Group', 'Sales', 'Share', 'Units', ...(comparable ? ['Period before', 'Change'] : [])],
+    rows: rows.map((r) => [String(r.label ?? ''), dollars(num(r.net_sales)), `${num(r.share_pct)}%`, num(r.qty).toLocaleString('en-AU'), ...(comparable ? [dollars(num(r.prev_sales)), typeof r.change_pct === 'number' ? `${r.change_pct > 0 ? '+' : ''}${r.change_pct}%` : 'new'] : [])]),
+  }
+}
+/** The same rows as a spreadsheet file, with plain numbers. A cell that would run as a formula is made plain text. */
+export function reportCsv(rows: Record<string, unknown>[], comparable: boolean): string {
+  const cell = (v: unknown) => { const t = String(v ?? ''); const safe = typeof v === 'string' && /^[=+\-@\t\r]/.test(t) ? `'${t}` : t; return /[",\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe }
+  const keys = ['key', 'label', 'net_sales', 'share_pct', 'qty', ...(comparable ? ['prev_sales', 'change', 'change_pct'] : [])]
+  const head = ['Code', 'Name', 'Sales', 'Share %', 'Units', ...(comparable ? ['Sales before', 'Change', 'Change %'] : [])]
+  return [head, ...rows.map((r) => keys.map((k) => r[k]))].map((line) => line.map(cell).join(',')).join('\r\n')
+}
+
+export function chartFor(tool: string, result: { rows?: unknown[]; summary?: Record<string, number>; report?: { title: string; comparable: boolean } }): ChartSpec | null {
   const rows = rowsOf(result)
   if (!rows.length) return null
+
+  if (result.report) {
+    const t = reportTable(rows, result.report.comparable)
+    const bars = rows.slice(0, 10).filter((r) => num(r.net_sales) > 0).map((r, i) => ({ key: `${String(r.key)}${i}`, label: String(r.label ?? ''), value: num(r.net_sales), text: dollars(num(r.net_sales)) }))
+    return bars.length ? { kind: 'bars', title: 'Sales', sub: result.report.title, rows: bars, table: t } : null
+  }
 
   if (tool === 'sales_trend') {
     const weeks = [...rows].reverse() // the tool lists newest first; a trend reads left to right

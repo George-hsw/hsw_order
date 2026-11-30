@@ -146,7 +146,7 @@ async function handleChatInner(req: Request, d: HandlerDeps): Promise<Response> 
     const scope = resolveScope(body.message, session.stores!, keptStore)
     if (scope.kind === 'ask') { askFirst = scope.text; turnStore = keptStore }
     else if (scope.kind === 'store') { session.storeId = scope.id; session.scopeLabel = scope.name; turnStore = scope.id }
-    else if (whole) { session.storeId = null; session.whole = whole; session.scopeLabel = 'the whole business'; turnStore = '' }
+    else if (whole) { session.storeId = null; session.whole = whole; session.compare = scope.compare; session.scopeLabel = scope.compare ? undefined : 'the whole business'; turnStore = '' }
     // Someone who cannot total the business (operations) starts on their own store if they have one; otherwise a lookup that needs a store asks for it.
     else { session.storeId = session.ownStoreId ?? null; session.scopeLabel = session.stores!.find((x) => x.id === session.storeId)?.name }
   }

@@ -16,7 +16,7 @@ const WEEK_ONLY: PeriodKind[] = ['week', 'previous']
 const WHICH_DOC = 'Which quote or invoice is it? Give me its number.'
 
 export const USE_CASES: Record<string, UseCase> = {
-  get_sales_report: { agent: 'sales', answers: 'store sales for a week, a month or the last few weeks, with transactions or units', periods: ANY_PERIOD, examples: ['What are my sales', 'how was my sales ?', 'What were our sales last week?', 'What were our sales this month?'] },
+  get_sales_report: { agent: 'sales', answers: 'store sales for a week, a month or the last few weeks, with transactions or units; and sales reports broken down by vendor, category, division, status or item, filtered by any of them; and stores compared or ranked', periods: ANY_PERIOD, examples: ['Which store sold the most?', 'Sales report by vendor', 'Sales by category for the last 4 weeks', 'What are my sales', 'how was my sales ?', 'What were our sales last week?', 'What were our sales this month?'] },
   avg_sales: { agent: 'sales', answers: 'average weekly store sales', examples: ['What is our average weekly sales?'] },
   get_item_sales: { agent: 'sales', answers: 'the best or lowest selling items for a week, a month or the last few weeks (order "lowest" for least sold), or one item by code. Only items that sold', periods: ANY_PERIOD, examples: ['most sold item this month', 'top selling items last month', 'what is the bestselling item trhis week', 'What is the mosty bsold item this week?', 'What are our top selling items?', 'what is my least soild item this week?', 'What is my least sold item?', 'What are my lowest performnig items', 'worst sellers'] },
   compare_weeks: { agent: 'sales', answers: 'the latest week against the week before and last year', periods: WEEK_ONLY, examples: ['Compare our sales last week with the week before and last year'] },
@@ -24,7 +24,7 @@ export const USE_CASES: Record<string, UseCase> = {
   item_movers: { agent: 'sales', answers: 'items whose sales rose or fell most against the week before. Not which items sell least', periods: WEEK_ONLY, examples: ['Which items moved the most compared with the week before?'] },
   item_outlook: { agent: 'sales', answers: 'what to expect from ONE item over 13 weeks and how long its stock lasts. Needs an item code', needs: { arg: 'item_code', ask: 'Which item? Give me its item code.' }, examples: ['What is the outlook for item ECH100?'] },
   sales_outlook: { agent: 'sales', answers: 'expected store sales over the next 13 weeks', examples: ['What is our sales outlook for the next 13 weeks?'] },
-  get_orders: { agent: 'orders', answers: 'stock orders to suppliers and their status. Nothing about sales', examples: ['Which orders have been ordered in NAV?'] },
+  get_orders: { agent: 'orders', answers: 'what needs ordering now, by vendor; and stock orders to suppliers with their status. Nothing about sales', examples: ['Which orders have been ordered in NAV?', 'Do I need to order anything this week?', 'What do we need to reorder?'] },
   get_stock: { agent: 'orders', answers: 'stock on hand and on order: one item by code, or the items with the least stock', examples: ['Which items have the least stock on hand?'] },
   find_items: { agent: 'orders', answers: 'an item code from words, a code or a barcode', needs: { arg: 'query', ask: 'What is the item called? A few words, its code or its barcode.' }, examples: [] },
   draft_order: { agent: 'orders', answers: 'a draft stock order for one vendor, for the person to check', examples: ['Draft an order for vendor V100'] },
