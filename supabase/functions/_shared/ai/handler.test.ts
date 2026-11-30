@@ -369,3 +369,33 @@ describe('ai-chat handler', () => {
     expect(JSON.stringify(f.inserted)).not.toContain('/9j/4AAQ')
   })
 })
+
+describe('the store chosen on the screen, for a person who sees many', () => {
+  const S1 = '11111111-1111-4111-8111-111111111111', S2 = '22222222-2222-4222-8222-222222222222', CHAT = '33333333-3333-4333-8333-333333333333'
+  /** The store the question was answered about (null: the whole business). kept: the store the earlier chat was about. */
+  const answeredFor = async (body: Record<string, unknown>, kept?: string) => {
+    const t = tables()
+    t.app_users = [{ user_id: 'u1', active: true, is_admin: true, sees_all_sales: false, is_operations: false, must_change_password: false }]
+    t.stores = [{ id: S1, name: 'Brookvale', active: true }, { id: S2, name: 'Richmond', active: true }]
+    t.ai_sessions = [{ id: CHAT, store_id: null, turns: [{ q: 'What were our sales last week?', a: 'x', held: false, store: kept ?? '' }] }]
+    let stored: unknown
+    const { db } = fakeDb()
+    const m = mk()
+    m.deps.dbFor = () => ({
+      from: (n: string) => { let rows = [...(t[n] ?? [])]; const b = { select: () => b, gte: () => b, in: () => b, order: () => b, limit: () => b, eq: (k: string, v: unknown) => { rows = rows.filter((r) => r[k] === v); return b }, insert: () => Promise.resolve({ error: null }), then: (res: (v: unknown) => unknown) => Promise.resolve({ data: rows, error: null }).then(res) }; return b },
+      rpc: (fn: string, args?: Record<string, unknown>) => { if (fn === 'ai_usage') stored = args!.p_store; return db.rpc(fn) },
+    }) as unknown as Db
+    await (await handleChat(post({ message: 'What were our sales last week?', ...body }), m.deps)).text()
+    return stored
+  }
+  it('answers for it when the words name no store', async () => { expect(await answeredFor({ store_id: S1 })).toBe(S1) })
+  it('gives way to a store named in the question, and to all stores', async () => {
+    expect(await answeredFor({ message: 'What were sales at Richmond last week?', store_id: S1 })).toBe(S2)
+    expect(await answeredFor({ message: 'What were sales for all stores last week?', store_id: S1 })).not.toBe(S1)
+  })
+  it('keeps the chat’s store until a different one is chosen on the screen', async () => {
+    expect(await answeredFor({ chat_id: CHAT, store_id: S1 }, S2)).toBe(S2)
+    expect(await answeredFor({ chat_id: CHAT, store_id: S1, screen_changed: true }, S2)).toBe(S1)
+  })
+  it('ignores a store that is not one of theirs', async () => { expect(await answeredFor({ store_id: CHAT })).not.toBe(CHAT) })
+})

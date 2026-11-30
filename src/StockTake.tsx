@@ -7,6 +7,7 @@ import { track, trackError } from './lib/analytics/track'
 import { lastCounted, scopeLabel } from './lib/stocktake'
 import { useLoad } from './lib/useLoad'
 import type { CountRow, CountScopeType, StoreRow } from './lib/supabase'
+import { useShareScreen } from './lib/ai/screen'
 
 interface Props { multi: boolean; stores: StoreRow[]; canManage: (storeId: string) => boolean }
 
@@ -25,6 +26,7 @@ export default function StockTake({ multi, stores, canManage }: Props) {
   const [pick, setPick] = useState<Pick>('vendor')
   const [filter, setFilter] = useState('')
   const [starting, setStarting] = useState(false)
+  useShareScreen(storeId)
   const store = stores.find((s) => s.id === storeId)
 
   const counts = useLoad(() => api.listCounts([storeId]), [storeId, active === null], !!storeId)

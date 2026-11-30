@@ -16,8 +16,8 @@ const [, kind] = Deno.args.length ? ["", Deno.args[0]] : ["", "chat"]
 const url = "http://127.0.0.1:8000"
 // A cold container fetches the dependencies of the function before it listens, which can take well over 15 s.
 let up = false
-for (let i = 0; i < 240 && !up; i++) { try { await (await fetch(url, { method: "OPTIONS" })).text(); up = true } catch { await new Promise((r) => setTimeout(r, 250)) } }
-if (!up) { console.error(kind, "did not start within 60 s"); Deno.exit(1) }
+for (let i = 0; i < 1200 && !up; i++) { try { await (await fetch(url, { method: "OPTIONS" })).text(); up = true } catch { await new Promise((r) => setTimeout(r, 250)) } }
+if (!up) { console.error(kind, "did not start within 5 minutes"); Deno.exit(1) }
 const status = async (init: RequestInit) => { const r = await fetch(url, init); await r.text(); return r.status }
 const got: Record<string, number> = kind === "chat" || kind === "ingest"
   ? { preflight: await status({ method: "OPTIONS" }), noSignIn: await status({ method: "POST", body: "{}" }) }
