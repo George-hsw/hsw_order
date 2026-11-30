@@ -8,8 +8,6 @@ import type { ModelRow } from './types.ts'
 export const AUDIO_FORMATS = ['webm', 'ogg', 'mp3', 'wav', 'm4a', 'aac'] as const
 /** About a minute and a half of compressed speech: a question, not a meeting. */
 export const MAX_AUDIO_CHARS = 1_400_000
-/** What a second of speech counts as against the daily and monthly limits, when the provider reports no token figure. */
-export const TOKENS_PER_SECOND = 25
 
 export interface Audio { data: string; format: string }
 

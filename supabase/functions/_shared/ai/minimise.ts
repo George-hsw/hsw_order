@@ -21,6 +21,3 @@ export function forModel(r: ToolResult, def: ToolDef): ToolResult {
   if (all.length > cap) summary.rows_not_shown = all.length - cap
   return { rows, as_of: r.as_of, row_count: r.row_count, ...(r.report ? { report: r.report } : {}), ...(r.exact ? { exact: true } : {}), ...(Object.keys(summary).length ? { summary } : {}) }
 }
-
-/** Roughly what leaves the building: a size to log and cap. */
-export const payloadSize = (r: ToolResult) => JSON.stringify(r).length

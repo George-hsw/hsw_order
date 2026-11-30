@@ -6,9 +6,6 @@
 // Everything runs as the signed-in admin: Row Level Security (ai_docs and ai_chunks are writable only by an admin) is the real lock; the checks here give clear
 // answers and stop abuse early. A half-uploaded document is never searched.
 import { contextual, embedFor, vec } from './rag.ts'
-import type { Describe } from './context-line.ts'
-import { modelDescribe } from './context-line.ts'
-import { openrouterProvider } from './providers.ts'
 import type { Embed } from './rag.ts'
 import type { Db } from './tools.ts'
 import type { ModelRow } from './types.ts'
@@ -23,11 +20,10 @@ const MAX_REQUEST = 60_000
 export interface IngestDeps {
   getUser: (token: string) => Promise<{ id: string; email: string } | null>
   dbFor: (token: string) => Db
-  env: { ollamaUrl?: string; openrouterKey?: string; dataClass?: 'synthetic' | 'real' }
+  env: { ollamaUrl?: string }
   fetchImpl?: typeof fetch
   /** Tests hand in their own; in production it is the model chosen from ai_models. */
   embedFor?: (models: ModelRow[]) => Embed | null
-  describe?: Describe
 }
 
 const reply = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } })
@@ -63,9 +59,8 @@ export async function handleIngest(req: Request, d: IngestDeps): Promise<Respons
   }
 }
 
-const modelRows = async (db: Db): Promise<ModelRow[]> => ((await db.from('ai_models').select('*')).data ?? []) as ModelRow[]
-async function models(db: Db, d: IngestDeps, rows?: ModelRow[]): Promise<Embed | null> {
-  rows ??= await modelRows(db)
+async function models(db: Db, d: IngestDeps): Promise<Embed | null> {
+  const rows = ((await db.from('ai_models').select('*')).data ?? []) as ModelRow[]
   return (d.embedFor ?? ((m: ModelRow[]) => embedFor(m, d.env.ollamaUrl, d.fetchImpl)))(rows)
 }
 
@@ -111,16 +106,10 @@ async function add(db: Db, body: Record<string, unknown>, d: IngestDeps): Promis
     if (typeof o.heading !== 'string' || o.heading.length > 300) return reply(400, { error: 'A section heading is too long' })
     rows.push({ ord: o.ord, heading: o.heading, body: o.body.trim() })
   }
-  const known = await modelRows(db)
-  const embed = await models(db, d, known)
+  const embed = await models(db, d)
   if (!embed) return reply(503, { error: 'No embedding model is available' })
-  const describe = d.describe ?? (d.env.openrouterKey ? modelDescribe({ models: known, providers: { openrouter: openrouterProvider(d.env.openrouterKey, d.fetchImpl) }, dataClass: d.env.dataClass ?? 'synthetic', timeoutMs: 20_000 }) : undefined)
-  const lines = describe ? await describe(doc.title, rows).catch(() => [] as string[]) : []
   const embedded = []
-  for (const [n, r] of rows.entries()) {
-    const context = lines[n] ?? ''
-    embedded.push({ doc_id: doc.id, ord: r.ord, heading: r.heading, body: r.body, context, roles: doc.roles, embedding: vec(await embed(contextual(doc.title, { heading: r.heading, body: context ? `${context}\n${r.body}` : r.body }))) })
-  }
+  for (const r of rows) embedded.push({ doc_id: doc.id, ord: r.ord, heading: r.heading, body: r.body, roles: doc.roles, embedding: vec(await embed(contextual(doc.title, r))) })
   // upsert on (doc_id, ord): sending the same batch again (a retry after a dropped connection) replaces it instead of failing
   const ins = await db.from('ai_chunks').upsert(embedded, { onConflict: 'doc_id,ord' })
   if (ins.error) throw new Error(ins.error.message)

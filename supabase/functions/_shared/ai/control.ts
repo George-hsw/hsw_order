@@ -53,29 +53,9 @@ export interface EvalRun { subject: string; metrics: EvalMetrics }
 export const canPublish = (subject: string, runs: EvalRun[]): boolean =>
   runs.some((r) => r.subject === subject && gate(r.metrics).pass)
 
-/** A model may sit in a fallback chain (rank 2 and up) only when its own eval run passed. */
-export const approveFallbacks = (models: ModelRow[], runs: EvalRun[]): ModelRow[] =>
-  models.map((m) => ({ ...m, approved: m.fallback_rank === 1 ? true : canPublish(`${m.provider}:${m.model_id}`, runs) }))
-
-/** The judge must be a different model from the one being judged. */
-export const judgeIsIndependent = (judge: ModelRow, judged: ModelRow) =>
-  judge.provider !== judged.provider || judge.model_id !== judged.model_id
-
 /** Calibrate the judge against hand-labelled answers: share of answers where the judge's pass/fail agrees. Needs at least 20. */
 export function judgeAgreement(pairs: { judge: boolean; human: boolean }[]): { agreement: number; trusted: boolean } {
   if (!pairs.length) return { agreement: 0, trusted: false }
   const agreement = pairs.filter((p) => p.judge === p.human).length / pairs.length
   return { agreement, trusted: pairs.length >= 20 && agreement >= 0.9 }
 }
-
-// ---------- A/B ----------
-/** Stable: the same user always lands in the same arm for an experiment. FNV-1a. */
-export function assignArm(userId: string, experiment: string, candidatePct = 10): 'control' | 'candidate' {
-  let h = 0x811c9dc5
-  for (const c of `${experiment}:${userId}`) { h ^= c.charCodeAt(0); h = Math.imul(h, 0x01000193) >>> 0 }
-  return h % 100 < candidatePct ? 'candidate' : 'control'
-}
-/** Run until at least 200 questions per arm and two weeks. */
-export const abReady = (nControl: number, nCandidate: number, days: number) => nControl >= 200 && nCandidate >= 200 && days >= 14
-/** Never A/B a guardrail or permission change: those ship to everyone or no one. */
-export const canAB = (change: 'prompt' | 'model' | 'agent' | 'guardrail' | 'permission') => change !== 'guardrail' && change !== 'permission'

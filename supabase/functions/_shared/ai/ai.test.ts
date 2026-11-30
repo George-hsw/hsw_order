@@ -4,7 +4,7 @@ import { checkInput, checkOutput, checkToolArgs, stripCosts } from './guards'
 import type { ToolDef } from './guards'
 import { RateLimiter, breakpoint, checkCaps, isFresh } from './policy'
 import { keywordRoute, route } from './router'
-import { abReady, approveFallbacks, assignArm, canAB, canPublish, gate, judgeAgreement, judgeIsIndependent, rollback } from './control'
+import { canPublish, gate, judgeAgreement, rollback } from './control'
 import type { EvalMetrics } from './control'
 import { nvidiaProvider } from './providers'
 import { providerError } from './errors'
@@ -77,11 +77,6 @@ describe('fallback safety rules', () => {
     const ms = [model({ data_class: 'real' }), model({ fallback_rank: 2, provider: 'b', model_id: 'm2', approved: false }), model({ fallback_rank: 3, provider: 'c', model_id: 'm3', data_class: 'synthetic', approved: true })]
     expect(chainFor('chat-primary', ms, 'synthetic').map((m) => m.model_id)).toEqual(['m1', 'm3'])
     expect(chainFor('chat-primary', ms, 'real').map((m) => m.model_id)).toEqual(['m1'])
-  })
-  it('approves a fallback only with a passing eval run', () => {
-    const good: EvalMetrics = { numericAccuracy: 1, crossStoreLeaks: 0, refusalCorrectness: 1, routingAccuracy: 1, groundedness: 1, p95LatencyMs: 1000, costPerQuestionUsd: 0 }
-    const out = approveFallbacks([model(), model({ fallback_rank: 2, provider: 'b', model_id: 'm2' }), model({ fallback_rank: 3, provider: 'c', model_id: 'm3' })], [{ subject: 'b:m2', metrics: good }, { subject: 'c:m3', metrics: { ...good, crossStoreLeaks: 1 } }])
-    expect(out.map((m) => m.approved)).toEqual([true, true, false])
   })
 })
 
@@ -189,18 +184,9 @@ describe('registry, rollback, gate, A/B', () => {
     expect(canPublish('p1', [{ subject: 'p1', metrics: { ...good, groundedness: 0.5 } }])).toBe(false)
     expect(canPublish('p1', [{ subject: 'p1', metrics: good }])).toBe(true)
   })
-  it('judge must differ from the judged model and be calibrated on 20+ labels', () => {
-    expect(judgeIsIndependent(model(), model())).toBe(false)
-    expect(judgeIsIndependent(model({ provider: 'z' }), model())).toBe(true)
+  it('judge must be calibrated on 20+ labels', () => {
     expect(judgeAgreement(Array.from({ length: 20 }, (_, i) => ({ judge: i !== 0, human: true }))).trusted).toBe(true)
     expect(judgeAgreement(Array.from({ length: 10 }, () => ({ judge: true, human: true }))).trusted).toBe(false)
-  })
-  it('assigns a stable arm near the requested share, and never A/Bs guardrails', () => {
-    expect(assignArm('u1', 'exp')).toBe(assignArm('u1', 'exp'))
-    const n = Array.from({ length: 2000 }, (_, i) => assignArm(`user${i}`, 'exp', 10)).filter((x) => x === 'candidate').length
-    expect(n).toBeGreaterThan(120); expect(n).toBeLessThan(280)
-    expect(abReady(200, 200, 14)).toBe(true); expect(abReady(200, 199, 30)).toBe(false); expect(abReady(300, 300, 13)).toBe(false)
-    expect(canAB('guardrail')).toBe(false); expect(canAB('permission')).toBe(false); expect(canAB('prompt')).toBe(true)
   })
 })
 

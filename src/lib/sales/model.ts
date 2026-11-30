@@ -62,7 +62,6 @@ export interface RankRow { metric: RankMetric; rank: number; of: number }
 
 /** The chain's totals for a week. Only given when enough stores are in it that no single store can be read out of it. */
 export interface ChainWeek { stores: number; ty_sales: number; ly_sales: number; avg_store_sales: number; avg_gp: number; avg_basket: number }
-export const MIN_GROUP = 3
 
 // ---------- numbers and wording ----------
 

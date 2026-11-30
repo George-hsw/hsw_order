@@ -288,20 +288,6 @@ export const money = (cents: number) =>
 export const dateAU = (d: Date) =>
   d.toLocaleDateString('en-AU', { day: '2-digit', month: 'short', year: 'numeric' })
 
-/** Customer block on the printed page: non-empty lines packed top to bottom (PRINT QUOTE E12:E17). */
-export function customerBlock(q: QuoteInput): string[] {
-  const c = q.customer
-  const contact = [c.phone.trim(), c.email.trim()].filter(Boolean).join(', ')
-  return [
-    c.name.trim(),
-    c.company.trim(),
-    c.abn.trim() ? `ABN ${c.abn.trim()}` : '',
-    c.address.trim(),
-    c.suburb.trim(),
-    contact,
-  ].filter(Boolean)
-}
-
 const TITLES = new Set(['mr', 'mrs', 'ms', 'miss', 'mx', 'dr', 'prof'])
 
 /** The name to greet: "Jo Smith" gives Jo, "Smith, Jo" gives Jo, "Mr Jo Smith" gives Jo. Blank gives "there". */

@@ -1,4 +1,4 @@
--- Safety stock: a buffer on top of rate x cover weeks for items whose weekly sales are uneven (docs/DESIGN-safety-stock-and-signin.md).
+-- Safety stock: a buffer on top of rate x cover weeks for items whose weekly sales are uneven.
 --   buffer = z x (spread of the item's weekly sales) x sqrt(cover weeks), never more than half of rate x cover, and only for an item that has at least 8 weeks of sales
 --   and sells at least half a unit a week (slower ones already use the "order one when it sells" rule). The spread is measured on the same capped weekly sales the rate uses.
 -- z is one chain-wide setting, 0 to 3. It starts at 0, which gives exactly today's quantities. src/lib/suggest.ts (the Order screen and Alex's draft orders) uses the same rule.

@@ -138,15 +138,14 @@ Nothing ships unless the golden set passes (`control.ts: gate`, `eval.ts: runGol
 | P95 latency | within 15 s |
 
 - Golden set: `ai/golden/v0.json` (20 routing and adversarial) plus SQL-derived numeric cases in the end-to-end suite; target 55 questions.
-- A prompt version, agent version or fallback model is publishable only with a passing recorded run (`canPublish`, `approveFallbacks`).
-- The judge must be a different model from the one judged and is trusted only after 20+ hand-labelled answers agree at 90% (`judgeAgreement`).
-- **A/B** (`assignArm`): stable hash of user id, 10% candidate, at least 200 questions per arm and 14 days, never for guardrail or permission changes.
+- A prompt version or agent version is publishable only with a passing recorded run (`canPublish`).
+- The judge should be a different model from the one judged and is trusted only after 20+ hand-labelled answers agree at 90% (`judgeAgreement`).
 - Online: 5% of production answers to the judge; thumbs-down goes to a review queue and becomes new golden questions.
 
 ## 11. Rollout path
 1. Build on local branch `ai-agents` (worktree `hsw_orders_ai`), local scratch database, synthetic data, free models.
 2. Pass the gates locally (`npm test`, `bash ai/tests/run-local.sh`, `bash ai/tests/run-e2e.sh`).
-3. Pilot with a small group via `ai_enabled` (additive migrations 045/046 only), A/B on prompt/model changes.
+3. Pilot with a small group via `ai_enabled` (additive migrations 045/046 only), compare prompt and model changes on the golden set.
 4. Upgrade: add paid-provider rows, run the golden set, flip aliases, choose provider and region (Australian Privacy Principle 8 for overseas models), set `AI_DATA_CLASS=real` only then.
 5. Merge to `main`; add `ai-chat` to `deploy-supabase.yml`.
 

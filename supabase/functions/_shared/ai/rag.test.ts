@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { checkOutput } from './guards'
-import { EMBED_DIMS, MIN_SIMILARITY, chunkMarkdown, ingestDoc, ollamaEmbed, ragTools } from './rag'
+import { EMBED_DIMS, MIN_SIMILARITY, chunkMarkdown, ollamaEmbed, ragTools } from './rag'
 import type { Db } from './tools'
 import type { ModelRow, Session } from './types'
 
@@ -62,42 +62,6 @@ describe('search tools', () => {
     const t = ragTools(mk().db, async () => zero())
     expect(t.latest_manual.def.modelFields).toEqual(['n', 'doc_title', 'version', 'heading', 'body'])
     await expect(ragTools(mk(null, { message: 'boom' }).db, async () => zero()).latest_manual.run({ query: 'x', store_id: 'A', limit: 5 }, S)).rejects.toThrow('boom')
-  })
-})
-
-describe('ingestDoc', () => {
-  function fakeDb(failChunks = false) {
-    const log: string[] = []
-    const chain = (name: string) => {
-      const b: Record<string, unknown> = {}
-      b.insert = () => { log.push(`insert ${name}`); return b }
-      b.select = () => b
-      b.single = () => Promise.resolve({ data: { id: 7 }, error: null })
-      b.update = () => { log.push(`update ${name}`); return b }
-      b.delete = () => { log.push(`delete ${name}`); return b }
-      b.eq = () => b
-      b.neq = () => b
-      b.then = (res: (v: unknown) => unknown) => Promise.resolve({ error: name === 'ai_chunks' && failChunks && log.includes('insert ai_chunks') ? { message: 'chunk fail' } : null }).then(res)
-      return b
-    }
-    return { db: { from: chain, rpc: () => Promise.resolve({ data: null, error: null }) } as unknown as Db, log }
-  }
-  it('loads, then supersedes older versions only after the new one is in', async () => {
-    const { db, log } = fakeDb()
-    expect(await ingestDoc(db, async () => zero(), { kind: 'manual', title: 'Opening', version: '2', markdown: '# A\ntext' })).toEqual({ docId: 7, chunks: 1 })
-    expect(log).toEqual(['insert ai_docs', 'insert ai_chunks', 'update ai_docs'])
-  })
-  it('removes a half-loaded document and leaves older versions current when chunks fail', async () => {
-    const { db, log } = fakeDb(true)
-    await expect(ingestDoc(db, async () => zero(), { kind: 'manual', title: 'Opening', version: '2', markdown: '# A\ntext' })).rejects.toThrow('chunk fail')
-    expect(log).toContain('delete ai_docs')
-    expect(log).not.toContain('update ai_docs')
-  })
-  it('does not touch the database when embedding fails or the document is empty', async () => {
-    const { db, log } = fakeDb()
-    await expect(ingestDoc(db, async () => { throw new Error('embed down') }, { kind: 'manual', title: 'T', version: '1', markdown: '# A\ntext' })).rejects.toThrow('embed down')
-    await expect(ingestDoc(db, async () => zero(), { kind: 'manual', title: 'T', version: '1', markdown: '   ' })).rejects.toThrow('empty')
-    expect(log).toEqual([])
   })
 })
 

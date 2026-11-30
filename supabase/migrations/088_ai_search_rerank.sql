@@ -1,12 +1,10 @@
 -- Manual search for reranking: up to 20 passages can be asked for (was 10), and a document's title now counts in the keyword half.
 -- Same name, arguments and security (invoker: the role limits on ai_chunks still decide what each person may be shown).
--- context: one sentence about each section, written at upload and used only to find it.
-alter table public.ai_chunks add column if not exists context text not null default '' check (length(context) <= 300);
 create or replace function public.ai_match_chunks_hybrid(q vector(768), q_text text, n int default 5, p_kind text default null)
 returns table (doc_title text, version text, kind text, published_at timestamptz, heading text, body text, similarity real, keyword_hit boolean)
 language sql stable security invoker set search_path = public, extensions as $$
   with base as (
-    select c.id, d.title, d.version, d.kind, d.published_at, c.heading, c.body, c.fts || to_tsvector('simple', d.title || ' ' || c.context) as fts,
+    select c.id, d.title, d.version, d.kind, d.published_at, c.heading, c.body, c.fts || to_tsvector('simple', d.title) as fts,
            (1 - (c.embedding <=> q))::real as sim
     from public.ai_chunks c join public.ai_docs d on d.id = c.doc_id
     where not d.superseded and (p_kind is null or d.kind = p_kind)

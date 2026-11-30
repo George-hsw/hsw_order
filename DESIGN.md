@@ -22,9 +22,6 @@ Use `var(--space-*)`, `var(--text-*)`, `var(--color-*)`, `var(--radius-*)`, `var
 - **Motion:** only transform and opacity, short durations from the tokens, never `transition: all`, always a `prefers-reduced-motion` fallback.
 - **Accessibility:** visible `:focus-visible` on everything interactive, labels on every input, `role="dialog"` and `aria-modal` on popups.
 
-## What to copy from the Quote app
-`reference-from-quote-app/` holds the Quote app's `App.tsx` (shell, tabs, roles), `Login.tsx`, `Documents.tsx` (list and filters), `PaymentDialog.tsx` (a modal form), `StorePanel.tsx` (a management popup), `Reports.tsx`, `Tour.tsx` and `supabase.ts` (types, demo data). They are there to match the patterns, not to be reused for ordering logic.
-
 ## Sign-in and people (same as the Quote app unless told otherwise)
 Supabase email and password. Admin is `george.mridun@hsw.com.au`. Other admins can be added by the main admin (Admin, Users): they see and change everything. A manager reads every active store's sales and nothing else (no stock, orders, quotes, store details or changes). Everyone else belongs to one or more stores as Manager or Store, with identical access inside their store. Sign-in help line: "Unable to log in? Reach out to support@hsw.com.au". First-login tour shown once per account. At sign-in the app asks, once, whether to share the device's location (a notice first, then the browser's own prompt); a no is recorded as a no and the app carries on. Admins see it in Analytics, People.
 

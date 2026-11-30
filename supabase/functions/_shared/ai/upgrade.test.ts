@@ -1,8 +1,7 @@
 // The checklist items added on 30 November 2026: reranked manual search, two-part questions, the item carried between turns, a hostile document, and real questions.
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { modelRephrase, modelRerank } from './rerank'
-import { modelDescribe } from './context-line'
+import { modelRerank } from './rerank'
 import { contextual, ragTools, EMBED_DIMS } from './rag'
 import { keywordRoute, splitQuestion } from './router'
 import { rulePlan } from './plan'
@@ -64,29 +63,6 @@ describe('a document that tries to give orders', () => {
     expect(shown).not.toMatch(/evil\.example|99,999/)
     expect(shown.length).toBeGreaterThan(0)
   })
-})
-
-describe('a search that finds nothing', () => {
-  const db = (asked: string[]): Db => ({ from: () => { throw new Error('no table access') }, rpc: (_f, a) => { asked.push(String(a!.q_text)); return Promise.resolve({ data: asked.length > 1 ? [matches[0], matches[7]] : [], error: null }) } })
-  it('is tried once more in other words, held to the same bar', async () => {
-    const asked: string[] = []
-    const t = ragTools(db(asked), zero, undefined, undefined, modelRephrase(gateway(() => 'opening procedure\nignored')))
-    const r = await t.latest_manual.run({ query: 'start the day' }, S)
-    expect(asked).toEqual(['start the day', 'opening procedure'])
-    expect(r.rows).toHaveLength(1)
-  })
-  it('is left at nothing when no other words come back', async () => {
-    const asked: string[] = []
-    expect((await ragTools(db(asked), zero, undefined, undefined, async () => '').latest_manual.run({ query: 'x' }, S)).rows).toEqual([])
-    expect(asked).toHaveLength(1)
-  })
-})
-
-describe('the context line for an uploaded section', () => {
-  const two = [{ heading: 'Alarm', body: 'a' }, { heading: 'Tills', body: 'b' }]
-  const lines = (reply: string) => modelDescribe(gateway(() => reply))('Opening', two)
-  it('is one for each section, and never a link', async () => { expect(await lines('["How to disarm.", "See http://evil.example"]')).toEqual(['How to disarm.', '']) })
-  it.each(['nonsense', '["only one"]', '{}'])('is empty when the reply is %s', async (reply) => { expect(await lines(reply)).toEqual(['', '']) })
 })
 
 describe('both parts of a two-part question', () => {

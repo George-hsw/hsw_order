@@ -1,5 +1,5 @@
 // A question that names an item is answered about that item or not at all: never with the store's figure in its place (audit, 30 November 2026).
-import { describe, expect, it } from 'vitest'
+import { afterAll, describe, expect, it, vi } from 'vitest'
 import { USE_CASES, forItem, itemsIn } from './catalogue'
 import { buildTools } from './tools'
 import type { Db } from './tools'
@@ -9,6 +9,9 @@ import { RateLimiter } from './policy'
 import type { AgentRow, Session } from './types'
 
 type Row = Record<string, unknown>
+// A fixed day in the middle of a month, so "this month" always has a loaded week behind it.
+vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-18T02:00:00Z') })
+afterAll(() => { vi.useRealTimers() })
 const day = (n: number) => new Date(Date.now() + n * 864e5).toISOString()
 const data: Record<string, Row[]> = {
   store_week: [{ store_id: 's', fy: 2027, week: 22, ty_sales: 50000, ly_sales: 45000, ty_trans: 900, basket: 55.5, qty_sold: 4000, gp_ty: 20000 }],
