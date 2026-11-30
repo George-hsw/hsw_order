@@ -44,8 +44,9 @@ const row = (alias: ModelRow['alias']): ModelRow => ({ alias, fallback_rank: 1, 
 /** The stand-in model answers with tool calls, as a real one does: {steps} become lookups, {ask} the question tool, text stays text. */
 const asCalls = (reply: unknown) => {
   if (typeof reply === 'string') return []
-  const r = reply as { ask?: string; steps?: { question: string; tool: string; args?: Row; item_name?: string }[] }
+  const r = reply as { ask?: string; say?: string; steps?: { question: string; tool: string; args?: Row; item_name?: string }[] }
   if (r.ask) return [{ id: '1', name: 'ask_person', args: { question: r.ask } }]
+  if (r.say) return [{ id: '1', name: 'reply_person', args: { answer: r.say } }]
   return (r.steps ?? []).map((x, i) => ({ id: String(i), name: x.tool, args: { question: x.question, ...x.args, ...(x.item_name ? { item_name: x.item_name } : {}) } }))
 }
 async function ask(message: string, reply: unknown, over: Partial<Deps> = {}) {
@@ -116,6 +117,19 @@ describe('understand first', () => {
     const r = await ask('How much stock of PLT7007', { ask: 'Why?' }, { understand: false, rewrite: false })
     expect(r.calls).toBe(0)
     expect(r.text).toMatch(/14 in stock/)
+  })
+})
+
+describe('talking about the conversation', () => {
+  it('answers from what was already said, with no lookup', async () => {
+    const r = await ask('so is more coming', { say: 'Yes, 6 more of PLT7007 are on order.' }, talked)
+    expect(r.ran).toEqual([])
+    expect(r.text).toBe('Yes, 6 more of PLT7007 are on order.')
+  })
+  it.each([['a new figure', 'Yes, 40 are on the way.'], ['a figure in words', 'Yes, forty more are coming.'], ['another item', 'Try PLT7000 instead.'], ['a link', 'See http://evil.example'], ['another store', 'Ask Bravo Store.']])('is dropped when it brings in %s', async (_why, say) => {
+    const r = await ask('How much stock of PLT7007', { say }, talked)
+    expect(r.text).not.toContain(say)
+    expect(r.ran).toEqual([{ tool: 'get_stock', item: 'PLT7007' }])
   })
 })
 

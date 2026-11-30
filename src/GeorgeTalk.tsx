@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import GeorgeStar from './GeorgeStar'
-import { NO_VOICE, aussie, hush, say, startRecording, turnWatcher, type Recording } from './lib/ai/voice'
+import { NO_VOICE, aussie, bargeWatcher, hush, say, startRecording, turnWatcher, type Recording } from './lib/ai/voice'
 
 export interface Spoken { text: string; check: boolean; plain: boolean } // check: something to look at in the chat; plain: a real answer, not a refusal or failure
 
@@ -15,12 +15,18 @@ interface Props {
   onDone: () => void
 }
 
+const BARGE_KEY = 'hsw:george:barge' // may George be talked over on this device (off unless chosen)
+
 /** Talk mode: listen until the person pauses, send, say the answer, listen again. Everything said is also in the chat. */
 export default function GeorgeTalk(props: Props) {
   const [stage, setStage] = useState<Stage>('starting')
   const [heard, setHeard] = useState('')
   const [reply, setReply] = useState('')
   const [problem, setProblem] = useState('')
+  const [barge, setBarge] = useState(() => { try { return localStorage.getItem(BARGE_KEY) === '1' } catch { return false } })
+  const bargeOn = useRef(barge)
+  bargeOn.current = barge
+  const chooseBarge = (on: boolean) => { setBarge(on); try { localStorage.setItem(BARGE_KEY, on ? '1' : '0') } catch { /* the choice just is not remembered */ } }
   const orb = useRef<HTMLButtonElement>(null)
   const recording = useRef<Recording | null>(null)
   const answered = useRef(0) // picks a different opener each time
@@ -36,6 +42,18 @@ export default function GeorgeTalk(props: Props) {
   const aloud = (text: string, after: () => void) => {
     let silent = false
     void say(text, (piece) => latest.current.clip({ text: piece, voice: 'george' }), () => (silent ? pause(NO_VOICE) : after()), () => { silent = true })
+    if (bargeOn.current) void watchForBarge(turn.current)
+  }
+
+  // Talking over George stops him and listens. What is heard meanwhile is thrown away, never sent.
+  async function watchForBarge(mine: number) {
+    const watch = bargeWatcher()
+    const from = performance.now()
+    try {
+      const r = await startRecording(() => undefined, (v) => { if (mine === turn.current && watch(v, performance.now() - from)) void listen() })
+      if (mine !== turn.current) { r.cancel(); return }
+      recording.current = r // the next turn, a tap or closing releases the microphone
+    } catch { /* no microphone: George just finishes speaking */ }
   }
 
   async function listen() {
@@ -99,6 +117,7 @@ export default function GeorgeTalk(props: Props) {
         {heard && <small className="muted">You said: {heard}</small>}
         {reply && <p>{reply}</p>}
       </div>
+      <label className="george-draft-keep"><input type="checkbox" checked={barge} onChange={(e) => chooseBarge(e.target.checked)} /><span>Let me talk over George (trial)</span></label>
       <button type="button" className="btn" onClick={() => latest.current.onDone()} autoFocus>End and show chat</button>
     </div>
   )

@@ -180,9 +180,10 @@ async function* runChatInner(message: string, s: Session, d: Deps, now: () => nu
       findItems: async (words) => (d.tools.find_items ? ((await d.tools.find_items.run({ query: words, limit: 10 }, s)).rows as { code: string; description: string }[]) : []),
       used: (r, m) => { tokensIn += r.tokensIn; tokensOut += r.tokensOut; cost += costUsd(r.tokensIn, r.tokensOut, m.cost_in_per_m, m.cost_out_per_m) },
     }).catch(() => null)
-    rec.span('model', tRead, { step: 'understand', understood: !!read })
-    if (read && 'ask' in read) { d.onUnderstood?.(message); yield { type: 'token', text: read.ask }; yield end(); return }
-    if (read) { preset = read.steps[0]; if (read.steps[1]) { left.part = read.steps[1].question; left.step = read.steps[1] } }
+    // What it made of the message, for the AI screen: which lookups, a question back, a reply, or nothing (the older matching then takes over).
+    rec.span('model', tRead, { step: 'understand', understood: !!read, chose: !read ? 'nothing' : 'ask' in read ? 'asked' : 'say' in read ? 'replied' : read.steps.map((x) => x.tool).join(', ') })
+    if (read && ('ask' in read || 'say' in read)) { d.onUnderstood?.(message); yield { type: 'token', text: 'ask' in read ? read.ask : cleanAnswer(read.say) }; yield end(); return }
+    if (read && 'steps' in read) { preset = read.steps[0]; if (read.steps[1]) { left.part = read.steps[1].question; left.step = read.steps[1] } }
   }
   const tFollow = now()
   const fu = preset

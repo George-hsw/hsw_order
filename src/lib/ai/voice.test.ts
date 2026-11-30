@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { localVoice, pickFormat, speakable, toBase64, turnWatcher, aussie, pieces } from './voice'
+import { localVoice, pickFormat, speakable, toBase64, turnWatcher, aussie, pieces, bargeWatcher } from './voice'
 
 describe('voice in the browser', () => {
   it('records in the first format the browser can make, named as the speech service knows it', () => {
@@ -49,4 +49,11 @@ describe('voice in the browser', () => {
     expect(two).toHaveLength(2); expect(two[0]).toBe('In week 21 you sold $32,084.66 across the whole store.'); expect(two.join(' ')).toBe(long)
   })
   it('does not read source markers or markup', () => { expect(speakable('Sales were up [1]. **Good** news.')).toBe('Sales were up . Good news.') })
+})
+
+describe('talking over George', () => {
+  it('stops him only for sound that is loud and lasts, never in the first moment', () => {
+    const w = bargeWatcher()
+    expect([w(0.5, 100), w(0.5, 550), w(0.5, 700), w(0.02, 900), w(0.5, 1000), w(0.5, 1300), w(0.5, 1450)]).toEqual([false, false, false, false, false, false, true])
+  })
 })

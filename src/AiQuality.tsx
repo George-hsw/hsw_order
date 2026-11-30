@@ -207,7 +207,7 @@ export default function AiQuality({ onBack }: { onBack: () => void }) {
                     <button type="button" className="quiet" aria-expanded={open === t.trace_id} onClick={() => setOpen(open === t.trace_id ? null : t.trace_id)}><b>{t.question || '(no question)'}</b></button>
                     <p>{agentWord(t.agent)}, {ms(t.latency_ms)}{t.level ? `, ${LEVEL_WORD[t.level] ?? t.level} confidence` : ''}{t.guard_layer ? `, held back by ${guardWord(t.guard_layer)}` : ''}{t.fell_back ? ', backup model' : ''}{t.cached ? ', from cache' : ''}</p>
                     {open === t.trace_id && (spans.failed ? <LoadError what="the steps" retry={spans.retry} /> : spans.loading ? <p className="muted">Loading steps</p> : (
-                      <ol className="muted">{(spans.data ?? []).map((s) => <li key={s.seq}>{s.name} {ms(s.duration_ms)}{s.status !== 'ok' ? ` (${s.status})` : ''}{s.attrs.tool ? `: ${String(s.attrs.tool)}` : ''}{s.attrs.model ? `: ${String(s.attrs.model)}` : ''}</li>)}</ol>
+                      <ol className="muted">{(spans.data ?? []).map((s) => <li key={s.seq}>{s.name} {ms(s.duration_ms)}{s.status !== 'ok' ? ` (${s.status})` : ''}{s.attrs.tool ? `: ${String(s.attrs.tool)}` : ''}{s.attrs.chose ? `: understood as ${String(s.attrs.chose)}` : ''}{s.attrs.model ? `: ${String(s.attrs.model)}` : ''}</li>)}</ol>
                     ))}
                   </div>
                   <small>{when(t.at)}</small>

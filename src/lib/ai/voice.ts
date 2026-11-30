@@ -43,6 +43,16 @@ export function turnWatcher(): (level: number, ms: number) => 'wait' | 'send' | 
   }
 }
 
+/** While George speaks: true once someone has talked over him. The bar is higher and longer than for a question, so his own voice from the speaker, a knock or a cough does not stop him. */
+export function bargeWatcher(): (level: number, ms: number) => boolean {
+  let since = -1
+  return (level, ms) => {
+    if (ms < 600 || level < 0.12) { since = -1; return false }
+    if (since < 0) since = ms
+    return ms - since >= 400
+  }
+}
+
 /** Reports the microphone's loudness about twenty times a second until the returned function is called. */
 function meter(stream: MediaStream, onLevel: (level: number) => void): () => void {
   const audio = new AudioContext()
@@ -62,7 +72,7 @@ function meter(stream: MediaStream, onLevel: (level: number) => void): () => voi
 export async function startRecording(onLimit: () => void, onLevel?: (level: number) => void): Promise<Recording> {
   const kind = pickFormat((t) => MediaRecorder.isTypeSupported(t))
   if (!kind) throw new Error('This browser cannot record.')
-  const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } })
   const rec = new MediaRecorder(stream, { mimeType: kind.mime, audioBitsPerSecond: 32_000 })
   const parts: Blob[] = []
   rec.ondataavailable = (e) => { if (e.data.size) parts.push(e.data) }
