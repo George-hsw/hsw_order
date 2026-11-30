@@ -57,6 +57,9 @@ describe('cleanAnswer: the text the person reads', () => {
   it('removes reasoning that a model left in', () => { expect(cleanAnswer('<think>hmm</think>Sales were $50000.5.')).toBe('Sales were $50,000.50.') })
   it('leaves a clean answer exactly as it is', () => { const t = 'Sales were $50,000.50 against $40,000 last year.'; expect(cleanAnswer(t)).toBe(t) })
   it('never returns an empty answer', () => { expect(cleanAnswer('**')).toBe('**') })
+  it.each(['2026-11-30T22:30:00.123456+00:00', '2026-11-30T22:30:00+1100', '2026-11-30T22:30:00.123Z', '2026-11-30T22:30:00-05:00'])('removes the whole data time %s, time zone and all', (at) => {
+    expect(cleanAnswer(`SYN0007: 43 in stock, 12 on order. Data as of ${at}.`)).toBe('SYN0007: 43 in stock, 12 on order.')
+  })
 })
 
 describe('amounts read the same everywhere', () => {

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import GeorgeStar from './GeorgeStar'
-import { NO_VOICE, aussie, bargeWatcher, hush, say, startRecording, turnWatcher, type Recording } from './lib/ai/voice'
+import { NO_VOICE, aussie, bargeWatcher, hush, say, startRecording, turnWatcher, unlockAudio, type Recording } from './lib/ai/voice'
 
 export interface Spoken { text: string; check: boolean; plain: boolean } // check: something to look at in the chat; plain: a real answer, not a refusal or failure
 
@@ -104,7 +104,8 @@ export default function GeorgeTalk(props: Props) {
 
   useEffect(() => { void listen(); return drop }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const tap = () => { if (stage === 'listening') void finish(turn.current); else void listen() }
+  // Every tap unlocks sound again (a phone call or locking the screen can take it away).
+  const tap = () => { if (stage === 'listening') { unlockAudio(); void finish(turn.current) } else { hush(); unlockAudio(); void listen() } }
 
   return (
     <div className="george-talk">

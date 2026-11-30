@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { localVoice, pickFormat, speakable, toBase64, turnWatcher, aussie, pieces, bargeWatcher } from './voice'
+import { describe, expect, it, vi } from 'vitest'
+import { localVoice, pickFormat, speakable, toBase64, turnWatcher, aussie, pieces, bargeWatcher, unlockAudio, say, hush } from './voice'
 
 describe('voice in the browser', () => {
   it('records in the first format the browser can make, named as the speech service knows it', () => {
@@ -49,6 +49,30 @@ describe('voice in the browser', () => {
     expect(two).toHaveLength(2); expect(two[0]).toBe('In week 21 you sold $32,084.66 across the whole store.'); expect(two.join(' ')).toBe(long)
   })
   it('does not read source markers or markup', () => { expect(speakable('Sales were up [1]. **Good** news.')).toBe('Sales were up . Good news.') })
+})
+
+// An iPhone plays sound only from an audio element that was first started by a tap. George's answer arrives seconds later, so it must use that same element.
+describe('sound on an iPhone', () => {
+  it('starts one player during the tap and plays every later answer through it', async () => {
+    const made: { src: string; played: string[] }[] = []
+    class FakeAudio {
+      src = ''; paused = true; played: string[] = []; onended: (() => void) | null = null; onerror: (() => void) | null = null
+      constructor() { made.push(this) }
+      play() { this.played.push(this.src); queueMicrotask(() => this.onended?.()); return Promise.resolve() }
+      pause() { this.paused = true }
+    }
+    vi.stubGlobal('Audio', FakeAudio)
+    try {
+      unlockAudio()
+      expect(made).toHaveLength(1)
+      expect(made[0].played[0]).toMatch(/^data:audio\/wav;base64,/)
+      for (const clip of ['one', 'two']) await new Promise<void>((done) => { void say('Hello.', async () => clip, done) })
+      hush()
+      unlockAudio()
+      expect(made).toHaveLength(1)
+      expect(made[0].played.filter((s) => s.startsWith('data:audio/mpeg'))).toEqual(['data:audio/mpeg;base64,one', 'data:audio/mpeg;base64,two'])
+    } finally { vi.unstubAllGlobals() }
+  })
 })
 
 describe('talking over George', () => {

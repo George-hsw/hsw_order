@@ -296,7 +296,7 @@ export function cleanAnswer(text: string): string {
   t = t.replace(/^\s*(sure|certainly|of course|absolutely|great question)\s*[!,.:-]+\s*/i, '')
   t = t.replace(/\s*(?:let me know|feel free to|i hope this helps|hope this helps|is there anything else)[^.!?\n]*[.!?]?\s*$/i, '')
   // A raw timestamp is not wording for a person. How old the data is shows under the answer, and only when it is old.
-  t = t.replace(/\s*Data as (?:of|at) \d{4}-\d{2}-\d{2}T[\d:.]+Z?\.?/gi, '')
+  t = t.replace(/\s*Data as (?:of|at) \d{4}-\d{2}-\d{2}T[\d:.]+(?:Z|[+-]\d{2}:?\d{2})?\.?/gi, '')
   t = t.replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim()
   // Amounts read the same everywhere: $33,440 and $1,250.50. Only the layout of a figure changes (the figures were checked before this and are not altered).
   t = t.replace(/\$(\d{4,})(?:\.(\d{1,2}))?(?![\d,])/g, (_m, whole: string, cents?: string) => `$${whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}${cents === undefined ? '' : `.${cents.padEnd(2, '0')}`}`)

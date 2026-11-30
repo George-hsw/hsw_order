@@ -159,8 +159,22 @@ export function pieces(text: string): string[] {
   return !words ? [] : cut ? [words.slice(0, cut), words.slice(cut + 1)] : [words]
 }
 
-let player: HTMLAudioElement | null = null
+let player: HTMLAudioElement | null = null // one for the life of the page: the one a tap has unlocked
 let saying = 0 // hush() or a newer say() makes an older one stop
+const QUIET = 'data:audio/wav;base64,UklGRrQBAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YZABAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICA'
+
+/**
+ * Call from inside a tap. An iPhone lets a page make sound only through something a tap has started, and George's answer arrives seconds after the tap:
+ * so the tap plays a moment of silence on the player every answer will use, and wakes the device voice that stands in for it.
+ */
+export function unlockAudio(): void {
+  player ??= new Audio()
+  const p = player
+  p.onended = p.onerror = null
+  p.src = QUIET
+  void p.play()?.catch(() => undefined)
+  if (typeof window !== 'undefined' && 'speechSynthesis' in window) window.speechSynthesis.speak(new SpeechSynthesisUtterance(''))
+}
 
 /** Says the text in a natural voice from clip(), falling back to the device voice for whatever could not be fetched or played. onEnd fires once, unless hushed. */
 export async function say(text: string, clip: (piece: string) => Promise<string>, onEnd: () => void, onSilent?: () => void): Promise<void> {
@@ -173,10 +187,11 @@ export async function say(text: string, clip: (piece: string) => Promise<string>
       const data = await clips[i]
       if (mine !== saying) return
       await new Promise<void>((done, failed) => {
-        player = new Audio(`data:audio/mpeg;base64,${data}`)
-        player.onended = () => done()
-        player.onerror = () => failed(new Error('could not play'))
-        player.play().catch(failed)
+        const p = (player ??= new Audio())
+        p.onended = () => done()
+        p.onerror = () => failed(new Error('could not play'))
+        p.src = `data:audio/mpeg;base64,${data}`
+        p.play().catch(failed)
       })
       if (mine !== saying) return
     } catch { if (mine === saying) speak(parts.slice(i).join(' '), onEnd, onSilent); return }
@@ -184,4 +199,4 @@ export async function say(text: string, clip: (piece: string) => Promise<string>
   onEnd()
 }
 
-export const hush = (): void => { saying++; player?.pause(); player = null; current = null; if (typeof window !== 'undefined' && 'speechSynthesis' in window) window.speechSynthesis.cancel() }
+export const hush = (): void => { saying++; player?.pause(); current = null; if (typeof window !== 'undefined' && 'speechSynthesis' in window) window.speechSynthesis.cancel() }

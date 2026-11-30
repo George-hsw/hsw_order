@@ -79,7 +79,7 @@ Assistant: ABC1234: 8 in stock, 0 on order.</conversation>
 
 const ASK: ToolSpec = {
   name: 'ask_person',
-  description: 'Ask the staff member one short question when their message could mean two things that would give different answers, and neither the conversation nor the screen settles which. Do not use it to confirm something already clear, or for a detail a lookup can work without. The question is shown to them exactly as you write it.',
+  description: 'Ask the staff member one short question when their message could mean two things that would give different answers, and neither the conversation nor the screen settles which. Do not use it to confirm something already clear, or for a detail a lookup can work without. Never ask which store, or whether they mean the whole business: choose the lookup, and it asks for a store itself if it needs one. The question is shown to them exactly as you write it.',
   parameters: { type: 'object', properties: { question: { type: 'string', description: 'The question, ending with a question mark, offering the choices.' } }, required: ['question'] },
 }
 

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ChangeEvent, type CSSProperties, type FormEvent } from 'react'
 import GeorgeQuote from './GeorgeQuote'
 import GeorgeTalk, { type Spoken } from './GeorgeTalk'
-import { NO_VOICE, canRecord, canSpeak, hush, speak, startRecording, type Recording } from './lib/ai/voice'
+import { NO_VOICE, canRecord, canSpeak, hush, speak, startRecording, unlockAudio, type Recording } from './lib/ai/voice'
 import { answerFlow, startFlow, startIntent, summary, type Flow, type Option, type QuoteContext, type Reply } from './lib/ai/quoteFlow'
 import { loadQuoteContext } from './lib/ai/quoteContext'
 import { saveNewDocument } from './lib/quoteSave'
@@ -421,7 +421,7 @@ export default function George({ page }: { page?: string }) {
                 </button>
               )}
               {start.voice && canRecord() && !making && (
-                <button type="button" className="george-mic george-talk-start" aria-label="Talk with George" title="Talk with George" disabled={busy || preparing || voice !== 'idle'} onClick={() => { hush(); setView('chat'); setTalking(true) }}>
+                <button type="button" className="george-mic george-talk-start" aria-label="Talk with George" title="Talk with George" disabled={busy || preparing || voice !== 'idle'} onClick={() => { hush(); unlockAudio(); setView('chat'); setTalking(true) }}>
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 10v4M7.5 6v12M12 3v18M16.5 7v10M21 10v4" /></svg>
                 </button>
               )}
