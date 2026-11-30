@@ -91,14 +91,18 @@ export async function modelPlan(q: string, agent: AgentRow, gw: GatewayOpts, has
     const j = JSON.parse(m[0]) as { tool?: unknown; args?: unknown }
     if (j.tool === 'none' && mayDecline(agent)) return { tool: 'none', args: {}, narrate: 'template', by: 'model' }
     if (typeof j.tool !== 'string' || !agent.allowed_tools.includes(j.tool)) return null
-    const args: Record<string, unknown> = {}
-    const own = paramsOf?.(j.tool) // what the chosen tool actually takes: anything else the model added is dropped, and a value of the wrong kind is converted or dropped (it can only narrow the call, never widen it)
-    for (const [k, v] of Object.entries((j.args && typeof j.args === 'object' ? j.args : {}) as Record<string, unknown>)) {
-      if (typeof v !== 'string' && typeof v !== 'number') continue
-      if (!own) { args[k] = v; continue }
-      if (!(k in own)) continue
-      if (own[k].type === 'number') { const n = typeof v === 'number' ? v : /^\s*\d+(\.\d+)?\s*$/.test(v) ? Number(v) : NaN; if (Number.isFinite(n)) args[k] = n } else args[k] = String(v)
-    }
-    return { tool: j.tool, args, narrate: 'model', by: 'model' }
+    return { tool: j.tool, args: cleanArgs(j.args, paramsOf?.(j.tool)), narrate: 'model', by: 'model' }
   } catch { return null }
+}
+
+/** A model's arguments, held to what the chosen tool takes: anything else it added is dropped, and a value of the wrong kind is converted or dropped (it can only narrow the call, never widen it). */
+export function cleanArgs(raw: unknown, own?: Record<string, { type?: string }>): Record<string, unknown> {
+  const args: Record<string, unknown> = {}
+  for (const [k, v] of Object.entries((raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>)) {
+    if (typeof v !== 'string' && typeof v !== 'number') continue
+    if (!own) { args[k] = v; continue }
+    if (!(k in own)) continue
+    if (own[k].type === 'number') { const n = typeof v === 'number' ? v : /^\s*\d+(\.\d+)?\s*$/.test(v) ? Number(v) : NaN; if (Number.isFinite(n)) args[k] = n } else args[k] = String(v)
+  }
+  return args
 }

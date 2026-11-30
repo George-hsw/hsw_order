@@ -59,6 +59,14 @@ export const LABELS = [
 const asNumber = (v: unknown) => (typeof v === 'number' ? v : undefined)
 
 export function buildTools(db: Db, analytics?: AnalyticsFns): Record<string, Tool> {
+  /** For a code that is not an item: close ones to ask about (the same letters, ending in the same digits). '' when the code is an item or nothing is close. */
+  const didYouMean = async (code: string): Promise<string> => {
+    const [, letters, digits] = code.match(/^([A-Z]+)(\d+)$/) ?? []
+    if (!letters || (await ok<Row[]>(db.from('items').select('code').eq('code', code).limit(1))).length) return ''
+    const near = await ok<Row[]>(db.from('items').select('code,description').ilike('code', `${letters}%${digits}`).eq('blocked', false).order('code', { ascending: true }).limit(5))
+    return near.length ? `I could not find item ${code}. Did you mean:\n${near.map((n) => `- ${n.code} ${n.description}`).join('\n')}\nSend your question again with the right code.` : ''
+  }
+
   // ---------- Sales ----------
   const WEEK_COLS = 'fy,week,ty_sales,ly_sales,ty_trans,basket,qty_sold,gp_ty'
   const cents = (n: number) => Math.round(n * 100) / 100
@@ -267,6 +275,7 @@ export function buildTools(db: Db, analytics?: AnalyticsFns): Record<string, Too
       if (rows.length && p.weeks.length > 1) for (const r of rows) delete r.store_rank // a one-week rank says nothing about several weeks
       const one = typeof a.item_code === 'string'
       if (one) rows = rows.filter((r) => r.item_code === a.item_code)
+      if (one && !rows.length) { const ask = await didYouMean(String(a.item_code)).catch(() => ''); if (ask) return { rows: [{ ask }], as_of: nowIso(), row_count: 1 } }
       const lowest = a.order === 'lowest' && !one
       const byValue = a.measure === 'value'
       if (!one) rows = rows.filter((r) => num(r.qty) > 0) // returns and items with no sale are neither "sold most" nor "sold least"
@@ -342,7 +351,7 @@ export function buildTools(db: Db, analytics?: AnalyticsFns): Record<string, Too
   }
 
   const get_stock: Tool = {
-    def: { name: 'get_stock', params: { item_code: { type: 'string' } }, rowCap: 20, costFields: ['store_cost'], modelFields: ['item_code', 'actual_stock', 'qty_on_po', 'moq'], modelRows: 20 },
+    def: { name: 'get_stock', params: { item_code: { type: 'string' } }, rowCap: 20, costFields: ['store_cost'], modelFields: ['item_code', 'actual_stock', 'qty_on_po', 'moq', 'ask'], modelRows: 20 },
     spec: { name: 'get_stock', description: 'Current stock for the store: one item by item_code, or the 20 lowest-stock items. actual_stock is inventory less units sold but not yet posted.', parameters: { type: 'object', properties: { item_code: { type: 'string' } } } },
     freshness: 'stock',
     whole: 'all',
@@ -360,6 +369,7 @@ export function buildTools(db: Db, analytics?: AnalyticsFns): Record<string, Too
         const row = { item_code: String(used[0].item_code), actual_stock: total((r) => num(r.inventory) - Math.abs(num(r.qty_sold_not_posted))), qty_on_po: total((r) => num(r.qty_on_po)) }
         return { rows: [row], as_of: recent.as_of, row_count: 1, summary: { stores: used.length, left_out_stores: recent.left } }
       }
+      if (!raw.length && typeof a.item_code === 'string') { const ask = await didYouMean(a.item_code).catch(() => ''); if (ask) return { rows: [{ ask }], as_of: nowIso(), row_count: 1 } }
       // actual stock = inventory minus the size of Qty. Sold not Posted (migration 044): worked out here by code, never by the model
       const rows = raw.map((r) => ({ item_code: r.item_code, actual_stock: num(r.inventory) - Math.abs(num(r.qty_sold_not_posted)), qty_on_po: r.qty_on_po, moq: r.moq, store_cost: r.store_cost }))
         .sort((x, y) => x.actual_stock - y.actual_stock).slice(0, a.item_code ? 1 : 20)
@@ -368,6 +378,7 @@ export function buildTools(db: Db, analytics?: AnalyticsFns): Record<string, Too
     },
     template: (r) => {
       if (!r.rows.length) return 'I could not find that item in your store\'s stock.'
+      if ((r.rows[0] as Row).ask) return String((r.rows[0] as Row).ask)
       if (r.row_count === 1) { const s = r.rows[0] as Row; return `${s.item_code}: ${s.actual_stock} in stock${r.summary?.stores ? ` across ${r.summary.stores} stores` : ''}, ${s.qty_on_po} on order.${leftOut(num(r.summary?.left_out_stores))} Data as of ${r.as_of}.` }
       return ''
     },
@@ -442,12 +453,7 @@ export function buildTools(db: Db, analytics?: AnalyticsFns): Record<string, Too
       ok<Row[]>(db.from('items').select('description,division,status,blocked').eq('code', code).limit(1)),
     ])
     const s = stock[0], item = items[0]
-    if (!item) {
-      // the same letters, ending in the same digits: PLT007 finds PLT7007
-      const [, letters, digits] = code.match(/^([A-Z]+)(\d+)$/) ?? []
-      const near = letters ? await ok<Row[]>(db.from('items').select('code,description').ilike('code', `${letters}%${digits}`).eq('blocked', false).order('code', { ascending: true }).limit(5)) : []
-      return say(`I could not find item ${code}.${near.length ? ` Did you mean:\n${near.map((n) => `- ${n.code} ${n.description}`).join('\n')}\nSay “order” and the right code.` : ' Check the code and try again.'}`)
-    }
+    if (!item) return say((await didYouMean(code)) || `I could not find item ${code}. Check the code and try again.`)
     const vendor = String(s?.vendor_no ?? '')
     if (!s || !vendor) return say(`${code} ${item.description} has no vendor in your store’s stock list, so I cannot add it to an order.`)
     const why = item.blocked || s.po_blocked ? 'It is blocked for ordering.' : noOrderReason(vendor, String(item.status ?? ''))

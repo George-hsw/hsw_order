@@ -15,6 +15,8 @@ import { CANNOT_ANSWER, USE_CASES, forItem, saysItCannot, structure } from './ca
 import type { AgentName, AgentRow, ChatEvent, ChatMessage, Session, ToolResult, ToolSpec } from './types.ts'
 import { activeAgent } from './control.ts'
 import { forModel } from './minimise.ts'
+import { understand } from './understand.ts'
+import type { Step } from './understand.ts'
 import { modelPlan, rulePlan } from './plan.ts'
 import type { Plan } from './plan.ts'
 import { ABSTAIN_TEXT, DEFAULT_MIN_CONFIDENCE, abstains, score } from './confidence.ts'
@@ -75,6 +77,10 @@ export interface Deps {
   lastAgent?: AgentName | null
   /** Every request is first rewritten as a clear question (a small-model call), not only follow-ups. The handler turns this on. */
   rewrite?: boolean
+  /** A model reads the message with the conversation first and chooses the lookup (understand.ts). Off, or on any problem, the question is matched by rules. */
+  understand?: boolean
+  /** A step already understood (the second half of a two-part message). */
+  preset?: Step
   /** A question to send back before anything runs (the store meant is unclear). */
   askFirst?: string
   /** Told the fuller question a follow-up was understood as, so the chat can remember it. */
@@ -96,6 +102,8 @@ function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
   return Promise.race([p, new Promise<never>((_, rej) => { t = setTimeout(() => rej(new Error('tool timeout')), ms) })]).finally(() => clearTimeout(t))
 }
 
+type Left = { part?: string; step?: Step }
+
 export async function* runChat(message: string, s: Session, d: Deps): AsyncGenerator<ChatEvent> {
   const now = d.now ?? Date.now
   const t0 = now()
@@ -103,13 +111,13 @@ export async function* runChat(message: string, s: Session, d: Deps): AsyncGener
   const rec = new Recorder(now, t0)
   const events: ChatEvent[] = []
   try {
-    const left: { part?: string } = {} // the second half of a two-part question, said after the first is answered
+    const left: Left = {} // the second half of a two-part question, said after the first is answered
     let first: Extract<ChatEvent, { type: 'end' }> | undefined
     for await (const e of runChatInner(message, s, d, now, t0, traceId, rec, left)) {
       if (e.type === 'end' && left.part) { first = e; continue } // the answer is not over: the second part follows
       events.push(e); yield e
     }
-    if (first && left.part) for await (const e of secondPart(left.part, first)) { events.push(e); yield e }
+    if (first && left.part) for await (const e of secondPart(left.part, first, left.step)) { events.push(e); yield e }
   } finally {
     // The summary is written however the request ended (answer, refusal, error, or the client going away).
     try { await d.trace?.(summarise(traceId, message, events, rec, now() - t0), t0) } catch { /* observability must never break an answer */ }
@@ -119,10 +127,10 @@ export async function* runChat(message: string, s: Session, d: Deps): AsyncGener
    * The second half of a two-part question, answered as its own question with every check a question gets. Its words, and anything it prepared, join the first
    * answer. Its sources and confidence are left off, so the ones shown stay true to what they sit under. If it cannot be answered, the person is told which part.
    */
-  async function* secondPart(part: string, first: Extract<ChatEvent, { type: 'end' }>): AsyncGenerator<ChatEvent> {
+  async function* secondPart(part: string, first: Extract<ChatEvent, { type: 'end' }>, step?: Step): AsyncGenerator<ChatEvent> {
     let said = false, end = first
     yield { type: 'token', text: '\n\n' }
-    for await (const e of runChatInner(part, s, { ...d, history: [], past: [], rewrite: false, askFirst: undefined, onUnderstood: undefined }, now, now(), traceId, rec, {})) {
+    for await (const e of runChatInner(part, s, { ...d, history: [], past: [], rewrite: false, understand: false, preset: step, askFirst: undefined, onUnderstood: undefined }, now, now(), traceId, rec, {})) {
       if (e.type === 'token') said = true
       if (e.type === 'end') end = { ...e, tokensIn: first.tokensIn + e.tokensIn, tokensOut: first.tokensOut + e.tokensOut, costUsd: first.costUsd + e.costUsd, latencyMs: now() - t0, degraded: first.degraded || e.degraded }
       else if (e.type === 'token' || e.type === 'tool_start' || e.type === 'tool_end') yield e
@@ -132,7 +140,7 @@ export async function* runChat(message: string, s: Session, d: Deps): AsyncGener
   }
 }
 
-async function* runChatInner(message: string, s: Session, d: Deps, now: () => number, t0: number, traceId: string, rec: Recorder, left: { part?: string }): AsyncGenerator<ChatEvent> {
+async function* runChatInner(message: string, s: Session, d: Deps, now: () => number, t0: number, traceId: string, rec: Recorder, left: Left): AsyncGenerator<ChatEvent> {
   let tokensIn = 0, tokensOut = 0, cost = 0, modelUsed = ''
   // The audit keeps the exact technical reason. The person is only ever shown plain words: a permission message for anything outside their access,
   // and nothing about how a check works.
@@ -161,12 +169,28 @@ async function* runChatInner(message: string, s: Session, d: Deps, now: () => nu
   // Step one: the request is rewritten as a clear question (spelling fixed; a short follow-up made standalone from this chat's earlier questions).
   // Anything that looks wrong in the rewrite falls back to the words as typed.
   let asked = message
+  let preset = d.preset
+  if (d.understand && !preset && !s.compare) {
+    const tRead = now()
+    const read = await understand(message, {
+      history: d.history ?? [], past: d.past ?? [], otherStores: d.otherStores, gateway: d.gateway,
+      agents: d.agents.map((a) => activeAgent(d.agents, a.agent)).filter((a, i, all): a is AgentRow => !!a && all.indexOf(a) === i && canUseAgent(a, s)),
+      paramsOf: (t) => d.tools[t]?.def.params ?? {},
+      findItems: async (words) => (d.tools.find_items ? ((await d.tools.find_items.run({ query: words, limit: 10 }, s)).rows as { code: string; description: string }[]) : []),
+      used: (r, m) => { tokensIn += r.tokensIn; tokensOut += r.tokensOut; cost += costUsd(r.tokensIn, r.tokensOut, m.cost_in_per_m, m.cost_out_per_m) },
+    }).catch(() => null)
+    rec.span('model', tRead, { step: 'understand', understood: !!read })
+    if (read && 'ask' in read) { d.onUnderstood?.(message); yield { type: 'token', text: read.ask }; yield end(); return }
+    if (read) { preset = read.steps[0]; if (read.steps[1]) { left.part = read.steps[1].question; left.step = read.steps[1] } }
+  }
   const tFollow = now()
-  const fu = await resolveFollowUp(message, d.history ?? [], d.otherStores, d.gateway, d.past, d.rewrite)
+  const fu = preset
+    ? { text: preset.question, changed: preset.question !== message, tried: false, tokensIn: 0, tokensOut: 0, model: undefined }
+    : await resolveFollowUp(message, d.history ?? [], d.otherStores, d.gateway, d.past, d.rewrite)
   if (fu.model) { tokensIn += fu.tokensIn; tokensOut += fu.tokensOut; cost += costUsd(fu.tokensIn, fu.tokensOut, fu.model.cost_in_per_m, fu.model.cost_out_per_m) }
   if (fu.tried) rec.span('model', tFollow, { step: 'rewrite', changed: fu.changed, tokens_in: fu.tokensIn, tokens_out: fu.tokensOut }) // the database allows only its known step names
   if (fu.changed) { asked = fu.text; d.onUnderstood?.(asked) }
-  const two = splitQuestion(asked)
+  const two = preset ? null : splitQuestion(asked)
   if (two) { asked = two[0]; left.part = `${two[1].charAt(0).toUpperCase()}${two[1].slice(1).replace(/[?.!\s]+$/, '')}?` }
   // 4 pick an agent
   const tRoute = now()
@@ -174,7 +198,7 @@ async function* runChatInner(message: string, s: Session, d: Deps, now: () => nu
   // The conversation stays on its topic: a follow-up whose words name no topic goes to whoever answered last (and only if this person may still use it).
   const last = d.lastAgent && looksLikeFollowUp(message) && activeAgent(d.agents, d.lastAgent) && canUseAgent(activeAgent(d.agents, d.lastAgent)!, s) ? d.lastAgent : null
   // Stores put side by side are a sales report, whatever other words the question uses.
-  const r = s.compare ? { agent: 'sales' as const, by: 'keyword' as const } : await route(asked, d.gateway, hint, last)
+  const r = s.compare ? { agent: 'sales' as const, by: 'keyword' as const } : preset ? { agent: preset.agent.agent, by: 'model' as const } : await route(asked, d.gateway, hint, last)
   rec.span('route', tRoute, { by: 'by' in r ? r.by : 'clarify', agent: r.agent ?? '' })
   if ('by' in r) rec.meta.route_by = r.by
   if (!r.agent) { yield { type: 'token', text: r.clarify }; yield end(); return }
@@ -269,7 +293,9 @@ async function* runChatInner(message: string, s: Session, d: Deps, now: () => nu
   // The decision step: a plan from the question alone (rules, then the small model). No data has been fetched or sent anywhere yet.
   const hasTemplate = (t: string) => !!d.tools[t]?.template
   const tPlan = now()
-  let plan: Plan | null = s.compare && agent.allowed_tools.includes('get_sales_report') ? { tool: 'get_sales_report', args: {}, narrate: 'template', by: 'rule' } : rulePlan(asked, agent, hasTemplate)
+  let plan: Plan | null = s.compare && agent.allowed_tools.includes('get_sales_report') ? { tool: 'get_sales_report', args: {}, narrate: 'template', by: 'rule' }
+    : preset && agent.allowed_tools.includes(preset.tool) ? { tool: preset.tool, args: preset.args, narrate: hasTemplate(preset.tool) ? 'template' : 'model', by: 'model' }
+    : rulePlan(asked, agent, hasTemplate)
   if (!plan) {
     const pk = d.cache ? await planKey(agent.agent, agent.version, asked) : ''
     const cached = d.cache ? await d.cache.get(pk) : null
