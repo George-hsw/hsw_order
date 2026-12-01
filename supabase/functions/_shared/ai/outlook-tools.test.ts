@@ -53,9 +53,9 @@ const sess = { userId: 'u', email: 'a@b.c', storeId: A, storeIds: [A], roles: ['
 const tools = () => buildTools(fakeDb(data))
 
 describe('item_outlook', () => {
-  it('works the figures out in code: 7.2 a week, 94 over 13 weeks, 24 on hand lasts 3 weeks, a saved 4 weeks counts as 12, which needs 87 so 66 more in boxes of 6', async () => {
+  it('works the figures out in code: 7.2 a week, 94 over 13 weeks, 24 on hand lasts 3 weeks, a saved 4 weeks counts as 8, which needs 58 so 36 more in boxes of 6', async () => {
     const r = await tools().item_outlook.run({ store_id: A, item_code: 'ECH100' }, sess)
-    expect(r.rows[0]).toMatchObject({ item_code: 'ECH100', weeks_of_history: 13, rate_per_week: 7.2, recent_rate_per_week: 10, trend: 'up', next_13_weeks: 94, in_stock: 18, on_order: 6, stock_lasts_weeks: 3, cover_target_weeks: 12, suggested_order: 66, moq: 6 })
+    expect(r.rows[0]).toMatchObject({ item_code: 'ECH100', weeks_of_history: 13, rate_per_week: 7.2, recent_rate_per_week: 10, trend: 'up', next_13_weeks: 94, in_stock: 18, on_order: 6, stock_lasts_weeks: 3, cover_target_weeks: 8, suggested_order: 36, moq: 6 })
   })
   it('stock is inventory less the size of Qty. Sold not Posted (18 = 20 - 2), whatever the sign the feed used', async () => {
     const pos = buildTools(fakeDb({ ...data, store_stock: [{ ...(data.store_stock[0]), qty_sold_not_posted: 2 }] }))
@@ -80,7 +80,7 @@ describe('item_outlook', () => {
     expect(text).toContain('expect about 7.2 sales a week (the average of the last 13 weeks), so about 94 sold over the next 13 weeks')
     expect(text).toContain('running higher, at 10 a week')
     expect(text).toContain('With 18 in stock and 6 on order, that lasts about 3 weeks')
-    expect(text).toContain('To hold 12 weeks you would order 66 (it comes in boxes of 6)')
+    expect(text).toContain('To hold 8 weeks you would order 36 (it comes in boxes of 6)')
     expect(text).toContain('no seasonal lift'); expect(text).toContain('Data as of')
   })
 })
@@ -91,7 +91,7 @@ describe('item_outlook: the vendor weeks win over the store target', () => {
     const r = await withVendor.item_outlook.run({ store_id: A, item_code: 'ECH100' }, sess)
     expect(r.rows[0]).toMatchObject({ cover_target_weeks: 13, suggested_order: 72 })
     const other = buildTools(fakeDb({ ...data, vendor_cover: [{ vendor_no: 'V2', cover_weeks: 2 }] }))
-    expect(((await other.item_outlook.run({ store_id: A, item_code: 'ECH100' }, sess)).rows[0] as Row).cover_target_weeks).toBe(12)
+    expect(((await other.item_outlook.run({ store_id: A, item_code: 'ECH100' }, sess)).rows[0] as Row).cover_target_weeks).toBe(8)
   })
 })
 

@@ -8,10 +8,10 @@ export const HORIZON = 13
 export const RATE_WEEKS = 13
 export const MIN_WEEKS = 4
 export const DEFAULT_COVER = 12
-/** The Hold choice a saved target counts as: 12 weeks, then every 4, ending at the last week of item sales loaded. The same rule as coverFor in src/lib/insights.ts. */
+/** The Hold choice a saved target counts as: 8 weeks, then every 4, ending at the last week of item sales loaded. The same rule as coverFor in src/lib/insights.ts. */
 export function coverFor(saved: number, loadedWeeks: number): number {
   const top = loadedWeeks > 0 ? Math.min(loadedWeeks, 26) : DEFAULT_COVER
-  for (let w = DEFAULT_COVER; w < top; w += 4) if (w >= saved) return w
+  for (let w = 8; w < top; w += 4) if (w >= saved) return w
   return top
 }
 

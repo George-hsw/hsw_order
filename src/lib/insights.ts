@@ -7,13 +7,15 @@ export const MIN_WEEKS = 4
 export const RATE_WEEKS = 13
 /** How many recent weeks are loaded, so the Order table's Sold column can follow the Hold choice past 13 weeks. */
 export const HISTORY_WEEKS = 26
-/** Weeks of stock a store aims to hold when it has not chosen its own target, and the smallest Hold choice. */
+/** Weeks of stock a store aims to hold when it has not chosen its own target. */
 export const DEFAULT_COVER = 12
-/** The Hold choices: 12 weeks, then every 4. When the next step is not loaded yet, the last week of item sales loaded takes its place. */
+/** The smallest Hold choice. */
+export const MIN_COVER = 8
+/** The Hold choices: 8 weeks, then every 4. When the next step is not loaded yet, the last week of item sales loaded takes its place. */
 export function coverChoices(loadedWeeks: number): number[] {
   const top = loadedWeeks > 0 ? Math.min(loadedWeeks, HISTORY_WEEKS) : DEFAULT_COVER
   const out: number[] = []
-  for (let w = DEFAULT_COVER; w < top; w += 4) out.push(w)
+  for (let w = MIN_COVER; w < top; w += 4) out.push(w)
   return [...out, top]
 }
 /** The choice a saved target counts as: the first one at or above it, else the last. The database's cover_target is the same rule. */

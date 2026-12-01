@@ -31,17 +31,18 @@ describe('ratesFrom history', () => {
 })
 
 describe('coverChoices', () => {
-  it('starts at 12 and steps by 4, ending on the last week loaded', () => {
-    expect(coverChoices(9)).toEqual([9])
-    expect(coverChoices(12)).toEqual([12])
-    expect(coverChoices(19)).toEqual([12, 16, 19])
-    expect(coverChoices(20)).toEqual([12, 16, 20])
-    expect(coverChoices(26)).toEqual([12, 16, 20, 24, 26])
-    expect(coverChoices(40)).toEqual([12, 16, 20, 24, 26])
-    expect(coverChoices(0)).toEqual([12])
+  it('starts at 8 and steps by 4, ending on the last week loaded', () => {
+    expect(coverChoices(9)).toEqual([8, 9])
+    expect(coverChoices(12)).toEqual([8, 12])
+    expect(coverChoices(19)).toEqual([8, 12, 16, 19])
+    expect(coverChoices(20)).toEqual([8, 12, 16, 20])
+    expect(coverChoices(26)).toEqual([8, 12, 16, 20, 24, 26])
+    expect(coverChoices(40)).toEqual([8, 12, 16, 20, 24, 26])
+    expect(coverChoices(0)).toEqual([8, 12])
   })
   it('counts a saved target as the first choice at or above it, else the last', () => {
-    expect(coverFor(4, 19)).toBe(12)
+    expect(coverFor(4, 19)).toBe(8)
+    expect(coverFor(9, 19)).toBe(12)
     expect(coverFor(14, 19)).toBe(16)
     expect(coverFor(20, 19)).toBe(19)
     expect(coverFor(19, 20)).toBe(20)
