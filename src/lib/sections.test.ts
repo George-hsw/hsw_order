@@ -33,7 +33,7 @@ describe('sections', () => {
     const transfer = AREAS.find((a) => a.id === 'transfer')!
     expect(areaText(transfer, true).label).toBe('Send to stores')
     expect(areaText(transfer, false).label).toBe('Stock transfers')
-    expect(areaText(AREAS[0], true).label).toBe('Quote')
+    expect(areaText(AREAS[0], true).label).toBe('Customer order')
   })
   it('recognises an area id', () => {
     expect(isAreaId('sales')).toBe(true)

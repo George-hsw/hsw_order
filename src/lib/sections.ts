@@ -13,7 +13,7 @@ export interface Area {
 }
 
 export const AREAS: Area[] = [
-  { id: 'quote', label: 'Quote', blurb: 'Quotes, tax invoices, payments and Tansel pull-outs.',
+  { id: 'quote', label: 'Customer order', blurb: 'Quotes, tax invoices, payments and Tansel pull-outs.',
     tabs: [{ tab: 'new', label: 'New' }, { tab: 'docs', label: 'Documents' }, { tab: 'reports', label: 'Reports', needsStore: true }, { tab: 'tansel', label: 'Tansel' }] },
   { id: 'order', label: 'Order', blurb: 'Order stock, and find past orders.',
     tabs: [{ tab: 'order', label: 'Order', needsStore: true }, { tab: 'orders', label: 'Orders', needsStore: true }] },
