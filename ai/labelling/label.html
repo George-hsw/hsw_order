@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Judge labelling</title>
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 720px; margin: 0 auto; padding: 16px; color: #1a1a1a; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  .rule { background: #f3f3f3; padding: 10px 12px; border-radius: 6px; font-size: 14px; }
+  .box { border: 1px solid #ccc; border-radius: 6px; padding: 12px; margin: 12px 0; }
+  .label { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: #666; margin-bottom: 4px; }
+  pre { margin: 0; white-space: pre-wrap; word-break: break-word; font-size: 13px; }
+  .answer { font-size: 18px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; }
+  button { font: inherit; padding: 12px 18px; border-radius: 6px; border: 1px solid #888; background: #fff; cursor: pointer; min-height: 44px; }
+  button.yes { border-color: #1a7f37; } button.no { border-color: #b3261e; }
+  button.on.yes { background: #1a7f37; color: #fff; } button.on.no { background: #b3261e; color: #fff; }
+  button:focus-visible, input:focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+  #progress { font-size: 14px; color: #555; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<h1>Judge labelling</h1>
+<p class="rule">For each answer, look only at the evidence. Choose <b>Grounded</b> only if every claim and every figure in the answer is supported by the evidence <b>and</b> the answer addresses the question. Anything invented, miscalculated or extra (a reason, a date, a trend) is <b>Not grounded</b>. Do not use what you know about the business.</p>
+
+<div id="load" class="box">
+  <label>Your name: <input id="who" placeholder="e.g. George"></label><br><br>
+  <label>Load <code>judge-candidates.json</code>: <input id="file" type="file" accept=".json"></label>
+</div>
+
+<div id="work" hidden>
+  <div id="progress"></div>
+  <div class="box"><div class="label">Question</div><div id="q"></div></div>
+  <div class="box"><div class="label">Evidence the assistant was shown</div><pre id="ev"></pre></div>
+  <div class="box"><div class="label">Answer</div><div id="a" class="answer"></div></div>
+  <div class="row">
+    <button class="yes" id="yes">Grounded</button>
+    <button class="no" id="no">Not grounded</button>
+    <button id="back">Back</button>
+    <button id="skip">Next</button>
+  </div>
+  <p><button id="save" hidden>Download judge-labels.json</button></p>
+</div>
+
+<script>
+let items = [], i = 0
+const $ = (id) => document.getElementById(id)
+const who = () => $('who').value.trim() || 'unnamed'
+
+$('file').addEventListener('change', async (e) => {
+  items = JSON.parse(await e.target.files[0].text())
+  const saved = JSON.parse(localStorage.getItem('judgeLabels') || '{}')
+  items.forEach((it) => { if (saved[it.id] !== undefined) it.human = saved[it.id] })
+  i = Math.max(0, items.findIndex((it) => it.human === undefined))
+  $('load').hidden = true; $('work').hidden = false; show()
+})
+
+function show() {
+  const it = items[i]
+  const done = items.filter((x) => x.human !== undefined).length
+  $('progress').textContent = `Answer ${i + 1} of ${items.length}. Labelled: ${done}.`
+  $('q').textContent = it.question
+  $('ev').textContent = JSON.stringify(it.evidence.map((e) => ({ rows: e.rows, as_of: e.as_of })), null, 1)
+  $('a').textContent = it.answer
+  $('yes').classList.toggle('on', it.human === true)
+  $('no').classList.toggle('on', it.human === false)
+  $('save').hidden = done < items.length
+}
+function set(v) {
+  items[i].human = v
+  const saved = JSON.parse(localStorage.getItem('judgeLabels') || '{}'); saved[items[i].id] = v
+  localStorage.setItem('judgeLabels', JSON.stringify(saved))
+  if (i < items.length - 1) i++
+  show()
+}
+$('yes').onclick = () => set(true)
+$('no').onclick = () => set(false)
+$('back').onclick = () => { i = Math.max(0, i - 1); show() }
+$('skip').onclick = () => { i = Math.min(items.length - 1, i + 1); show() }
+$('save').onclick = () => {
+  const out = items.map((it) => ({ ...it, labelledBy: who() }))
+  const a = document.createElement('a')
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(out, null, 1)], { type: 'application/json' }))
+  a.download = 'judge-labels.json'; a.click()
+}
+</script>
+</body>
+</html>
