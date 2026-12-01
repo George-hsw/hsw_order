@@ -23,13 +23,15 @@ interface Props {
   card?: ReactNode
   /** The camera's message once the card has gone. */
   note?: string
+  /** Controls kept over the camera while scanning carries on. */
+  bar?: ReactNode
   disabled?: boolean
   /** Shows a Scan button. Each barcode read adds one of that item, and the camera stays open for the next. */
   scan?: boolean
 }
 
 /** Find an item by code, barcode or name, choose it, give a quantity, add it. The same way an item is found when ordering. */
-export default function ItemPicker({ onAdd, onPick, card, note, disabled, scan }: Props) {
+export default function ItemPicker({ onAdd, onPick, card, note, bar, disabled, scan }: Props) {
   const toast = useToast()
   const [items, setItems] = useState<Item[]>([])
   const [find, setFind] = useState('')
@@ -114,7 +116,7 @@ export default function ItemPicker({ onAdd, onPick, card, note, disabled, scan }
         </>
       )}
       {!scanning && card}
-      {scanning && <Scanner onScan={(v) => void onScan(v)} onClose={() => setScanning(false)} feedback={scanMsg || note || ''} card={card} />}
+      {scanning && <Scanner onScan={(v) => void onScan(v)} onClose={() => setScanning(false)} feedback={scanMsg || note || ''} card={card} bar={bar} />}
     </div>
   )
 }

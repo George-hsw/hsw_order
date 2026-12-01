@@ -26,7 +26,7 @@ export const TEMPLATES: Template[] = [
 export const templateOf = (id: TemplateId): Template => TEMPLATES.find((t) => t.id === id) ?? TEMPLATES[0]
 export const perSheet = (t: Template) => t.cols * t.rows
 
-/** Where a waiting line is: the normal list (''), which Labels shows, or the label type it was sorted into on Multi. */
+/** Where a waiting line is: the normal list ('', called To sort when the store separates by type), or the label type it was sorted into. */
 export type Category = '' | TemplateId
 
 /** One line in the print queue: an item and how many labels of it. */
@@ -75,14 +75,15 @@ export const nowPrice = (was: number, discountPct: number) => Math.round(was * (
 /** How this device prints. The labels waiting are the store's, shared by every device; these choices stay with the device and its printer. */
 export interface LabelSettings {
   template: TemplateId; startAt: number; barcode: boolean; teal: boolean; defaultDiscount: string
-  startBy?: Partial<Record<TemplateId, number>> // Multi: the first position on each type's own sheet
+  startBy?: Partial<Record<TemplateId, number>> // separated by type: the first position on each type's own sheet
+  locked?: boolean // separated by type: scans go straight to the chosen type without asking
 }
 const SETTINGS_KEY = 'hsw-label-settings'
 const OLD_KEY = 'hsw-label-queue' // before the queue was shared, the labels waiting and the settings were kept together here
 const read = (key: string): Record<string, unknown> | null => { try { return JSON.parse(localStorage.getItem(key) ?? 'null') } catch { return null } }
 export function loadSettings(): LabelSettings {
   const raw = (read(SETTINGS_KEY) ?? read(OLD_KEY) ?? {}) as Partial<LabelSettings>
-  return { template: raw.template ?? 'shelf', startAt: raw.startAt ?? 1, barcode: !!raw.barcode, teal: !!raw.teal, defaultDiscount: raw.defaultDiscount ?? '', startBy: raw.startBy ?? {} }
+  return { template: raw.template ?? 'shelf', startAt: raw.startAt ?? 1, barcode: !!raw.barcode, teal: !!raw.teal, defaultDiscount: raw.defaultDiscount ?? '', startBy: raw.startBy ?? {}, locked: !!raw.locked }
 }
 export function saveSettings(s: LabelSettings) {
   try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(s)) } catch { /* ignore */ }

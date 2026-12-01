@@ -44,6 +44,7 @@ let labelJobs: LabelJob[] = []
 const labelQueues = new Map<string, QueueItem[]>()
 const queueSubs = new Map<string, Set<(q: QueueItem[]) => void>>()
 const setQueue = (storeId: string, q: QueueItem[]) => { labelQueues.set(storeId, q); queueSubs.get(storeId)?.forEach((cb) => cb(q)) }
+const separated = new Set<string>() // stores keeping a list for each label type
 const wait = <T,>(v: T) => new Promise<T>((r) => setTimeout(() => r(v), 120))
 
 export const demoApi: OrdersApi = {
@@ -281,6 +282,9 @@ export const demoApi: OrdersApi = {
   async setQueuedLabel(storeId, code, change, category = '') { setQueue(storeId, (labelQueues.get(storeId) ?? []).map((i) => (i.code === code && categoryOf(i) === category ? { ...i, ...change } : i))); await wait(null) },
   async takeLabels(storeId, taken) { setQueue(storeId, takeFromQueue(labelQueues.get(storeId) ?? [], taken)); await wait(null) },
   async moveLabels(storeId, code, from, to) { setQueue(storeId, moveInQueue(labelQueues.get(storeId) ?? [], code, from, to)); await wait(null) },
+  async labelSeparate(storeId) { return wait(separated.has(storeId)) },
+  subscribeLabelSeparate: () => () => { /* the demo has one screen */ },
+  async setLabelSeparate(storeId, on) { if (on) separated.add(storeId); else separated.delete(storeId); await wait(null) },
   async listLabelJobs(storeId) { return wait(labelJobs.filter((j) => j.store_id === storeId).sort((a, b) => (a.printed_at < b.printed_at ? 1 : -1))) },
   async saveLabelJob(job) {
     const now = new Date().toISOString()

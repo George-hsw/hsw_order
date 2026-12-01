@@ -45,6 +45,12 @@ async function labelQueueOf(storeId: string): Promise<QueueItem[]> {
     .map((r) => ({ code: r.item_code, description: r.description, price: r.price === null ? null : Number(r.price), barcode: r.barcode ?? undefined, qty: r.qty, discount: r.discount, category: r.category }))
 }
 
+async function labelSeparateOf(storeId: string): Promise<boolean> {
+  const { data, error } = await db().from('label_prefs').select('separate').eq('store_id', storeId).maybeSingle()
+  if (error) throw new Error(error.message)
+  return !!(data as { separate: boolean } | null)?.separate
+}
+
 /** A store's vendors with their item counts, from one of the two database lists: every item, or only those that can be ordered. */
 async function vendorList(fn: 'store_vendors' | 'order_vendors', storeId: string): Promise<VendorList> {
   // Two tiny requests at once: the vendors with their item counts, and when this store last synced.
@@ -399,6 +405,22 @@ export const supabaseApi: OrdersApi = {
 
   async moveLabels(storeId, code, from, to) {
     const { error } = await db().rpc('move_labels', { p_store: storeId, p_item: code, p_from: from, p_to: to })
+    if (error) throw new Error(error.message)
+  },
+
+  labelSeparate: labelSeparateOf,
+  subscribeLabelSeparate(storeId, onChange) {
+    let latest = 0
+    const reload = () => { const n = ++latest; labelSeparateOf(storeId).then((on) => { if (n === latest) onChange(on) }).catch(() => { /* the next change or reconnect tries again */ }) }
+    const channel = db()
+      .channel(`label-prefs-${storeId}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'label_prefs', filter: `store_id=eq.${storeId}` }, reload)
+      .subscribe((status) => { if (status === 'SUBSCRIBED') reload() })
+    return () => { latest++; void db().removeChannel(channel) }
+  },
+  async setLabelSeparate(storeId, separate) {
+    const email = (await db().auth.getSession()).data.session?.user.email ?? ''
+    const { error } = await db().from('label_prefs').upsert({ store_id: storeId, separate, updated_by: email, updated_at: new Date().toISOString() }, { onConflict: 'store_id' })
     if (error) throw new Error(error.message)
   },
 

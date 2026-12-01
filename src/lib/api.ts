@@ -110,6 +110,11 @@ export interface OrdersApi {
   takeLabels(storeId: string, taken: { code: string; qty: number; category?: Category }[]): Promise<void>
   /** Moves a waiting line to another category, joining a line already there. */
   moveLabels(storeId: string, code: string, from: Category, to: Category): Promise<void>
+  /** Whether the store keeps a separate list of labels for each type. */
+  labelSeparate(storeId: string): Promise<boolean>
+  /** Called whenever any device changes that switch. Returns an unsubscribe. */
+  subscribeLabelSeparate(storeId: string, onChange: (separate: boolean) => void): () => void
+  setLabelSeparate(storeId: string, separate: boolean): Promise<void>
   /** Past label prints at a store, newest first. */
   listLabelJobs(storeId: string): Promise<LabelJob[]>
   /** Keeps a print: a new one, or (with an id) changes one already kept. */
@@ -131,7 +136,7 @@ const offline: OrdersApi = {
   subscribe: () => notConnected(), setStatus: async () => notConnected(), deleteOrder: async () => notConnected(), listOrders: async () => notConnected(), receiveOrder: async () => notConnected(),
   orderLines: async () => notConnected(), syncRuns: async () => notConnected(), coverTarget: async () => notConnected(), vendorCover: async () => notConnected(), safetyZ: async () => 0, orderNeeds: async () => notConnected(), findItems: async () => notConnected(), customerOrders: async () => notConnected(), lowStock: async () => notConnected(), newItems: async () => notConnected(), overdueInvoices: async () => notConnected(), dismissals: async () => notConnected(), dismiss: async () => notConnected(), setFulfilment: async () => notConnected(), setCoverTarget: async () => notConnected(), blockedItems: async () => notConnected(), setBlocked: async () => notConnected(),
   listCounts: async () => notConnected(), openCount: async () => notConnected(), countLines: async () => notConnected(), saveCountLine: async () => notConnected(), subscribeCount: () => notConnected(),
-  setCountStatus: async () => notConnected(), postCountSide: async () => notConnected(), deleteCount: async () => notConnected(), labelQueue: async () => notConnected(), subscribeLabelQueue: () => notConnected(), queueLabel: async () => notConnected(), setQueuedLabel: async () => notConnected(), takeLabels: async () => notConnected(), moveLabels: async () => notConnected(), listLabelJobs: async () => notConnected(), saveLabelJob: async () => notConnected(), deleteLabelJob: async () => notConnected(), uncounted: async () => notConnected(), zeroUncounted: async () => notConnected(),
+  setCountStatus: async () => notConnected(), postCountSide: async () => notConnected(), deleteCount: async () => notConnected(), labelQueue: async () => notConnected(), subscribeLabelQueue: () => notConnected(), queueLabel: async () => notConnected(), setQueuedLabel: async () => notConnected(), takeLabels: async () => notConnected(), moveLabels: async () => notConnected(), labelSeparate: async () => notConnected(), subscribeLabelSeparate: () => notConnected(), setLabelSeparate: async () => notConnected(), listLabelJobs: async () => notConnected(), saveLabelJob: async () => notConnected(), deleteLabelJob: async () => notConnected(), uncounted: async () => notConnected(), zeroUncounted: async () => notConnected(),
   categories: async () => notConnected(), categoryRange: async () => notConnected(),
 }
 

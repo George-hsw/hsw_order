@@ -1114,7 +1114,7 @@ progress.countbar::-moz-progress-bar { background: var(--color-link); }
 .pastprints h2 { margin-bottom: var(--space-sm); }
 table.book.jobs td.rowactions { flex-wrap: wrap; }
 
-/* ---------- Labels: Multi. The card asked after each scan, on the page or over the camera, and one block for each label type ---------- */
+/* ---------- Labels separated by type: the card asked after each scan, and the lock's controls over the camera ---------- */
 .labelcard { display: grid; gap: var(--space-xs); max-width: 28rem; margin: var(--space-sm) 0; padding: var(--space-md); background: var(--color-paper-2); color: var(--color-ink); border: var(--rule-hair) solid var(--color-rule); border-radius: var(--radius-card); }
 .labelcard p { margin: 0; }
 .labelcard-qty { display: flex; align-items: center; gap: var(--space-xs); }
@@ -1127,8 +1127,10 @@ table.book.jobs td.rowactions { flex-wrap: wrap; }
 .labelcard .quiet { justify-self: start; }
 .scan-card { position: absolute; left: var(--space-md); right: var(--space-md); bottom: calc(var(--space-lg) + env(safe-area-inset-bottom) + 128px); z-index: 2; display: grid; justify-items: center; max-height: calc(100% - var(--space-lg) - env(safe-area-inset-bottom) - 192px); overflow-y: auto; }
 .scan-card .labelcard { width: 100%; margin: 0; }
-.labelgroup { margin-top: var(--space-xl); }
-.labelgroup h2 { margin-bottom: var(--space-sm); }
+.scan-bar { position: absolute; left: var(--space-md); right: var(--space-md); top: calc(var(--space-md) + var(--hit) + var(--space-xs) + env(safe-area-inset-top)); z-index: 2; display: grid; justify-items: center; gap: var(--space-xs); }
+.scan-bar .segmented { flex-wrap: wrap; justify-content: center; border-radius: var(--radius-card); }
+.scan-bar .segmented button { flex: 1 1 40%; min-height: var(--hit); }
+.scan-bar .btn { min-height: var(--hit); }
 @media (max-width: 44rem) {
   table.book.labels td[data-label="Move to"] { grid-column: 1 / -1; order: 3; }
   table.book.labels td[data-label="Move to"] select { width: 100%; min-height: var(--hit); }

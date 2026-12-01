@@ -2,13 +2,14 @@ import { useEffect, useMemo, useState } from 'react'
 import CommitInput from './CommitInput'
 import { useConfirm } from './Confirm'
 import ItemPicker from './ItemPicker'
+import LabelCard, { LockBar } from './LabelCard'
 import Loading from './Loading'
 import { useToast } from './Toast'
 import { demoItems } from './lib/demo'
 import { indexItems, loadPriceList } from './lib/items'
 import {
-  MAX_QTY, TEMPLATES, addToQueue, buildLabelsPdf, deviceQueue, discountOf, expand, inCategory, keepDeviceQueue, labelCount, loadSettings, nowPrice, perSheet, problemOf, regroup, saveSettings, sheetState, splitFull, takeFromQueue, templateOf,
-  type LabelJob, type LabelSettings, type QueueItem, type TemplateId,
+  MAX_QTY, TEMPLATES, addToQueue, buildLabelsPdf, categoryOf, deviceQueue, discountOf, expand, inCategory, keepDeviceQueue, labelCount, loadSettings, moveInQueue, nowPrice, perSheet, problemOf, regroup, saveSettings, sheetState, splitFull, takeFromQueue, templateOf,
+  type Category, type LabelJob, type LabelSettings, type QueueItem, type TemplateId,
 } from './lib/labels'
 import type { Item } from './lib/quote'
 import { DEMO, type StoreRow } from './lib/supabase'
@@ -67,17 +68,43 @@ export default function Labels({ stores, names }: { stores: StoreRow[]; names: R
     })()
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // The store's switch: a separate list for each label type, changed from any device. If it cannot be read, Labels works as one list.
+  const prefs = useLoad(() => (storeId ? api.labelSeparate(storeId) : Promise.resolve(false)), [storeId], !!storeId)
+  const [sep, setSep] = useState<{ storeId: string; on: boolean } | null>(null)
+  useEffect(() => { if (prefs.data !== null) setSep({ storeId, on: prefs.data }) }, [prefs.data]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => (storeId ? api.subscribeLabelSeparate(storeId, (on) => setSep({ storeId, on })) : undefined), [storeId])
+  const known = sep?.storeId === storeId
+  const separate = known && sep.on
+  const [sorting, setSorting] = useState(false) // looking at the items not yet given a type
+  const [picked, setPicked] = useState<Item | null>(null) // asked about on the card
+  const [note, setNote] = useState('')
+
   const shared = live?.storeId === storeId ? live.queue : null
   const view: LabelSettings = draft ?? settings
   const byCode = useMemo(() => indexItems(items), [items])
-  const t = templateOf(view.template)
+  const split = separate && !draft
+  const locked = split && !!settings.locked
+  const asking = split && !settings.locked // each scan asks for its type
+  const toSort = labelCount(inCategory(shared ?? [], ''))
+  const separated = labelCount(shared ?? []) - toSort
+  const onToSort = split && !locked && sorting && toSort > 0
+  const category: Category = !split || onToSort ? '' : view.template
+  const t = templateOf(onToSort ? 'shelf' : view.template) // the unsorted list shows as plain price lines
   // A clearance line with no discount of its own takes this device's usual discount.
-  const queue = (draft ? draft.queue : inCategory(shared ?? [], '')).map((i) => (t.clearance && !i.discount ? { ...i, discount: view.defaultDiscount } : i))
+  const queue = (draft ? draft.queue : inCategory(shared ?? [], category)).map((i) => (t.clearance && !i.discount ? { ...i, discount: view.defaultDiscount } : i))
   const per = perSheet(t)
   const total = labelCount(queue)
-  const sheet = sheetState(total, per, view.startAt)
+  const startAt = split ? Math.min(settings.startBy?.[t.id] ?? 1, per) : view.startAt // each type has its own sheet
+  const sheet = sheetState(total, per, startAt)
   const problems = queue.filter((i) => problemOf(i, t))
   const patch = (p: Partial<LabelSettings>) => (draft ? setDraft((d) => d && { ...d, ...p }) : setSettings((s) => ({ ...s, ...p })))
+  const setStartAt = (n: number) => (split ? setSettings((s) => ({ ...s, startBy: { ...s.startBy, [t.id]: n } })) : patch({ startAt: n }))
+  useEffect(() => { if (!asking) setPicked(null) }, [asking])
+
+  const toggleSeparate = async (on: boolean) => {
+    setSep({ storeId, on }); setSorting(false); setNote('')
+    try { await api.setLabelSeparate(storeId, on) } catch (e) { trackError('label switch', e); toast.error('The switch was not saved. Check your connection and try again.'); setSep({ storeId, on: !on }) }
+  }
 
   // A change shows here at once, then is saved to the store's queue; if saving fails, what is really there is loaded again.
   const change = async (next: (q: QueueItem[]) => QueueItem[], save: () => Promise<unknown>) => {
@@ -85,30 +112,44 @@ export default function Labels({ stores, names }: { stores: StoreRow[]; names: R
     setLive((l) => l && { ...l, queue: next(l.queue) })
     try { await save() } catch (e) { trackError('label queue', e); toast.error('That change was not saved. Check your connection and try again.'); waiting.retry() }
   }
-  const setItem = (code: string, p: { qty?: number; discount?: string }) => void change((q) => q.map((i) => (i.code === code ? { ...i, ...p } : i)), () => api.setQueuedLabel(storeId, code, p))
-  const take = (taken: { code: string; qty: number }[]) => change((q) => takeFromQueue(q, taken), () => api.takeLabels(storeId, taken))
+  const setItem = (code: string, p: { qty?: number; discount?: string }) => void change((q) => q.map((i) => (i.code === code && categoryOf(i) === category ? { ...i, ...p } : i)), () => api.setQueuedLabel(storeId, code, p, category))
+  const take = (taken: { code: string; qty: number; category?: Category }[]) => change((q) => takeFromQueue(q, taken), () => api.takeLabels(storeId, taken))
+  const move = (code: string, to: Category) => void change((q) => moveInQueue(q, code, category, to), () => api.moveLabels(storeId, code, category, to))
 
   const add = async (picked: { code: string; description: string }, qty: number) => {
     const it = byCode.get(picked.code)
-    const line = { code: picked.code, description: picked.description, price: it?.price ?? null, barcode: it?.barcode }
+    const line = { code: picked.code, description: picked.description, price: it?.price ?? null, barcode: it?.barcode, category }
     if (draft) return setDraft((d) => d && { ...d, queue: addToQueue(d.queue, line, qty) })
     try {
       await api.queueLabel(storeId, { ...line, qty: Math.min(MAX_QTY, qty) })
       waiting.retry()
     } catch (e) { trackError('label queue', e); toast.error('Could not add it. Check your connection and try again.'); return false }
   }
-  const changeTemplate = (id: TemplateId) => patch({ template: id, startAt: 1 })
+  // The card's answer. Locking keeps that type for the scans that follow.
+  const addPicked = async (qty: number, to: Category, lock: boolean) => {
+    if (!picked) return false
+    try {
+      await api.queueLabel(storeId, { code: picked.code, description: picked.description, price: picked.price ?? null, barcode: picked.barcode, qty, category: to })
+    } catch (e) { trackError('label queue', e); return false }
+    if (lock && to !== '') { setSorting(false); setSettings((s) => ({ ...s, template: to, locked: true })) }
+    setNote(`Added ${qty} to ${to === '' ? 'Sort later' : templateOf(to).name}: ${picked.description}`)
+    setPicked(null)
+    waiting.retry()
+    return true
+  }
+  const changeTemplate = (id: TemplateId) => { setSorting(false); patch(split ? { template: id } : { template: id, startAt: 1 }) }
+  const setLocked = (on: boolean) => { setNote(''); setSettings((s) => ({ ...s, locked: on })) }
   const clearAll = async () => {
-    if (!(await ask({ title: 'Clear the queue?', body: <p>The {total} {total === 1 ? 'label' : 'labels'} waiting will be removed{draft ? '' : ' on every device in this store'}.</p>, confirmLabel: 'Clear queue', danger: true }))) return
+    if (!(await ask({ title: 'Clear the queue?', body: <p>The {total} {split ? `${onToSort ? 'unsorted' : t.name} ` : ''}{total === 1 ? 'label' : 'labels'} waiting will be removed{draft ? '' : ' on every device in this store'}.</p>, confirmLabel: 'Clear queue', danger: true }))) return
     void take(queue)
-    patch({ startAt: 1 })
+    if (!onToSort) setStartAt(1)
   }
 
   // Every print is kept so it can be seen, changed, printed again or deleted. Printing never waits on this: if it fails, the labels are already out.
   const keepPrint = async (labels: QueueItem[]) => {
     if (!storeId) return
     try {
-      await api.saveLabelJob({ id: draft?.job.id, store_id: storeId, template: view.template, start_at: view.startAt, barcode: view.barcode, teal: view.teal, lines: regroup(labels), label_count: labels.length })
+      await api.saveLabelJob({ id: draft?.job.id, store_id: storeId, template: view.template, start_at: startAt, barcode: view.barcode, teal: view.teal, lines: regroup(labels).map(({ category: _c, ...l }) => l), label_count: labels.length })
       jobs.retry()
     } catch (e) { trackError('label job', e); toast.info('The labels are printing, but this print could not be saved to Past prints.') }
   }
@@ -129,21 +170,21 @@ export default function Labels({ stores, names }: { stores: StoreRow[]; names: R
   const printNow = (labels: QueueItem[], taken: { code: string; qty: number }[]) => {
     if (problems.length) return toast.error(`Fix ${problems.length === 1 ? 'the item' : 'the items'} marked in the list first.`)
     if (!labels.length) return
-    const doc = buildLabelsPdf(labels, t, { startAt: view.startAt, barcode: view.barcode, teal: view.teal })
+    const doc = buildLabelsPdf(labels, t, { startAt, barcode: view.barcode, teal: view.teal })
     window.open(URL.createObjectURL(doc.output('blob')), '_blank')
     void keepPrint(labels)
-    const end = (view.startAt - 1 + labels.length) % per
-    const startAt = end === 0 ? 1 : end + 1
+    const end = (startAt - 1 + labels.length) % per
+    const next = end === 0 ? 1 : end + 1
     if (draft) {
       // Anything of the past print not printed this time joins the store's queue.
       const left = takeFromQueue(queue, taken).filter((i) => i.qty > 0)
       setDraft(null)
-      setSettings((s) => ({ ...s, startAt }))
-      void Promise.all(left.map(({ discount: _d, ...i }) => api.queueLabel(storeId, i))).then(() => waiting.retry())
+      setSettings((s) => (separate ? { ...s, startBy: { ...s.startBy, [t.id]: next } } : { ...s, startAt: next }))
+      void Promise.all(left.map(({ discount: _d, ...i }) => api.queueLabel(storeId, { ...i, category: separate ? t.id : '' }))).then(() => waiting.retry())
         .catch((e) => { trackError('label queue', e); toast.error('The labels not printed could not be added to the queue.') })
     } else {
       void take(taken)
-      patch({ startAt })
+      setStartAt(next)
     }
     toast.success(end === 0 ? 'Sent to print. The sheet was full.' : `Sent to print. Put the part-used sheet back in the printer: the next label goes in position ${end + 1}.`)
   }
@@ -158,7 +199,7 @@ export default function Labels({ stores, names }: { stores: StoreRow[]; names: R
     }
     printNow(expand(queue), queue)
   }
-  const full = splitFull(queue, per, view.startAt)
+  const full = splitFull(queue, per, startAt)
   const printFull = () => printNow(full.print, regroup(full.print))
 
   return (
@@ -176,13 +217,17 @@ export default function Labels({ stores, names }: { stores: StoreRow[]; names: R
       <div className="filters labelbar">
         {stores.length > 1 && (
           <label className="inline">Store
-            <select name="labelstore" value={storeId} onChange={(e) => { setStoreId(e.target.value); setDraft(null); try { localStorage.setItem(STORE_KEY, e.target.value) } catch { /* ignore */ } }}>
+            <select name="labelstore" value={storeId} onChange={(e) => { setStoreId(e.target.value); setDraft(null); setPicked(null); setNote(''); setSorting(false); try { localStorage.setItem(STORE_KEY, e.target.value) } catch { /* ignore */ } }}>
               {stores.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
             </select>
           </label>
         )}
         <div className="segmented" role="group" aria-label="Label type">
-          {TEMPLATES.map((x) => <button key={x.id} type="button" aria-pressed={view.template === x.id} onClick={() => changeTemplate(x.id)}>{x.name} <small>{x.hint}</small></button>)}
+          {TEMPLATES.map((x) => {
+            const n = split ? labelCount(inCategory(shared ?? [], x.id)) : 0
+            return <button key={x.id} type="button" aria-pressed={!onToSort && view.template === x.id} onClick={() => changeTemplate(x.id)}>{x.name}{n > 0 && ` · ${n}`} <small>{x.hint}</small></button>
+          })}
+          {split && toSort > 0 && <button type="button" aria-pressed={onToSort} onClick={() => { setSorting(true); setLocked(false) }}>To sort · {toSort}</button>}
         </div>
         {t.clearance ? (
           <label className="inline">Usual discount %
@@ -194,35 +239,48 @@ export default function Labels({ stores, names }: { stores: StoreRow[]; names: R
             <label className="inline"><input type="checkbox" name="teal" checked={view.teal} onChange={(e) => patch({ teal: e.target.checked })} /> Teal band</label>
           </>
         )}
+        <label className="inline"><input type="checkbox" name="separate" checked={separate} disabled={!known || !!draft} onChange={(e) => void toggleSeparate(e.target.checked)} /> Separate by label type</label>
       </div>
 
-      <ItemPicker onAdd={add} scan />
+      {locked ? (
+        <p className="note" role="status">Scans go to <b>{t.name}</b>. Choose another type to swap. <button type="button" className="quiet" onClick={() => setLocked(false)}>Unlock</button></p>
+      ) : asking && !onToSort ? (
+        <p className="note">Each scan asks which label type. <button type="button" className="quiet" onClick={() => setLocked(true)}>Lock scans to {t.name}</button></p>
+      ) : !separate && !draft && separated > 0 ? (
+        <p className="note" role="status">{separated} {separated === 1 ? 'label is' : 'labels are'} waiting under a label type. Switch on Separate by label type to see {separated === 1 ? 'it' : 'them'}.</p>
+      ) : null}
 
-      {!draft && shared === null ? (
+      <ItemPicker scan onAdd={add} note={split ? note : undefined}
+        onPick={asking ? (it) => { setPicked(it); setNote('') } : undefined}
+        card={asking && picked ? <LabelCard key={picked.code} item={picked} onAdd={addPicked} onSkip={() => setPicked(null)} /> : undefined}
+        bar={locked ? <LockBar locked={view.template} onSwap={changeTemplate} onUnlock={() => setLocked(false)} /> : undefined} />
+      {asking && note && <p className="note" role="status">{note}</p>}
+
+      {!draft && (shared === null || (!known && !prefs.failed)) ? (
         waiting.failed ? (
           <div className="state error" role="alert"><p>The labels waiting did not load</p><div className="actions"><button type="button" className="btn" onClick={waiting.retry}>Try again</button></div></div>
         ) : <Loading />
       ) : queue.length === 0 ? (
-        <div className="state"><p>No labels waiting</p><p className="muted">Scan an item or search for it, give the number of labels, and add it.</p></div>
+        <div className="state"><p>No {split ? `${t.name} ` : ''}labels waiting</p><p className="muted">Scan an item or search for it, give the number of labels, and add it.</p></div>
       ) : (
         <>
-          <div className="note" role="status">
+          {onToSort ? <p className="note">Choose a type for each item under Move to.</p> : <div className="note" role="status">
             <p><b>{sheet.sheets === 1 ? 'Sheet 1' : `${sheet.sheets} sheets`}: {sheet.onLast} of {per} used on the last</b>
               {sheet.spaceLeft > 0 ? `. ${sheet.spaceLeft} ${sheet.spaceLeft === 1 ? 'space' : 'spaces'} left. Add ${sheet.spaceLeft === 1 ? 'one more' : `${sheet.spaceLeft} more`} to fill it.` : '. The sheet is full.'}</p>
             <div className="sheetmap" style={{ gridTemplateColumns: `repeat(${t.cols}, 1fr)` }} aria-hidden="true">
-              {Array.from({ length: per }, (_, n) => <i key={n} className={sheet.sheets <= 1 ? (n < view.startAt - 1 ? 'used' : n < sheet.onLast ? 'on' : '') : 'on'} />)}
+              {Array.from({ length: per }, (_, n) => <i key={n} className={sheet.sheets <= 1 ? (n < startAt - 1 ? 'used' : n < sheet.onLast ? 'on' : '') : 'on'} />)}
             </div>
-          </div>
+          </div>}
 
           <div className="tablewrap">
             <table className="book labels">
-              <thead><tr><th>Item</th><th>Description</th><th className="r">{t.clearance ? 'Was' : 'Price'}</th>{t.clearance && <><th className="r">Discount %</th><th className="r">Now</th></>}<th className="r">Labels</th><th><span className="visually-hidden">Actions</span></th></tr></thead>
+              <thead><tr><th>Item</th><th>Description</th><th className="r">{t.clearance ? 'Was' : 'Price'}</th>{t.clearance && <><th className="r">Discount %</th><th className="r">Now</th></>}<th className="r">Labels</th>{split && <th>Move to</th>}<th><span className="visually-hidden">Actions</span></th></tr></thead>
               <tbody>
                 {queue.map((i) => {
                   const bad = problemOf(i, t)
                   const d = discountOf(i.discount)
                   return (
-                    <tr key={i.code}>
+                    <tr key={`${category}-${i.code}`}>
                       <td data-label="Item" className="num">{i.code}</td>
                       <td data-label="Description">{i.description}{bad && <small className="bad"> {bad}</small>}</td>
                       <td data-label={t.clearance ? 'Was' : 'Price'} className="r num">{i.price !== null ? money(i.price) : '–'}</td>
@@ -233,7 +291,15 @@ export default function Labels({ stores, names }: { stores: StoreRow[]; names: R
                         </>
                       )}
                       <td data-label="Labels" className="r"><CommitInput name={`qty-${i.code}`} inputMode="numeric" label={`Number of labels for ${i.code}`} value={String(i.qty)} onCommit={(v) => setItem(i.code, { qty: Math.min(MAX_QTY, Math.floor(Number(v.replace(/[^\d]/g, ''))) || 0) })} /></td>
-                      <td className="rowactions"><button type="button" className="btn" onClick={() => void take([{ code: i.code, qty: MAX_QTY }])}>Remove</button></td>
+                      {split && (
+                        <td data-label="Move to">
+                          <select name={`move-${i.code}`} aria-label={`Move ${i.code} to`} value={category} onChange={(e) => move(i.code, e.target.value as Category)}>
+                            <option value="">To sort</option>
+                            {TEMPLATES.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+                          </select>
+                        </td>
+                      )}
+                      <td className="rowactions"><button type="button" className="btn" onClick={() => void take([{ code: i.code, qty: MAX_QTY, category }])}>Remove</button></td>
                     </tr>
                   )
                 })}
@@ -241,15 +307,15 @@ export default function Labels({ stores, names }: { stores: StoreRow[]; names: R
             </table>
           </div>
 
-          <div className="filters">
+          {!onToSort && <div className="filters">
             <label className="inline">First label goes in position
-              <input className="qty" name="startAt" inputMode="numeric" autoComplete="off" value={String(view.startAt)} onChange={(e) => patch({ startAt: Math.min(per, Math.max(1, Math.floor(Number(e.target.value.replace(/[^\d]/g, ''))) || 1)) })} />
+              <input className="qty" name="startAt" inputMode="numeric" autoComplete="off" value={String(startAt)} onChange={(e) => setStartAt(Math.min(per, Math.max(1, Math.floor(Number(e.target.value.replace(/[^\d]/g, ''))) || 1)))} />
             </label>
             <span className="muted">of {per}. Use this to carry on with a sheet that is already part used.</span>
-          </div>
+          </div>}
           <div className="actions">
-            <button type="button" className="btn primary" onClick={printAll} disabled={total === 0}>Print {total} {total === 1 ? 'label' : 'labels'}</button>
-            {sheet.spaceLeft > 0 && full.print.length > 0 && <button type="button" className="btn" onClick={printFull}>Print full sheets only ({full.print.length})</button>}
+            {!onToSort && <button type="button" className="btn primary" onClick={printAll} disabled={total === 0}>Print {total} {total === 1 ? 'label' : 'labels'}</button>}
+            {!onToSort && sheet.spaceLeft > 0 && full.print.length > 0 && <button type="button" className="btn" onClick={printFull}>Print full sheets only ({full.print.length})</button>}
             <button type="button" className="btn danger" onClick={clearAll}>Clear queue</button>
           </div>
         </>
