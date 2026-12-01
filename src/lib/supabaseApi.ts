@@ -1,4 +1,4 @@
-import type { LabelJob, QueueItem } from './labels'
+import { type LabelJob, type QueueItem, type Category } from './labels'
 import { codeLines, type CustomerOrderNeed } from './customerOrders'
 import type { Counted, OverdueInvoice } from './notifications'
 import { DEFAULT_COVER } from './insights'
@@ -39,10 +39,10 @@ const countLinesOf = async (countId: string): Promise<CountLine[]> =>
     .map((l) => ({ ...l, counted: Number(l.counted), system_qty: Number(l.system_qty), unit_cost: Number(l.unit_cost) }))
 
 async function labelQueueOf(storeId: string): Promise<QueueItem[]> {
-  const { data, error } = await db().from('label_queue').select('item_code,description,price,barcode,qty,discount').eq('store_id', storeId).order('added_at').order('item_code')
+  const { data, error } = await db().from('label_queue').select('item_code,description,price,barcode,qty,discount,category').eq('store_id', storeId).order('added_at').order('item_code')
   if (error) throw new Error(error.message)
-  return ((data ?? []) as { item_code: string; description: string; price: number | string | null; barcode: string | null; qty: number; discount: string }[])
-    .map((r) => ({ code: r.item_code, description: r.description, price: r.price === null ? null : Number(r.price), barcode: r.barcode ?? undefined, qty: r.qty, discount: r.discount }))
+  return ((data ?? []) as { item_code: string; description: string; price: number | string | null; barcode: string | null; qty: number; discount: string; category: Category }[])
+    .map((r) => ({ code: r.item_code, description: r.description, price: r.price === null ? null : Number(r.price), barcode: r.barcode ?? undefined, qty: r.qty, discount: r.discount, category: r.category }))
 }
 
 /** A store's vendors with their item counts, from one of the two database lists: every item, or only those that can be ordered. */
@@ -384,16 +384,21 @@ export const supabaseApi: OrdersApi = {
   },
 
   async queueLabel(storeId, item) {
-    const { data, error } = await db().rpc('queue_label', { p_store: storeId, p_item: item.code, p_description: item.description, p_price: item.price, p_barcode: item.barcode ?? null, p_qty: item.qty })
+    const { data, error } = await db().rpc('queue_label', { p_store: storeId, p_item: item.code, p_description: item.description, p_price: item.price, p_barcode: item.barcode ?? null, p_qty: item.qty, p_category: item.category ?? '' })
     if (error) throw new Error(error.message)
     return Number(data)
   },
-  async setQueuedLabel(storeId, code, change) {
-    const { error } = await db().from('label_queue').update(change).eq('store_id', storeId).eq('item_code', code)
+  async setQueuedLabel(storeId, code, change, category = '') {
+    const { error } = await db().from('label_queue').update(change).eq('store_id', storeId).eq('item_code', code).eq('category', category)
     if (error) throw new Error(error.message)
   },
   async takeLabels(storeId, taken) {
     const { error } = await db().rpc('take_labels', { p_store: storeId, p_taken: taken })
+    if (error) throw new Error(error.message)
+  },
+
+  async moveLabels(storeId, code, from, to) {
+    const { error } = await db().rpc('move_labels', { p_store: storeId, p_item: code, p_from: from, p_to: to })
     if (error) throw new Error(error.message)
   },
 

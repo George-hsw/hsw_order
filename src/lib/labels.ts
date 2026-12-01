@@ -26,6 +26,9 @@ export const TEMPLATES: Template[] = [
 export const templateOf = (id: TemplateId): Template => TEMPLATES.find((t) => t.id === id) ?? TEMPLATES[0]
 export const perSheet = (t: Template) => t.cols * t.rows
 
+/** Where a waiting line is: the normal list (''), which Labels shows, or the label type it was sorted into on Multi. */
+export type Category = '' | TemplateId
+
 /** One line in the print queue: an item and how many labels of it. */
 export interface QueueItem {
   code: string
@@ -34,7 +37,12 @@ export interface QueueItem {
   barcode?: string
   qty: number
   discount: string // raw input, 0-100, clearance labels only
+  category?: Category // none is the normal list
 }
+
+export const categoryOf = (i: { category?: Category }): Category => i.category ?? ''
+export const inCategory = (queue: QueueItem[], c: Category) => queue.filter((i) => categoryOf(i) === c)
+const lineKey = (i: { code: string; category?: Category }) => JSON.stringify([i.code, categoryOf(i)])
 
 export const MAX_QTY = 99
 
@@ -65,13 +73,16 @@ export function discountOf(raw: string): number | null {
 export const nowPrice = (was: number, discountPct: number) => Math.round(was * (1 - discountPct / 100) * 100) / 100
 
 /** How this device prints. The labels waiting are the store's, shared by every device; these choices stay with the device and its printer. */
-export interface LabelSettings { template: TemplateId; startAt: number; barcode: boolean; teal: boolean; defaultDiscount: string }
+export interface LabelSettings {
+  template: TemplateId; startAt: number; barcode: boolean; teal: boolean; defaultDiscount: string
+  startBy?: Partial<Record<TemplateId, number>> // Multi: the first position on each type's own sheet
+}
 const SETTINGS_KEY = 'hsw-label-settings'
 const OLD_KEY = 'hsw-label-queue' // before the queue was shared, the labels waiting and the settings were kept together here
 const read = (key: string): Record<string, unknown> | null => { try { return JSON.parse(localStorage.getItem(key) ?? 'null') } catch { return null } }
 export function loadSettings(): LabelSettings {
   const raw = (read(SETTINGS_KEY) ?? read(OLD_KEY) ?? {}) as Partial<LabelSettings>
-  return { template: raw.template ?? 'shelf', startAt: raw.startAt ?? 1, barcode: !!raw.barcode, teal: !!raw.teal, defaultDiscount: raw.defaultDiscount ?? '' }
+  return { template: raw.template ?? 'shelf', startAt: raw.startAt ?? 1, barcode: !!raw.barcode, teal: !!raw.teal, defaultDiscount: raw.defaultDiscount ?? '', startBy: raw.startBy ?? {} }
 }
 export function saveSettings(s: LabelSettings) {
   try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(s)) } catch { /* ignore */ }
@@ -88,20 +99,34 @@ export function keepDeviceQueue(queue: QueueItem[]) {
 
 /** The queue with more labels of an item: added to its line if it is already waiting, otherwise a new line at the end. The database's queue_label does the same. */
 export function addToQueue(queue: QueueItem[], item: Omit<QueueItem, 'qty' | 'discount'>, qty: number): QueueItem[] {
-  return queue.some((i) => i.code === item.code)
-    ? queue.map((i) => (i.code === item.code ? { ...i, qty: Math.min(MAX_QTY, i.qty + qty) } : i))
+  const key = lineKey(item)
+  return queue.some((i) => lineKey(i) === key)
+    ? queue.map((i) => (lineKey(i) === key ? { ...i, qty: Math.min(MAX_QTY, i.qty + qty) } : i))
     : [...queue, { ...item, qty: Math.min(MAX_QTY, qty), discount: '' }]
 }
 
 /** The queue once these quantities have been printed or cleared. Anything added since (from another device) stays. */
-export function takeFromQueue(queue: QueueItem[], taken: { code: string; qty: number }[]): QueueItem[] {
+export function takeFromQueue(queue: QueueItem[], taken: { code: string; qty: number; category?: Category }[]): QueueItem[] {
   const by = new Map<string, number>()
-  for (const t of taken) by.set(t.code, (by.get(t.code) ?? 0) + t.qty)
+  for (const t of taken) by.set(lineKey(t), (by.get(lineKey(t)) ?? 0) + t.qty)
   return queue.flatMap((i) => {
-    const n = by.get(i.code)
+    const n = by.get(lineKey(i))
     if (n === undefined) return [i]
     return i.qty > n ? [{ ...i, qty: i.qty - n }] : []
   })
+}
+
+/** The queue with a line moved to another category, joining a line already there. Only what fits under the limit moves. The database's move_labels does the same. */
+export function moveInQueue(queue: QueueItem[], code: string, from: Category, to: Category): QueueItem[] {
+  const src = queue.find((i) => i.code === code && categoryOf(i) === from)
+  if (!src || from === to) return queue
+  const dest = queue.find((i) => i.code === code && categoryOf(i) === to)
+  const n = Math.min(src.qty, MAX_QTY - (dest?.qty ?? 0))
+  if (n <= 0 && src.qty > 0) return queue
+  if (!dest && n === src.qty) return queue.map((i) => (i === src ? { ...i, category: to } : i))
+  const joined = queue.map((i) => (i === dest ? { ...i, qty: i.qty + n, discount: i.discount || src.discount } : i))
+  const added = dest ? joined : [...joined, { ...src, category: to, qty: n }]
+  return added.flatMap((i) => (i !== src ? [i] : src.qty > n ? [{ ...src, qty: src.qty - n }] : []))
 }
 
 /** What stops an item from being printed on this template (empty when it is fine). */

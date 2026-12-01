@@ -10,6 +10,7 @@ import Notifications from './Notifications'
 import Order from './Order'
 import Orders from './Orders'
 import PriceCheck from './PriceCheck'
+import LabelMulti from './LabelMulti'
 import Labels from './Labels'
 import StockCounts from './StockCounts'
 import StockTake from './StockTake'
@@ -250,6 +251,7 @@ function Shell({ session }: { session: Session }) {
           : view === 'count' ? <StockTake multi={multi} stores={active} canManage={(storeId) => isAdmin || (members ?? []).some((m) => m.user_id === session.user.id && m.store_id === storeId && m.role === 'manager')} />
           : view === 'counts' ? <StockCounts multi={multi} stores={active} names={names} />
           : view === 'labels' ? <Labels stores={active} names={names} />
+          : view === 'multi' ? <LabelMulti stores={active} />
           : view === 'price' ? <PriceCheck stores={active} multi={multi} onQuote={quoteFrom} onOrder={(j) => { setJump(j); setView('order') }} onSales={(storeId, code) => { setSalesStart({ storeId, code }); setView('sales') }} />
           : view === 'closures' && isOps ? <Suspense fallback={<Loading />}><Closures names={names} /></Suspense>
           : view === 'holds' && isOps ? <Suspense fallback={<Loading />}><Holds /></Suspense>

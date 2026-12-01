@@ -1,4 +1,4 @@
-import { addToQueue, labelCount, takeFromQueue, type LabelJob, type QueueItem } from './labels'
+import { addToQueue, labelCount, takeFromQueue, type LabelJob, type QueueItem, categoryOf, inCategory, moveInQueue } from './labels'
 import { codeLines, type CustomerOrderNeed, type Fulfilment } from './customerOrders'
 import { DEFAULT_COVER, coverFor, loadedWeeksOf, stockInsight } from './insights'
 import { salesApi } from './sales/api'
@@ -277,9 +277,10 @@ export const demoApi: OrdersApi = {
     queueSubs.set(storeId, set)
     return () => { set.delete(cb) }
   },
-  async queueLabel(storeId, { qty, ...item }) { const q = addToQueue(labelQueues.get(storeId) ?? [], item, qty); setQueue(storeId, q); return wait(labelCount(q)) },
-  async setQueuedLabel(storeId, code, change) { setQueue(storeId, (labelQueues.get(storeId) ?? []).map((i) => (i.code === code ? { ...i, ...change } : i))); await wait(null) },
+  async queueLabel(storeId, { qty, ...item }) { const q = addToQueue(labelQueues.get(storeId) ?? [], item, qty); setQueue(storeId, q); return wait(labelCount(inCategory(q, ''))) },
+  async setQueuedLabel(storeId, code, change, category = '') { setQueue(storeId, (labelQueues.get(storeId) ?? []).map((i) => (i.code === code && categoryOf(i) === category ? { ...i, ...change } : i))); await wait(null) },
   async takeLabels(storeId, taken) { setQueue(storeId, takeFromQueue(labelQueues.get(storeId) ?? [], taken)); await wait(null) },
+  async moveLabels(storeId, code, from, to) { setQueue(storeId, moveInQueue(labelQueues.get(storeId) ?? [], code, from, to)); await wait(null) },
   async listLabelJobs(storeId) { return wait(labelJobs.filter((j) => j.store_id === storeId).sort((a, b) => (a.printed_at < b.printed_at ? 1 : -1))) },
   async saveLabelJob(job) {
     const now = new Date().toISOString()

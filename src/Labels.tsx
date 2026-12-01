@@ -7,7 +7,7 @@ import { useToast } from './Toast'
 import { demoItems } from './lib/demo'
 import { indexItems, loadPriceList } from './lib/items'
 import {
-  MAX_QTY, TEMPLATES, addToQueue, buildLabelsPdf, deviceQueue, discountOf, expand, keepDeviceQueue, labelCount, loadSettings, nowPrice, perSheet, problemOf, regroup, saveSettings, sheetState, splitFull, takeFromQueue, templateOf,
+  MAX_QTY, TEMPLATES, addToQueue, buildLabelsPdf, deviceQueue, discountOf, expand, inCategory, keepDeviceQueue, labelCount, loadSettings, nowPrice, perSheet, problemOf, regroup, saveSettings, sheetState, splitFull, takeFromQueue, templateOf,
   type LabelJob, type LabelSettings, type QueueItem, type TemplateId,
 } from './lib/labels'
 import type { Item } from './lib/quote'
@@ -72,7 +72,7 @@ export default function Labels({ stores, names }: { stores: StoreRow[]; names: R
   const byCode = useMemo(() => indexItems(items), [items])
   const t = templateOf(view.template)
   // A clearance line with no discount of its own takes this device's usual discount.
-  const queue = (draft ? draft.queue : shared ?? []).map((i) => (t.clearance && !i.discount ? { ...i, discount: view.defaultDiscount } : i))
+  const queue = (draft ? draft.queue : inCategory(shared ?? [], '')).map((i) => (t.clearance && !i.discount ? { ...i, discount: view.defaultDiscount } : i))
   const per = perSheet(t)
   const total = labelCount(queue)
   const sheet = sheetState(total, per, view.startAt)

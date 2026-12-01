@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { MAX_QTY, TEMPLATES, addToQueue, buildLabelsPdf, discountOf, expand, labelCount, nowPrice, perSheet, problemOf, regroup, sheetState, splitFull, takeFromQueue, templateOf, type QueueItem } from './labels'
+import { MAX_QTY, TEMPLATES, addToQueue, buildLabelsPdf, discountOf, expand, inCategory, labelCount, moveInQueue, nowPrice, perSheet, problemOf, regroup, sheetState, splitFull, takeFromQueue, templateOf, type QueueItem } from './labels'
 
 const item = (code: string, qty: number, over: Partial<QueueItem> = {}): QueueItem => ({ code, description: `Item ${code}`, price: 109, qty, discount: '', ...over })
 
@@ -44,6 +44,31 @@ describe('the shared print queue', () => {
   })
   it('removes a line with no labels when it is taken', () => {
     expect(takeFromQueue([item('A', 0)], [{ code: 'A', qty: 0 }])).toEqual([])
+  })
+})
+
+describe('Multi categories', () => {
+  const a = { code: 'A', description: 'Item A', price: 109 }
+  const qtys = (q: QueueItem[]) => q.map((i) => [i.code, i.category ?? '', i.qty])
+  it('keeps the same item in two categories as two lines', () => {
+    const q = addToQueue(addToQueue(addToQueue([], a, 1), { ...a, category: 'clearance' }, 2), { ...a, category: 'clearance' }, 1)
+    expect(qtys(q)).toEqual([['A', '', 1], ['A', 'clearance', 3]])
+    expect(qtys(inCategory(q, ''))).toEqual([['A', '', 1]])
+  })
+  it('takes from one category and leaves the other', () => {
+    const q = [item('A', 2), item('A', 3, { category: 'shelf' })]
+    expect(qtys(takeFromQueue(q, [{ code: 'A', qty: 3, category: 'shelf' }]))).toEqual([['A', '', 2]])
+    expect(qtys(takeFromQueue(q, [{ code: 'A', qty: 2 }]))).toEqual([['A', 'shelf', 3]])
+  })
+  it('moves a line, joining one already there', () => {
+    expect(qtys(moveInQueue([item('A', 2)], 'A', '', 'hook'))).toEqual([['A', 'hook', 2]])
+    expect(qtys(moveInQueue([item('A', 2), item('A', 3, { category: 'hook' })], 'A', '', 'hook'))).toEqual([['A', 'hook', 5]])
+  })
+  it('moves only what fits and leaves the rest', () => {
+    const q = [item('A', 10), item('A', 95, { category: 'shelf' })]
+    expect(qtys(moveInQueue(q, 'A', '', 'shelf'))).toEqual([['A', '', 6], ['A', 'shelf', 99]])
+    const full = [item('A', 10), item('A', 99, { category: 'shelf' })]
+    expect(moveInQueue(full, 'A', '', 'shelf')).toEqual(full)
   })
 })
 

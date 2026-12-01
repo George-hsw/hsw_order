@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import Scanner from './Scanner'
 import { useToast } from './Toast'
 import { beep, primeAudio } from './lib/beep'
@@ -16,14 +16,20 @@ const loadCatalogue = (): Promise<Item[]> => {
 
 interface Props {
   /** Called with the chosen item and a whole quantity of 1 or more. Return false to keep the item and quantity on screen (for example when it could not be saved). */
-  onAdd: (item: { code: string; description: string }, qty: number) => void | boolean | Promise<void | boolean>
+  onAdd?: (item: { code: string; description: string }, qty: number) => void | boolean | Promise<void | boolean>
+  /** Instead of onAdd: hands over the chosen or scanned item, to be asked about in `card`. */
+  onPick?: (item: Item) => void
+  /** Shown for the picked item, over the camera while it is open. Scanning waits until it is gone. */
+  card?: ReactNode
+  /** The camera's message once the card has gone. */
+  note?: string
   disabled?: boolean
   /** Shows a Scan button. Each barcode read adds one of that item, and the camera stays open for the next. */
   scan?: boolean
 }
 
 /** Find an item by code, barcode or name, choose it, give a quantity, add it. The same way an item is found when ordering. */
-export default function ItemPicker({ onAdd, disabled, scan }: Props) {
+export default function ItemPicker({ onAdd, onPick, card, note, disabled, scan }: Props) {
   const toast = useToast()
   const [items, setItems] = useState<Item[]>([])
   const [find, setFind] = useState('')
@@ -45,7 +51,10 @@ export default function ItemPicker({ onAdd, disabled, scan }: Props) {
   const byBarcode = useMemo(() => indexBarcodes(items), [items])
   const matches = useMemo(() => (picked ? [] : searchItems(items, find)), [items, find, picked])
 
-  const choose = (it: Item) => { setPicked(it); setFind(''); setQty(''); setTimeout(() => qtyBox.current?.focus(), 0) }
+  const choose = (it: Item) => {
+    if (onPick) { setFind(''); onPick(it); return }
+    setPicked(it); setFind(''); setQty(''); setTimeout(() => qtyBox.current?.focus(), 0)
+  }
   const onFindEnter = () => {
     const exact = findByScan(find, byCode, byBarcode) ?? (matches.length === 1 ? matches[0] : undefined)
     if (exact) choose(exact)
@@ -55,7 +64,7 @@ export default function ItemPicker({ onAdd, disabled, scan }: Props) {
     if (!picked || !(n >= 1)) return toast.error('Enter a quantity of 1 or more.')
     setBusy(true)
     try {
-      if ((await onAdd({ code: picked.code, description: picked.description }, n)) === false) return
+      if ((await onAdd?.({ code: picked.code, description: picked.description }, n)) === false) return
       setPicked(null); setQty('')
       setTimeout(() => search.current?.focus(), 0)
     } finally { setBusy(false) }
@@ -65,7 +74,8 @@ export default function ItemPicker({ onAdd, disabled, scan }: Props) {
   const onScan = async (value: string) => {
     const it = findByScan(value, byCode, byBarcode)
     if (!it) { beep('miss'); setScanMsg(items.length ? `${value} is not in the price list` : 'The item list is still loading. Scan again in a moment.'); return }
-    if ((await onAdd({ code: it.code, description: it.description }, 1)) === false) { beep('miss'); setScanMsg(`${it.description} was not added. Scan it again.`); return }
+    if (onPick) { beep('ok'); setScanMsg(''); onPick(it); return }
+    if ((await onAdd?.({ code: it.code, description: it.description }, 1)) === false) { beep('miss'); setScanMsg(`${it.description} was not added. Scan it again.`); return }
     beep('ok')
     setScanMsg(`Added 1: ${it.description}`)
   }
@@ -103,7 +113,8 @@ export default function ItemPicker({ onAdd, disabled, scan }: Props) {
           )}
         </>
       )}
-      {scanning && <Scanner onScan={(v) => void onScan(v)} onClose={() => setScanning(false)} feedback={scanMsg} />}
+      {!scanning && card}
+      {scanning && <Scanner onScan={(v) => void onScan(v)} onClose={() => setScanning(false)} feedback={scanMsg || note || ''} card={card} />}
     </div>
   )
 }

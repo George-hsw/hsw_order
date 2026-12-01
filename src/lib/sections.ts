@@ -1,5 +1,5 @@
 /** The areas of the app, as shown on Home, and the tabs inside each. Adding an area later is one more entry here. */
-export type Tab = 'new' | 'docs' | 'reports' | 'order' | 'orders' | 'count' | 'counts' | 'price' | 'tansel' | 'sales' | 'analytics' | 'stores' | 'users' | 'closures' | 'holds' | 'transfers' | 'labels'
+export type Tab = 'new' | 'docs' | 'reports' | 'order' | 'orders' | 'count' | 'counts' | 'price' | 'tansel' | 'sales' | 'analytics' | 'stores' | 'users' | 'closures' | 'holds' | 'transfers' | 'labels' | 'multi'
 export type AreaId = 'quote' | 'order' | 'transfer' | 'stocktake' | 'price' | 'labels' | 'sales' | 'admin'
 
 export interface Area {
@@ -24,7 +24,7 @@ export const AREAS: Area[] = [
   { id: 'price', label: 'Price check', blurb: 'Scan an item for its price and stock, see how it has sold.',
     tabs: [{ tab: 'price', label: 'Price check' }] },
   { id: 'labels', label: 'Labels', blurb: 'Print shelf and clearance labels, and reprint an earlier job.',
-    tabs: [{ tab: 'labels', label: 'Labels' }] },
+    tabs: [{ tab: 'labels', label: 'Labels' }, { tab: 'multi', label: 'Multi' }] },
   { id: 'sales', label: 'Sales', blurb: 'See how your store is selling and what to act on.',
     tabs: [{ tab: 'sales', label: 'Sales' }] },
   { id: 'admin', label: 'Admin', blurb: 'Usage and errors, stores and people.', adminOnly: true,

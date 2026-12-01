@@ -1114,6 +1114,26 @@ progress.countbar::-moz-progress-bar { background: var(--color-link); }
 .pastprints h2 { margin-bottom: var(--space-sm); }
 table.book.jobs td.rowactions { flex-wrap: wrap; }
 
+/* ---------- Labels: Multi. The card asked after each scan, on the page or over the camera, and one block for each label type ---------- */
+.labelcard { display: grid; gap: var(--space-xs); max-width: 28rem; margin: var(--space-sm) 0; padding: var(--space-md); background: var(--color-paper-2); color: var(--color-ink); border: var(--rule-hair) solid var(--color-rule); border-radius: var(--radius-card); }
+.labelcard p { margin: 0; }
+.labelcard-qty { display: flex; align-items: center; gap: var(--space-xs); }
+.labelcard-qty span { margin-right: auto; font-weight: 600; }
+.labelcard-qty input.qty { width: 5rem; text-align: center; }
+.labelcard-qty .btn { min-width: var(--hit); min-height: var(--hit); }
+.labelcard-cats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-xs); }
+.labelcard-cats .btn { min-height: var(--hit); }
+.labelcard-cats .btn:last-child { grid-column: 1 / -1; }
+.labelcard .quiet { justify-self: start; }
+.scan-card { position: absolute; left: var(--space-md); right: var(--space-md); bottom: calc(var(--space-lg) + env(safe-area-inset-bottom) + 128px); z-index: 2; display: grid; justify-items: center; max-height: calc(100% - var(--space-lg) - env(safe-area-inset-bottom) - 192px); overflow-y: auto; }
+.scan-card .labelcard { width: 100%; margin: 0; }
+.labelgroup { margin-top: var(--space-xl); }
+.labelgroup h2 { margin-bottom: var(--space-sm); }
+@media (max-width: 44rem) {
+  table.book.labels td[data-label="Move to"] { grid-column: 1 / -1; order: 3; }
+  table.book.labels td[data-label="Move to"] select { width: 100%; min-height: var(--hit); }
+}
+
 /* ---------- Measurements records: photos ---------- */
 .photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.75rem, 1fr)); gap: var(--space-sm); margin-bottom: var(--space-sm); }
 .photos:empty { display: none; }
