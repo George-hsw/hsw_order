@@ -151,20 +151,38 @@ returns jsonb language sql immutable set search_path = public as $$
                                               'view', p_view, 'storeId', p_store::text, 'vendor', p_vendor))
 $$;
 
+-- ---------- Store logins (staff-logins branch, migration 095) ----------
+-- Which of these people are a store's shared login (app_users.is_store_account). That column comes with migration 095, which may run before or
+-- after this one, so it is looked up when a push is sent: with no such column, nobody is a store login and every push works as for personal logins.
+-- A store device can open only Customer order, Labels, Stock take and Price check, so each event decides what store logins get (push_notify).
+create or replace function public.push_store_logins(p_users uuid[]) returns uuid[]
+language plpgsql stable security definer set search_path = public as $$
+declare got uuid[];
+begin
+  if not exists (select 1 from pg_attribute where attrelid = 'public.app_users'::regclass and attname = 'is_store_account' and not attisdropped) then
+    return '{}';
+  end if;
+  execute 'select coalesce(array_agg(u.user_id), ''{}'') from public.app_users u where u.is_store_account and u.user_id = any($1)' into got using p_users;
+  return got;
+end $$;
+
 -- ---------- Sending ----------
 -- Who of these people should get this push now: the switch is on and the kind not held back, not the person who caused it, a phone registered,
 -- the bell notice (p_bell_key) not hidden, and not already sent. Claims them in push_log in the same step, so two runs never both send.
+-- The person who caused it is left out, except a store login: its other devices (other tills signed in as the same store) still need to hear,
+-- and the acting device cannot be told apart from them, so the device that made the change hears too.
 create or replace function public.push_claim(p_users uuid[], p_kind text, p_ref text, p_bell_key text default null) returns uuid[]
 language plpgsql security definer set search_path = public as $$
-declare s public.push_settings; got uuid[];
+declare s public.push_settings; got uuid[]; actor uuid := auth.uid();
 begin
   select * into s from public.push_settings where id = 1;
   if not found or not s.enabled or p_kind = any (s.off_kinds) then return '{}'; end if;
+  if actor is not null and actor = any (public.push_store_logins(array[actor])) then actor := null; end if;
   with who as (
     select distinct u.id
       from unnest(coalesce(p_users, '{}')) as u(id)
      where u.id is not null
-       and u.id is distinct from auth.uid()
+       and u.id is distinct from actor
        and (s.only_user is null or u.id = s.only_user)
        and exists (select 1 from public.push_devices d where d.user_id = u.id and d.enabled)
        and (p_bell_key is null or not exists (select 1 from public.notice_dismissals n where n.user_id = u.id and n.key = p_bell_key and n.until > now()))
@@ -178,22 +196,29 @@ begin
   return got;
 end $$;
 
--- Claims the people (push_claim) and asks send-push to send to them. Never fails the change that called it: any problem is a warning in the
--- database log, and nothing is claimed. Returns how many people it asked for.
-create or replace function public.push_notify(p_users uuid[], p_kind text, p_ref text, p_bell_key text, p_payload jsonb) returns integer
+-- Claims the people (push_claim) and asks send-push to send to them. p_store_payload is what store logins get instead (a view a store device can
+-- open); null leaves store logins out of this push altogether. Never fails the change that called it: any problem is a warning in the database
+-- log, and nothing is claimed. Returns how many people it asked for.
+create or replace function public.push_notify(p_users uuid[], p_kind text, p_ref text, p_bell_key text, p_payload jsonb, p_store_payload jsonb default null) returns integer
 language plpgsql security definer set search_path = public as $$
-declare url text; secret text; got uuid[];
+declare url text; secret text; got uuid[]; stores uuid[]; mine uuid[]; theirs uuid[]; call record;
 begin
   if to_regclass('vault.decrypted_secrets') is null or to_regnamespace('net') is null then return 0; end if;
   execute 'select decrypted_secret from vault.decrypted_secrets where name = $1 limit 1' into url using 'push_url';
   execute 'select decrypted_secret from vault.decrypted_secrets where name = $1 limit 1' into secret using 'push_secret';
   if coalesce(url, '') = '' or coalesce(secret, '') = '' then return 0; end if;
-  got := public.push_claim(p_users, p_kind, p_ref, p_bell_key);
+  stores := public.push_store_logins(p_users);
+  got := public.push_claim(case when p_store_payload is null then array(select x from unnest(p_users) x where not x = any (stores)) else p_users end,
+                           p_kind, p_ref, p_bell_key);
   if cardinality(got) = 0 then return 0; end if;
-  execute 'select net.http_post(url := $1, body := $2, headers := $3, timeout_milliseconds := 10000)'
-    using url,
-          jsonb_build_object('users', to_jsonb(got), 'kind', p_kind, 'ref', left(p_ref, 200), 'payload', p_payload),
-          jsonb_build_object('Content-Type', 'application/json', 'x-push-secret', secret);
+  mine := array(select x from unnest(got) x where not x = any (stores));
+  theirs := array(select x from unnest(got) x where x = any (stores));
+  for call in select * from (values (mine, p_payload), (theirs, p_store_payload)) v(who, payload) where cardinality(v.who) > 0 loop
+    execute 'select net.http_post(url := $1, body := $2, headers := $3, timeout_milliseconds := 10000)'
+      using url,
+            jsonb_build_object('users', to_jsonb(call.who), 'kind', p_kind, 'ref', left(p_ref, 200), 'payload', call.payload),
+            jsonb_build_object('Content-Type', 'application/json', 'x-push-secret', secret);
+  end loop;
   return cardinality(got);
 exception when others then
   raise warning 'push % %: %', p_kind, p_ref, sqlerrm;
@@ -203,6 +228,8 @@ end $$;
 -- ---------- Events ----------
 -- A stock transfer (or a request to order items) sent to a store: the store's people (the bell's Transfers notice). It waits until the end of
 -- the change, so the request's lines are there to count. The phone has no Transfers channel: its Stock channel covers stock transfers.
+-- Store logins are left out (no store payload): a store device cannot open Transfers, and the store's own people hear of it. The same goes for
+-- copied orders (Order), and stores' answers and failed syncs, which never reach a store login (it is never operations or an admin).
 create or replace function public.push_on_transfer_sent() returns trigger
 language plpgsql security definer set search_path = public as $$
 declare n_lines bigint; n_units bigint; to_name text; from_name text := coalesce(new.from_store_name, '');
@@ -275,7 +302,10 @@ begin
     perform public.push_notify(public.push_store_people(new.store_id), 'customer_order', 'co:' || new.id, 'co:' || new.id,
       public.push_payload('A customer is waiting on an order' || coalesce(' at ' || store_name, ''),
         new.doc_number || ': order it, then mark it ordered.',
-        'Customers', case when first_vendor is null then 'docs' else 'order' end, new.store_id, first_vendor));
+        'Customers', case when first_vendor is null then 'docs' else 'order' end, new.store_id, first_vendor),
+      -- a store device cannot open Order: it opens Documents, where the customer order is
+      public.push_payload('A customer is waiting on an order' || coalesce(' at ' || store_name, ''),
+        new.doc_number || ': order it, then mark it ordered.', 'Customers', 'docs', new.store_id));
   exception when others then raise warning 'push customer_order: %', sqlerrm;
   end;
   return null;
@@ -315,7 +345,8 @@ begin
      where x.done_at is null and x.due_at <= now() and x.due_at > now() - interval '1 day'
   loop
     n := n + public.push_notify(array[r.user_id], 'reminder', 'reminder:' || r.id || ':' || extract(epoch from r.due_at)::bigint, 'reminder:' || r.id,
-      public.push_payload('A reminder is due', 'Open HSW Orders to see it.', 'Reminders'));
+      public.push_payload('A reminder is due', 'Open HSW Orders to see it.', 'Reminders'),
+      public.push_payload('A reminder is due', 'Open HSW Orders to see it.', 'Reminders')); -- no screen to open, so the same for a store login
   end loop;
   return n;
 end $$;
@@ -324,7 +355,7 @@ end $$;
 -- Overdue is one push per store when a newer invoice goes past its due date (no amounts, no customer names). Also clears push_log after 90 days.
 create or replace function public.push_daily() returns integer
 language plpgsql security definer set search_path = public as $$
-declare r record; n integer := 0; today date := (now() at time zone 'Australia/Sydney')::date;
+declare r record; n integer := 0; c jsonb; today date := (now() at time zone 'Australia/Sydney')::date;
 begin
   for r in
     with due as (
@@ -335,8 +366,8 @@ begin
     select due.store_id, count(*) as n, max(due.due_date) as newest, st.name from due join public.stores st on st.id = due.store_id and st.active
      group by due.store_id, st.name having max(due.due_date) >= today - 7
   loop
-    n := n + public.push_notify(public.push_store_people(r.store_id), 'overdue', 'overdue:' || r.store_id || ':' || r.newest, 'overdue:' || r.store_id,
-      public.push_payload(public.push_plural(r.n, 'invoice') || ' overdue at ' || r.name, 'Open Documents to see which are past their due date.', 'Money', 'docs', r.store_id));
+    c := public.push_payload(public.push_plural(r.n, 'invoice') || ' overdue at ' || r.name, 'Open Documents to see which are past their due date.', 'Money', 'docs', r.store_id);
+    n := n + public.push_notify(public.push_store_people(r.store_id), 'overdue', 'overdue:' || r.store_id || ':' || r.newest, 'overdue:' || r.store_id, c, c);
   end loop;
   for r in
     select o.id, o.store_id, o.vendor_no, o.copied_at, st.name from public.orders o join public.stores st on st.id = o.store_id and st.active
@@ -353,10 +384,11 @@ end $$;
 
 -- Only the server runs these: triggers do not need the right, and the scheduled jobs run as the database owner.
 revoke execute on function public.push_store_people(uuid), public.push_admin_people(), public.push_ops_people(), public.push_plural(bigint, text),
-  public.push_payload(text, text, text, text, uuid, text), public.push_claim(uuid[], text, text, text), public.push_notify(uuid[], text, text, text, jsonb),
+  public.push_payload(text, text, text, text, uuid, text), public.push_store_logins(uuid[]), public.push_claim(uuid[], text, text, text),
+  public.push_notify(uuid[], text, text, text, jsonb, jsonb),
   public.push_on_transfer_sent(), public.push_on_transfer_answer(), public.push_on_customer_order(), public.push_on_sync_failed(),
   public.push_due_reminders(), public.push_daily() from public, anon, authenticated;
-grant execute on function public.push_claim(uuid[], text, text, text), public.push_notify(uuid[], text, text, text, jsonb),
+grant execute on function public.push_claim(uuid[], text, text, text), public.push_notify(uuid[], text, text, text, jsonb, jsonb),
   public.push_due_reminders(), public.push_daily() to service_role;
 
 -- The schedule. Only where pg_cron is installed (the live project; not the local test database). 23:00 UTC is 9 or 10 in the morning in Sydney.

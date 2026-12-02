@@ -10,7 +10,7 @@ It is **off** until you switch it on, and it sends nothing until the secrets bel
 
 ## What sends a push, and to whom
 
-The same rules as the notification bell. Nobody is sent a push about something they did themselves. Nobody without a phone registered is sent one. Nobody is sent one for a notice they have hidden in the bell. Nobody is sent the same push twice.
+The same rules as the notification bell. Nobody is sent a push about something they did themselves (store logins excepted, see below). Nobody without a phone registered is sent one. Nobody is sent one for a notice they have hidden in the bell. Nobody is sent the same push twice.
 
 | Event | When | Who | Phone channel, tap opens |
 |---|---|---|---|
@@ -23,6 +23,26 @@ The same rules as the notification bell. Nobody is sent a push about something t
 | George reminder falls due | every 5 minutes | the reminder's owner | **held back by default** (see below) |
 
 "The store's people" means active members of that store who have chosen their own password (`store_members`, as `role_in`). Admins see every store in the bell, but only as a summary, so they are not sent each store's pushes.
+
+### Store logins (shared store devices)
+
+These come from the `staff-logins` branch (migration 095, `app_users.is_store_account`). Migration 094 looks the column up each time it sends a push, so it works whether or not 095 exists, and in either order. Without the column, nobody is a store login.
+
+A store device can open only Customer order, Labels, Stock take and Price check. So store logins are treated like this:
+
+| Push | Store login gets it? | Tap opens |
+|---|---|---|
+| Customer order waiting | yes | Documents (`docs`) at that store, not Order |
+| Invoice overdue | yes | Documents (`docs`), as for everyone |
+| Stock transfer sent | **no**: the device cannot open Transfers, and the store's own people are told | |
+| Order copied, not ordered | **no**: the device cannot open Order | |
+| Store's answer, failed sync | never: a store login is never operations or an admin | |
+| Reminder | in practice never: George is off for store logins | |
+
+Store logins go in a separate send-push call with their own payload, so a personal login's push is unchanged.
+
+- **The device that made the change also gets the push.** Normally the person who caused a push is not sent it. For a store login that is not done, because other tills signed in as the same store login need to hear. The database only knows which login made the change, not which phone, so the phone that made it hears too. A personal login who causes a push is still left out.
+- **A store login cannot hide a push.** Store logins cannot write `notice_dismissals` (095 refuses it), so they get every push of the kinds above, even ones a person would have hidden in the bell. This is accepted.
 
 A push shows on the lock screen, so it never carries prices, amounts, customer names, a decline reason or a reminder's words. For example: "Stock transfer from Bravo to copy", "2 items, 5 units to receive at Alpha. Copy it into NAV, then mark it done." The send-push function refuses any push with a dollar amount in it.
 
