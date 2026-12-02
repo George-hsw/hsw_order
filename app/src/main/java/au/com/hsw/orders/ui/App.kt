@@ -32,6 +32,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -110,7 +111,7 @@ private fun NoAccess(vm: AppViewModel) {
 /** The signed-in app: the top bar with the wordmark and who you are, and Home under it. */
 @Composable
 private fun Shell(vm: AppViewModel, access: Access, onMessage: (String) -> Unit) {
-    var open by remember { mutableStateOf<AreaId?>(null) }
+    var open by rememberSaveable { mutableStateOf<AreaId?>(null) } // kept when the display size or the screen turns
     var jump by remember { mutableStateOf<OrderJump?>(null) } // set when another screen sends someone to order an item
     var quoteSeed by remember { mutableStateOf<List<QuoteLine>?>(null) } // lines Price check starts a quote with
     var salesStart by remember { mutableStateOf<SalesStart?>(null) } // an item Price check sends to Sales

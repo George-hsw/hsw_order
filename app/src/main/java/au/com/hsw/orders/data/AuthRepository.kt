@@ -12,7 +12,8 @@ import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Columns
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.transform
 import java.time.LocalDate
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -28,18 +29,26 @@ sealed interface SignInResult {
     data object Wrong : SignInResult
 }
 
+/**
+ * Signed in, signed out or still checking, only when that really changes. Each token refresh is a new
+ * Authenticated status, and a failed refresh is reported too; neither may rebuild the app and send
+ * the person back to Home, so a refresh failure is skipped and repeats are dropped.
+ */
+internal fun Flow<SessionStatus>.signedInChanges(): Flow<Boolean?> = transform {
+    when (it) {
+        is SessionStatus.Authenticated -> emit(true)
+        is SessionStatus.NotAuthenticated -> emit(false)
+        is SessionStatus.Initializing -> emit(null)
+        is SessionStatus.RefreshFailure -> Unit
+    }
+}.distinctUntilChanged()
+
 @Singleton
 class AuthRepository @Inject constructor(private val client: SupabaseClient) {
     private val auth get() = client.auth
 
-    /** null = still checking, false = signed out, true = signed in. */
-    val signedIn: Flow<Boolean?> = auth.sessionStatus.map {
-        when (it) {
-            is SessionStatus.Authenticated -> true
-            is SessionStatus.NotAuthenticated -> false
-            else -> null
-        }
-    }
+    /** null = still checking, false = signed out, true = signed in. A token refresh changes nothing (see [signedInChanges]). */
+    val signedIn: Flow<Boolean?> = auth.sessionStatus.signedInChanges()
 
     val session: UserSession? get() = auth.currentSessionOrNull()
 
