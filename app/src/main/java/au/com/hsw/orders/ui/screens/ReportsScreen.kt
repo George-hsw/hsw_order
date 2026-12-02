@@ -1,14 +1,11 @@
 package au.com.hsw.orders.ui.screens
 
-import androidx.compose.foundation.background
 import au.com.hsw.orders.ui.theme.animatedItems
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
@@ -21,7 +18,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import au.com.hsw.orders.data.Access
@@ -32,8 +28,12 @@ import au.com.hsw.orders.domain.ReportRow
 import au.com.hsw.orders.domain.money
 import au.com.hsw.orders.domain.periodStart
 import au.com.hsw.orders.domain.summarise
-import au.com.hsw.orders.ui.components.Muted
-import au.com.hsw.orders.ui.theme.HswColor
+import au.com.hsw.orders.ui.components.FilterChips
+import au.com.hsw.orders.ui.components.HswCard
+import au.com.hsw.orders.ui.components.LoadingBlock
+import au.com.hsw.orders.ui.components.ScreenLead
+import au.com.hsw.orders.ui.components.Stat
+import au.com.hsw.orders.ui.components.StatGrid
 import au.com.hsw.orders.ui.theme.HswSize
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.channels.Channel
@@ -76,18 +76,28 @@ fun ReportsScreen(access: Access, onMessage: (String) -> Unit, vm: ReportsViewMo
         summarise((docs ?: emptyList()).filter { storeId.isEmpty() || it.first == storeId }.map { it.second }, periodStart(period), access.names)
     }
 
+    ReportsBody(access, docs != null, s.failed, summary, period, { period = it }, storeId, { storeId = it }, vm::load)
+}
+
+/** The report for a state: the store and period, then a card per person and the total. Separate so it can be drawn in a screenshot test. */
+@Composable
+internal fun ReportsBody(
+    access: Access, loaded: Boolean, failed: String, summary: au.com.hsw.orders.domain.Summary, period: Period, onPeriod: (Period) -> Unit, storeId: String, onStore: (String) -> Unit, onRetry: () -> Unit,
+) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(HswSize.spaceMd), verticalArrangement = Arrangement.spacedBy(HswSize.spaceSm)) {
         item(key = "head") {
             Column(verticalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
-                Text("Reports", style = MaterialTheme.typography.displaySmall)
-                Muted("Quotes and invoices by the person who created them. Invoiced is the value of invoices, received is what has been paid on them, and quote deposits are advances held on quotes not yet invoiced. Void documents are left out.")
-                if (access.multi) Picker("Store", listOf("" to "All stores") + access.stores.filter { it.active }.map { it.id to it.name }, storeId, { storeId = it }, Modifier.fillMaxWidth())
-                Segmented(Period.entries.map { it to it.label }, period, { period = it })
+                ScreenLead(
+                    "Quotes and invoices by the person who created them",
+                    detail = "Invoiced is the value of invoices, received is what has been paid on them, and quote deposits are advances held on quotes not yet invoiced. Void documents are left out.",
+                )
+                if (access.multi) Picker("Store", listOf("" to "All stores") + access.stores.filter { it.active }.map { it.id to it.name }, storeId, onStore, Modifier.fillMaxWidth())
+                FilterChips(Period.entries.map { it to it.label }, period, onPeriod)
             }
         }
         when {
-            s.failed.isNotEmpty() -> item(key = "failed") { StateBlock("Could not load the report", s.failed, error = true, onRetry = vm::load) }
-            docs == null -> item(key = "loading") { StateBlock("Loading the report…") }
+            failed.isNotEmpty() -> item(key = "failed") { StateBlock("Could not load the report", failed, error = true, onRetry = onRetry) }
+            !loaded -> item(key = "loading") { LoadingBlock() }
             summary.rows.isEmpty() -> item(key = "empty") { StateBlock("Nothing in this period", "Try a longer period.") }
             else -> {
                 animatedItems(summary.rows, key = { it.key.ifEmpty { "unknown" } }) { r -> PersonCard(r, total = false) }
@@ -100,14 +110,10 @@ fun ReportsScreen(access: Access, onMessage: (String) -> Unit, vm: ReportsViewMo
 /** One person's row of the report (or the Total row), as the web table shows on a phone: a card with each column labelled. */
 @Composable
 private fun PersonCard(r: ReportRow, total: Boolean) {
-    Column(
-        Modifier.fillMaxWidth().background(if (total) HswColor.paper3 else HswColor.paper2, MaterialTheme.shapes.medium).border(1.dp, HswColor.rule, MaterialTheme.shapes.medium)
-            .padding(HswSize.spaceMd),
-        verticalArrangement = Arrangement.spacedBy(HswSize.space2xs),
-    ) {
-        Text(if (total) "Total" else r.name, style = MaterialTheme.typography.titleMedium)
-        LedgerRow("Quotes", r.quotes.toString(), strong = total)
-        LedgerRow("Invoices", r.invoices.toString(), strong = total)
+    HswCard {
+        Text(if (total) "Total" else r.name, style = if (total) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium)
+        StatGrid(listOf(Stat("Quotes", r.quotes.toString()), Stat("Invoices", r.invoices.toString())), columns = 2)
+        Rule()
         LedgerRow("Invoiced", money(r.invoicedCents), strong = total)
         LedgerRow("Quote deposits", money(r.depositCents), strong = total)
         LedgerRow("Received", money(r.receivedCents), strong = total)

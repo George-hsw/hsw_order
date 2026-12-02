@@ -2,16 +2,12 @@ package au.com.hsw.orders.ui.screens
 
 import au.com.hsw.orders.data.Usage
 import android.content.Context
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -29,7 +25,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -50,7 +45,11 @@ import au.com.hsw.orders.domain.QuoteLine
 import au.com.hsw.orders.domain.RackModel
 import au.com.hsw.orders.domain.TanselProduct
 import au.com.hsw.orders.domain.fit
+import au.com.hsw.orders.ui.components.Disclosure
 import au.com.hsw.orders.ui.components.HswButton
+import au.com.hsw.orders.ui.components.HswCard
+import au.com.hsw.orders.ui.components.ScreenLead
+import au.com.hsw.orders.ui.components.tabular
 import au.com.hsw.orders.ui.components.Muted
 import au.com.hsw.orders.ui.theme.HswColor
 import au.com.hsw.orders.ui.theme.HswSize
@@ -132,8 +131,7 @@ fun TanselScreen(access: Access, onQuote: (List<QuoteLine>) -> Unit, onMessage: 
         verticalArrangement = Arrangement.spacedBy(HswSize.spaceMd),
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
-            Text("Tansel pull-outs", style = MaterialTheme.typography.displaySmall)
-            Muted("Work out which Tansel basket, slides and battens fit a cabinet. Measure the inside of the cabinet at its narrowest point, in millimetres.")
+            ScreenLead("Work out which Tansel basket, slides and battens fit a cabinet", detail = "Measure the inside of the cabinet at its narrowest point, in millimetres.")
             if (access.multi) Picker("Store", stores.map { it.id to it.name }, storeId, { id -> storeId = id; prefs.edit().putString(STORE_KEY, id).apply() }, Modifier.fillMaxWidth())
             FlowRow(horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs), verticalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
                 HswButton("Fill in the example", { set { EXAMPLE_CABINET } }, primary = false)
@@ -219,11 +217,9 @@ fun TanselScreen(access: Access, onQuote: (List<QuoteLine>) -> Unit, onMessage: 
         }
 
         if (r.compare.isNotEmpty()) Block("All mounting options compared") {
-            r.compare.forEach { m ->
-                Column(
-                    Modifier.fillMaxWidth().border(1.dp, if (m.star) HswColor.focus else HswColor.rule, MaterialTheme.shapes.medium).padding(HswSize.spaceSm),
-                    verticalArrangement = Arrangement.spacedBy(HswSize.space2xs),
-                ) {
+            r.compare.forEachIndexed { n, m ->
+                if (n > 0) Rule() // each option is a section of this card, between hairlines
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(HswSize.space2xs)) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs), verticalArrangement = Arrangement.spacedBy(HswSize.space2xs), itemVerticalAlignment = Alignment.CenterVertically) {
                         Text(m.label, style = MaterialTheme.typography.titleMedium)
                         if (m.star) ToneChip("Recommended", Tone.Promo)
@@ -249,9 +245,9 @@ fun TanselScreen(access: Access, onQuote: (List<QuoteLine>) -> Unit, onMessage: 
                 val known = found.containsKey(x.code)
                 val p = found[x.code]
                 Row(Modifier.fillMaxWidth().padding(vertical = HswSize.space2xs), horizontalArrangement = Arrangement.spacedBy(HswSize.spaceSm)) {
-                    Text("${x.qty} ×", Modifier.width(44.dp), style = MaterialTheme.typography.titleMedium)
+                    Text("${x.qty} ×", Modifier.width(44.dp), style = MaterialTheme.typography.titleMedium.tabular())
                     Column(Modifier.weight(1f)) {
-                        Text(x.code, style = MaterialTheme.typography.titleMedium)
+                        Text(x.code, style = MaterialTheme.typography.titleMedium.tabular())
                         Text(x.description, style = MaterialTheme.typography.bodySmall, color = HswColor.muted)
                     }
                     Column(horizontalAlignment = Alignment.End) {
@@ -260,7 +256,7 @@ fun TanselScreen(access: Access, onQuote: (List<QuoteLine>) -> Unit, onMessage: 
                             p == null -> Text("Not in the item list", style = MaterialTheme.typography.bodySmall, color = HswColor.muted)
                             else -> {
                                 val price = p.item.price
-                                if (price != null) Text(money(price), style = MaterialTheme.typography.titleMedium) else Text("No price", style = MaterialTheme.typography.bodySmall, color = HswColor.muted)
+                                if (price != null) Text(money(price), style = MaterialTheme.typography.titleMedium.tabular()) else Text("No price", style = MaterialTheme.typography.bodySmall, color = HswColor.muted)
                                 Text(p.stock?.let { "${n(it.inventory)} in stock here" } ?: "No stock record", style = MaterialTheme.typography.bodySmall, color = HswColor.muted)
                             }
                         }
@@ -317,16 +313,10 @@ private val GOOD_TO_KNOW = listOf(
 @Composable
 private fun GoodToKnow() {
     var open by remember { mutableStateOf(false) }
-    Column(Modifier.fillMaxWidth().background(HswColor.paper2, MaterialTheme.shapes.medium).border(1.dp, HswColor.rule, MaterialTheme.shapes.medium)) {
-        Row(
-            Modifier.fillMaxWidth().heightIn(min = HswSize.hit).clickable(role = Role.Button, onClickLabel = if (open) "Hide" else "Show") { open = !open }.padding(HswSize.spaceMd),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text("Good to know", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-            Text(if (open) "▴" else "▾", color = HswColor.muted)
-        }
+    HswCard {
+        Disclosure("Good to know", open, { open = !open }, aside = false)
         MotionEnter(open) {
-            Column(Modifier.padding(start = HswSize.spaceMd, end = HswSize.spaceMd, bottom = HswSize.spaceMd), verticalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
+            Column(verticalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
                 GOOD_TO_KNOW.forEach { Text("• $it", style = MaterialTheme.typography.bodyMedium) }
             }
         }

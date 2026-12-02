@@ -2,8 +2,6 @@ package au.com.hsw.orders.ui.screens
 
 import au.com.hsw.orders.data.Usage
 import au.com.hsw.orders.ui.theme.animatedItems
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -26,7 +24,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import au.com.hsw.orders.data.Access
@@ -47,8 +44,14 @@ import au.com.hsw.orders.domain.money
 import au.com.hsw.orders.domain.parseDate
 import au.com.hsw.orders.domain.storeNamesOf
 import au.com.hsw.orders.ui.components.HswButton
+import au.com.hsw.orders.ui.components.HswCard
+import au.com.hsw.orders.ui.components.FilterChips
+import au.com.hsw.orders.ui.components.LoadingBlock
+import au.com.hsw.orders.ui.components.ScreenLead
+import au.com.hsw.orders.ui.components.Stat
+import au.com.hsw.orders.ui.components.StatGrid
+import au.com.hsw.orders.ui.components.tabular
 import au.com.hsw.orders.ui.components.HswField
-import au.com.hsw.orders.ui.components.Muted
 import au.com.hsw.orders.ui.theme.HswColor
 import au.com.hsw.orders.ui.theme.HswSize
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -128,58 +131,7 @@ fun DocumentsScreen(access: Access, refreshKey: Int, onOpen: (DocRow) -> Unit, o
     val shown = remember(docs, filter, type, storeFilter) { filterDocs(docs ?: emptyList(), filter, type, storeFilter) }
     val storeNames = remember(docs) { storeNamesOf(docs ?: emptyList()) }
 
-    LazyColumn(Modifier.fillMaxSize().imePadding(), contentPadding = PaddingValues(HswSize.spaceMd), verticalArrangement = Arrangement.spacedBy(HswSize.spaceSm)) {
-        item(key = "head") {
-            Column(verticalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
-                Text("Documents", style = MaterialTheme.typography.displaySmall)
-                docs?.let { Muted("${it.size} saved ${if (it.size == 1) "document" else "documents"}") }
-                HswField("Search documents", filter, { filter = it }, Modifier.fillMaxWidth(), placeholder = "Search documents…")
-                if (isAdmin) Picker("Store", listOf("" to "All stores") + storeNames.map { it to it }, storeFilter, { storeFilter = it }, Modifier.fillMaxWidth())
-                Segmented(DOC_TYPES, type, { type = it })
-            }
-        }
-        when {
-            s.failed.isNotEmpty() -> item(key = "failed") { StateBlock("Documents could not be loaded.", s.failed, error = true, onRetry = vm::load) }
-            docs == null -> item(key = "loading") { StateBlock("Loading documents…") }
-            shown.isEmpty() -> item(key = "empty") {
-                if (docs.isEmpty()) StateBlock("No documents yet", "Quotes and invoices you save appear here. Start one from the New tab.")
-                else StateBlock("Nothing matches that search", "Try a different number, customer or type.")
-            }
-            else -> animatedItems(shown, key = { it.id }) { d ->
-                val f = docFacts(d)
-                Column(
-                    Modifier.fillMaxWidth().background(HswColor.paper2, MaterialTheme.shapes.medium).border(1.dp, HswColor.rule, MaterialTheme.shapes.medium).padding(HswSize.spaceMd),
-                    verticalArrangement = Arrangement.spacedBy(HswSize.space2xs),
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(d.docNumber, style = MaterialTheme.typography.titleMedium)
-                            Text(createdDay(d.createdAt)?.let(::dateAU) ?: "", style = MaterialTheme.typography.bodySmall, color = HswColor.muted)
-                        }
-                    }
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(HswSize.space2xs), verticalArrangement = Arrangement.spacedBy(HswSize.space2xs)) {
-                        ToneChip(f.chip, f.tone.tone())
-                        if (d.docType == DocType.ORDER && d.fulfilment != null) ToneChip(d.fulfilment.label, fulfilmentTone(d.fulfilment).tone())
-                    }
-                    if (isAdmin) LedgerRow("Store", d.storeName ?: "")
-                    LedgerRow("Customer", d.customerName)
-                    if (showBy) LedgerRow("By", access.names[(d.createdBy ?: "").lowercase()] ?: d.createdBy ?: "–")
-                    LedgerRow("Total", money(d.totalCents))
-                    LedgerRow(if (f.invoice) "Paid" else "Deposit", if (f.hasMoney) money(f.paid) else "–")
-                    LedgerRow("Balance", if (f.hasMoney) money(f.balance) else "–")
-                    LedgerRow("Due", if (f.invoice && !d.dueDate.isNullOrEmpty()) parseDate(d.dueDate)?.let(::dateAU) ?: "–" else "–")
-                    FlowRow(Modifier.padding(top = HswSize.spaceXs), horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs), verticalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
-                        HswButton(if (f.paid > 0) "View" else "Open", { onOpen(d) }, primary = false)
-                        val next = d.fulfilment?.let { NEXT_STEP[it] }
-                        if (d.docType == DocType.ORDER && next != null) HswButton(next.second, { vm.step(d) }, primary = false, enabled = s.stepping != d.id)
-                        if (f.balance > 0 && d.status != "void" && (access.isAdmin || access.stores.any { it.id == d.storeId }))
-                            HswButton(if (f.invoice) "Record payment" else "Record deposit", { paying = d })
-                        if (!f.invoice && f.paid == 0L) HswButton(if (s.deleting == d.id) "Deleting…" else "Delete", { deleting = d }, primary = false, danger = true, enabled = s.deleting != d.id)
-                    }
-                }
-            }
-        }
-    }
+    DocumentsBody(access, s, filter, { filter = it }, type, { type = it }, storeFilter, { storeFilter = it }, shown, storeNames, onOpen, vm, onPay = { paying = it }, onDelete = { deleting = it })
 
     deleting?.let { d ->
         val word = docWord(d.docType)
@@ -195,4 +147,65 @@ fun DocumentsScreen(access: Access, refreshKey: Int, onOpen: (DocRow) -> Unit, o
             { k, c, on, r -> vm.record(d.id, k, c, on, r) }, onMessage, { paying = null }, { paying = null; vm.load() },
         )
     }
+}
+
+/** The Documents list for a state: the search and filters, and a card per document. Separate so it can be drawn in a screenshot test. */
+@Composable
+internal fun DocumentsBody(
+    access: Access, s: DocumentsState, filter: String, onFilter: (String) -> Unit, type: String, onType: (String) -> Unit, storeFilter: String, onStore: (String) -> Unit,
+    shown: List<DocRow>, storeNames: List<String>, onOpen: (DocRow) -> Unit, vm: DocumentsViewModel, onPay: (DocRow) -> Unit, onDelete: (DocRow) -> Unit,
+) {
+    val isAdmin = access.multi
+    val showBy = access.isAdmin || access.stores.isNotEmpty() // managers and the admin see who created each document
+    val docs = s.docs
+    LazyColumn(Modifier.fillMaxSize().imePadding(), contentPadding = PaddingValues(HswSize.spaceMd), verticalArrangement = Arrangement.spacedBy(HswSize.spaceSm)) {
+        item(key = "head") {
+            Column(verticalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
+                docs?.let { ScreenLead("${it.size} saved ${if (it.size == 1) "document" else "documents"}") }
+                HswField("Search documents", filter, onFilter, Modifier.fillMaxWidth(), placeholder = "Search documents…")
+                if (isAdmin) Picker("Store", listOf("" to "All stores") + storeNames.map { it to it }, storeFilter, onStore, Modifier.fillMaxWidth())
+                FilterChips(DOC_TYPES, type, onType)
+            }
+        }
+        when {
+            s.failed.isNotEmpty() -> item(key = "failed") { StateBlock("Documents could not be loaded", s.failed, error = true, onRetry = vm::load) }
+            docs == null -> item(key = "loading") { LoadingBlock() }
+            shown.isEmpty() -> item(key = "empty") {
+                if (docs.isEmpty()) StateBlock("No documents yet", "Quotes and invoices you save appear here. Start one from the New tab.")
+                else StateBlock("Nothing matches that search", "Try a different number, customer or type.")
+            }
+            else -> animatedItems(shown, key = { it.id }) { d ->
+                val f = docFacts(d)
+                HswCard {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
+                        Text(d.docNumber, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium.tabular())
+                        Text(createdDay(d.createdAt)?.let(::dateAU) ?: "", style = MaterialTheme.typography.bodyMedium.tabular(), color = HswColor.muted)
+                    }
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(HswSize.space2xs), verticalArrangement = Arrangement.spacedBy(HswSize.space2xs)) {
+                        ToneChip(f.chip, f.tone.tone())
+                        if (d.docType == DocType.ORDER && d.fulfilment != null) ToneChip(d.fulfilment.label, fulfilmentTone(d.fulfilment).tone())
+                    }
+                    if (isAdmin) LedgerRow("Store", d.storeName ?: "")
+                    LedgerRow("Customer", d.customerName)
+                    if (showBy) LedgerRow("By", access.names[(d.createdBy ?: "").lowercase()] ?: d.createdBy ?: "–")
+                    LedgerRow("Due", if (f.invoice && !d.dueDate.isNullOrEmpty()) parseDate(d.dueDate)?.let(::dateAU) ?: "–" else "–")
+                    Rule()
+                    StatGrid(listOf(
+                        Stat("Total", money(d.totalCents)),
+                        Stat(if (f.invoice) "Paid" else "Deposit", if (f.hasMoney) money(f.paid) else "–"),
+                        Stat("Balance", if (f.hasMoney) money(f.balance) else "–"),
+                    ), columns = 3)
+                    FlowRow(Modifier.padding(top = HswSize.space2xs), horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs), verticalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
+                        HswButton(if (f.paid > 0) "View" else "Open", { onOpen(d) }, primary = false)
+                        val next = d.fulfilment?.let { NEXT_STEP[it] }
+                        if (d.docType == DocType.ORDER && next != null) HswButton(next.second, { vm.step(d) }, primary = false, enabled = s.stepping != d.id)
+                        if (f.balance > 0 && d.status != "void" && (access.isAdmin || access.stores.any { it.id == d.storeId }))
+                            HswButton(if (f.invoice) "Record payment" else "Record deposit", { onPay(d) }, primary = false)
+                        if (!f.invoice && f.paid == 0L) DangerButton(if (s.deleting == d.id) "Deleting…" else "Delete", { onDelete(d) }, enabled = s.deleting != d.id)
+                    }
+                }
+            }
+        }
+    }
+
 }

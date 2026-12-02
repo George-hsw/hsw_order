@@ -11,6 +11,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -70,7 +71,7 @@ fun PaymentDialog(
         QField("Reference", reference, { reference = it }, hint = "optional, e.g. POS receipt no.")
         Muted("Confirm the money has been taken through the store POS. The store managers will be emailed the amount, the balance still due and the due date.")
         if (!valid && amount != "") Note("Enter an amount between $0.01 and ${money(balance)}.", bad = true)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs), verticalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
+        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs, Alignment.End), verticalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
             HswButton("Cancel", onClose, primary = false)
             HswButton(if (busy) "Recording…" else "Record & notify managers", {
                 if (!valid || busy) return@HswButton
@@ -125,13 +126,13 @@ fun EmailDialog(
             QField("Message", text, { text = it }, lines = 6)
             Muted(if (prepared == null) "Saving the document and preparing the PDF…" else "Choose Outlook or your mail app next. The PDF goes with the email as an attachment.")
             if (!toOk && to.trim() != "") Note("That email address is not valid.", bad = true)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs), verticalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
+            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs, Alignment.End), verticalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
+                HswButton("Download PDF", ::download, primary = false, enabled = prepared != null)
                 HswButton("Open in email", {
                     val p = prepared
                     if (!ready || p == null) return@HswButton
                     if (!shareFile(context, p.fileName, "application/pdf", p.bytes, subject = subj, text = text, to = to.trim(), withView = false)) onMessage("No email app could take the PDF.")
                 }, enabled = ready)
-                HswButton("Download PDF", ::download, primary = false, enabled = prepared != null)
             }
         } else {
             Segmented(listOf("customer" to "To the customer", "store" to "To the store only"), appTo, { appTo = it })
@@ -146,7 +147,8 @@ fun EmailDialog(
             )
             if (sendFailed) Note("It did not send. You can use your own email app instead.", bad = true)
             val appValid = if (appTo == "customer") MAILTO_EMAIL.matches(to.trim()) else true // the server sends to the store's email, or its managers
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs), verticalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
+            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs, Alignment.End), verticalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
+                if (sendFailed) HswButton("Use my email app", { mode = "mine" }, primary = false)
                 HswButton(if (busy) "Sending…" else "Send with PDF attached", {
                     if (!appValid || busy) return@HswButton
                     busy = true
@@ -156,7 +158,6 @@ fun EmailDialog(
                         if (sent) onClose() else sendFailed = true
                     }
                 }, enabled = appValid && !busy && prepared != null)
-                if (sendFailed) HswButton("Use my email app", { mode = "mine" }, primary = false)
             }
         }
     }

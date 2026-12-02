@@ -1,5 +1,11 @@
 package au.com.hsw.orders.ui.screens
 
+import au.com.hsw.orders.ui.components.HswCard
+import au.com.hsw.orders.ui.components.ICON_CALENDAR
+import au.com.hsw.orders.ui.components.LineIcon
+import au.com.hsw.orders.ui.components.tabular
+import androidx.compose.ui.semantics.heading
+
 import android.app.DatePickerDialog
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -43,15 +49,12 @@ import java.time.LocalDate
 /** A section of the form with its heading and a muted note beside it (the web section.block > h2 small). */
 @Composable
 fun Block(title: String, note: String? = null, content: @Composable () -> Unit) {
-    Column(
-        Modifier.fillMaxWidth().background(HswColor.paper2, MaterialTheme.shapes.medium).border(1.dp, HswColor.rule, MaterialTheme.shapes.medium).padding(HswSize.spaceMd),
-        verticalArrangement = Arrangement.spacedBy(HswSize.spaceSm),
-    ) {
+    HswCard {
         Column(verticalArrangement = Arrangement.spacedBy(HswSize.space3xs)) {
-            Text(title, style = MaterialTheme.typography.titleLarge)
+            Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
             note?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = HswColor.muted) }
         }
-        content()
+        Column(Modifier.padding(top = HswSize.space2xs), verticalArrangement = Arrangement.spacedBy(HswSize.spaceSm)) { content() }
     }
 }
 
@@ -106,8 +109,8 @@ fun DateField(label: String, value: String, onChange: (String) -> Unit, modifier
                 .padding(horizontal = HswSize.spaceSm),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(d?.let(::dateAU) ?: "", Modifier.weight(1f), color = if (enabled) HswColor.ink else HswColor.muted)
-            Text("▾", color = HswColor.muted)
+            Text(d?.let(::dateAU) ?: "", Modifier.weight(1f), color = if (enabled) HswColor.ink else HswColor.muted, style = MaterialTheme.typography.bodyLarge.tabular())
+            LineIcon(ICON_CALENDAR, HswColor.muted)
         }
     }
 }
@@ -144,11 +147,6 @@ fun AddressField(
     }
 }
 
-/** A label and its value on one line, the value on the right (the web dl in the ledger). */
+/** A label and its value on one line, the value on the right (the web dl in the ledger): the shared [ValueRow]. */
 @Composable
-fun LedgerRow(label: String, value: String, strong: Boolean = false) {
-    Row(Modifier.fillMaxWidth().padding(vertical = HswSize.space3xs), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-        Text(label, color = if (strong) HswColor.ink else HswColor.muted, style = if (strong) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium)
-        Text(value, style = if (strong) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium)
-    }
-}
+fun LedgerRow(label: String, value: String, strong: Boolean = false) = au.com.hsw.orders.ui.components.ValueRow(label, value, strong = strong)

@@ -31,7 +31,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -68,7 +67,15 @@ import au.com.hsw.orders.domain.findByScan
 import au.com.hsw.orders.domain.hasMeasurement
 import au.com.hsw.orders.domain.money
 import au.com.hsw.orders.domain.searchItems
+import au.com.hsw.orders.ui.components.BottomBar
 import au.com.hsw.orders.ui.components.HswButton
+import au.com.hsw.orders.ui.components.HswCard
+import au.com.hsw.orders.ui.components.ICON_CLOSE
+import au.com.hsw.orders.ui.components.ICON_SCAN
+import au.com.hsw.orders.ui.components.LineIcon
+import au.com.hsw.orders.ui.components.tabular
+import androidx.compose.material3.IconButton
+import androidx.compose.ui.semantics.heading
 import au.com.hsw.orders.ui.components.Muted
 import au.com.hsw.orders.ui.openFile
 import au.com.hsw.orders.ui.shareFile
@@ -109,6 +116,45 @@ fun BuilderScreen(
 
     val s by vm.state.collectAsState()
     if (!s.started) return
+    var asking by remember { mutableStateOf(false) }
+
+    // A scan session: Google's scanner reads one code at a time, so it opens again after each item until it is closed or a scan misses.
+    fun scan() {
+        GmsBarcodeScanning.getClient(context, GmsBarcodeScannerOptions.Builder().enableAutoZoom().build()).startScan()
+            .addOnSuccessListener { b: Barcode -> val v = b.rawValue ?: return@addOnSuccessListener; if (vm.handleScan(v)) scan() }
+            .addOnFailureListener { onMessage("The scanner could not start. Type the item number instead.") }
+    }
+    val photos = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia()) { vm.addPhotos(it) }
+    var cameraUri by remember { mutableStateOf<android.net.Uri?>(null) }
+    val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok -> cameraUri?.let { if (ok) vm.addPhotos(listOf(it)) } }
+
+    BuilderBody(
+        access, doc, s, vm, scan = ::scan, askClear = { asking = true },
+        pickPhotos = { photos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+        takePhoto = { runCatching { vm.cameraUri().also { cameraUri = it; camera.launch(it) } }.onFailure { onMessage("The camera could not start. Add a photo instead.") } },
+    )
+
+    val quote = s.quote
+    val c = vm.computed(s)
+    val selRow = s.stores.firstOrNull { it.name == quote.storeName }
+    if (asking) ConfirmDialog("Start a new one?", "This clears everything on the form.", "Clear and start new", { vm.clearAll(); onNew() }, { asking = false })
+    if (s.paying) vm.payDocId?.let { id ->
+        PaymentDialog(
+            PayDoc(id, quote.docType, c.docNumber, quote.customer.name.trim(), c.totalCents, s.payments),
+            vm::recordPayment, onMessage, vm::closePay, vm::afterPayment,
+        )
+    }
+    if (s.emailOpen) EmailDialog(
+        "${quote.docType} ${c.docNumber}", quote.customer.name.trim(), quote.customer.email.trim(), selRow?.email, vm.subject(), vm.body(),
+        vm.alreadyDownloaded(), vm::prepareEmail, vm::markDownloaded, vm::closeEmail, vm::sendEmail, onMessage,
+    )
+}
+
+/** The form, the totals and the bar at the bottom for a state. Separate from the loads and launchers so it can be drawn in a screenshot test. */
+@Composable
+internal fun BuilderBody(
+    access: Access, doc: DocRow?, s: BuilderState, vm: BuilderViewModel, scan: () -> Unit, askClear: () -> Unit, pickPhotos: () -> Unit, takePhoto: () -> Unit,
+) {
     val quote = s.quote
     val c = vm.computed(s)
     val paidCents = vm.paidCents(s)
@@ -123,27 +169,17 @@ fun BuilderScreen(
     val dueDefault = vm.addIso(settings.dueDays)
     val canPay = selRow != null && (access.isAdmin || access.stores.any { it.id == selRow.id })
     val index = remember(s.items) { PriceIndex(s.items ?: emptyList()) }
-    var asking by remember { mutableStateOf(false) }
     val enabled = !locked
-
-    // A scan session: Google's scanner reads one code at a time, so it opens again after each item until it is closed or a scan misses.
-    fun scan() {
-        GmsBarcodeScanning.getClient(context, GmsBarcodeScannerOptions.Builder().enableAutoZoom().build()).startScan()
-            .addOnSuccessListener { b: Barcode -> val v = b.rawValue ?: return@addOnSuccessListener; if (vm.handleScan(v)) scan() }
-            .addOnFailureListener { onMessage("The scanner could not start. Type the item number instead.") }
-    }
-    val photos = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia()) { vm.addPhotos(it) }
-    var cameraUri by remember { mutableStateOf<android.net.Uri?>(null) }
-    val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok -> cameraUri?.let { if (ok) vm.addPhotos(listOf(it)) } }
 
     Column(Modifier.fillMaxSize()) {
         Column(
             Modifier.weight(1f).fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(HswSize.spaceMd),
             verticalArrangement = Arrangement.spacedBy(HswSize.spaceMd),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(doc?.docNumber ?: "New quote or invoice", Modifier.weight(1f), style = MaterialTheme.typography.displaySmall)
-                HswButton("Clear form", { asking = true }, primary = false)
+            // The bar says Customer order and the tab says New: the heading here is the document itself.
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(HswSize.spaceSm)) {
+                Text(doc?.docNumber ?: "New quote or invoice", Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+                HswButton("Clear form", askClear, primary = false)
             }
 
             if (locked) Column(
@@ -202,7 +238,7 @@ fun BuilderScreen(
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { onEnter() }),
                         colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = HswColor.focus, unfocusedBorderColor = HswColor.field, focusedContainerColor = HswColor.paper2, unfocusedContainerColor = HswColor.paper2, cursorColor = HswColor.focus),
                     )
-                    HswButton("Scan barcode", ::scan, Modifier.fillMaxWidth(), primary = false, enabled = enabled)
+                    HswButton("Scan barcode", scan, Modifier.fillMaxWidth(), primary = false, enabled = enabled, icon = ICON_SCAN)
                     if (matches.isNotEmpty()) Column(Modifier.fillMaxWidth().border(1.dp, HswColor.rule, MaterialTheme.shapes.medium)) {
                         matches.forEachIndexed { n, m ->
                             if (n > 0) Rule()
@@ -215,7 +251,7 @@ fun BuilderScreen(
                                 }, style = MaterialTheme.typography.bodyMedium)
                                 Text(
                                     (m.price?.takeIf { it != 0.0 }?.let { money(Math.round(it * 100)) } ?: "no price") + (if (m.status.isNotEmpty() && m.status != "ACTIVE") ", ${m.status}" else ""),
-                                    style = MaterialTheme.typography.bodySmall, color = HswColor.muted,
+                                    style = MaterialTheme.typography.bodySmall.tabular(), color = HswColor.muted,
                                 )
                             }
                         }
@@ -223,6 +259,7 @@ fun BuilderScreen(
                     val visible = vm.visible(quote)
                     quote.lines.forEachIndexed { i, l ->
                         if (!visible[i]) return@forEachIndexed
+                        Rule() // each line is a section of the Items card, between hairlines, never a card of its own
                         val r = c.lines.firstOrNull { it.index == i }
                         val item = index.byCode[l.code.trim()]
                         LineCard(i, l, item?.description ?: "", item?.price, r?.message, r?.state, r?.totalCents, enabled, vm)
@@ -245,7 +282,8 @@ fun BuilderScreen(
             Block("Measurements", if (isMeasure) "taken for the customer" else "taken for the customer, saved with this ${if (isInvoice) "invoice" else if (isOrder) "order" else "quote"}") {
                 val unit = quote.measureUnit
                 quote.measurements.forEachIndexed { i, m ->
-                    Column(Modifier.fillMaxWidth().border(1.dp, HswColor.rule, MaterialTheme.shapes.medium).padding(HswSize.spaceSm), verticalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
+                    Rule()
+                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(HswSize.spaceSm)) {
                         QField("Where or what", m.where, { v -> vm.setMeasure(i) { it.copy(where = v) } }, enabled = enabled)
                         Row(horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
                             QField("Width ($unit)", m.width, { v -> vm.setMeasure(i) { it.copy(width = v) } }, Modifier.weight(1f), keyboard = KeyboardType.Decimal, enabled = enabled)
@@ -273,10 +311,8 @@ fun BuilderScreen(
                 }
                 val room = quote.photos.size < MAX_PHOTOS && enabled
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs), verticalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
-                    HswButton("Add photos", { photos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, primary = false, enabled = room)
-                    HswButton("Take a photo", {
-                        runCatching { vm.cameraUri().also { cameraUri = it; camera.launch(it) } }.onFailure { onMessage("The camera could not start. Add a photo instead.") }
-                    }, primary = false, enabled = room)
+                    HswButton("Add photos", pickPhotos, primary = false, enabled = room)
+                    HswButton("Take a photo", takePhoto, primary = false, enabled = room)
                 }
             }
 
@@ -285,13 +321,9 @@ fun BuilderScreen(
             }
 
             // The ledger: ready or not, the totals, the dates, the PDF name and the actions.
-            Column(
-                Modifier.fillMaxWidth().background(HswColor.paper2, MaterialTheme.shapes.medium).border(1.dp, HswColor.rule, MaterialTheme.shapes.medium).padding(HswSize.spaceMd)
-                    .semantics { contentDescription = "Totals and actions" },
-                verticalArrangement = Arrangement.spacedBy(HswSize.spaceXs),
-            ) {
-                Text(if (c.ready) "Ready to issue" else "Not ready", style = MaterialTheme.typography.titleLarge, color = if (c.ready) HswColor.ink else HswColor.error)
-                if (c.ready) Text(c.docNumber) else c.problems.forEach { Text("• $it", style = MaterialTheme.typography.bodyMedium) }
+            HswCard(Modifier.semantics { contentDescription = "Totals and actions" }) {
+                Text(if (c.ready) "Ready to issue" else "Not ready", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge, color = if (c.ready) HswColor.ink else HswColor.error)
+                if (c.ready) Text(c.docNumber, style = MaterialTheme.typography.bodyLarge.tabular()) else c.problems.forEach { Text("• $it", style = MaterialTheme.typography.bodyMedium) }
                 Rule()
                 if (isMeasure) {
                     LedgerRow("Measurements", quote.measurements.count(::hasMeasurement).toString())
@@ -313,10 +345,11 @@ fun BuilderScreen(
                     if (isInvoice) quote.dueDate.ifEmpty { dueDefault } else quote.validUntil.ifEmpty { validDefault },
                     { d -> vm.edit { if (isInvoice) it.copy(dueDate = d) else it.copy(validUntil = d) } }, enabled = !locked,
                 )
-                Text("PDF name", style = MaterialTheme.typography.labelMedium)
+                Text("PDF name", style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = HswSize.space2xs))
                 Text(if (c.fileName.isNotEmpty()) "${c.fileName}.pdf" else "Available once the store, number and customer name are set", style = MaterialTheme.typography.bodyMedium, color = if (c.fileName.isNotEmpty()) HswColor.ink else HswColor.muted)
-                Column(verticalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
-                    HswButton(if (locked) "Download PDF" else "Save & download PDF", vm::download, Modifier.fillMaxWidth(), enabled = !s.busy)
+                // The bar at the bottom carries the main button; here every action is a plain one, so there is one teal button on the screen.
+                Column(Modifier.padding(top = HswSize.spaceXs), verticalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
+                    HswButton(if (locked) "Download PDF" else "Save & download PDF", vm::download, Modifier.fillMaxWidth(), primary = false, enabled = !s.busy)
                     HswButton("Preview PDF", vm::preview, Modifier.fillMaxWidth(), primary = false)
                     HswButton("Email PDF", vm::openEmail, Modifier.fillMaxWidth(), primary = false, enabled = !s.busy)
                     if (!locked) HswButton("Save", { vm.doSave() }, Modifier.fillMaxWidth(), primary = false, enabled = !s.busy)
@@ -328,29 +361,14 @@ fun BuilderScreen(
 
         RaiseGeorge() // George's star sits above the bar
         // The bar at the bottom: the total (or the record's number) and the main button, always in reach.
-        Row(
-            Modifier.fillMaxWidth().background(HswColor.paper2).border(1.dp, HswColor.rule).padding(horizontal = HswSize.spaceMd, vertical = HswSize.spaceXs),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(HswSize.spaceSm),
-        ) {
+        BottomBar {
             Column(Modifier.weight(1f)) {
                 Text(if (isMeasure) "Measurements" else "Total (incl GST)", style = MaterialTheme.typography.bodySmall, color = HswColor.muted)
-                Text(if (isMeasure) c.docNumber.ifEmpty { "–" } else money(c.totalCents), style = MaterialTheme.typography.titleLarge)
+                Text(if (isMeasure) c.docNumber.ifEmpty { "–" } else money(c.totalCents), style = MaterialTheme.typography.titleLarge.tabular(), maxLines = 1)
             }
             HswButton(if (locked) "Download PDF" else "Save & download PDF", vm::download, enabled = !s.busy)
         }
     }
-
-    if (asking) ConfirmDialog("Start a new one?", "This clears everything on the form.", "Clear and start new", { vm.clearAll(); onNew() }, { asking = false })
-    if (s.paying) vm.payDocId?.let { id ->
-        PaymentDialog(
-            PayDoc(id, quote.docType, c.docNumber, quote.customer.name.trim(), c.totalCents, s.payments),
-            vm::recordPayment, onMessage, vm::closePay, vm::afterPayment,
-        )
-    }
-    if (s.emailOpen) EmailDialog(
-        "${quote.docType} ${c.docNumber}", quote.customer.name.trim(), quote.customer.email.trim(), selRow?.email, vm.subject(), vm.body(),
-        vm.alreadyDownloaded(), vm::prepareEmail, vm::markDownloaded, vm::closeEmail, vm::sendEmail, onMessage,
-    )
 }
 
 /** One item line (a row of the web items table, as it shows on a phone: a card with each box labelled). */
@@ -358,14 +376,11 @@ fun BuilderScreen(
 private fun LineCard(
     i: Int, l: QuoteLine, lsDescription: String, lsPrice: Double?, message: String?, state: LineState?, totalCents: Long?, enabled: Boolean, vm: BuilderViewModel,
 ) {
-    Column(
-        Modifier.fillMaxWidth().border(1.dp, HswColor.rule, MaterialTheme.shapes.medium).padding(HswSize.spaceSm),
-        verticalArrangement = Arrangement.spacedBy(HswSize.spaceXs),
-    ) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(HswSize.spaceSm)) {
         Row(horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs), verticalAlignment = Alignment.Bottom) {
             QField("Item code", l.code, { v -> vm.setLine(i) { it.copy(code = v) } }, Modifier.weight(2f), enabled = enabled)
             QField("Qty", l.qty, { v -> vm.setLine(i) { it.copy(qty = v) } }, Modifier.weight(1f), keyboard = KeyboardType.Decimal, enabled = enabled)
-            TextButton({ vm.clearLine(i) }, Modifier.size(HswSize.hit).semantics { contentDescription = "Remove line" }, enabled = enabled) { Text("×", style = MaterialTheme.typography.titleLarge, color = HswColor.ink) }
+            IconButton({ vm.clearLine(i) }, Modifier.padding(bottom = HswSize.space2xs), enabled = enabled) { LineIcon(ICON_CLOSE, if (enabled) HswColor.ink2 else HswColor.muted, description = "Remove line") }
         }
         if (lsDescription.isNotEmpty() || message != null) Column(verticalArrangement = Arrangement.spacedBy(HswSize.space2xs)) {
             Text("Description", style = MaterialTheme.typography.labelMedium, color = HswColor.muted)
