@@ -196,7 +196,7 @@ class QuoteRepository @Inject constructor(private val client: SupabaseClient) {
         client.from("quote_drafts").upsert(buildJsonObject {
             put("user_id", id); put("payload", quoteJson.encodeToJsonElement(QuoteInput.serializer(), noPhotos(q))); put("source", source)
             put("updated_at", Instant.now().toString())
-        }) { onConflict = "user_id" }
+        }) // The primary key decides the match, as the web's draftSync does: user_id today, (user_id, staff_key) once staff logins exist.
     }
 
     /** The draft is finished (saved as a document, or cleared on purpose): remove it for every device. */
