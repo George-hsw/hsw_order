@@ -1,49 +1,42 @@
 package au.com.hsw.orders.ui.theme
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.Shapes
 import androidx.compose.material3.lightColorScheme
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 
-private val LightColors = lightColorScheme(
-    primary = Accent,
-    onPrimary = LightCard,
-    primaryContainer = AccentSoft,
-    onPrimaryContainer = Ink,
-    background = LightBg,
-    onBackground = Ink,
-    surface = LightCard,
-    onSurface = Ink,
-    surfaceVariant = LightBg,
-    onSurfaceVariant = InkMuted,
-    outline = LightLine,
-    outlineVariant = LightLine
+// The HSW design system (src/tokens.css in the web app), via the generated Tokens.kt.
+// Brand teal is always a fill with ink on it; HswColor.link is the deepened teal for text on paper.
+private val HswColors = lightColorScheme(
+    primary = HswColor.accent,
+    onPrimary = HswColor.accentInk,
+    primaryContainer = HswColor.accentSoft,
+    onPrimaryContainer = HswColor.ink,
+    secondary = HswColor.link,
+    onSecondary = HswColor.paper2,
+    background = HswColor.paper,
+    onBackground = HswColor.ink,
+    surface = HswColor.paper2,
+    onSurface = HswColor.ink,
+    surfaceVariant = HswColor.paper3,
+    onSurfaceVariant = HswColor.muted,
+    outline = HswColor.field,
+    outlineVariant = HswColor.rule,
+    error = HswColor.error,
+    errorContainer = HswColor.errorSoft,
+    onError = HswColor.paper2,
+    scrim = HswColor.scrim,
 )
 
-private val DarkColors = darkColorScheme(
-    primary = Accent,
-    onPrimary = DarkInk,
-    primaryContainer = DarkCard,
-    onPrimaryContainer = DarkInk,
-    background = DarkBg,
-    onBackground = DarkInk,
-    surface = DarkCard,
-    onSurface = DarkInk,
-    surfaceVariant = DarkCard,
-    onSurfaceVariant = DarkInkMuted,
-    outline = DarkLine,
-    outlineVariant = DarkLine
+private val HswShapes = Shapes(
+    small = RoundedCornerShape(HswSize.radiusPill),
+    medium = RoundedCornerShape(HswSize.radiusCard),
+    large = RoundedCornerShape(HswSize.radiusEntry),
 )
 
+/** The app is light only, like the web app. */
 @Composable
-fun AppTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
-    content: @Composable () -> Unit
-) {
-    MaterialTheme(
-        colorScheme = if (darkTheme) DarkColors else LightColors,
-        typography = AppTypography,
-        content = content
-    )
+fun AppTheme(content: @Composable () -> Unit) {
+    MaterialTheme(colorScheme = HswColors, typography = AppTypography, shapes = HswShapes, content = content)
 }

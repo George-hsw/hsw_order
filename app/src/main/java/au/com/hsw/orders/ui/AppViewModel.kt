@@ -1,0 +1,136 @@
+package au.com.hsw.orders.ui
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import au.com.hsw.orders.data.Access
+import au.com.hsw.orders.data.AuthRepository
+import au.com.hsw.orders.data.Enrolment
+import au.com.hsw.orders.data.MfaNeed
+import au.com.hsw.orders.data.ProfileRepository
+import au.com.hsw.orders.data.SignInResult
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import java.io.IOException
+import javax.inject.Inject
+
+/** Where the person is in signing in. The same order as the web app: password, then two-step, then the app. */
+sealed interface Gate {
+    data object Checking : Gate
+    data object SignedOut : Gate
+    data object MustChangePassword : Gate
+    data class Mfa(val need: MfaNeed) : Gate
+    data class Ready(val access: Access) : Gate
+    data class Failed(val offline: Boolean) : Gate
+}
+
+@HiltViewModel
+class AppViewModel @Inject constructor(
+    private val auth: AuthRepository,
+    private val profiles: ProfileRepository,
+) : ViewModel() {
+    private val _gate = MutableStateFlow<Gate>(Gate.Checking)
+    val gate: StateFlow<Gate> = _gate.asStateFlow()
+
+    /** Short messages for the toast (snackbar). */
+    private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 4)
+    val messages: SharedFlow<String> = _messages.asSharedFlow()
+
+    private val _busy = MutableStateFlow(false)
+    val busy: StateFlow<Boolean> = _busy.asStateFlow()
+
+    private val _enrolment = MutableStateFlow<Enrolment?>(null)
+    val enrolment: StateFlow<Enrolment?> = _enrolment.asStateFlow()
+    private val _enrolFailed = MutableStateFlow(false)
+    val enrolFailed: StateFlow<Boolean> = _enrolFailed.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            auth.signedIn.collect {
+                when (it) {
+                    null -> _gate.value = Gate.Checking
+                    false -> _gate.value = Gate.SignedOut
+                    true -> resolve()
+                }
+            }
+        }
+    }
+
+    fun retry() { viewModelScope.launch { resolve() } }
+
+    /** Works out the next step after sign-in: a new password, the two-step code, or the app. */
+    private suspend fun resolve() {
+        _gate.value = Gate.Checking
+        val session = auth.session ?: return
+        val userId = session.user?.id ?: return
+        val email = session.user?.email.orEmpty()
+        try {
+            if (auth.mustChangePassword(userId)) { _gate.value = Gate.MustChangePassword; return }
+            val need = auth.mfaNeed()
+            if (need != null) { _gate.value = Gate.Mfa(need); if (need == MfaNeed.Enrol) beginEnrolment(); return }
+            _gate.value = Gate.Ready(profiles.load(email, userId))
+        } catch (e: Exception) {
+            _gate.value = Gate.Failed(offline = e is IOException)
+        }
+    }
+
+    fun signIn(email: String, password: String) = launchBusy {
+        when (auth.signIn(email, password)) {
+            SignInResult.Ok -> Unit
+            SignInResult.TooManyAttempts -> say("Too many attempts. Wait a few minutes and try again.")
+            SignInResult.Wrong -> say("That email or password is not right.")
+        }
+    }
+
+    fun changePassword(password: String, again: String) {
+        if (password.length < MIN_PASSWORD) return say("Use at least $MIN_PASSWORD characters.")
+        if (password != password.trim()) return say("Remove the spaces at the start or end.")
+        if (password != again) return say("The two passwords are not the same.")
+        launchBusy {
+            try {
+                val done = auth.changePassword(password)
+                say(if (done) "Password saved. Sign in with your new password." else "Your password was saved, but we could not finish. Sign in with the new password.")
+            } catch (e: Exception) {
+                say(if (e.message?.contains(Regex("same|different", RegexOption.IGNORE_CASE)) == true) "Choose a password different from the temporary one." else "Could not save the password. Try again.")
+            }
+        }
+    }
+
+    fun signOut(everywhere: Boolean = false) = launchBusy {
+        try { auth.signOut(everywhere) } catch (e: Exception) { say(if (everywhere) "Could not sign you out of the other devices. Try again." else "Could not sign out. Try again.") }
+    }
+
+    fun beginEnrolment() {
+        _enrolment.value = null
+        _enrolFailed.value = false
+        viewModelScope.launch {
+            val e = auth.startEnrolment()
+            _enrolment.value = e
+            _enrolFailed.value = e == null
+        }
+    }
+
+    fun verify(code: String, need: MfaNeed) = launchBusy {
+        val ok = auth.verifyCode(code, if (need == MfaNeed.Enrol) _enrolment.value?.factorId else null)
+        if (!ok) { say("That code is not right. Codes change every 30 seconds: wait for a new one and try again."); return@launchBusy }
+        say(if (need == MfaNeed.Enrol) "Two-step sign-in is set up." else "Signed in.")
+        resolve()
+    }
+
+    private fun say(message: String) { _messages.tryEmit(message) }
+
+    private fun launchBusy(block: suspend () -> Unit) {
+        if (_busy.value) return
+        viewModelScope.launch {
+            _busy.value = true
+            try { block() } finally { _busy.value = false }
+        }
+    }
+
+    companion object { const val MIN_PASSWORD = 10 }
+}

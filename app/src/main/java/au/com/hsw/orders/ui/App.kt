@@ -1,133 +1,123 @@
 package au.com.hsw.orders.ui
 
+import android.content.Context
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.Icon
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationRail
-import androidx.compose.material3.NavigationRailItem
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.windowsizeclass.WindowSizeClass
-import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
-import androidx.navigation.NavGraph.Companion.findStartDestination
-import androidx.navigation.NavHostController
-import androidx.navigation.NavType
-import androidx.navigation.compose.NavHost
-import androidx.navigation.compose.composable
-import androidx.navigation.compose.currentBackStackEntryAsState
-import androidx.navigation.compose.rememberNavController
-import androidx.navigation.navArgument
-import au.com.hsw.orders.R
-import au.com.hsw.orders.ui.screens.AccountDeletionScreen
-import au.com.hsw.orders.ui.screens.AuthScreen
-import au.com.hsw.orders.ui.screens.DetailScreen
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import au.com.hsw.orders.data.ADMIN_EMAIL
+import au.com.hsw.orders.data.Access
+import au.com.hsw.orders.domain.AreaId
+import au.com.hsw.orders.ui.components.LoadingState
+import au.com.hsw.orders.ui.components.MessageState
+import au.com.hsw.orders.ui.components.HswLogo
+import au.com.hsw.orders.ui.screens.ChangePasswordScreen
 import au.com.hsw.orders.ui.screens.HomeScreen
-import au.com.hsw.orders.ui.screens.SettingsScreen
+import au.com.hsw.orders.ui.screens.LoginScreen
+import au.com.hsw.orders.ui.screens.MfaScreen
+import au.com.hsw.orders.ui.theme.HswColor
+import au.com.hsw.orders.ui.theme.HswSize
+import au.com.hsw.orders.ui.theme.Motion
+import au.com.hsw.orders.ui.theme.rememberReducedMotion
 
-/**
- * Shell: a bottom bar on phones, a navigation rail on tablets and foldables, and a detail
- * route inside the same NavHost. Nothing here needs a network key to run.
- */
 @Composable
-fun App(windowSizeClass: WindowSizeClass) {
-    val navController = rememberNavController()
-    val backStackEntry by navController.currentBackStackEntryAsState()
-    val route = backStackEntry?.destination?.route
-    val expanded = windowSizeClass.widthSizeClass == WindowWidthSizeClass.Expanded
-    val homeLabel = stringResource(R.string.tab_home)
-    val settingsLabel = stringResource(R.string.tab_settings)
+fun App(vm: AppViewModel = hiltViewModel()) {
+    val gate by vm.gate.collectAsState()
+    val reduced = rememberReducedMotion()
+    val snackbar = remember { SnackbarHostState() }
+    LaunchedEffect(Unit) { vm.messages.collect { snackbar.showSnackbar(it) } }
 
-    val navigateTo: (String) -> Unit = { target ->
-        navController.navigate(target) {
-            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-            launchSingleTop = true
-            restoreState = true
-        }
-    }
-
-    if (expanded) {
-        Row(Modifier.fillMaxSize()) {
-            if (route == Routes.HOME || route == Routes.SETTINGS) {
-                NavigationRail {
-                    NavigationRailItem(
-                        selected = route == Routes.HOME,
-                        onClick = { navigateTo(Routes.HOME) },
-                        icon = { Icon(Icons.Filled.Home, contentDescription = null) },
-                        label = { Text(homeLabel) }
-                    )
-                    NavigationRailItem(
-                        selected = route == Routes.SETTINGS,
-                        onClick = { navigateTo(Routes.SETTINGS) },
-                        icon = { Icon(Icons.Filled.Settings, contentDescription = null) },
-                        label = { Text(settingsLabel) }
-                    )
-                }
+    Box(Modifier.fillMaxSize().background(HswColor.paper)) {
+        // Each step of signing in cross-fades into the next; with animations off it is a quick fade.
+        AnimatedContent(
+            targetState = gate::class,
+            transitionSpec = { fadeIn(if (reduced) Motion.reducedFade() else Motion.glide()) togetherWith fadeOut(Motion.reducedFade()) },
+            label = "gate",
+        ) {
+            when (val g = gate) {
+                Gate.Checking -> LoadingState()
+                Gate.SignedOut -> LoginScreen(vm)
+                Gate.MustChangePassword -> ChangePasswordScreen(vm)
+                is Gate.Mfa -> MfaScreen(vm, g.need)
+                is Gate.Failed -> MessageState(
+                    title = if (g.offline) "You're offline" else "Something went wrong",
+                    detail = if (g.offline) "Check your connection, then try again." else "We could not load your account. Try again.",
+                    onRetry = vm::retry,
+                )
+                is Gate.Ready -> if (g.access.noAccess) NoAccess(vm) else Shell(vm, g.access)
             }
-            AppNavHost(navController, Modifier.weight(1f))
         }
-    } else {
-        Scaffold(
-            bottomBar = {
-                if (route == Routes.HOME || route == Routes.SETTINGS) {
-                    NavigationBar {
-                        NavigationBarItem(
-                            selected = route == Routes.HOME,
-                            onClick = { navigateTo(Routes.HOME) },
-                            // The label already names the destination, so the icon is
-                            // decorative here; giving it a description would double-announce.
-                            icon = { Icon(Icons.Filled.Home, contentDescription = null) },
-                            label = { Text(homeLabel) }
-                        )
-                        NavigationBarItem(
-                            selected = route == Routes.SETTINGS,
-                            onClick = { navigateTo(Routes.SETTINGS) },
-                            icon = { Icon(Icons.Filled.Settings, contentDescription = null) },
-                            label = { Text(settingsLabel) }
-                        )
-                    }
-                }
-            }
-        ) { padding ->
-            AppNavHost(navController, Modifier.padding(padding))
+        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).safeDrawingPadding()) { data ->
+            Snackbar(data, containerColor = HswColor.ink, contentColor = HswColor.paper2, shape = androidx.compose.material3.MaterialTheme.shapes.small)
         }
     }
 }
 
 @Composable
-private fun AppNavHost(navController: NavHostController, modifier: Modifier = Modifier) {
-    NavHost(navController = navController, startDestination = Routes.HOME, modifier = modifier) {
-        composable(Routes.HOME) {
-            HomeScreen(onOpen = { id -> navController.navigate(Routes.detail(id)) })
-        }
-        composable(
-            route = Routes.DETAIL,
-            arguments = listOf(navArgument("id") { type = NavType.StringType })
-        ) {
-            DetailScreen(onBack = { navController.popBackStack() })
-        }
-        composable(Routes.SETTINGS) {
-            SettingsScreen(
-                onSignIn = { navController.navigate(Routes.AUTH) },
-                onDeleteAccount = { navController.navigate(Routes.DELETE_ACCOUNT) }
-            )
-        }
-        composable(Routes.AUTH) {
-            AuthScreen(onBack = { navController.popBackStack() })
-        }
-        composable(Routes.DELETE_ACCOUNT) {
-            AccountDeletionScreen(
-                onBack = { navController.popBackStack() },
-                onDeleted = { navController.popBackStack(Routes.SETTINGS, inclusive = false) }
+private fun NoAccess(vm: AppViewModel) {
+    Column(Modifier.fillMaxSize().safeDrawingPadding().padding(HswSize.spaceLg)) {
+        Text("This email is not linked to an active store. Ask the admin ($ADMIN_EMAIL).", color = HswColor.error)
+        TextButton(onClick = { vm.signOut() }) { Text("Sign out", color = HswColor.ink) }
+    }
+}
+
+/** The signed-in app: the top bar with the wordmark and who you are, and Home under it. */
+@Composable
+private fun Shell(vm: AppViewModel, access: Access) {
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("hsw", Context.MODE_PRIVATE) }
+    val lastKey = "last-area:${access.email}"
+    var last by remember { mutableStateOf(AreaId.entries.firstOrNull { it.key == prefs.getString(lastKey, null) }) }
+
+    Scaffold(
+        containerColor = HswColor.paper,
+        topBar = {
+            Row(
+                Modifier.fillMaxWidth().background(HswColor.paper2).border(1.dp, HswColor.ink).statusBarsPadding().padding(horizontal = HswSize.spaceMd, vertical = HswSize.spaceXs),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                HswLogo(width = 110.dp)
+                Column(Modifier.weight(1f).padding(horizontal = HswSize.spaceSm)) {
+                    Text(access.displayName, style = androidx.compose.material3.MaterialTheme.typography.labelMedium, maxLines = 1)
+                    Text(access.email, style = androidx.compose.material3.MaterialTheme.typography.bodySmall, color = HswColor.muted, maxLines = 1)
+                }
+                TextButton(onClick = { vm.signOut() }, modifier = Modifier.padding(0.dp)) { Text("Sign out", color = HswColor.link) }
+            }
+        },
+    ) { padding ->
+        Box(Modifier.padding(padding)) {
+            HomeScreen(
+                access = access, last = last,
+                onPick = { id -> prefs.edit().putString(lastKey, id.key).apply(); last = id },
+                onSignOutEverywhere = { vm.signOut(everywhere = true) },
             )
         }
     }
