@@ -12,7 +12,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -37,6 +36,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -142,13 +144,19 @@ private fun Shell(vm: AppViewModel, access: Access, onMessage: (String) -> Unit)
         containerColor = HswColor.paper,
         topBar = {
             Row(
-                Modifier.fillMaxWidth().background(HswColor.paper2).border(1.dp, HswColor.ink).statusBarsPadding().padding(horizontal = HswSize.spaceMd, vertical = HswSize.spaceXs),
+                // The web's .topbar: paper-2 with a hairline rule along the bottom only.
+                Modifier.fillMaxWidth().background(HswColor.paper2)
+                    .drawBehind { val y = size.height - 0.5.dp.toPx(); drawLine(HswColor.ink, Offset(0f, y), Offset(size.width, y), 1.dp.toPx()) }
+                    .statusBarsPadding().padding(horizontal = HswSize.spaceMd, vertical = HswSize.spaceXs),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 HswLogo(width = 110.dp)
-                Column(Modifier.weight(1f).padding(horizontal = HswSize.spaceSm)) {
-                    Text(access.displayName, style = androidx.compose.material3.MaterialTheme.typography.labelMedium, maxLines = 1)
-                    Text(access.email, style = androidx.compose.material3.MaterialTheme.typography.bodySmall, color = HswColor.muted, maxLines = 1)
+                // Who is signed in: the web hides the name and email at phone width (44rem and under), so only a wider screen shows them.
+                Column(Modifier.weight(1f).padding(horizontal = HswSize.spaceSm), horizontalAlignment = Alignment.End) {
+                    if (LocalConfiguration.current.screenWidthDp > PHONE_MAX_DP) {
+                        Text(access.displayName, style = androidx.compose.material3.MaterialTheme.typography.labelMedium, maxLines = 1)
+                        Text(access.email, style = androidx.compose.material3.MaterialTheme.typography.bodySmall, color = HswColor.muted, maxLines = 1)
+                    }
                 }
                 if (open != null) TextButton(onClick = { open = null; jump = null; quoteSeed = null; salesStart = null }) { Text("Home", color = HswColor.link) }
                 TextButton(onClick = { vm.signOut() }, modifier = Modifier.padding(0.dp)) { Text("Sign out", color = HswColor.link) }
@@ -175,6 +183,9 @@ private fun Shell(vm: AppViewModel, access: Access, onMessage: (String) -> Unit)
         }
     } }
 }
+
+/** The web's phone layout applies at 44rem (704 px) and narrower. */
+private const val PHONE_MAX_DP = 704
 
 /** The usage log's name for an area with no tabs of its own, as the web names its views ("home", "price" and so on). */
 private fun singleViewKey(open: AreaId?): String? = when (open) {
