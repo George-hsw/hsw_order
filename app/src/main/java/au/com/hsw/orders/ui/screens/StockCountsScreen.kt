@@ -3,14 +3,12 @@ package au.com.hsw.orders.ui.screens
 import au.com.hsw.orders.data.Usage
 import au.com.hsw.orders.ui.theme.animatedItems
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
@@ -36,8 +34,16 @@ import au.com.hsw.orders.domain.byImpact
 import au.com.hsw.orders.domain.scopeLabel
 import au.com.hsw.orders.domain.variance
 import au.com.hsw.orders.ui.components.HswButton
+import au.com.hsw.orders.ui.components.FilterChips
+import au.com.hsw.orders.ui.components.HswCard
+import au.com.hsw.orders.ui.components.LoadingBlock
+import au.com.hsw.orders.ui.components.ScreenLead
+import au.com.hsw.orders.ui.components.Stat
+import au.com.hsw.orders.ui.components.StatGrid
+import au.com.hsw.orders.ui.components.tabular
+import au.com.hsw.orders.ui.theme.HswColor
+import androidx.compose.foundation.layout.padding
 import au.com.hsw.orders.ui.components.HswField
-import au.com.hsw.orders.ui.components.LoadingState
 import au.com.hsw.orders.ui.components.Muted
 import au.com.hsw.orders.ui.theme.HswSize
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -139,6 +145,24 @@ fun StockCountsScreen(access: Access, onMessage: (String) -> Unit, vm: StockCoun
     LaunchedEffect(Unit) { vm.messages.collect(onMessage) }
     var ask by remember { mutableStateOf<CountRow?>(null) }
     val who = { e: String? -> access.who(e).ifEmpty { "–" } }
+    val all = s.counts.data
+
+    StockCountsBody(access, s, vm, onDelete = { ask = it })
+
+    val current = s.current
+    if (current != null && all?.any { it.id == s.openId } == true) CountDetail(current, who, s.lines, s.nav, vm, onMessage)
+    ask?.let { c ->
+        ConfirmDialog(
+            "Delete this ${scopeLabel(c).lowercase()}?", "${c.lines} ${if (c.lines == 1) "item" else "items"} counted at ${c.storeName} will be removed. This cannot be undone.",
+            "Delete count", onConfirm = { vm.remove(c) }, onDismiss = { ask = null }, danger = true,
+        )
+    }
+}
+
+/** The Counts list for a state: search, the status filter and a card per count. Drawn in screenshot tests. */
+@Composable
+internal fun StockCountsBody(access: Access, s: CountsState, vm: StockCountsViewModel, onDelete: (CountRow) -> Unit) {
+    val who = { e: String? -> access.who(e).ifEmpty { "–" } }
     val multi = access.multi
     val all = s.counts.data
 
@@ -153,46 +177,34 @@ fun StockCountsScreen(access: Access, onMessage: (String) -> Unit, vm: StockCoun
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(HswSize.spaceMd), verticalArrangement = Arrangement.spacedBy(HswSize.spaceSm)) {
         item(key = "head") {
             Column(verticalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
-                Text("Counts", style = MaterialTheme.typography.displaySmall)
-                Muted("Every stock take for your ${if (multi) "stores" else "store"}, newest first.")
+                // The bar and the tab say Counts: the first line says what the list holds.
+                ScreenLead("Every stock take for your ${if (multi) "stores" else "store"}, newest first")
                 HswField("Search counts", s.q, vm::setQ, placeholder = "Search by vendor, category, NAV number, person or store…")
-                Segmented(CountsFilter.entries.map { it to it.label }, s.filter, vm::setFilter)
+                FilterChips(CountsFilter.entries.map { it to it.label }, s.filter, vm::setFilter)
             }
         }
         when {
             s.counts is Loaded.Failed -> item(key = "failed") { StateBlock("Counts did not load", "Check your connection and try again.", error = true, onRetry = vm::load) }
-            all == null -> item(key = "loading") { Box(Modifier.fillMaxWidth().height(160.dp)) { LoadingState() } }
+            all == null -> item(key = "loading") { LoadingBlock(160.dp) }
             shown.isEmpty() -> item(key = "empty") {
                 val none = all.isEmpty()
                 StateBlock(if (none) "No stock takes yet" else "No counts match", if (none) "Start one on the Count tab." else "Try a different search or status.")
             }
             else -> animatedItems(shown, key = { it.id }) { c ->
-                OrderCard {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                HswCard {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
                         Text(scopeLabel(c), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
                         CountStatusChip(c.status)
                     }
-                    Muted("Started ${countWhen(c.createdAt)}${if (multi) ", ${c.storeName}" else ""}, by ${who(c.createdBy)}")
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(HswSize.spaceMd), verticalArrangement = Arrangement.spacedBy(HswSize.space2xs)) {
-                        CountFact("Items", c.lines.toString()); CountFact("Differ", c.differ.toString())
-                        CountFact("More", money(c.gainValue)); CountFact("Fewer", money(c.lossValue))
-                    }
-                    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs), verticalArrangement = Arrangement.spacedBy(HswSize.spaceXs), itemVerticalAlignment = Alignment.CenterVertically) {
-                        if (c.status == "open") Muted("Continue on the Count tab") else HswButton("Open", { vm.open(c) }, primary = false)
-                        if (c.status != "posted") DangerButton("Delete", { ask = c })
+                    Text("Started ${countWhen(c.createdAt)}${if (multi) ", ${c.storeName}" else ""}, by ${who(c.createdBy)}", style = MaterialTheme.typography.bodyMedium.tabular(), color = HswColor.muted)
+                    StatGrid(listOf(Stat("Items", c.lines.toString()), Stat("Differ", c.differ.toString()), Stat("More", money(c.gainValue)), Stat("Fewer", money(c.lossValue))))
+                    Row(Modifier.fillMaxWidth().padding(top = HswSize.space2xs), horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs), verticalAlignment = Alignment.CenterVertically) {
+                        if (c.status == "open") Muted("Continue on the Count tab", Modifier.weight(1f)) else HswButton("Open", { vm.open(c) }, Modifier.weight(1f), primary = false)
+                        if (c.status != "posted") DangerButton("Delete", { onDelete(c) })
                     }
                 }
             }
         }
-    }
-
-    val current = s.current
-    if (current != null && all?.any { it.id == s.openId } == true) CountDetail(current, who, s.lines, s.nav, vm, onMessage)
-    ask?.let { c ->
-        ConfirmDialog(
-            "Delete this ${scopeLabel(c).lowercase()}?", "${c.lines} ${if (c.lines == 1) "item" else "items"} counted at ${c.storeName} will be removed. This cannot be undone.",
-            "Delete count", onConfirm = { vm.remove(c) }, onDismiss = { ask = null }, danger = true,
-        )
     }
 }
 

@@ -8,9 +8,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -52,8 +50,15 @@ import au.com.hsw.orders.domain.lastCounted
 import au.com.hsw.orders.domain.parseInstant
 import au.com.hsw.orders.domain.scopeLabel
 import au.com.hsw.orders.ui.components.HswButton
+import au.com.hsw.orders.ui.components.HswCard
+import au.com.hsw.orders.ui.components.ICON_SCAN
+import au.com.hsw.orders.ui.components.LoadingBlock
+import au.com.hsw.orders.ui.components.ScreenLead
+import au.com.hsw.orders.ui.components.SectionTitle
+import au.com.hsw.orders.ui.components.Stat
+import au.com.hsw.orders.ui.components.StatGrid
+import au.com.hsw.orders.ui.components.tabular
 import au.com.hsw.orders.ui.components.HswField
-import au.com.hsw.orders.ui.components.LoadingState
 import au.com.hsw.orders.ui.components.Muted
 import au.com.hsw.orders.ui.theme.HswColor
 import au.com.hsw.orders.ui.theme.HswSize
@@ -210,82 +215,11 @@ fun StockTakeScreen(access: Access, onMessage: (String) -> Unit, vm: StockTakeVi
         return
     }
 
-    val counts = s.counts.data ?: emptyList()
-    val openCounts = counts.filter { it.status == "open" }
-    val options = remember(s.picker, s.filter) {
-        val term = s.filter.trim().lowercase()
-        (s.picker.data ?: emptyList()).filter { term.isEmpty() || it.label.lowercase().contains(term) || it.sub.lowercase().contains(term) }
-    }
-
-    LazyColumn(Modifier.fillMaxSize().imePadding(), contentPadding = PaddingValues(HswSize.spaceMd), verticalArrangement = Arrangement.spacedBy(HswSize.spaceSm)) {
-        item(key = "head") {
-            Column(verticalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
-                Text("Stock take", style = MaterialTheme.typography.displaySmall)
-                Muted("${store?.name ?: ""}. Count the whole store, or a small part of it, and compare with the system as you go.")
-                if (access.multi) Picker("Store", stores.map { it.id to it.name }, s.storeId, { prefs.edit().putString(STORE_KEY, it).apply(); vm.changeStore(it) })
-            }
-        }
-        if (openCounts.isNotEmpty()) {
-            item(key = "openhead") { Text("In progress", style = MaterialTheme.typography.titleLarge) }
-            animatedItems(openCounts, key = { "open-" + it.id }) { c ->
-                OrderCard {
-                    Text(scopeLabel(c), style = MaterialTheme.typography.titleMedium)
-                    Muted("started ${countWhen(c.createdAt)}, ${c.lines} ${if (c.lines == 1) "item" else "items"} counted${if (c.differ > 0) ", ${c.differ} ${if (c.differ == 1) "differs" else "differ"}" else ""}")
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs), verticalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
-                        HswButton("Continue", { vm.setActive(c) }, primary = false)
-                        DangerButton("Delete", { ask = StartAsk.Delete(c) })
-                    }
-                }
-            }
-        }
-        item(key = "tiles") {
-            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(HswSize.spaceSm)) {
-                StartTile("Full stock take", "Count every item in the store, then copy the gains and losses for NAV.", Modifier.weight(1f), enabled = !s.starting,
-                    note = if (openCounts.any { it.kind == "full" }) "One is open. Tap to continue it." else null) {
-                    val existing = vm.openFull()
-                    if (existing != null) vm.setActive(existing) else ask = StartAsk.Full
-                }
-                StartTile("Rolling count", "Check one vendor or category, or just scan a few items, and fix the stock as you go.", Modifier.weight(1f), chosen = s.rolling, onClick = vm::toggleRolling)
-            }
-        }
-        if (s.rolling) {
-            item(key = "pickhead") {
-                Column(verticalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
-                    Text("What are you counting?", style = MaterialTheme.typography.titleLarge)
-                    Segmented(Pick.entries.map { it to it.label }, s.pick, vm::setPick)
-                }
-            }
-            when {
-                s.pick == Pick.None -> item(key = "justscan") {
-                    Column(verticalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
-                        Muted("Scan any items you like. There is no list to work through, so you finish when you are done.")
-                        HswButton("Start scanning", { vm.begin("rolling", "none", null) }, Modifier.fillMaxWidth(), enabled = !s.starting)
-                    }
-                }
-                s.picker is Loaded.Failed -> item(key = "pickfail") { StateBlock("The list did not load", error = true, onRetry = vm::loadPicker) }
-                s.picker !is Loaded.Ready -> item(key = "pickload") { Box(Modifier.fillMaxWidth().height(120.dp)) { LoadingState() } }
-                else -> {
-                    val noun = s.pick.key
-                    item(key = "pickfind") { HswField("Find a $noun", s.filter, vm::setFilter, placeholder = "Find a $noun…", imeAction = ImeAction.Search) }
-                    if (options.isEmpty()) item(key = "picknone") { StateBlock("No $noun matches", compact = true) }
-                    animatedItems(options, key = { "opt-$noun-" + it.value }) { o ->
-                        val last = lastCounted(counts, noun, o.value)
-                        OrderCard {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
-                                Column(Modifier.weight(1f)) {
-                                    Text(o.label, style = MaterialTheme.typography.titleMedium)
-                                    Muted("${if (o.sub.isNotEmpty()) "${o.sub}, " else ""}${o.items} ${if (o.items == 1) "item" else "items"}")
-                                }
-                                HswButton("Count", { vm.begin("rolling", noun, o.value) }, primary = false, enabled = !s.starting)
-                            }
-                            ToneChip(if (last != null) "Counted ${countWhen(last)}" else "Not counted yet", if (last != null) Tone.Plain else Tone.Warn)
-                        }
-                    }
-                }
-            }
-        }
-        if (s.counts is Loaded.Failed) item(key = "countsfail") { StateBlock("Your counts did not load", error = true, onRetry = vm::loadCounts) }
-    }
+    StockTakeBody(
+        access, s, vm, onStore = { prefs.edit().putString(STORE_KEY, it).apply(); vm.changeStore(it) },
+        onFull = { val existing = vm.openFull(); if (existing != null) vm.setActive(existing) else ask = StartAsk.Full },
+        onDelete = { ask = StartAsk.Delete(it) },
+    )
 
     when (val a = ask) {
         StartAsk.Full -> ConfirmDialog(
@@ -298,6 +232,90 @@ fun StockTakeScreen(access: Access, onMessage: (String) -> Unit, vm: StockTakeVi
             "Delete count", onConfirm = { vm.remove(a.c) }, onDismiss = { ask = null }, danger = true,
         )
         null -> Unit
+    }
+}
+
+/** The Count tab's start screen for a state: counts in progress, the two ways to start, and the rolling count's list. Drawn in screenshot tests. */
+@Composable
+internal fun StockTakeBody(access: Access, s: StockTakeState, vm: StockTakeViewModel, onStore: (String) -> Unit, onFull: () -> Unit, onDelete: (CountRow) -> Unit) {
+    val stores = access.stores
+    val store = stores.firstOrNull { it.id == s.storeId }
+    val counts = s.counts.data ?: emptyList()
+    val openCounts = counts.filter { it.status == "open" }
+    val options = remember(s.picker, s.filter) {
+        val term = s.filter.trim().lowercase()
+        (s.picker.data ?: emptyList()).filter { term.isEmpty() || it.label.lowercase().contains(term) || it.sub.lowercase().contains(term) }
+    }
+
+    LazyColumn(Modifier.fillMaxSize().imePadding(), contentPadding = PaddingValues(HswSize.spaceMd), verticalArrangement = Arrangement.spacedBy(HswSize.spaceSm)) {
+        item(key = "head") {
+            // The bar says Stock take: the first line is the store.
+            Column(verticalArrangement = Arrangement.spacedBy(HswSize.spaceSm)) {
+                ScreenLead(store?.name ?: "", detail = "Count the whole store, or a small part of it, and compare with the system as you go.")
+                if (access.multi) Picker("Store", stores.map { it.id to it.name }, s.storeId, onStore, Modifier.fillMaxWidth())
+            }
+        }
+        if (openCounts.isNotEmpty()) {
+            item(key = "openhead") { SectionTitle("In progress", count = openCounts.size.toString()) }
+            animatedItems(openCounts, key = { "open-" + it.id }) { c ->
+                HswCard {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
+                        Text(scopeLabel(c), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                        Text("Started ${countWhen(c.createdAt)}", style = MaterialTheme.typography.bodySmall.tabular(), color = HswColor.muted)
+                    }
+                    StatGrid(listOf(Stat("Counted", c.lines.toString()), Stat("Differ", c.differ.toString(), if (c.differ > 0) HswColor.warn else HswColor.ink)), columns = 2)
+                    Row(Modifier.padding(top = HswSize.space2xs), horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
+                        HswButton("Continue", { vm.setActive(c) }, Modifier.weight(1f), primary = false)
+                        DangerButton("Delete", { onDelete(c) })
+                    }
+                }
+            }
+        }
+        item(key = "starthead") { SectionTitle(if (openCounts.isEmpty()) "Start a count" else "Start another") }
+        item(key = "tiles") {
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(HswSize.spaceSm)) {
+                StartTile("Full stock take", "Count every item in the store, then copy the gains and losses for NAV.", Modifier.weight(1f), enabled = !s.starting,
+                    note = if (openCounts.any { it.kind == "full" }) "One is open. Tap to continue it." else null, onClick = onFull)
+                StartTile("Rolling count", "Check one vendor or category, or just scan a few items, and fix the stock as you go.", Modifier.weight(1f), chosen = s.rolling, onClick = vm::toggleRolling)
+            }
+        }
+        if (s.rolling) {
+            item(key = "pickhead") {
+                Column(verticalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
+                    SectionTitle("What are you counting?")
+                    Segmented(Pick.entries.map { it to it.label }, s.pick, vm::setPick)
+                }
+            }
+            when {
+                s.pick == Pick.None -> item(key = "justscan") {
+                    Column(verticalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
+                        Muted("Scan any items you like. There is no list to work through, so you finish when you are done.")
+                        HswButton("Start scanning", { vm.begin("rolling", "none", null) }, Modifier.fillMaxWidth(), enabled = !s.starting, icon = ICON_SCAN)
+                    }
+                }
+                s.picker is Loaded.Failed -> item(key = "pickfail") { StateBlock("The list did not load", error = true, onRetry = vm::loadPicker) }
+                s.picker !is Loaded.Ready -> item(key = "pickload") { LoadingBlock(120.dp) }
+                else -> {
+                    val noun = s.pick.key
+                    item(key = "pickfind") { HswField("Find a $noun", s.filter, vm::setFilter, placeholder = "Find a $noun…", imeAction = ImeAction.Search) }
+                    if (options.isEmpty()) item(key = "picknone") { StateBlock("No $noun matches", compact = true) }
+                    animatedItems(options, key = { "opt-$noun-" + it.value }) { o ->
+                        val last = lastCounted(counts, noun, o.value)
+                        HswCard {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(HswSize.spaceSm)) {
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(HswSize.space2xs)) {
+                                    Text(o.label, style = MaterialTheme.typography.titleMedium)
+                                    Text("${if (o.sub.isNotEmpty()) "${o.sub}, " else ""}${o.items} ${if (o.items == 1) "item" else "items"}", style = MaterialTheme.typography.bodyMedium.tabular(), color = HswColor.muted)
+                                    ToneChip(if (last != null) "Counted ${countWhen(last)}" else "Not counted yet", if (last != null) Tone.Plain else Tone.Warn)
+                                }
+                                HswButton("Count", { vm.begin("rolling", noun, o.value) }, primary = false, enabled = !s.starting)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if (s.counts is Loaded.Failed) item(key = "countsfail") { StateBlock("Your counts did not load", error = true, onRetry = vm::loadCounts) }
     }
 }
 
@@ -314,7 +332,7 @@ private fun StartTile(title: String, body: String, modifier: Modifier, enabled: 
         verticalArrangement = Arrangement.spacedBy(HswSize.space2xs),
     ) {
         Text(title, style = MaterialTheme.typography.titleMedium)
-        Text(body, style = MaterialTheme.typography.bodySmall, color = HswColor.muted)
-        note?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = HswColor.muted) }
+        Text(body, style = MaterialTheme.typography.bodyMedium, color = HswColor.muted)
+        note?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = HswColor.link) }
     }
 }

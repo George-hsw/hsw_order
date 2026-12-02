@@ -7,7 +7,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -17,7 +16,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -55,8 +53,19 @@ import au.com.hsw.orders.domain.stillToCount
 import au.com.hsw.orders.domain.syncedLabel
 import au.com.hsw.orders.domain.variance
 import au.com.hsw.orders.ui.components.HswButton
+import au.com.hsw.orders.ui.components.BackLink
+import au.com.hsw.orders.ui.components.HswCard
+import au.com.hsw.orders.ui.components.ICON_CHEVRON_RIGHT
+import au.com.hsw.orders.ui.components.ICON_SCAN
+import au.com.hsw.orders.ui.components.LineIcon
+import au.com.hsw.orders.ui.components.LoadingBlock
+import au.com.hsw.orders.ui.components.SectionTitle
+import au.com.hsw.orders.ui.components.Stat
+import au.com.hsw.orders.ui.components.StatGrid
+import au.com.hsw.orders.ui.components.tabular
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.text.style.TextOverflow
 import au.com.hsw.orders.ui.components.HswField
-import au.com.hsw.orders.ui.components.LoadingState
 import au.com.hsw.orders.ui.components.Muted
 import au.com.hsw.orders.ui.theme.HswColor
 import au.com.hsw.orders.ui.theme.HswSize
@@ -350,7 +359,6 @@ fun StockCountScreen(
     val c = s.count ?: count
     val open = c.status == "open"
     val d = remember(s) { CountDerived(s) }
-    val label = scopeLabel(c)
 
     var scanning by remember { mutableStateOf(false) } // a scan session: after each item the scanner opens again, as the web scanner stays open
     fun scan() {
@@ -369,64 +377,7 @@ fun StockCountScreen(
     }
     val afterSheet = { fromScan: Boolean -> if (fromScan && scanning) scan() }
 
-    LazyColumn(Modifier.fillMaxSize().imePadding(), contentPadding = PaddingValues(HswSize.spaceMd), verticalArrangement = Arrangement.spacedBy(HswSize.spaceSm)) {
-        item(key = "head") {
-            Column(verticalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
-                Text(label, style = MaterialTheme.typography.displaySmall)
-                Muted("${store.name}${if (c.name.isNotEmpty()) ", ${c.name}" else ""}. ${s.syncedAt?.let { syncedLabel(it) + "." } ?: "The system figure appears after you enter each count."}")
-                Row(horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
-                    HswButton("Leave", onLeave, Modifier.weight(1f).semantics { contentDescription = "Leave, keep counting later" }, primary = false)
-                    HswButton("Finish count", { vm.setFinishing(true) }, Modifier.weight(1f), primary = false, enabled = s.lines.isNotEmpty())
-                }
-            }
-        }
-        item(key = "find") {
-            OrderCard {
-                HswField("Item number, barcode or name", s.text, vm::onText, placeholder = "Item number, barcode or name", imeAction = ImeAction.Search, onDone = vm::submitFind)
-                Row(horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
-                    HswButton("Find", vm::submitFind, Modifier.weight(1f), primary = false, enabled = !s.looking)
-                    HswButton("Scan", ::scan, Modifier.weight(1f))
-                }
-                if (s.message.isNotEmpty()) Note(s.message, bad = true)
-                if (s.message.isEmpty() && s.noMatch.isNotEmpty() && s.results.isEmpty()) Muted("No item matches “${s.noMatch}”. Check the number, try part of the name, or scan it.")
-                s.results.forEach { r ->
-                    PickRow(r.item.description.ifEmpty { r.item.code }, r.item.code + if (d.lineOf.containsKey(r.item.code)) ", already counted" else "") { vm.pick(r) }
-                }
-                Muted(
-                    if (d.scoped) when (s.range) {
-                        Loaded.Loading, Loaded.Off -> "Loading the range…"
-                        Loaded.Failed -> "The range did not load."
-                        is Loaded.Ready -> "${d.countedInScope} of ${d.scopeTotal} counted${differText(d.differ)}"
-                    } else "${s.lines.size} ${if (s.lines.size == 1) "item" else "items"} counted${differText(d.differ)}",
-                )
-                if (d.scoped && d.rangeData != null && d.scopeTotal > 0) CountBar(d.countedInScope, d.scopeTotal)
-                if (!d.scoped && c.kind == "full" && s.lines.isEmpty() && s.loaded) Muted("Scan every item you can find, shelf by shelf. Items you do not scan are left alone unless you decide otherwise at the end.")
-            }
-        }
-        if (d.scoped && s.range is Loaded.Failed) item(key = "rangefail") { StateBlock("The range did not load", error = true, onRetry = vm::loadRange) }
-        val range = d.rangeData
-        if (d.scoped && range != null) {
-            item(key = "withstock") { Segmented(listOf(true to "With stock (${d.stocked.size})", false to "All items (${range.size})"), s.withStock, vm::setWithStock) }
-            if (s.withStock && d.stocked.isEmpty() && range.isNotEmpty()) item(key = "nostock") { Note("Nothing in ${label.lowercase()} has stock on the system. Choose All items to count them anyway.") }
-            if (d.remaining.isNotEmpty()) {
-                item(key = "tocounthead") { SectionHead("Still to count", d.remaining.size) }
-                items(d.remaining.take(s.toCountShown), key = { "todo-" + it.item.code }) { p ->
-                    PickRow(p.item.description.ifEmpty { p.item.code }, p.item.code + if ((p.stock?.inventory ?: 0.0) < 0) ", negative on the system" else "") { vm.openItem(p) }
-                }
-                if (d.remaining.size > s.toCountShown) item(key = "tocountmore") { HswButton("Show more", vm::moreToCount, Modifier.fillMaxWidth(), primary = false) }
-            }
-            if (d.remaining.isEmpty() && d.scopeTotal > 0) item(key = "alldone") { Note("Everything in ${label.lowercase()} is counted. Finish the count when you are ready.") }
-        }
-        item(key = "countedhead") { SectionHead("Counted", s.lines.size) }
-        when {
-            !s.loaded -> item(key = "countedload") { Box(Modifier.fillMaxWidth().height(96.dp)) { LoadingState() } }
-            s.lines.isEmpty() -> item(key = "countednone") { StateBlock("Nothing counted yet", "Scan an item to start.", compact = true) }
-            else -> {
-                animatedItems(d.recent, key = { "line-" + it.id }) { l -> CountLineCard(l, showValue = false) { HswButton("Recount", { vm.openByCode(l.itemCode) }, primary = false) } }
-                if (s.lines.size > s.recentShown) item(key = "countedmore") { HswButton("Show more", vm::moreRecent, Modifier.fillMaxWidth(), primary = false) }
-            }
-        }
-    }
+    StockCountBody(c, store, s, d, vm, onLeave, onScan = ::scan)
 
     val sheet = s.sheet
     if (sheet != null && open) {
@@ -445,31 +396,103 @@ fun StockCountScreen(
     }
 }
 
-private fun differText(n: Int) = if (n > 0) ", $n ${if (n == 1) "differs" else "differ"}" else ""
-
+/** Counting, for a state: the count's heading, the finder, what is still to count and what is counted. Drawn in screenshot tests. */
 @Composable
-private fun SectionHead(title: String, n: Int) {
-    Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
-        Text(title, style = MaterialTheme.typography.titleLarge)
-        Muted(n.toString())
+internal fun StockCountBody(c: CountRow, store: StoreRow, s: StockCountState, d: CountDerived, vm: StockCountViewModel, onLeave: () -> Unit, onScan: () -> Unit) {
+    val label = scopeLabel(c)
+    LazyColumn(Modifier.fillMaxSize().imePadding(), contentPadding = PaddingValues(HswSize.spaceMd), verticalArrangement = Arrangement.spacedBy(HswSize.spaceSm)) {
+        item(key = "head") {
+            Column(verticalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
+                // The count's own name is the heading (it changes with each count), the store and stock time under it.
+                BackLink("Leave", onLeave, Modifier.semantics { contentDescription = "Leave, keep counting later" })
+                Text(label, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+                Muted("${store.name}${if (c.name.isNotEmpty()) ", ${c.name}" else ""}. ${s.syncedAt?.let { syncedLabel(it) + "." } ?: "The system figure appears after you enter each count."}")
+            }
+        }
+        item(key = "find") {
+            HswCard {
+                HswField("Item number, barcode or name", s.text, vm::onText, placeholder = "Item number, barcode or name", imeAction = ImeAction.Search, onDone = vm::submitFind)
+                Row(Modifier.padding(top = HswSize.space2xs), horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
+                    HswButton("Find", vm::submitFind, Modifier.weight(1f), primary = false, enabled = !s.looking)
+                    HswButton("Scan", onScan, Modifier.weight(1f), icon = ICON_SCAN)
+                }
+                if (s.message.isNotEmpty()) Note(s.message, bad = true)
+                if (s.message.isEmpty() && s.noMatch.isNotEmpty() && s.results.isEmpty()) Muted("No item matches “${s.noMatch}”. Check the number, try part of the name, or scan it.")
+                if (s.results.isNotEmpty()) Column {
+                    s.results.forEach { r ->
+                        Rule()
+                        PickRow(r.item.description.ifEmpty { r.item.code }, r.item.code + if (d.lineOf.containsKey(r.item.code)) ", already counted" else "") { vm.pick(r) }
+                    }
+                }
+                Rule()
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        if (d.scoped) when (s.range) {
+                            Loaded.Loading, Loaded.Off -> "Loading the range…"
+                            Loaded.Failed -> "The range did not load."
+                            is Loaded.Ready -> "${d.countedInScope} of ${d.scopeTotal} counted${differText(d.differ)}"
+                        } else "${s.lines.size} ${if (s.lines.size == 1) "item" else "items"} counted${differText(d.differ)}",
+                        Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium.tabular(), color = HswColor.ink2,
+                    )
+                }
+                if (d.scoped && d.rangeData != null && d.scopeTotal > 0) CountBar(d.countedInScope, d.scopeTotal)
+                if (!d.scoped && c.kind == "full" && s.lines.isEmpty() && s.loaded) Muted("Scan every item you can find, shelf by shelf. Items you do not scan are left alone unless you decide otherwise at the end.")
+                HswButton("Finish count", { vm.setFinishing(true) }, Modifier.fillMaxWidth().padding(top = HswSize.space2xs), primary = false, enabled = s.lines.isNotEmpty())
+            }
+        }
+        if (d.scoped && s.range is Loaded.Failed) item(key = "rangefail") { StateBlock("The range did not load", error = true, onRetry = vm::loadRange) }
+        val range = d.rangeData
+        if (d.scoped && range != null) {
+            item(key = "withstock") { Segmented(listOf(true to "With stock (${d.stocked.size})", false to "All items (${range.size})"), s.withStock, vm::setWithStock) }
+            if (s.withStock && d.stocked.isEmpty() && range.isNotEmpty()) item(key = "nostock") { Note("Nothing in ${label.lowercase()} has stock on the system. Choose All items to count them anyway.") }
+            if (d.remaining.isNotEmpty()) {
+                item(key = "tocounthead") { SectionTitle("Still to count", count = d.remaining.size.toString()) }
+                item(key = "tocount") {
+                    HswCard {
+                        d.remaining.take(s.toCountShown).forEachIndexed { i, p ->
+                            if (i > 0) Rule()
+                            PickRow(p.item.description.ifEmpty { p.item.code }, p.item.code + if ((p.stock?.inventory ?: 0.0) < 0) ", negative on the system" else "") { vm.openItem(p) }
+                        }
+                    }
+                }
+                if (d.remaining.size > s.toCountShown) item(key = "tocountmore") { HswButton("Show more", vm::moreToCount, Modifier.fillMaxWidth(), primary = false) }
+            }
+            if (d.remaining.isEmpty() && d.scopeTotal > 0) item(key = "alldone") { Note("Everything in ${label.lowercase()} is counted. Finish the count when you are ready.") }
+        }
+        item(key = "countedhead") { SectionTitle("Counted", count = s.lines.size.toString()) }
+        when {
+            !s.loaded -> item(key = "countedload") { LoadingBlock(96.dp) }
+            s.lines.isEmpty() -> item(key = "countednone") { StateBlock("Nothing counted yet", "Scan an item to start.", compact = true) }
+            else -> {
+                animatedItems(d.recent, key = { "line-" + it.id }) { l -> CountLineCard(l, showValue = false) { HswButton("Recount", { vm.openByCode(l.itemCode) }, primary = false) } }
+                if (s.lines.size > s.recentShown) item(key = "countedmore") { HswButton("Show more", vm::moreRecent, Modifier.fillMaxWidth(), primary = false) }
+            }
+        }
     }
 }
+
+private fun differText(n: Int) = if (n > 0) ", $n ${if (n == 1) "differs" else "differ"}" else ""
 
 /** A row to tap in a list of items (the web .pricehits): the name, and a small line under it. */
 @Composable
 private fun PickRow(title: String, sub: String, onClick: () -> Unit) {
-    Column(Modifier.fillMaxWidth().heightIn(min = HswSize.hit).clickable(role = Role.Button, onClick = onClick).padding(vertical = HswSize.spaceXs)) {
-        Text(title, style = MaterialTheme.typography.titleMedium, color = HswColor.link)
-        Text(sub, style = MaterialTheme.typography.bodySmall, color = HswColor.muted)
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(role = Role.Button, onClick = onClick).padding(vertical = HswSize.spaceXs),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(HswSize.spaceSm),
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(sub, style = MaterialTheme.typography.bodySmall.tabular(), color = HswColor.muted)
+        }
+        LineIcon(ICON_CHEVRON_RIGHT, HswColor.muted, size = 20.dp)
     }
-    Rule()
 }
 
 /** How far through the range the count is (the web progress.countbar). */
 @Composable
 private fun CountBar(done: Int, total: Int) {
     Box(Modifier.fillMaxWidth().height(8.dp).clip(MaterialTheme.shapes.small).background(HswColor.paper3).semantics { contentDescription = "Items counted: $done of $total" }) {
-        Box(Modifier.fillMaxWidth((done.toFloat() / total).coerceIn(0f, 1f)).height(8.dp).background(HswColor.link))
+        Box(Modifier.fillMaxWidth((done.toFloat() / total).coerceIn(0f, 1f)).height(8.dp).background(HswColor.accent))
     }
 }
 
@@ -480,19 +503,19 @@ fun CountLineCard(l: CountLine, showValue: Boolean, systemFirst: Boolean = false
     OrderCard {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
             Column(Modifier.weight(1f)) {
-                Text(l.itemCode, style = MaterialTheme.typography.labelLarge, color = HswColor.muted)
-                Text(l.description, style = MaterialTheme.typography.titleMedium)
+                Text(l.description, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(l.itemCode, style = MaterialTheme.typography.bodySmall.tabular(), color = HswColor.muted)
             }
-            action?.invoke()
+            if (d == 0.0) ToneChip("Matches", Tone.Ok) else ToneChip(au.com.hsw.orders.domain.fmtDiff(d), if (d < 0) Tone.Bad else Tone.Warn)
         }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(HswSize.spaceMd), verticalArrangement = Arrangement.spacedBy(HswSize.space2xs), itemVerticalAlignment = Alignment.CenterVertically) {
-            if (systemFirst) { CountFact("System", fmtQty(l.systemQty)); CountFact("Counted", l.counted.toString()) }
-            else { CountFact("Counted", l.counted.toString()); CountFact("System", fmtQty(l.systemQty)) }
-            Column {
-                Text("Difference", style = MaterialTheme.typography.bodySmall, color = HswColor.muted)
-                if (d == 0.0) ToneChip("Matches", Tone.Ok) else ToneChip(au.com.hsw.orders.domain.fmtDiff(d), if (d < 0) Tone.Bad else Tone.Warn)
-            }
-            if (showValue) CountFact("Value", money(kotlin.math.abs(d) * l.unitCost))
+        // The same figures in the same columns on every card; the difference is the chip above.
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
+            StatGrid(buildList {
+                if (systemFirst) { add(Stat("System", fmtQty(l.systemQty))); add(Stat("Counted", l.counted.toString())) }
+                else { add(Stat("Counted", l.counted.toString())); add(Stat("System", fmtQty(l.systemQty))) }
+                if (showValue) add(Stat("Value", money(kotlin.math.abs(d) * l.unitCost)))
+            }, Modifier.weight(1f), columns = 3)
+            action?.invoke()
         }
     }
 }
@@ -501,6 +524,6 @@ fun CountLineCard(l: CountLine, showValue: Boolean, systemFirst: Boolean = false
 fun CountFact(label: String, value: String) {
     Column {
         Text(label, style = MaterialTheme.typography.bodySmall, color = HswColor.muted)
-        Text(value, style = MaterialTheme.typography.titleMedium)
+        Text(value, style = MaterialTheme.typography.titleMedium.tabular())
     }
 }

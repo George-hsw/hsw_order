@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -65,6 +64,10 @@ import au.com.hsw.orders.domain.variance
 import au.com.hsw.orders.domain.vendorOf
 import au.com.hsw.orders.domain.verdict
 import au.com.hsw.orders.ui.components.HswButton
+import au.com.hsw.orders.ui.components.HswIconButton
+import au.com.hsw.orders.ui.components.ICON_MINUS
+import au.com.hsw.orders.ui.components.ICON_PLUS
+import au.com.hsw.orders.ui.components.tabular
 import au.com.hsw.orders.ui.components.HswField
 import au.com.hsw.orders.ui.components.LoadingState
 import au.com.hsw.orders.ui.components.Muted
@@ -107,7 +110,7 @@ fun CountSheet(sheet: CountSheetState, existing: CountLine?, busy: Boolean, onSa
     fun step(d: Int) { val v = maxOf(0, (typed ?: 0) + d).toString(); field = TextFieldValue(v, TextRange(v.length)) }
 
     HswDialog(item.description, onClose) {
-        Muted(item.code + (vendor?.let { ", $it" } ?: "") + (item.barcode?.takeIf { it.isNotEmpty() }?.let { ", barcode $it" } ?: ""))
+        Text(item.code + (vendor?.let { ", $it" } ?: "") + (item.barcode?.takeIf { it.isNotEmpty() }?.let { ", barcode $it" } ?: ""), style = MaterialTheme.typography.bodyMedium.tabular(), color = HswColor.muted)
         if (conflict != null) Note(
             (conflict.current?.let { "${it.updatedBy ?: "Someone"} counted this as ${it.counted} just now." } ?: "Someone removed this count just now.") + " Check it and count again.",
             bad = true,
@@ -122,10 +125,10 @@ fun CountSheet(sheet: CountSheetState, existing: CountLine?, busy: Boolean, onSa
                 Text(if (existing != null && mode == CountMode.Add) "a shelf, the back room, another bay" else "count what you can see", style = MaterialTheme.typography.bodySmall, color = HswColor.muted)
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
-                HswButton("−", { step(-1) }, Modifier.width(56.dp).semantics { contentDescription = "One fewer" }, primary = false, enabled = (typed ?: 0) > 0)
+                HswIconButton(ICON_MINUS, "One fewer", { step(-1) }, enabled = (typed ?: 0) > 0)
                 BasicTextField(
                     value = field, onValueChange = { field = it }, singleLine = true,
-                    textStyle = MaterialTheme.typography.titleLarge.copy(color = HswColor.ink, textAlign = TextAlign.Center),
+                    textStyle = MaterialTheme.typography.titleLarge.tabular().copy(color = HswColor.ink, textAlign = TextAlign.Center),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = { submit() }),
                     cursorBrush = SolidColor(HswColor.focus),
@@ -138,7 +141,7 @@ fun CountSheet(sheet: CountSheetState, existing: CountLine?, busy: Boolean, onSa
                         ) { inner() }
                     },
                 )
-                HswButton("+", { step(1) }, Modifier.width(56.dp).semantics { contentDescription = "One more" }, primary = false)
+                HswIconButton(ICON_PLUS, "One more", { step(1) })
             }
             if (badQty) Text("Enter a whole number, like 6. Use 0 if there are none.", color = HswColor.error, style = MaterialTheme.typography.bodyMedium)
             FlowRow(Modifier.fillMaxWidth().padding(top = HswSize.spaceXs), horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs, Alignment.End), verticalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
@@ -158,7 +161,7 @@ fun CountSheet(sheet: CountSheetState, existing: CountLine?, busy: Boolean, onSa
                 Text("${fmtQty(abs(diff))} ${if (diff > 0) "more" else "fewer"} than the system, worth ${money(adjustValue(c, system, stock?.storeCost ?: existing?.unitCost ?: 0.0))} at cost.",
                     style = MaterialTheme.typography.bodyMedium)
             }
-            Text("Keep this count?", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold))
+            Text("Keep this count?", style = MaterialTheme.typography.titleMedium)
             FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs, Alignment.End), verticalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
                 HswButton("No, recount", { checked = null; field = TextFieldValue("") }, primary = false, enabled = !busy)
                 HswButton(if (busy) "Saving…" else "Yes, keep it", { onSave(c) }, enabled = !busy)
@@ -198,7 +201,7 @@ fun CountFinish(
         ) {
             Text("$n ${if (n == 1) "item has" else "items have"} stock on the system but ${if (n == 1) "was" else "were"} not scanned. They are left alone unless you decide otherwise.",
                 style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold))
-            left.items.take(5).forEach { u -> Text("${u.itemCode} ${u.description} (system ${fmtQty(u.inventory)})", style = MaterialTheme.typography.bodyMedium) }
+            left.items.take(5).forEach { u -> Text("${u.itemCode} ${u.description} (system ${fmtQty(u.inventory)})", style = MaterialTheme.typography.bodyMedium.tabular()) }
             if (n > 5) Muted("…and ${n - 5} more, the highest value first.")
             if (canManage) DangerButton("Treat all $n as zero", { askZero = true }, enabled = !busy)
             else Muted("Only a manager can treat uncounted items as zero.")
@@ -285,7 +288,7 @@ fun CountNavDialog(
         if (mine.isEmpty()) StateBlock("Nothing to adjust", "No item came out ${if (tab == Side.Positive) "above" else "below"} the system in this count.", compact = true)
         else {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(HswSize.space2xs), verticalArrangement = Arrangement.spacedBy(HswSize.space2xs), itemVerticalAlignment = Alignment.CenterVertically) {
-                Text("${totals.lines} ${if (totals.lines == 1) "line" else "lines"}, ${fmtQty(totals.units)} units, ${money(totals.value)}", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold))
+                Text("${totals.lines} ${if (totals.lines == 1) "line" else "lines"}, ${fmtQty(totals.units)} units, ${money(totals.value)}", style = MaterialTheme.typography.titleMedium.tabular())
                 Text("at store cost", style = MaterialTheme.typography.bodyMedium)
                 if (entered != null) ToneChip("Entered in NAV", Tone.Ok) else if (tab in copied) ToneChip("Copied", Tone.Promo)
             }
@@ -293,23 +296,24 @@ fun CountNavDialog(
                 Rule()
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
                     Column(Modifier.weight(1f)) {
-                        Text(l.itemCode, style = MaterialTheme.typography.labelLarge, color = HswColor.muted)
                         Text(l.description, style = MaterialTheme.typography.bodyMedium)
+                        Text(l.itemCode, style = MaterialTheme.typography.bodySmall.tabular(), color = HswColor.muted)
                     }
                     Column(horizontalAlignment = Alignment.End) {
-                        Text("× ${fmtQty(abs(variance(l)))}", style = MaterialTheme.typography.titleMedium)
-                        Text(money(abs(variance(l)) * l.unitCost), style = MaterialTheme.typography.bodySmall)
+                        Text("× ${fmtQty(abs(variance(l)))}", style = MaterialTheme.typography.titleMedium.tabular())
+                        Text(money(abs(variance(l)) * l.unitCost), style = MaterialTheme.typography.bodySmall.tabular(), color = HswColor.muted)
                     }
                 }
             }
-            HswButton(if (tab in copied) "Copy again" else "Copy ${SIDE_LABEL.getValue(tab).lowercase()}", ::copy, Modifier.fillMaxWidth())
+            // One primary at a time: Copy until this tab is copied, then Mark as entered.
+            HswButton(if (tab in copied) "Copy again" else "Copy ${SIDE_LABEL.getValue(tab).lowercase()}", ::copy, Modifier.fillMaxWidth(), primary = tab !in copied || entered != null)
             if (entered != null) Note("Entered in NAV as $entered.")
             else {
                 Text("Entered in NAV?", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = HswSize.spaceSm))
                 HswField("NAV journal batch or document number", ref, { ref = it }, placeholder = "STOCKTAKE-001", imeAction = ImeAction.Done, onDone = ::record)
                 FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs, Alignment.End), verticalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
                     HswButton("Not yet", onClose, primary = false)
-                    HswButton(if (busy) "Saving…" else "Mark as entered", ::record, enabled = ref.trim().isNotEmpty() && !busy)
+                    HswButton(if (busy) "Saving…" else "Mark as entered", ::record, primary = tab in copied, enabled = ref.trim().isNotEmpty() && !busy)
                 }
             }
         }
