@@ -71,4 +71,9 @@ class AddressTest {
         val got = suggestionsFrom("999 heatherton", listOf(street, heatherton.plus("housenumber" to "999")))
         assertEquals(listOf("999 Heatherton Road, Noble Park VIC 3174"), got.map { it.label })
     }
+
+    // encodeURIComponent leaves ! ' ( ) ~ as they are, and writes a space as %20 and & as %26.
+    @Test fun encodesTheSearchAsTheWebDoes() {
+        assertEquals("https://photon.komoot.io/api/?q=12%20O'Brien%20St%20(rear)%20%26%20~co!&limit=10&lang=en&bbox=112,-44,154,-9", addressQuery("12 O'Brien St (rear) & ~co!"))
+    }
 }

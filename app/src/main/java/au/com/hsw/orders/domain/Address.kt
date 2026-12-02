@@ -80,7 +80,10 @@ fun matchesTyped(p: Feature, rest: String): Boolean {
 fun addressQuery(text: String): String? {
     val rest = parseTyped(text).rest
     if (rest.trim().length < 4) return null
-    return "https://photon.komoot.io/api/?q=${java.net.URLEncoder.encode(rest.trim(), "UTF-8").replace("+", "%20")}&limit=10&lang=en&bbox=112,-44,154,-9"
+    // encodeURIComponent: URLEncoder, less the characters JavaScript leaves as they are
+    val q = java.net.URLEncoder.encode(rest.trim(), "UTF-8").replace("+", "%20")
+        .replace("%21", "!").replace("%27", "'").replace("%28", "(").replace("%29", ")").replace("%7E", "~")
+    return "https://photon.komoot.io/api/?q=$q&limit=10&lang=en&bbox=112,-44,154,-9"
 }
 
 /** Up to five Australian address suggestions from Photon's answer to what was typed. */

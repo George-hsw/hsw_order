@@ -1,5 +1,7 @@
 package au.com.hsw.orders.ui.screens
 
+import au.com.hsw.orders.domain.QuoteLine
+
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -58,7 +60,7 @@ private fun qty(n: Double): String = if (n == n.toLong().toDouble()) n.toLong().
  * An item can be added to the store's label print queue, which shows in Labels on every device straight away.
  */
 @Composable
-fun PriceCheckScreen(access: Access, onMessage: (String) -> Unit, onOrder: (OrderJump) -> Unit, vm: PriceCheckViewModel = hiltViewModel()) {
+fun PriceCheckScreen(access: Access, onMessage: (String) -> Unit, onOrder: (OrderJump) -> Unit, onQuote: (List<QuoteLine>) -> Unit, vm: PriceCheckViewModel = hiltViewModel()) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("hsw", Context.MODE_PRIVATE) }
     val stores = access.stores
@@ -107,7 +109,7 @@ fun PriceCheckScreen(access: Access, onMessage: (String) -> Unit, onOrder: (Orde
             }
         }
 
-        s.picked?.let { p -> ItemCard(p, canBack = s.results.size > 1, onBack = { vm.pick(null) }, queuing = s.queuing, onQueue = { vm.queueLabel(store?.name ?: "", multi) }, onOrder = { v -> onOrder(OrderJump(storeId, v, p.item.code)) }) }
+        s.picked?.let { p -> ItemCard(p, canBack = s.results.size > 1, onBack = { vm.pick(null) }, queuing = s.queuing, onQueue = { vm.queueLabel(store?.name ?: "", multi) }, onOrder = { v -> onOrder(OrderJump(storeId, v, p.item.code)) }, onQuote = { onQuote(listOf(QuoteLine(code = p.item.code, qty = "1"))) }) }
         Box(Modifier.heightIn(min = HswSize.spaceLg))
     }
 }
@@ -157,7 +159,7 @@ private fun Chip(text: String, bg: androidx.compose.ui.graphics.Color, fg: andro
 }
 
 @Composable
-private fun ItemCard(p: Product, canBack: Boolean, onBack: () -> Unit, queuing: Boolean, onQueue: () -> Unit, onOrder: (vendor: String) -> Unit) {
+private fun ItemCard(p: Product, canBack: Boolean, onBack: () -> Unit, queuing: Boolean, onQueue: () -> Unit, onOrder: (vendor: String) -> Unit, onQuote: () -> Unit) {
     val it = p.item
     val st = p.stock
     val price = it.price
@@ -178,6 +180,7 @@ private fun ItemCard(p: Product, canBack: Boolean, onBack: () -> Unit, queuing: 
         Fact("Order in multiples of", qty(st?.moq ?: 1.0))
         Fact("Vendor", (st?.vendorNo ?: it.vendorNo ?: "–") + (if (!it.vendorItemNo.isNullOrBlank()) " (${it.vendorItemNo})" else ""))
         Fact("Category", (it.division?.takeIf { d -> d.isNotBlank() }?.let(::divisionLabel) ?: "–") + (if (!it.category.isNullOrBlank()) ", ${it.category}" else ""))
+        HswButton("Start a quote", onQuote, Modifier.fillMaxWidth(), primary = false)
         if (price != null) HswButton(if (queuing) "Adding…" else "Add to print queue", onQueue, Modifier.fillMaxWidth(), primary = false, enabled = !queuing)
         (st?.vendorNo ?: it.vendorNo)?.takeIf { v -> v.isNotEmpty() }?.let { v -> HswButton("Order this item", { onOrder(v) }, Modifier.fillMaxWidth()) }
         if (canBack) HswButton("Back to the list", onBack, Modifier.fillMaxWidth(), primary = false)
