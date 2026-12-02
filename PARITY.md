@@ -16,7 +16,7 @@ Last reviewed against web commit: `185c06b` (main).
 | Order | Order, Orders, Scanner | not started | — |
 | Stock transfers | Transfers, Closures, ClosureDashboard, Holds | not started | — |
 | Stock take | StockCount, StockCounts, StockTake | not started | — |
-| Price check | PriceCheck, SpaceMeasure | not started | — |
+| Price check | PriceCheck (find, scan, item facts, add to print queue), SpaceMeasure | PriceCheck built and compiles; not yet exercised signed in. Hidden until their areas exist: How it has sold (Sales), Start a quote (Customer order), Order this item (Order). SpaceMeasure not started | `185c06b` |
 | Labels | Labels (type switch, lock and swap) | not started | — |
 | Sales | Sales, SalesItems, SalesItem, SalesLeague, SalesFolder, SalesUpload | not started | — |
 | Admin | Analytics, Stores, Users | not started | — |

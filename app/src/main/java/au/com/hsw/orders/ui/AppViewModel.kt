@@ -122,7 +122,7 @@ class AppViewModel @Inject constructor(
         resolve()
     }
 
-    private fun say(message: String) { _messages.tryEmit(message) }
+    fun say(message: String) { _messages.tryEmit(message) }
 
     private fun launchBusy(block: suspend () -> Unit) {
         if (_busy.value) return

@@ -41,6 +41,8 @@ import au.com.hsw.orders.ui.components.MessageState
 import au.com.hsw.orders.ui.components.HswLogo
 import au.com.hsw.orders.ui.screens.ChangePasswordScreen
 import au.com.hsw.orders.ui.screens.HomeScreen
+import au.com.hsw.orders.ui.screens.PriceCheckScreen
+import androidx.activity.compose.BackHandler
 import au.com.hsw.orders.ui.screens.LoginScreen
 import au.com.hsw.orders.ui.screens.MfaScreen
 import au.com.hsw.orders.ui.theme.HswColor
@@ -72,7 +74,7 @@ fun App(vm: AppViewModel = hiltViewModel()) {
                     detail = if (g.offline) "Check your connection, then try again." else "We could not load your account. Try again.",
                     onRetry = vm::retry,
                 )
-                is Gate.Ready -> if (g.access.noAccess) NoAccess(vm) else Shell(vm, g.access)
+                is Gate.Ready -> if (g.access.noAccess) NoAccess(vm) else Shell(vm, g.access, onMessage = { m -> vm.say(m) })
             }
         }
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).safeDrawingPadding()) { data ->
@@ -91,7 +93,9 @@ private fun NoAccess(vm: AppViewModel) {
 
 /** The signed-in app: the top bar with the wordmark and who you are, and Home under it. */
 @Composable
-private fun Shell(vm: AppViewModel, access: Access) {
+private fun Shell(vm: AppViewModel, access: Access, onMessage: (String) -> Unit) {
+    var open by remember { mutableStateOf<AreaId?>(null) }
+    BackHandler(enabled = open != null) { open = null }
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("hsw", Context.MODE_PRIVATE) }
     val lastKey = "last-area:${access.email}"
@@ -109,16 +113,21 @@ private fun Shell(vm: AppViewModel, access: Access) {
                     Text(access.displayName, style = androidx.compose.material3.MaterialTheme.typography.labelMedium, maxLines = 1)
                     Text(access.email, style = androidx.compose.material3.MaterialTheme.typography.bodySmall, color = HswColor.muted, maxLines = 1)
                 }
+                if (open != null) TextButton(onClick = { open = null }) { Text("Home", color = HswColor.link) }
                 TextButton(onClick = { vm.signOut() }, modifier = Modifier.padding(0.dp)) { Text("Sign out", color = HswColor.link) }
             }
         },
     ) { padding ->
         Box(Modifier.padding(padding)) {
-            HomeScreen(
-                access = access, last = last,
-                onPick = { id -> prefs.edit().putString(lastKey, id.key).apply(); last = id },
-                onSignOutEverywhere = { vm.signOut(everywhere = true) },
-            )
+            when (open) {
+                null -> HomeScreen(
+                    access = access, last = last,
+                    onPick = { id -> prefs.edit().putString(lastKey, id.key).apply(); last = id; open = id },
+                    onSignOutEverywhere = { vm.signOut(everywhere = true) },
+                )
+                AreaId.Price -> PriceCheckScreen(access, onMessage)
+                else -> open = null // an area that is not built is never offered, so this is not reached
+            }
         }
     }
 }
