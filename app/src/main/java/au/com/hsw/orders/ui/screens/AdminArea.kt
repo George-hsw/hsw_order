@@ -99,8 +99,8 @@ class AdminViewModel @Inject constructor(val repo: AdminRepository, val auth: Au
 
 /** The Admin area: usage analytics (and the AI assistant's health and settings), the stores, and the people. Admins only; the database decides the same. */
 @Composable
-fun AdminArea(access: Access, onMessage: (String) -> Unit, vm: AdminViewModel = hiltViewModel()) {
-    var tab by rememberSaveable { mutableStateOf(AdminTab.Analytics) }
+fun AdminArea(access: Access, onMessage: (String) -> Unit, start: String? = null, vm: AdminViewModel = hiltViewModel()) {
+    var tab by rememberSaveable { mutableStateOf(AdminTab.entries.firstOrNull { it.key == start } ?: AdminTab.Analytics) } // start: from the bell or the tour
     LaunchedEffect(Unit) { vm.messages.collect(onMessage) }
     LaunchedEffect(tab) { Usage.track("tab_view", mapOf("tab" to tab.key)); GeorgeBridge.setPage(tab.key) }
     Column(Modifier.fillMaxSize()) {

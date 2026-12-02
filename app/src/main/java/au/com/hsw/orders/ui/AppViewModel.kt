@@ -83,7 +83,7 @@ class AppViewModel @Inject constructor(
 
     fun signIn(email: String, password: String) = launchBusy {
         when (auth.signIn(email, password)) {
-            SignInResult.Ok -> Unit
+            SignInResult.Ok -> _idleOut.value = false
             SignInResult.TooManyAttempts -> say("Too many attempts. Wait a few minutes and try again.")
             SignInResult.Wrong -> say("That email or password is not right.")
         }
@@ -102,6 +102,22 @@ class AppViewModel @Inject constructor(
             }
         }
     }
+
+    /** Set when the person was signed out for being idle: the sign-in screen says why, until they sign in again. */
+    private val _idleOut = MutableStateFlow(false)
+    val idleOut: StateFlow<Boolean> = _idleOut.asStateFlow()
+
+    /**
+     * Two hours without a touch: signed out. The web calls supabase.auth.signOut() with no scope, which supabase-js treats as global, so the
+     * person is signed out of every device, as there.
+     */
+    fun signOutIdle() {
+        _idleOut.value = true
+        viewModelScope.launch { runCatching { auth.signOut(everywhere = true) }.onFailure { runCatching { auth.signOut() } } } // offline: at least this phone
+    }
+
+    val tourSeen: Boolean get() = auth.tourSeen
+    fun markTourSeen() { viewModelScope.launch { auth.markTourSeen() } }
 
     fun signOut(everywhere: Boolean = false) = launchBusy {
         try { auth.signOut(everywhere) } catch (e: Exception) { say(if (everywhere) "Could not sign you out of the other devices. Try again." else "Could not sign out. Try again.") }

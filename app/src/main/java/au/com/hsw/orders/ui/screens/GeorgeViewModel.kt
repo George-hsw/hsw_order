@@ -405,7 +405,7 @@ class GeorgeViewModel @Inject constructor(
     /** "" when saved (and set to notify on this phone when due), else why not. */
     suspend fun saveReminder(words: String, due: Instant): String {
         val why = repo.saveReminder(words, due)
-        if (why.isEmpty()) repo.openReminders()?.let(reminders::sync)
+        if (why.isEmpty()) { repo.openReminders()?.let(reminders::sync); GeorgeBridge.remindersChanged() } // the bell looks again
         return why
     }
 

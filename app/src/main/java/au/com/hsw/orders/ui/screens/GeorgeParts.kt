@@ -299,7 +299,7 @@ fun GeorgeDraftCard(meta: DraftMeta, lines: List<DraftLine>, vm: GeorgeViewModel
 
 /**
  * A reminder George prepared. Nothing is saved until the person taps Save: they can change the words or the time first. It is saved as them (theirs
- * alone) and shown as a notification on this phone when it is due (the web shows it in the bell; the phone app has no bell).
+ * alone) and shown in the bell when it is due, as on the web, and as a notification on this phone.
  */
 @Composable
 fun GeorgeReminderCard(draft: ReminderDraft, vm: GeorgeViewModel, onMessage: (String) -> Unit) {
@@ -311,7 +311,7 @@ fun GeorgeReminderCard(draft: ReminderDraft, vm: GeorgeViewModel, onMessage: (St
     val scope = rememberCoroutineScope()
     val notify = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     val at = due?.atZone(ZoneId.systemDefault())?.toInstant()
-    if (state == CardState.Done) { Muted("Saved. It will show as a notification ${if (at != null) "from ${reminderWhen(at)}" else "when it is due"}.", Modifier.semantics { liveRegion = LiveRegionMode.Polite }); return }
+    if (state == CardState.Done) { Muted("Saved. It will show in the bell, and as a notification, ${if (at != null) "from ${reminderWhen(at)}" else "when it is due"}.", Modifier.semantics { liveRegion = LiveRegionMode.Polite }); return }
     if (state == CardState.Discarded) { Muted("Reminder discarded. Nothing was saved.", Modifier.semantics { liveRegion = LiveRegionMode.Polite }); return }
     OrderCard {
         Muted("Reminder to check. Change anything, then save it.")

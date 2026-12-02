@@ -120,9 +120,10 @@ class TransferBadgeViewModel @Inject constructor(private val repo: ClosuresRepos
  * fresh every time it is shown, as on the web; system back leaves the area for Home.
  */
 @Composable
-fun TransferArea(access: Access, onMessage: (String) -> Unit, badge: TransferBadgeViewModel = hiltViewModel()) {
+fun TransferArea(access: Access, onMessage: (String) -> Unit, start: String? = null, badge: TransferBadgeViewModel = hiltViewModel()) {
     val tabs = remember(access) { transferTabs(access) }
-    var tab by rememberSaveable { mutableStateOf(tabs.first().first) }
+    // start: a web view name (transfers, closures, holds), from the bell; a tab this person cannot open falls back to their first
+    var tab by rememberSaveable { mutableStateOf(tabs.firstOrNull { it.first.name.lowercase() == start }?.first ?: tabs.first().first) }
     val waiting by badge.waiting.collectAsState()
     LaunchedEffect(Unit) { badge.start(access.stores.map { it.id }) }
     LaunchedEffect(tab) { Usage.track("tab_view", mapOf("tab" to tab.name.lowercase())); GeorgeBridge.setPage(tab.name.lowercase()) } // the usage log, as the web names its views (transfers, closures, holds)

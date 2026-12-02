@@ -41,3 +41,16 @@ fun Area.blurbFor(isOps: Boolean) = if (isOps && opsBlurb != null) opsBlurb else
  * until it works. Add an id here in the same change that builds the area, and update PARITY.md.
  */
 val BUILT_AREAS: Set<AreaId> = setOf(AreaId.Quote, AreaId.Price, AreaId.Order, AreaId.StockTake, AreaId.Labels, AreaId.Transfer, AreaId.Sales, AreaId.Admin)
+
+/** The area that holds a tab, by the web's view names (sections.ts areaOf): the bell and the tour name where to go this way. */
+fun areaOfView(view: String): AreaId = when (view) {
+    "new", "docs", "reports", "tansel" -> AreaId.Quote
+    "order", "orders" -> AreaId.Order
+    "transfers", "closures", "holds" -> AreaId.Transfer
+    "count", "counts" -> AreaId.StockTake
+    "price" -> AreaId.Price
+    "labels" -> AreaId.Labels
+    "sales" -> AreaId.Sales
+    "analytics", "stores", "users" -> AreaId.Admin
+    else -> AreaId.Quote // as the web's areaOf falls back to the first area
+}

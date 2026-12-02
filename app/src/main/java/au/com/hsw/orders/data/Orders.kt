@@ -76,6 +76,7 @@ data class OrderSummary(
     @SerialName("nav_ref") val navRef: String? = null,
     @SerialName("created_by") val createdBy: String? = null,
     @SerialName("created_at") val createdAt: String = "",
+    @SerialName("copied_at") val copiedAt: String? = null,
     @SerialName("received_at") val receivedAt: String? = null,
     @SerialName("received_by") val receivedBy: String? = null,
     @SerialName("store_name") val storeName: String = "",
@@ -141,7 +142,7 @@ internal suspend fun readAll(page: suspend (from: Long, to: Long, count: Boolean
 internal const val ITEM_COLUMNS_FULL = "code,description,vendor_no,vendor_item_no,barcode,division,category,status,price,sales_uom,base_uom,blocked,exclude_from_replen,promotion"
 internal const val STOCK_COLUMNS_FULL = "store_id,item_code,inventory,qty_on_po,transfer_in,unavailable,qty_sold_not_posted,moq,store_cost,sales_qty,vendor_no,po_blocked,synced_at"
 private const val LINE_COLUMNS = "id,order_id,item_code,qty,unit_cost,vendor_no,division,vendor_item_no,uom,description,qty_received,revision,updated_by,updated_at"
-private const val SUMMARY_COLUMNS = "id,store_id,vendor_no,status,nav_ref,created_by,created_at,received_at,received_by,store_name,lines,units,cost"
+private const val SUMMARY_COLUMNS = "id,store_id,vendor_no,status,nav_ref,created_by,created_at,copied_at,received_at,received_by,store_name,lines,units,cost"
 
 /** Orders, their lines and the vendor lists, with the same tables and functions as the web app's supabaseApi.ts. */
 @Singleton

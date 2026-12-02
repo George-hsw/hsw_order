@@ -154,6 +154,15 @@ class ClosuresRepository @Inject constructor(private val client: SupabaseClient)
         return out
     }
 
+    /** Every request, newest first, so operations hears of each store's answer (the bell). */
+    suspend fun opsRequests(): List<RequestRow> = readAll { from, to, count ->
+        client.from("transfer_requests").select {
+            if (count) count(Count.EXACT)
+            order("sent_at", Order.DESCENDING); order("id", Order.ASCENDING)
+            range(from, to)
+        }
+    }.map { lenient.decodeFromJsonElement(it) }
+
     suspend fun list(): List<ClosureRow> = client.from("closures").select { order("created_at", Order.DESCENDING) }.rows()
 
     /** The status of every request, to show how far each closure has got: (closure id, status). */

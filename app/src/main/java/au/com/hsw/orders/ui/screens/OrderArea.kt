@@ -38,8 +38,8 @@ enum class OrderTab(val label: String) { Order("Order"), Orders("Orders") }
  * same as the web app, which mounts a tab's screen anew each time; leaving a tab ends its loads and live updates.
  */
 @Composable
-fun OrderArea(access: Access, jump: OrderJump?, onMessage: (String) -> Unit) {
-    var tab by rememberSaveable { mutableStateOf(OrderTab.Order) }
+fun OrderArea(access: Access, jump: OrderJump?, onMessage: (String) -> Unit, start: String? = null) {
+    var tab by rememberSaveable { mutableStateOf(if (start == "orders") OrderTab.Orders else OrderTab.Order) } // start: a web view name, from the bell or the tour
     LaunchedEffect(tab) { val v = if (tab == OrderTab.Order) "order" else "orders"; Usage.track("tab_view", mapOf("tab" to v)); GeorgeBridge.setPage(v) } // the usage log, as the web names its views
     Column(Modifier.fillMaxSize()) {
         Segmented(OrderTab.entries.map { it to it.label }, tab, { tab = it }, Modifier.padding(start = HswSize.spaceMd, end = HswSize.spaceMd, top = HswSize.spaceSm))

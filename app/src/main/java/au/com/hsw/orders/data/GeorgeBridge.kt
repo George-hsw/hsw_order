@@ -32,6 +32,11 @@ object GeorgeBridge {
     val page: StateFlow<String> = _page.asStateFlow()
     fun setPage(view: String) { _page.value = view }
 
+    /** A reminder was saved or marked done somewhere (George, the bell, a notification): the bell looks again, as the web's "hsw:reminders" event. */
+    private val _reminders = MutableSharedFlow<Unit>(extraBufferCapacity = 4)
+    val reminders: SharedFlow<Unit> = _reminders.asSharedFlow()
+    fun remindersChanged() { _reminders.tryEmit(Unit) }
+
     /** How many bars are fixed to the bottom of the screen just now: George's star sits above them, as the web's --actionbar. */
     private val _raised = MutableStateFlow(0)
     val raised: StateFlow<Int> = _raised.asStateFlow()

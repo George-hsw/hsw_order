@@ -61,6 +61,12 @@ class AuthRepository @Inject constructor(private val client: SupabaseClient) {
 
     suspend fun signOut(everywhere: Boolean = false) = auth.signOut(if (everywhere) SignOutScope.GLOBAL else SignOutScope.LOCAL)
 
+    /** The account has seen the tour (user_metadata.tour_seen), on this phone or any other device. */
+    val tourSeen: Boolean get() = (auth.currentUserOrNull()?.userMetadata?.get("tour_seen") as? kotlinx.serialization.json.JsonPrimitive)?.content == "true"
+
+    /** The account remembers the tour was seen, so a new phone or browser does not show it again (the web's updateUser({ data: { tour_seen: true } })). */
+    suspend fun markTourSeen() { runCatching { auth.updateUser { data = kotlinx.serialization.json.buildJsonObject { put("tour_seen", kotlinx.serialization.json.JsonPrimitive(true)) } } } }
+
     /** A temporary password (a new login, or one an admin reset): true when this person must choose their own first. */
     suspend fun mustChangePassword(userId: String): Boolean =
         client.from("app_users").select(Columns.list("user_id", "must_change_password")) { filter { eq("user_id", userId) } }

@@ -40,9 +40,9 @@ private const val SHOWN = "shown"
 private const val SCHEDULED = "scheduled"
 
 /**
- * Reminders the person saved with George, shown as a phone notification when each falls due. On the web they appear in the app's bell; the bell
- * is not in the phone app, so the phone tells the person itself. Each notification offers Done, which marks the reminder done as the bell's
- * Done does. The reminders are read from the database whenever George becomes available, so ones saved on the web are notified here too.
+ * Reminders the person saved with George, shown as a phone notification when each falls due, as well as in the bell (as on the web). Each
+ * notification offers Done, which marks the reminder done as the bell's Done does; Done in the bell takes the notification away. The reminders
+ * are read from the database whenever George becomes available, so ones saved on the web are notified here too.
  */
 @Singleton
 class GeorgeReminders @Inject constructor(@ApplicationContext private val context: Context) {
@@ -70,6 +70,14 @@ class GeorgeReminders @Inject constructor(@ApplicationContext private val contex
         val shown = prefs.getStringSet(SHOWN, emptySet()).orEmpty()
         shown.filter { it !in ids }.forEach { NotificationManagerCompat.from(context).cancel(it.hashCode()) }
         prefs.edit().putStringSet(SHOWN, shown.filter { it in ids }.toSet()).putStringSet(SCHEDULED, ids).apply()
+    }
+
+    /** Marked done (in the bell or elsewhere on this phone): it is no longer notified, and a notification already showing goes. */
+    fun done(id: String) {
+        work.cancelUniqueWork("$TAG:$id")
+        NotificationManagerCompat.from(context).cancel(id.hashCode())
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        prefs.edit().putStringSet(SHOWN, prefs.getStringSet(SHOWN, emptySet()).orEmpty() - id).putStringSet(SCHEDULED, prefs.getStringSet(SCHEDULED, emptySet()).orEmpty() - id).apply()
     }
 
     /** On sign-out: nothing of this person's is shown on the phone afterwards. */
@@ -134,7 +142,7 @@ class ReminderDoneReceiver : BroadcastReceiver() {
         val pending = goAsync()
         val repo = EntryPointAccessors.fromApplication(context.applicationContext, ReminderEntry::class.java).george()
         CoroutineScope(Dispatchers.IO).launch {
-            try { if (repo.finishReminder(id)) NotificationManagerCompat.from(context).cancel(id.hashCode()) } finally { pending.finish() }
+            try { if (repo.finishReminder(id)) { NotificationManagerCompat.from(context).cancel(id.hashCode()); GeorgeBridge.remindersChanged() } } finally { pending.finish() } // the bell drops it too
         }
     }
 }

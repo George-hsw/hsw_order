@@ -1,5 +1,10 @@
 package au.com.hsw.orders.ui.screens
 
+import au.com.hsw.orders.domain.IDLE_SIGNED_OUT
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -63,9 +68,11 @@ fun LoginScreen(vm: AppViewModel) {
     val busy by vm.busy.collectAsState()
     var email by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
+    val idleOut by vm.idleOut.collectAsState() // signed out for being left alone
     val go = { if (!busy && email.isNotBlank() && password.isNotEmpty()) vm.signIn(email, password) }
     AuthPage {
         Text("Sign in", style = MaterialTheme.typography.headlineMedium)
+        if (idleOut) Note(IDLE_SIGNED_OUT, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
         Muted("Use your email and password.")
         HswField("Email", email, { email = it }, keyboard = KeyboardType.Email, placeholder = "name@hsw.com.au")
         HswField("Password", password, { password = it }, password = true, imeAction = ImeAction.Done, onDone = go)

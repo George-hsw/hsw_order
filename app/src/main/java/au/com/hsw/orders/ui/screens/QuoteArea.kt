@@ -24,13 +24,13 @@ enum class QuoteTab(val label: String) { New("New"), Docs("Documents"), Reports(
 
 /**
  * The Customer order area (the web Quote area): New (the builder), Documents, Reports (for people in a store, and the admin) and Tansel.
- * `seed` starts a new quote with these lines, from Price check.
+ * `seed` starts a new quote with these lines, from Price check. `start` opens on a tab by its web view name (new, docs, reports, tansel), as the bell and the tour do.
  */
 @Composable
-fun QuoteArea(access: Access, seed: List<QuoteLine>?, onMessage: (String) -> Unit) {
+fun QuoteArea(access: Access, seed: List<QuoteLine>?, onMessage: (String) -> Unit, start: String? = null) {
     val sees = access.isAdmin || access.stores.isNotEmpty()
     val tabs = QuoteTab.entries.filter { it != QuoteTab.Reports || sees }
-    var tab by remember { mutableStateOf(QuoteTab.New) }
+    var tab by remember { mutableStateOf(when (start) { "docs" -> QuoteTab.Docs; "reports" -> if (sees) QuoteTab.Reports else QuoteTab.New; "tansel" -> QuoteTab.Tansel; else -> QuoteTab.New }) }
     var builderKey by remember { mutableIntStateOf(0) } // changes to start the builder from blank
     var openDoc by remember { mutableStateOf<DocRow?>(null) } // a quote or invoice being reopened
     var lines by remember { mutableStateOf(seed) } // lines a new quote starts with (Price check sends one in)
