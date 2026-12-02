@@ -306,13 +306,13 @@ fun ClosureUploadScreen(stores: List<StoreRow>, onMessage: (String) -> Unit, onC
 
 /** The pre-upload checks, in the same wording and layout as the sales upload. */
 @Composable
-private fun Checks(checks: List<Check>) {
+internal fun Checks(checks: List<Check>, blockedLead: String = "Blocked") {
     val bad = checks.filter { !it.ok }
     val stop = bad.filter { it.blocking }
     var open by remember { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
         Note(
-            (if (stop.isNotEmpty()) "Blocked: ${stop.size} check${if (stop.size == 1) "" else "s"} failed. Nothing has been saved." else "${checks.size - bad.size} of ${checks.size} checks passed.") +
+            (if (stop.isNotEmpty()) "$blockedLead: ${stop.size} check${if (stop.size == 1) "" else "s"} failed. Nothing has been saved." else "${checks.size - bad.size} of ${checks.size} checks passed.") +
                 if (stop.isEmpty() && bad.isNotEmpty()) " ${bad.size} to read below." else "",
             bad = stop.isNotEmpty(),
         )

@@ -197,15 +197,16 @@ fun wholeOf(text: String): Int = text.filter { it in '0'..'9' }.take(9).toIntOrN
 /** Bold item code, then the rest. */
 fun boldCode(code: String, rest: String) = buildAnnotatedString { withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(code) }; append(rest) }
 
-/** One figure with its label and a line under it (the web StatTile in Charts.tsx: .stat, .stat-label, .stat-value, .stat-ly). */
+/** One figure with its label and a line under it (the web StatTile in Charts.tsx: .stat, .stat-label, .stat-value, .stat-ly). `delta` sits under the value (Sales). */
 @Composable
-fun StatTile(label: String, value: String, ly: String? = null, modifier: Modifier = Modifier) {
+fun StatTile(label: String, value: String, ly: String? = null, modifier: Modifier = Modifier, delta: (@Composable () -> Unit)? = null) {
     Column(
         modifier.background(HswColor.paper2, MaterialTheme.shapes.medium).border(1.dp, HswColor.rule, MaterialTheme.shapes.medium).padding(HswSize.spaceMd),
         verticalArrangement = Arrangement.spacedBy(HswSize.space3xs),
     ) {
         Text(label, color = HswColor.muted, style = MaterialTheme.typography.bodySmall)
         Text(value, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+        delta?.invoke()
         ly?.let { Text(it, color = HswColor.muted, style = MaterialTheme.typography.bodySmall) }
     }
 }

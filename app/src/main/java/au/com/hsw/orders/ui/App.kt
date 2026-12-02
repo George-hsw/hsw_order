@@ -44,6 +44,8 @@ import au.com.hsw.orders.ui.screens.HomeScreen
 import au.com.hsw.orders.ui.screens.LabelsScreen
 import au.com.hsw.orders.ui.screens.OrderArea
 import au.com.hsw.orders.ui.screens.OrderJump
+import au.com.hsw.orders.ui.screens.SalesArea
+import au.com.hsw.orders.ui.screens.SalesStart
 import au.com.hsw.orders.ui.screens.PriceCheckScreen
 import au.com.hsw.orders.ui.screens.Scoped
 import au.com.hsw.orders.ui.screens.QuoteArea
@@ -105,7 +107,8 @@ private fun Shell(vm: AppViewModel, access: Access, onMessage: (String) -> Unit)
     var open by remember { mutableStateOf<AreaId?>(null) }
     var jump by remember { mutableStateOf<OrderJump?>(null) } // set when another screen sends someone to order an item
     var quoteSeed by remember { mutableStateOf<List<QuoteLine>?>(null) } // lines Price check starts a quote with
-    BackHandler(enabled = open != null) { open = null; jump = null; quoteSeed = null }
+    var salesStart by remember { mutableStateOf<SalesStart?>(null) } // an item Price check sends to Sales
+    BackHandler(enabled = open != null) { open = null; jump = null; quoteSeed = null; salesStart = null }
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("hsw", Context.MODE_PRIVATE) }
     val lastKey = "last-area:${access.email}"
@@ -123,7 +126,7 @@ private fun Shell(vm: AppViewModel, access: Access, onMessage: (String) -> Unit)
                     Text(access.displayName, style = androidx.compose.material3.MaterialTheme.typography.labelMedium, maxLines = 1)
                     Text(access.email, style = androidx.compose.material3.MaterialTheme.typography.bodySmall, color = HswColor.muted, maxLines = 1)
                 }
-                if (open != null) TextButton(onClick = { open = null; jump = null; quoteSeed = null }) { Text("Home", color = HswColor.link) }
+                if (open != null) TextButton(onClick = { open = null; jump = null; quoteSeed = null; salesStart = null }) { Text("Home", color = HswColor.link) }
                 TextButton(onClick = { vm.signOut() }, modifier = Modifier.padding(0.dp)) { Text("Sign out", color = HswColor.link) }
             }
         },
@@ -132,15 +135,16 @@ private fun Shell(vm: AppViewModel, access: Access, onMessage: (String) -> Unit)
             when (open) {
                 null -> HomeScreen(
                     access = access, last = last,
-                    onPick = { id -> prefs.edit().putString(lastKey, id.key).apply(); last = id; jump = null; quoteSeed = null; open = id },
+                    onPick = { id -> prefs.edit().putString(lastKey, id.key).apply(); last = id; jump = null; quoteSeed = null; salesStart = null; open = id },
                     onSignOutEverywhere = { vm.signOut(everywhere = true) },
                 )
-                AreaId.Price -> PriceCheckScreen(access, onMessage, onOrder = { j -> jump = j; open = AreaId.Order }, onQuote = { l -> quoteSeed = l; open = AreaId.Quote })
+                AreaId.Price -> PriceCheckScreen(access, onMessage, onOrder = { j -> jump = j; open = AreaId.Order }, onQuote = { l -> quoteSeed = l; open = AreaId.Quote }, onSales = { st -> salesStart = st; open = AreaId.Sales })
                 AreaId.Quote -> QuoteArea(access, quoteSeed, onMessage)
                 AreaId.Order -> OrderArea(access, jump, onMessage)
                 AreaId.StockTake -> StockTakeArea(access, onMessage)
                 AreaId.Labels -> Scoped(AreaId.Labels) { LabelsScreen(access, onMessage, vm = hiltViewModel()) }
                 AreaId.Transfer -> Scoped(AreaId.Transfer) { TransferArea(access, onMessage) }
+                AreaId.Sales -> Scoped(AreaId.Sales, salesStart) { SalesArea(access, salesStart, onOrder = if (access.works) ({ j -> jump = j; open = AreaId.Order }) else null, onMessage = onMessage) }
                 else -> open = null // an area that is not built is never offered, so this is not reached
             }
         }
