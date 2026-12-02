@@ -132,26 +132,27 @@ object Usage {
      */
     fun placeStep(context: Context, email: String): PlaceStep {
         if (placeDone) return PlaceStep.Nothing
-        placeDone = true
         val lm = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
-        if (lm == null || lm.allProviders.isEmpty()) { record(Place.None("unavailable")); return PlaceStep.Nothing }
-        if (ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED) return PlaceStep.Read
+        if (lm == null || lm.allProviders.isEmpty()) { placeDone = true; record(Place.None("unavailable")); return PlaceStep.Nothing }
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED) { placeDone = true; return PlaceStep.Read }
         val t = prefs?.getLong(DECLINED_KEY + email, 0L) ?: 0L
-        if (t > 0 && System.currentTimeMillis() - t < ASK_AGAIN_DAYS * 86_400_000L) { record(Place.None("declined")); return PlaceStep.Nothing }
-        return PlaceStep.Ask
+        if (t > 0 && System.currentTimeMillis() - t < ASK_AGAIN_DAYS * 86_400_000L) { placeDone = true; record(Place.None("declined")); return PlaceStep.Nothing }
+        return PlaceStep.Ask // not done until they answer, so a screen rebuilt before then asks again
     }
 
     /** They said no to our notice: recorded, and not asked again for 30 days. */
     fun placeDeclined(email: String) {
+        placeDone = true
         runCatching { prefs?.edit()?.putLong(DECLINED_KEY + email, System.currentTimeMillis())?.apply() }
         record(Place.None("declined"))
     }
 
     /** The phone's own permission prompt said no. */
-    fun placeDenied() = record(Place.None("denied"))
+    fun placeDenied() { placeDone = true; record(Place.None("denied")) }
 
     /** Reads where the phone is (coarse, a cached fix up to 5 minutes old is fine, 10 seconds at most) and records it, rounded to about 10 metres. */
     fun recordPlace(context: Context) {
+        placeDone = true
         scope.launch { record(currentPlace(context)) }
     }
 
