@@ -90,6 +90,7 @@ dependencies {
     implementation(libs.ktor.client.okhttp)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.play.services.code.scanner)
+    implementation(libs.pdfbox.android) // reads the text of a PDF procedure on the phone (the web uses pdf.js)
 
 
     testImplementation(libs.junit)

@@ -63,3 +63,6 @@ class Functions @Inject constructor(private val client: SupabaseClient) {
         return o
     }
 }
+
+/** The words to show for a failure: an edge function's or the database's own message, else the fallback. */
+fun Throwable.said(fallback: String): String = if (this is FunctionError) message ?: fallback else plain(fallback)
