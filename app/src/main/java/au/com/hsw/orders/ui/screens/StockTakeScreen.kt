@@ -191,6 +191,7 @@ fun StockTakeScreen(access: Access, onMessage: (String) -> Unit, vm: StockTakeVi
     val prefs = remember { context.getSharedPreferences("hsw", Context.MODE_PRIVATE) }
     val stores = access.stores
     val s by vm.state.collectAsState()
+    ShareScreen(s.storeId) // George answers about the store chosen here
     LaunchedEffect(Unit) {
         val saved = prefs.getString(STORE_KEY, null) // the same store the Order tab last used
         vm.start(stores.firstOrNull { it.id == saved }?.id ?: stores.firstOrNull()?.id ?: "")

@@ -5,6 +5,7 @@ import android.content.Context
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.AlertDialog
+import au.com.hsw.orders.data.GeorgeBridge
 import au.com.hsw.orders.data.Usage
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
@@ -47,6 +48,7 @@ import au.com.hsw.orders.ui.components.MessageState
 import au.com.hsw.orders.ui.components.HswLogo
 import au.com.hsw.orders.ui.screens.ChangePasswordScreen
 import au.com.hsw.orders.ui.screens.AdminArea
+import au.com.hsw.orders.ui.screens.GeorgeLayer
 import au.com.hsw.orders.ui.screens.HomeScreen
 import au.com.hsw.orders.ui.screens.LabelsScreen
 import au.com.hsw.orders.ui.screens.OrderArea
@@ -123,7 +125,7 @@ private fun Shell(vm: AppViewModel, access: Access, onMessage: (String) -> Unit)
 
     // Usage log for the admin's Analytics tab: one sign-in per run of the app, and each screen opened. Areas with tabs record their own tab.
     LaunchedEffect(Unit) { Usage.startSession() }
-    LaunchedEffect(open) { singleViewKey(open)?.let { Usage.track("tab_view", mapOf("tab" to it)) } }
+    LaunchedEffect(open) { singleViewKey(open)?.let { Usage.track("tab_view", mapOf("tab" to it)); GeorgeBridge.setPage(it) } }
     // Where they signed in: once per run. The person is told what is recorded and can say no.
     var askPlace by remember { mutableStateOf(false) }
     val locate = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> if (ok) Usage.recordPlace(context) else Usage.placeDenied() }
@@ -136,7 +138,7 @@ private fun Shell(vm: AppViewModel, access: Access, onMessage: (String) -> Unit)
     }
     if (askPlace) PlaceNotice(onShare = { askPlace = false; locate.launch(Manifest.permission.ACCESS_COARSE_LOCATION) }, onNotNow = { askPlace = false; Usage.placeDeclined(access.email) })
 
-    Scaffold(
+    GeorgeLayer(access, onMessage) { Scaffold(
         containerColor = HswColor.paper,
         topBar = {
             Row(
@@ -171,7 +173,7 @@ private fun Shell(vm: AppViewModel, access: Access, onMessage: (String) -> Unit)
                 else -> open = null // an area that is not built is never offered, so this is not reached
             }
         }
-    }
+    } }
 }
 
 /** The usage log's name for an area with no tabs of its own, as the web names its views ("home", "price" and so on). */

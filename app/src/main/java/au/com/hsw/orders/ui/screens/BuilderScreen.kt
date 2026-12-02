@@ -326,6 +326,7 @@ fun BuilderScreen(
             }
         }
 
+        RaiseGeorge() // George's star sits above the bar
         // The bar at the bottom: the total (or the record's number) and the main button, always in reach.
         Row(
             Modifier.fillMaxWidth().background(HswColor.paper2).border(1.dp, HswColor.rule).padding(horizontal = HswSize.spaceMd, vertical = HswSize.spaceXs),

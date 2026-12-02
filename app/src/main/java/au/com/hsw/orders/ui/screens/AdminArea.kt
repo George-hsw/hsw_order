@@ -28,6 +28,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import au.com.hsw.orders.data.GeorgeBridge
 import au.com.hsw.orders.data.Access
 import au.com.hsw.orders.data.AdminData
 import au.com.hsw.orders.data.AdminRepository
@@ -101,7 +102,7 @@ class AdminViewModel @Inject constructor(val repo: AdminRepository, val auth: Au
 fun AdminArea(access: Access, onMessage: (String) -> Unit, vm: AdminViewModel = hiltViewModel()) {
     var tab by rememberSaveable { mutableStateOf(AdminTab.Analytics) }
     LaunchedEffect(Unit) { vm.messages.collect(onMessage) }
-    LaunchedEffect(tab) { Usage.track("tab_view", mapOf("tab" to tab.key)) }
+    LaunchedEffect(tab) { Usage.track("tab_view", mapOf("tab" to tab.key)); GeorgeBridge.setPage(tab.key) }
     Column(Modifier.fillMaxSize()) {
         AreaTabs(AdminTab.entries.map { it to it.label }, tab, { tab = it }, modifier = Modifier.padding(start = HswSize.spaceMd, end = HswSize.spaceMd, top = HswSize.spaceSm))
         Box(Modifier.weight(1f)) {

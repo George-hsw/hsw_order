@@ -206,6 +206,7 @@ fun SalesArea(access: Access, start: SalesStart?, onOrder: ((OrderJump) -> Unit)
     LaunchedEffect(Unit) { vm.start(access, prefs.getString(STORE_KEY, null), start) }
     val s by vm.state.collectAsState()
     var sub by rememberSaveable { mutableStateOf(if (start != null) SalesSub.Item else SalesSub.Store) }
+    ShareScreen(if (sub == SalesSub.All || sub == SalesSub.Upload) "" else s.storeId) // those two are not about one store
     LaunchedEffect(sub, s.storeId) { if (s.storeId.isNotEmpty()) Usage.track("sales_view", mapOf("view" to sub.name.lowercase()), s.storeId) } // the usage log, as the web names its views
     var period by rememberSaveable { mutableStateOf(PeriodKey.Week) }
     var from by rememberSaveable { mutableStateOf<Int?>(null) } // custom range, as week keys

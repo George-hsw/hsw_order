@@ -7,6 +7,15 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Where someone signs in, only when they agree (the web's sign-in place for the admin's Analytics); approximate is enough. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <!-- Asking George by voice: asked for the first time the microphone is tapped. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+
+    <!-- The phone's own voice, to read George's answers aloud. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+    </queries>
 
     <application
         android:name=".HSWOrdersApplication"
@@ -29,6 +38,16 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Done on a George reminder's notification. -->
+        <receiver
+            android:name=".data.ReminderDoneReceiver"
+            android:exported="false" />
+
+        <!-- Reads item codes off a label photo on the phone, for George. -->
+        <meta-data
+            android:name="com.google.mlkit.vision.DEPENDENCIES"
+            android:value="ocr" />
 
         <!-- Hands a generated file (a sheet of labels) to the share sheet, to view, print or save. -->
         <provider

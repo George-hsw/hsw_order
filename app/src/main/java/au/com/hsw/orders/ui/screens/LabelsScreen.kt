@@ -105,6 +105,7 @@ fun LabelsScreen(access: Access, onMessage: (String) -> Unit, vm: LabelsViewMode
     val prefs = remember { context.getSharedPreferences("hsw", Context.MODE_PRIVATE) }
     val stores = access.stores
     val s by vm.state.collectAsState()
+    ShareScreen(s.storeId) // George answers about the store chosen here
     val v = remember(s) { LabelsView(s) }
     val scope = rememberCoroutineScope()
     val list = rememberLazyListState()

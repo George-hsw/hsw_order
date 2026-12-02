@@ -7,11 +7,6 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
-import java.math.BigDecimal
-import java.math.RoundingMode
-import java.text.DecimalFormat
-import java.text.DecimalFormatSymbols
-import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.floor
 
@@ -140,15 +135,6 @@ fun jstr(e: JsonElement?): String = when (e) {
     null, is JsonNull -> ""
     is JsonPrimitive -> e.content
     else -> e.toString()
-}
-
-private val GROUPED = DecimalFormatSymbols(Locale.Builder().setLanguage("en").setRegion("AU").build())
-
-/** toLocaleString('en-AU') for a number: thousands separators and up to three decimals, rounded half away from zero. */
-fun localeNum(n: Double): String {
-    if (!n.isFinite()) return n.toString()
-    val r = BigDecimal(n).setScale(3, RoundingMode.HALF_UP)
-    return DecimalFormat("#,##0.###", GROUPED).apply { roundingMode = RoundingMode.HALF_UP }.format(r)
 }
 
 private fun jsRound(n: Double): Double = floor(n + 0.5)
@@ -344,4 +330,12 @@ suspend fun readLabel(engine: suspend () -> String): Pair<Found, String> = try {
 } catch (e: Exception) {
     if (e is kotlinx.coroutines.CancellationException) throw e
     Found(emptyList(), emptyList()) to ""
+}
+
+private val AU_DAYS = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+
+/** "Sat, 4 July, 12:05 am": a reminder's time as the bell writes it (en-AU weekday, day, month, hour and minute). */
+fun reminderWhen(at: java.time.Instant, zone: java.time.ZoneId = java.time.ZoneId.systemDefault()): String {
+    val d = at.atZone(zone)
+    return "${AU_DAYS[d.dayOfWeek.value - 1]}, ${d.dayOfMonth} ${AU_MONTHS[d.monthValue - 1]}, ${clock(d.hour, d.minute)}"
 }

@@ -60,6 +60,18 @@ class QuoteLocal @Inject constructor(@ApplicationContext private val context: Co
      * shrinkPhoto, with a white background so a see-through PNG does not turn black, and JPEG quality 0.75.
      */
     fun shrinkPhoto(uri: Uri): Photo {
+        val out = fittedPhoto(uri, au.com.hsw.orders.domain.PHOTO_MAX)
+        val (w, h) = out.width to out.height
+        val jpeg = ByteArrayOutputStream().also { out.compress(Bitmap.CompressFormat.JPEG, 75, it) }.toByteArray()
+        out.recycle()
+        val name = runCatching {
+            context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
+        }.getOrNull() ?: "photo.jpg"
+        return Photo(name.take(80), "data:image/jpeg;base64," + Base64.encodeToString(jpeg, Base64.NO_WRAP), w.toDouble(), h.toDouble())
+    }
+
+    /** The photo the right way up, at most maxSide on the longer side, on white (so a see-through PNG does not turn black). Throws for something that is not a picture. */
+    fun fittedPhoto(uri: Uri, maxSide: Int): Bitmap {
         val resolver = context.contentResolver
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         resolver.openInputStream(uri)!!.use { BitmapFactory.decodeStream(it, null, bounds) }
@@ -76,25 +88,21 @@ class QuoteLocal @Inject constructor(@ApplicationContext private val context: Co
         }.getOrDefault(0)
         // read it at no more than twice the size kept, to save memory, then draw it at the exact size
         var sample = 1
-        while (max(bounds.outWidth, bounds.outHeight) / (sample * 2) >= au.com.hsw.orders.domain.PHOTO_MAX * 2) sample *= 2
+        while (max(bounds.outWidth, bounds.outHeight) / (sample * 2) >= maxSide * 2) sample *= 2
         val raw = resolver.openInputStream(uri)!!.use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample }) }
             ?: throw IllegalArgumentException("Not a picture")
         val upright = if (rotation != 0) Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, Matrix().apply { postRotate(rotation.toFloat()) }, true) else raw
         // the size comes from the picture as it is shown (the right way up), at full resolution
         val (fullW, fullH) = if (rotation == 90 || rotation == 270) bounds.outHeight to bounds.outWidth else bounds.outWidth to bounds.outHeight
-        val (w, h) = fitWithin(fullW, fullH)
+        val (w, h) = fitWithin(fullW, fullH, maxSide)
         val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         Canvas(out).apply {
             drawColor(Color.WHITE)
             drawBitmap(upright, null, Rect(0, 0, w, h), Paint(Paint.FILTER_BITMAP_FLAG))
         }
-        val jpeg = ByteArrayOutputStream().also { out.compress(Bitmap.CompressFormat.JPEG, 75, it) }.toByteArray()
         if (upright !== raw) upright.recycle()
-        raw.recycle(); out.recycle()
-        val name = runCatching {
-            resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
-        }.getOrNull() ?: "photo.jpg"
-        return Photo(name.take(80), "data:image/jpeg;base64," + Base64.encodeToString(jpeg, Base64.NO_WRAP), w.toDouble(), h.toDouble())
+        raw.recycle()
+        return out
     }
 
     /** A file to take a photo into with the camera (cache/shared, which the FileProvider offers to the camera app). */

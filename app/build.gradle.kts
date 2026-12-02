@@ -90,6 +90,8 @@ dependencies {
     implementation(libs.ktor.client.okhttp)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.play.services.code.scanner)
+    implementation(libs.androidx.work.runtime.ktx) // George's reminders, shown as notifications when they fall due
+    implementation(libs.play.services.mlkit.text.recognition) // reads item codes off a label photo on the phone (the web uses tesseract)
     implementation(libs.pdfbox.android) // reads the text of a PDF procedure on the phone (the web uses pdf.js)
 
 

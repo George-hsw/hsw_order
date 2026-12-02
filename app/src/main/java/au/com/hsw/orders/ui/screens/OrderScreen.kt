@@ -88,6 +88,7 @@ fun OrderScreen(access: Access, jump: OrderJump?, onMessage: (String) -> Unit, o
     val context = LocalContext.current
     val prefsStore = remember { context.getSharedPreferences("hsw", Context.MODE_PRIVATE) }
     val s by vm.state.collectAsState()
+    ShareScreen(s.storeId, s.vendor) // George answers about the store and vendor chosen here
     val d = remember(s) { vm.derive(s) }
     LaunchedEffect(Unit) { vm.start(access, jump, onSaved, prefsStore.getString(STORE_KEY, null)) }
     LaunchedEffect(Unit) { vm.messages.collect(onMessage) }
@@ -129,6 +130,7 @@ fun OrderScreen(access: Access, jump: OrderJump?, onMessage: (String) -> Unit, o
                 is OrderLoad.Ready -> vendorItems(access, s, d, vm, ::scan)
             }
         }
+        RaiseGeorge(showBar)
         if (showBar) StickyBar(d, Modifier.align(Alignment.BottomCenter)) { vm.setCopyOpen(true) }
     }
 

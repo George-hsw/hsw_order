@@ -233,4 +233,12 @@ class GeorgeTest {
         assertEquals("A reminder can be at most a year ahead.", checkReminder("Call Pat", later(24 * 400), t0))
     }
     @Test fun savesOnlyTheTrimmedWords() { assertEquals("Call Pat", reminderText("  Call   Pat ")) }
+
+    // en-AU as the browser writes it (checked in Node): the bell's reminder time and the history list's date
+    @Test fun writesTimesAsTheBrowserDoesInAustralia() {
+        val syd = java.time.ZoneId.of("Australia/Sydney")
+        assertEquals("Sat, 4 July, 12:05 am", reminderWhen(Instant.parse("2026-07-03T14:05:00Z"), syd))
+        assertEquals("3 June 2026, 2:05 pm", mediumWhen("2026-06-03T04:05:00Z", syd))
+        assertEquals("Thu, 17 Sept, 12:00 pm", reminderWhen(Instant.parse("2026-09-17T02:00:00Z"), syd))
+    }
 }

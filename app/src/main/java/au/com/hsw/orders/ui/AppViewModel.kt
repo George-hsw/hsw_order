@@ -6,6 +6,7 @@ import au.com.hsw.orders.data.Access
 import au.com.hsw.orders.data.AuthRepository
 import au.com.hsw.orders.data.Enrolment
 import au.com.hsw.orders.data.MfaNeed
+import au.com.hsw.orders.data.GeorgeReminders
 import au.com.hsw.orders.data.ProfileRepository
 import au.com.hsw.orders.data.SignInResult
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -33,6 +34,7 @@ sealed interface Gate {
 class AppViewModel @Inject constructor(
     private val auth: AuthRepository,
     private val profiles: ProfileRepository,
+    private val reminders: GeorgeReminders,
 ) : ViewModel() {
     private val _gate = MutableStateFlow<Gate>(Gate.Checking)
     val gate: StateFlow<Gate> = _gate.asStateFlow()
@@ -54,7 +56,7 @@ class AppViewModel @Inject constructor(
             auth.signedIn.collect {
                 when (it) {
                     null -> _gate.value = Gate.Checking
-                    false -> _gate.value = Gate.SignedOut
+                    false -> { _gate.value = Gate.SignedOut; reminders.clear() } // nothing of theirs is notified after they sign out
                     true -> resolve()
                 }
             }

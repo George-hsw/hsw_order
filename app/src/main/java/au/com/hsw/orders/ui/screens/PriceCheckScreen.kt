@@ -72,6 +72,7 @@ fun PriceCheckScreen(access: Access, onMessage: (String) -> Unit, onOrder: (Orde
     }
     val store = stores.firstOrNull { it.id == storeId }
     val s by vm.state.collectAsState()
+    ShareScreen(storeId) // George answers about the store chosen here
     var scanMsg by remember { mutableStateOf("") }
 
     LaunchedEffect(storeId) { vm.setStore(storeId) }

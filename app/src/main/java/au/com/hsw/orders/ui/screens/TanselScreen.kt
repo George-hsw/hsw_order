@@ -110,6 +110,7 @@ fun TanselScreen(access: Access, onQuote: (List<QuoteLine>) -> Unit, onMessage: 
     var cabs by remember { mutableStateOf(TanselKeep.cabs) }
     var at by remember { mutableStateOf(0) }
     var storeId by remember { mutableStateOf(prefs.getString(STORE_KEY, null)?.takeIf { s -> stores.any { it.id == s } } ?: stores.firstOrNull()?.id ?: "") }
+    ShareScreen(storeId) // George answers about the store chosen here
     var asking by remember { mutableStateOf(false) }
     val found by vm.found.collectAsState()
 

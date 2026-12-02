@@ -1,5 +1,6 @@
 package au.com.hsw.orders.ui.screens
 
+import au.com.hsw.orders.data.GeorgeBridge
 import au.com.hsw.orders.data.Usage
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -246,6 +247,8 @@ private fun ItemOutlook(code: String, inventory: Double, moq: Double, rates: Rat
         val error = picked.wape?.let { Math.round(it * 100) }
         val bias = picked.bias.let { b -> if (b == null || abs(b) < 0.05) null else if (b > 0) "too high" else "too low" }
         SectionHead("Next 13 weeks", "What to expect at this store if sales carry on at the recent rate, from ${weeksText(minOf(history.size, 13))} of sales.")
+        // Only offered while George is available to this person.
+        if (GeorgeBridge.available.collectAsState().value) HswButton("Ask George about this item", { GeorgeBridge.ask("What is the outlook for item $code?") }, primary = false)
         Kpis {
             val m = Modifier.weight(1f)
             StatTile("Expected a week", "${if (o.rate == Math.rint(o.rate)) jsNum(o.rate) else jsFixed(o.rate, 1)} units", "Using ${o.method.text}", m)
