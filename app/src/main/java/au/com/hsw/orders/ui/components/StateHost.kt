@@ -5,7 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -19,6 +19,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import au.com.hsw.orders.R
 import au.com.hsw.orders.ui.UiState
+import au.com.hsw.orders.ui.theme.HswColor
+import au.com.hsw.orders.ui.theme.HswSize
 
 /**
  * Renders the shared [UiState]. Every screen gets loading, empty, offline and error for free;
@@ -57,19 +59,19 @@ fun <T> StateHost(
 fun LoadingState() {
     val label = stringResource(R.string.state_loading)
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        CircularProgressIndicator(Modifier.semantics { contentDescription = label })
+        CircularProgressIndicator(Modifier.size(32.dp).semantics { contentDescription = label }, color = HswColor.link, trackColor = HswColor.rule, strokeWidth = 3.dp)
     }
 }
 
 @Composable
 fun EmptyState(title: String, detail: String) {
-    Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Box(Modifier.fillMaxSize().padding(HswSize.spaceLg), contentAlignment = Alignment.Center) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
             Text(title, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
             Text(
                 detail,
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = HswColor.muted,
                 textAlign = TextAlign.Center
             )
         }
@@ -78,16 +80,16 @@ fun EmptyState(title: String, detail: String) {
 
 @Composable
 fun MessageState(title: String, detail: String, onRetry: () -> Unit) {
-    Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Box(Modifier.fillMaxSize().padding(HswSize.spaceLg), contentAlignment = Alignment.Center) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(HswSize.spaceSm)) {
             Text(title, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
             Text(
                 detail,
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = HswColor.muted,
                 textAlign = TextAlign.Center
             )
-            Button(onClick = onRetry) { Text(stringResource(R.string.state_retry)) }
+            HswButton(stringResource(R.string.state_retry), onRetry, primary = false)
         }
     }
 }

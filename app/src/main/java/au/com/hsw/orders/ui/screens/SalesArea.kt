@@ -248,7 +248,7 @@ fun SalesArea(access: Access, start: SalesStart?, onOrder: ((OrderJump) -> Unit)
             if (seesAll) add(SalesSub.All to "All stores")
             if (isAdmin) add(SalesSub.Upload to "Upload")
         }
-        Segmented(tabs, sub, { sub = it })
+        Segmented(tabs, sub, { sub = it }, shelf = true)
         if ((stores.size > 1 || seesAll) && sub != SalesSub.All && sub != SalesSub.Upload) {
             Picker("Store", stores.map { it.id to it.name }, s.storeId, { id -> vm.setStore(id); prefs.edit().putString(STORE_KEY, id).apply() })
         }

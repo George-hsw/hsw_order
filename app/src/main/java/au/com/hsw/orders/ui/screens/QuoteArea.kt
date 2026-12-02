@@ -46,7 +46,7 @@ fun QuoteArea(access: Access, seed: List<QuoteLine>?, onMessage: (String) -> Uni
     fun quoteFrom(l: List<QuoteLine>) { openDoc = null; lines = l; builderKey++; tab = QuoteTab.New }
 
     Column(Modifier.fillMaxSize()) {
-        Segmented(tabs.map { it to it.label }, tab, ::goTab, Modifier.padding(start = HswSize.spaceMd, end = HswSize.spaceMd, top = HswSize.spaceSm))
+        Segmented(tabs.map { it to it.label }, tab, ::goTab, Modifier.padding(start = HswSize.spaceMd, end = HswSize.spaceMd, top = HswSize.spaceSm), shelf = true)
         Box(Modifier.weight(1f)) {
             when (tab) {
                 QuoteTab.New -> Scoped(tab, builderKey) {

@@ -64,6 +64,7 @@ import au.com.hsw.orders.domain.jsNum
 import au.com.hsw.orders.ui.components.HswButton
 import au.com.hsw.orders.ui.components.Muted
 import au.com.hsw.orders.ui.theme.HswColor
+import au.com.hsw.orders.ui.components.shelfStrip
 import au.com.hsw.orders.ui.theme.HswSize
 import au.com.hsw.orders.ui.theme.Motion
 import au.com.hsw.orders.ui.theme.rememberReducedMotion
@@ -139,9 +140,12 @@ fun StateBlock(title: String, detail: String? = null, error: Boolean = false, on
     }
 }
 
-/** A few options side by side; the chosen one is outlined in ink (the web .segmented). More than three wrap two to a row. */
+/**
+ * A few options side by side; the chosen one is outlined in ink (the web .segmented). More than three wrap two to a row. [shelf] also marks the
+ * chosen one with the shelf strip: only for an area's own tabs, never a filter.
+ */
 @Composable
-fun <T> Segmented(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit, modifier: Modifier = Modifier) {
+fun <T> Segmented(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit, modifier: Modifier = Modifier, shelf: Boolean = false) {
     FlowRow(
         modifier.fillMaxWidth().border(1.dp, HswColor.field, MaterialTheme.shapes.small).background(HswColor.paper2, MaterialTheme.shapes.small).padding(HswSize.space3xs),
         horizontalArrangement = Arrangement.spacedBy(HswSize.space3xs), verticalArrangement = Arrangement.spacedBy(HswSize.space3xs),
@@ -152,6 +156,7 @@ fun <T> Segmented(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> 
             Box(
                 Modifier.weight(1f).heightIn(min = HswSize.hit).clip(MaterialTheme.shapes.small)
                     .background(if (on) HswColor.paper3 else HswColor.paper2)
+                    .then(if (on && shelf) Modifier.shelfStrip() else Modifier)
                     .border(if (on) 1.dp else 0.dp, if (on) HswColor.ink else Color.Transparent, MaterialTheme.shapes.small)
                     .clickable(role = Role.Tab) { onSelect(value) }
                     .semantics { contentDescription = label + if (on) ", chosen" else "" }

@@ -104,7 +104,7 @@ fun AdminArea(access: Access, onMessage: (String) -> Unit, start: String? = null
     LaunchedEffect(Unit) { vm.messages.collect(onMessage) }
     LaunchedEffect(tab) { Usage.track("tab_view", mapOf("tab" to tab.key)); GeorgeBridge.setPage(tab.key) }
     Column(Modifier.fillMaxSize()) {
-        AreaTabs(AdminTab.entries.map { it to it.label }, tab, { tab = it }, modifier = Modifier.padding(start = HswSize.spaceMd, end = HswSize.spaceMd, top = HswSize.spaceSm))
+        AreaTabs(AdminTab.entries.map { it to it.label }, tab, { tab = it }, modifier = Modifier.padding(start = HswSize.spaceMd, end = HswSize.spaceMd, top = HswSize.spaceSm), shelf = true)
         Box(Modifier.weight(1f)) {
             when (tab) {
                 AdminTab.Analytics -> Scoped(tab) { AnalyticsScreen(vm, onMessage) }

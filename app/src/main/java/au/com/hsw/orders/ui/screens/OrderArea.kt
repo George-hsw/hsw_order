@@ -42,7 +42,7 @@ fun OrderArea(access: Access, jump: OrderJump?, onMessage: (String) -> Unit, sta
     var tab by rememberSaveable { mutableStateOf(if (start == "orders") OrderTab.Orders else OrderTab.Order) } // start: a web view name, from the bell or the tour
     LaunchedEffect(tab) { val v = if (tab == OrderTab.Order) "order" else "orders"; Usage.track("tab_view", mapOf("tab" to v)); GeorgeBridge.setPage(v) } // the usage log, as the web names its views
     Column(Modifier.fillMaxSize()) {
-        Segmented(OrderTab.entries.map { it to it.label }, tab, { tab = it }, Modifier.padding(start = HswSize.spaceMd, end = HswSize.spaceMd, top = HswSize.spaceSm))
+        Segmented(OrderTab.entries.map { it to it.label }, tab, { tab = it }, Modifier.padding(start = HswSize.spaceMd, end = HswSize.spaceMd, top = HswSize.spaceSm), shelf = true)
         Box(Modifier.weight(1f)) {
             when (tab) {
                 OrderTab.Order -> Scoped(tab, jump) { OrderScreen(access, jump, onMessage, onSaved = {}, vm = hiltViewModel()) }

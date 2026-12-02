@@ -69,6 +69,7 @@ import au.com.hsw.orders.ui.components.HswButton
 import au.com.hsw.orders.ui.components.HswField
 import au.com.hsw.orders.ui.components.Muted
 import au.com.hsw.orders.ui.theme.HswColor
+import au.com.hsw.orders.ui.components.shelfStrip
 import au.com.hsw.orders.ui.theme.HswSize
 import au.com.hsw.orders.ui.theme.pressFeedback
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -128,7 +129,7 @@ fun TransferArea(access: Access, onMessage: (String) -> Unit, start: String? = n
     LaunchedEffect(Unit) { badge.start(access.stores.map { it.id }) }
     LaunchedEffect(tab) { Usage.track("tab_view", mapOf("tab" to tab.name.lowercase())); GeorgeBridge.setPage(tab.name.lowercase()) } // the usage log, as the web names its views (transfers, closures, holds)
     Column(Modifier.fillMaxSize()) {
-        AreaTabs(tabs, tab, { tab = it }, badgeOn = TransferTab.Transfers, badge = waiting, Modifier.padding(start = HswSize.spaceMd, end = HswSize.spaceMd, top = HswSize.spaceSm))
+        AreaTabs(tabs, tab, { tab = it }, badgeOn = TransferTab.Transfers, badge = waiting, Modifier.padding(start = HswSize.spaceMd, end = HswSize.spaceMd, top = HswSize.spaceSm), shelf = true)
         Box(Modifier.weight(1f)) {
             when (tab) {
                 TransferTab.Transfers -> Scoped(tab) { TransfersScreen(access, onMessage, vm = hiltViewModel()) }
@@ -144,7 +145,7 @@ fun TransferArea(access: Access, onMessage: (String) -> Unit, start: String? = n
  * one tab may carry a count (the web's .tabbadge).
  */
 @Composable
-internal fun <T> AreaTabs(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit, badgeOn: T? = null, badge: Int = 0, modifier: Modifier = Modifier) {
+internal fun <T> AreaTabs(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit, badgeOn: T? = null, badge: Int = 0, modifier: Modifier = Modifier, shelf: Boolean = false) {
     Row(
         modifier.fillMaxWidth().border(1.dp, HswColor.field, MaterialTheme.shapes.small).background(HswColor.paper2, MaterialTheme.shapes.small).padding(HswSize.space3xs),
         horizontalArrangement = Arrangement.spacedBy(HswSize.space3xs),
@@ -155,6 +156,7 @@ internal fun <T> AreaTabs(options: List<Pair<T, String>>, selected: T, onSelect:
             Row(
                 Modifier.weight(1f).heightIn(min = HswSize.hit).clip(MaterialTheme.shapes.small)
                     .background(if (on) HswColor.paper3 else HswColor.paper2)
+                    .then(if (on && shelf) Modifier.shelfStrip() else Modifier)
                     .border(if (on) 1.dp else 0.dp, if (on) HswColor.ink else Color.Transparent, MaterialTheme.shapes.small)
                     .clickable(role = Role.Tab) { onSelect(value) }
                     .semantics { contentDescription = label + (if (count > 0) ", $count to copy into NAV" else "") + if (on) ", chosen" else "" }
