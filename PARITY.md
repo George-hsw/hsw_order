@@ -151,5 +151,13 @@ The areas have their own at 390 dp, drawn from realistic fake data with no serve
 - `OrderScreenshotTest`: `order_start`, `order_vendor`, `order_items`, `order_suggested`, `orders`, `order_item_sheet`, `order_copy`.
 - `CustomerOrderScreenshotTest`: `quote_builder`, `quote_builder_items`, `quote_documents`, `quote_reports`, `quote_tansel`, `quote_payment`, `quote_email`.
 - `PriceLabelsScreenshotTest`: `price_results`, `price_item`, `labels`, `labels_queue`.
+- `StockTakeScreenshotTest`: `stocktake_start`, `stocktake_count`, `stocktake_sheet`, `stocktake_counts`.
+- `TransfersScreenshotTest`: `transfers_incoming`, `transfers_closures`, `transfers_planner`, `transfers_sent`, `transfers_upload`, `transfers_holds`.
+- `SalesScreenshotTest`: `sales_store`, `sales_items`, `sales_item`, `sales_league`.
+- `AdminOverlaysScreenshotTest`: `admin_stores`, `notices_panel`, `tour_card`.
+
+Stock take, Stock counts, Count, Incoming transfers, Sends, the send planner and sent views, Closure upload and Always in stock got the same `…Body` split. Analytics, Users and George are not drawn: they read straight from their repositories in effects (the usage log, two-step sign-in, the George view model), so they would need a fake server.
+
+One deliberate difference from the web: on a phone the web's Order screen shows the "below minimum" flag twice, in the ledger and in the bar under it (its CSS hides the ledger's cost on phones but not the flag). The app shows it once, in the bottom bar.
 
 To make that possible, Order, Orders, the Builder, Documents, Reports, Price check and Labels each have an `internal fun …Body` that draws the screen from its state; the `…Screen` keeps the loading, the scanner and camera launchers, and the dialogs. Nothing they do or call changed. The design pass that went with it is in DESIGN-ANDROID.md, "Inside an area".
