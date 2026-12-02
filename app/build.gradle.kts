@@ -53,6 +53,18 @@ android {
         buildConfig = true
     }
 
+    testOptions {
+        // Screenshot tests (Roborazzi on Robolectric) draw the real resources: the font, the wordmark.
+        unitTests.isIncludeAndroidResources = true
+        unitTests.all { test ->
+            // -Proborazzi.record=true writes the reference images in app/src/test/screenshots; -Proborazzi.verify=true compares against them.
+            listOf("record", "verify", "compare").forEach { mode ->
+                providers.gradleProperty("roborazzi.$mode").orNull?.let { test.systemProperty("roborazzi.test.$mode", it) }
+            }
+            test.maxHeapSize = "2g"
+        }
+    }
+
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
@@ -98,6 +110,11 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.ktor.client.mock) // a fake ai-chat server for George's tests
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.ui.test.junit4) // screenshot tests of the shell (ShellScreenshotTest)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.roborazzi)
+    testImplementation(libs.roborazzi.compose)
 
 
     debugImplementation(libs.androidx.ui.tooling)
