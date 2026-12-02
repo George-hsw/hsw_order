@@ -193,4 +193,13 @@ class QuoteTest {
         val m = record()
         assertEquals("Hi Jo,\n\nPlease find your measurement record M-MOR-1001 attached.\n\n\nIf you have any questions, reply to this email.\n\nKind regards,\nHowards Storage World", emailBody(m, run(m), null))
     }
+
+    // The Builder's price list is the web's items.json, carried in the app as the web's phone build carries it.
+    @Test fun readsTheBundledPriceListAsTheWebDoes() {
+        val items = QUOTE_PRICE_LIST
+        assertTrue(items.size > 4000)
+        assertEquals(PriceItem("ANA01096", "HUSH ROLL CANISTER WHT", 79.95, "ACTIVE", "9325039010969"), items.first { it.code == "ANA01096" })
+        val row = priceListFrom("""{"items":[["X1","No price",null,"NEW",""]]}""").single()
+        assertEquals(PriceItem("X1", "No price", null, "NEW", null), row)
+    }
 }

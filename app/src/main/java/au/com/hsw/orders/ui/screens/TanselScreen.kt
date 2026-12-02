@@ -220,7 +220,7 @@ fun TanselScreen(access: Access, onQuote: (List<QuoteLine>) -> Unit, onMessage: 
                     Modifier.fillMaxWidth().border(1.dp, if (m.star) HswColor.focus else HswColor.rule, MaterialTheme.shapes.medium).padding(HswSize.spaceSm),
                     verticalArrangement = Arrangement.spacedBy(HswSize.space2xs),
                 ) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs), verticalAlignment = Alignment.CenterVertically) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs), verticalArrangement = Arrangement.spacedBy(HswSize.space2xs), itemVerticalAlignment = Alignment.CenterVertically) {
                         Text(m.label, style = MaterialTheme.typography.titleMedium)
                         if (m.star) ToneChip("Recommended", Tone.Promo)
                     }

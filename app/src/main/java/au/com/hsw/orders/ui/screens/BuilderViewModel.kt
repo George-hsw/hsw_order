@@ -5,7 +5,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import au.com.hsw.orders.data.Access
 import au.com.hsw.orders.data.DraftEvent
-import au.com.hsw.orders.data.LabelsRepository
 import au.com.hsw.orders.data.PaymentResult
 import au.com.hsw.orders.data.QuoteError
 import au.com.hsw.orders.data.QuoteLocal
@@ -92,7 +91,6 @@ data class BuilderState(
 class BuilderViewModel @Inject constructor(
     private val repo: QuoteRepository,
     private val local: QuoteLocal,
-    private val labels: LabelsRepository,
 ) : ViewModel() {
     private val _state = MutableStateFlow(BuilderState())
     val state: StateFlow<BuilderState> = _state.asStateFlow()
@@ -137,7 +135,7 @@ class BuilderViewModel @Inject constructor(
         }
         viewModelScope.launch {
             try {
-                val items = labels.priceList()
+                val items = withContext(Dispatchers.IO) { au.com.hsw.orders.domain.QUOTE_PRICE_LIST }
                 index = PriceIndex(items)
                 _state.update { it.copy(items = items) }
             } catch (e: Exception) { e.unlessCancelled(); say("Could not load the price list. ${e.message ?: e}") }

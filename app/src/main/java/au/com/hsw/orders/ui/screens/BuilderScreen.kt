@@ -369,7 +369,11 @@ private fun LineCard(
         if (lsDescription.isNotEmpty() || message != null) Column(verticalArrangement = Arrangement.spacedBy(HswSize.space2xs)) {
             Text("Description", style = MaterialTheme.typography.labelMedium, color = HswColor.muted)
             if (lsDescription.isNotEmpty()) Text(lsDescription, style = MaterialTheme.typography.bodyMedium)
-            if (message != null) ToneChip(message, when (state) { LineState.Error -> Tone.Bad; LineState.Warn -> Tone.Warn; else -> Tone.Ok })
+            if (message != null) {
+                // the chip's colours, but the whole message, over two lines when it needs them
+                val tone = when (state) { LineState.Error -> Tone.Bad; LineState.Warn -> Tone.Warn; else -> Tone.Ok }
+                Text(message, Modifier.background(tone.bg, MaterialTheme.shapes.small).padding(horizontal = HswSize.spaceXs, vertical = HswSize.space3xs), color = tone.fg, style = MaterialTheme.typography.labelMedium)
+            }
         }
         if (lsPrice != null) LedgerRow("Unit price", money(Math.round(lsPrice * 100)))
         QField("Own description", l.ownDescription, { v -> vm.setLine(i) { it.copy(ownDescription = v) } }, enabled = enabled)

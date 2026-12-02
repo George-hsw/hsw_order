@@ -256,3 +256,20 @@ fun firstNameOf(full: String): String {
 
 /** The web's isoDate: a date as yyyy-mm-dd. */
 fun isoDate(d: LocalDate): String = d.toString()
+
+/**
+ * The price list the Builder prices lines from: the web's public/items.json (the LS price list, written nightly from Supabase by the web
+ * app's publish-prices workflow), in the same file the web app's phone build carries. Each row is [code, description, price, status,
+ * barcode]. Copy it from the web repo again when the prices change.
+ */
+fun priceListFrom(json: String): List<PriceItem> =
+    (Json.parseToJsonElement(json) as kotlinx.serialization.json.JsonObject)["items"]!!.let { it as kotlinx.serialization.json.JsonArray }.map { row ->
+        val r = row as kotlinx.serialization.json.JsonArray
+        fun s(i: Int) = (r.getOrNull(i) as? kotlinx.serialization.json.JsonPrimitive)?.takeIf { it !is kotlinx.serialization.json.JsonNull }?.content
+        PriceItem(s(0) ?: "", s(1) ?: "", s(2)?.toDoubleOrNull(), s(3) ?: "", s(4)?.takeIf { it.isNotEmpty() })
+    }
+
+/** The bundled price list (resources/items.json). */
+val QUOTE_PRICE_LIST: List<PriceItem> by lazy {
+    priceListFrom(PriceItem::class.java.getResourceAsStream("/items.json")!!.use { it.readBytes().toString(Charsets.UTF_8) })
+}
