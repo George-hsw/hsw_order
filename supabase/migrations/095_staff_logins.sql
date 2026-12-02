@@ -124,7 +124,8 @@ end $$;
 
 -- ---------- Is a staff session live? ----------
 -- Live: not ended, used within the last 5 minutes, inside its 12 hours, the staff member active, and the store login it belongs to still
--- active and still in that store. Membership is checked for p_user directly, so the server (service role, no auth.uid) can ask too.
+-- active and still in that store with the Store permission (role 'staff'). Membership is checked for p_user directly, so the server
+-- (service role, no auth.uid) can ask too.
 create or replace function public.staff_live_session(p_session uuid, p_user uuid)
 returns table (session_id uuid, staff_id uuid, store_id uuid, staff_name text, ends_at timestamptz)
 language sql stable security definer set search_path = public as $$
@@ -136,7 +137,7 @@ language sql stable security definer set search_path = public as $$
      and exists (select 1 from public.store_members m
                    join public.app_users u on u.user_id = m.user_id and u.active and not u.must_change_password and u.is_store_account
                    join public.stores so on so.id = m.store_id and so.active
-                  where m.user_id = p_user and m.store_id = s.store_id)
+                  where m.user_id = p_user and m.store_id = s.store_id and m.role = 'staff')
 $$;
 
 -- The caller's live staff session, from the x-staff-session request header. Reads only (API reads run in read-only transactions).
@@ -167,6 +168,8 @@ $$;
 --   {ok:false, error:'locked', locked_until}  5 wrong tries on this ID: locked for 15 minutes
 --   {ok:false, error:'inactive'}           right passcode, but the staff member has been turned off
 --   {ok:false, error:'too_many_attempts', retry_after}  20 failed tries on this store login in 15 minutes, across all IDs
+-- Raises (nothing to save) when the caller is not a store login (HSW03), has not passed two-step while it is on (HSW06), has the manager
+-- permission in this store instead of Store (HSW07), or is not in the store (42501).
 create or replace function public.staff_unlock(p_store uuid, p_code text, p_passcode text) returns jsonb
 language plpgsql volatile security definer set search_path = public, extensions as $$
 declare s public.store_staff; recent int; sess public.staff_sessions;
@@ -174,8 +177,14 @@ begin
   if auth.uid() is null or not public.is_store_account() then
     raise exception using errcode = 'HSW03', message = 'Only a store login can unlock with a staff ID';
   end if;
+  if not public.mfa_pass() then
+    raise exception using errcode = 'HSW06', message = 'Two-step sign-in needed: enter the code from the authenticator app first';
+  end if;
   if not public.can_use_store(p_store) then
     raise exception using errcode = '42501', message = 'No access to this store';
+  end if;
+  if exists (select 1 from public.store_members m where m.user_id = auth.uid() and m.store_id = p_store and m.role <> 'staff') then
+    raise exception using errcode = 'HSW07', message = 'This store login has the manager permission here. An admin must change it to Store (staff) first';
   end if;
   if coalesce(p_code, '') !~ '^[0-9]{4}$' or coalesce(p_passcode, '') !~ '^[0-9]{6}$' then
     return jsonb_build_object('ok', false, 'error', 'invalid');
@@ -405,13 +414,21 @@ language sql immutable set search_path = public as $$
                'stock_counts', 'stock_count_lines', 'stock_count_summaries',            -- Stock take
                'label_queue', 'label_jobs', 'label_prefs',                              -- Labels
                'items', 'store_stock', 'sync_runs',                                     -- Price check, and stock for the other three
-               'stores', 'stores_basic', 'app_users', 'store_members', 'app_events']   -- starting the app, usage events
+               'stores', 'stores_basic', 'app_users', 'store_members', 'app_events',   -- starting the app, usage events
+               'push_devices']                                                          -- its own phones for push (094; own rows only, by 094's policy)
 $$;
 
--- RPCs a store login may call with no staff session: unlocking, and what the sign-in screens need.
+-- RPCs a store login may call before two-step and with no staff session: what the sign-in screens need, locking, and removing its phone.
+create or replace function public.staff_signin_rpcs() returns text[]
+language sql immutable set search_path = public as $$
+  select array['mfa_needed', 'mfa_policy', 'password_changed', 'ai_ok', 'staff_lock', 'staff_session_touch', 'unregister_push_device']
+$$;
+
+-- RPCs a store login may call after two-step with no staff session: unlocking, and registering the device for push (094). Named here
+-- whether or not 094 has run, so the allowance holds once it does.
 create or replace function public.staff_free_rpcs() returns text[]
 language sql immutable set search_path = public as $$
-  select array['staff_unlock', 'staff_lock', 'staff_session_touch', 'mfa_needed', 'mfa_policy', 'password_changed', 'ai_ok']
+  select array['staff_unlock', 'register_push_device']
 $$;
 
 -- RPCs of the four areas: a live staff session is needed.
@@ -430,6 +447,11 @@ declare p text; target text;
 begin
   if auth.uid() is null or not public.is_store_account() then return; end if;
   p := coalesce(current_setting('request.path', true), '');
+  if p ~ '/rpc/' and lower(substring(p from '/rpc/([^/?]+)')) = any(public.staff_signin_rpcs()) then return; end if;
+  -- Two-step is required for store logins (as for admins, operations and area managers): nothing else until it is passed.
+  if not public.mfa_pass() then
+    raise exception using errcode = 'HSW06', message = 'Two-step sign-in needed: enter the code from the authenticator app first';
+  end if;
   if p ~ '/rpc/' then
     target := lower(substring(p from '/rpc/([^/?]+)'));
     if target = any(public.staff_free_rpcs()) then return; end if;
@@ -447,6 +469,8 @@ begin
 end $$;
 
 -- b. Every other table: nothing for a store login, by any path (API, Realtime, embedded selects, invoker functions).
+--    push_devices (094) is left out on purpose: a store login manages its own phones there. push_log and push_settings get the policy when
+--    094 ran first; when 094 runs later they are still closed to store logins by their own admin-only rules (a store login is never an admin).
 do $$
 declare t text;
 begin
@@ -468,19 +492,37 @@ language sql stable security definer set search_path = public as $$
     select 1 from public.app_users u where u.user_id = auth.uid() and u.active and u.ai_enabled)) and not public.is_store_account()
 $$;
 
+-- ---------- Two-step sign-in is required for store logins, exactly as for admins, operations and area managers ----------
+-- Only the 'enrol' rule and the overview list change (073); 'off' still means off for everyone.
+create or replace function public.mfa_needed() returns text language sql stable security definer set search_path = public as $$
+  select case
+    when auth.uid() is null or public.mfa_mode() = 'off' or public.mfa_aal2() then 'none'
+    when public.mfa_enrolled(auth.uid()) then 'challenge'
+    when exists (select 1 from public.app_users u where u.user_id = auth.uid() and (u.is_admin or u.is_operations or u.sees_all_sales or u.is_store_account) and u.active and not u.must_change_password)
+      or (public.jwt_email() = 'george.mridun@hsw.com.au' and public.mfa_mode() = 'strict') then 'enrol'
+    else 'none' end
+$$;
+
+create or replace function public.mfa_overview() returns table (email text, role text, enrolled boolean) language sql stable security definer set search_path = public as $$
+  select u.email, case when u.is_admin then 'Admin' when u.is_operations then 'Operations' when u.is_store_account then 'Store login' else 'Area manager' end, public.mfa_enrolled(u.user_id)
+    from public.app_users u
+   where (u.is_admin or u.is_operations or u.sees_all_sales or u.is_store_account) and u.active and (public.is_admin() or public.jwt_email() = 'george.mridun@hsw.com.au')
+   order by 2, 1
+$$;
+
 -- ---------- Permissions ----------
 revoke execute on function public.is_store_account(), public.staff_managed_store_ids(), public.staff_passcode_weak(text), public.staff_check_input(text, text, text),
   public.staff_live_session(uuid, uuid), public.staff_current(), public.current_staff_id(), public.staff_unlock(uuid, text, text), public.staff_lock(uuid),
   public.staff_session_touch(uuid), public.staff_session_for(uuid, uuid), public.staff_require_manager(uuid), public.staff_list(uuid),
   public.staff_add(uuid, text, text, text), public.staff_reset_passcode(uuid, text), public.staff_rename(uuid, text), public.staff_set_active(uuid, boolean),
-  public.staff_stamp(), public.staff_device_tables(), public.staff_free_rpcs(), public.staff_area_rpcs(), public.staff_request_gate() from public, anon, authenticated;
+  public.staff_stamp(), public.staff_device_tables(), public.staff_signin_rpcs(), public.staff_free_rpcs(), public.staff_area_rpcs(), public.staff_request_gate() from public, anon, authenticated;
 grant execute on function public.is_store_account(), public.staff_managed_store_ids(), public.current_staff_id(), public.staff_passcode_weak(text),
   public.staff_unlock(uuid, text, text), public.staff_lock(uuid), public.staff_session_touch(uuid),
   public.staff_list(uuid), public.staff_add(uuid, text, text, text), public.staff_reset_passcode(uuid, text), public.staff_rename(uuid, text),
   public.staff_set_active(uuid, boolean) to authenticated;
 grant execute on function public.is_store_account(), public.staff_managed_store_ids(), public.staff_passcode_weak(text), public.staff_check_input(text, text, text),
   public.staff_live_session(uuid, uuid), public.staff_current(), public.current_staff_id(), public.staff_session_for(uuid, uuid), public.staff_require_manager(uuid),
-  public.staff_stamp(), public.staff_device_tables(), public.staff_free_rpcs(), public.staff_area_rpcs(), public.staff_request_gate() to service_role;
+  public.staff_stamp(), public.staff_device_tables(), public.staff_signin_rpcs(), public.staff_free_rpcs(), public.staff_area_rpcs(), public.staff_request_gate() to service_role;
 -- PostgREST runs the gate as the request's own role, signed in or not.
 grant execute on function public.staff_request_gate() to anon, authenticated;
 

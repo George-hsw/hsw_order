@@ -1,5 +1,6 @@
 -- Checks for 095_staff_logins.sql. Makes its own throwaway stores, logins and staff, runs every check, then ROLLS BACK: nothing is kept.
--- Run it on a LOCAL database (bash supabase/tests/run-staff-local.sh) or on a Supabase BRANCH database. Never on production.
+-- Run it on a LOCAL database (bash ai/tests/run-local.sh runs it) or on a Supabase BRANCH database. Never on production.
+-- Push checks (094) run only when push_devices exists; the rest needs nothing from 094.
 -- Each check runs as the "authenticated" role with that login's JWT claims, and the API headers / path PostgREST would set.
 -- A failed check raises 'FAILED: <name>' and stops; the last line is 'ALL STAFF CHECKS PASSED'.
 
@@ -8,6 +9,13 @@ begin;
 create or replace function pg_temp.as_user(uid uuid, mail text) returns void language plpgsql as $$
 begin
   perform set_config('request.jwt.claims', json_build_object('sub', uid, 'email', mail, 'role', 'authenticated')::text, true);
+  perform set_config('request.headers', '{}', true);
+  perform set_config('request.path', '', true);
+  execute 'set local role authenticated';
+end $$;
+create or replace function pg_temp.as_user_aal(uid uuid, mail text, aal text) returns void language plpgsql as $$
+begin
+  perform set_config('request.jwt.claims', json_build_object('sub', uid, 'email', mail, 'role', 'authenticated', 'aal', aal)::text, true);
   perform set_config('request.headers', '{}', true);
   perform set_config('request.path', '', true);
   execute 'set local role authenticated';
@@ -298,6 +306,71 @@ begin
   perform pg_temp.expect('too many failures across IDs pause unlocking', r ->> 'error' = 'too_many_attempts');
   r := staff_unlock(S2, '2001', '583920');                               perform pg_temp.expect('even the right passcode waits', r ->> 'error' = 'too_many_attempts');
   perform pg_temp.back();
+
+  -- ---- A store login must have the Store permission (role 'staff') in the store, never manager ----
+  perform pg_temp.as_user(sa, 'store1@staff.test');
+  r := staff_unlock(S1, '1001', '271828'); sess := r ->> 'session_id';
+  perform pg_temp.expect('a store login with the Store permission unlocks', (r ->> 'ok')::boolean);
+  perform pg_temp.back();
+  update store_members set role = 'manager' where user_id = sa and store_id = S1;
+  perform pg_temp.as_user(sa, 'store1@staff.test');
+  perform pg_temp.header(sess);
+  perform pg_temp.expect('a session stops when the store login is made a manager', current_staff_id() is null);
+  perform pg_temp.fails('a store login with the manager permission cannot unlock', format('select staff_unlock(%L, %L, %L)', S1, '1001', '271828'), 'HSW07');
+  perform pg_temp.back();
+  update store_members set role = 'staff' where user_id = sa and store_id = S1;
+
+  -- ---- Two-step sign-in is required for store logins, as for admins ----
+  update auth_settings set value = 'on' where key = 'mfa_mode';
+  perform pg_temp.as_user(sa, 'store1@staff.test');                     -- password only (aal1)
+  perform pg_temp.expect('two-step on: a store login is asked to set it up', mfa_needed() = 'enrol');
+  perform pg_temp.path('/rpc/mfa_needed');            perform staff_request_gate(); perform pg_temp.expect('the sign-in check needs no two-step', true);
+  perform pg_temp.path('/rpc/unregister_push_device'); perform staff_request_gate(); perform pg_temp.expect('removing a phone needs no two-step', true);
+  perform pg_temp.path('/documents');            perform pg_temp.fails('no four areas before two-step', 'select staff_request_gate()', 'HSW06');
+  perform pg_temp.path('/rpc/register_push_device'); perform pg_temp.fails('no push registration before two-step', 'select staff_request_gate()', 'HSW06');
+  perform pg_temp.path('/rpc/staff_unlock');     perform pg_temp.fails('the gate refuses unlocking before two-step', 'select staff_request_gate()', 'HSW06');
+  perform pg_temp.fails('unlocking itself refuses before two-step', format('select staff_unlock(%L, %L, %L)', S1, '1001', '271828'), 'HSW06');
+  perform pg_temp.back();
+  perform pg_temp.as_user_aal(sa, 'store1@staff.test', 'aal2');
+  perform pg_temp.expect('after two-step nothing more is asked', mfa_needed() = 'none');
+  perform pg_temp.path('/documents');            perform staff_request_gate(); perform pg_temp.expect('after two-step the four areas open', true);
+  r := staff_unlock(S1, '1001', '271828');                               perform pg_temp.expect('after two-step staff can unlock', (r ->> 'ok')::boolean);
+  perform pg_temp.back();
+  perform pg_temp.as_user(per, 'person1@staff.test');
+  perform pg_temp.expect('two-step stays optional for a personal store user', mfa_needed() = 'none');
+  perform pg_temp.path('/rpc/open_order');       perform staff_request_gate(); perform pg_temp.expect('the gate still passes a personal login on a password-only token', true);
+  perform pg_temp.back();
+  perform pg_temp.as_user_aal(adm, 'admin@staff.test', 'aal2');
+  select count(*) into n from mfa_overview() where email = 'store1@staff.test' and role = 'Store login';
+  perform pg_temp.expect('the admin sees store logins in the two-step list', n = 1);
+  perform pg_temp.back();
+  update auth_settings set value = 'off' where key = 'mfa_mode';
+
+  -- ---- Push (094): a store login registers its own phone, with no staff session; the push log and switch stay closed ----
+  perform pg_temp.as_user(sa, 'store1@staff.test');
+  perform pg_temp.path('/rpc/register_push_device');   perform staff_request_gate(); perform pg_temp.expect('a store login may register its phone without a staff session', true);
+  perform pg_temp.path('/rpc/unregister_push_device'); perform staff_request_gate(); perform pg_temp.expect('a store login may remove its phone', true);
+  perform pg_temp.path('/push_devices');               perform staff_request_gate(); perform pg_temp.expect('a store login may reach its own phones', true);
+  perform pg_temp.path('/push_log');      perform pg_temp.fails('the push log is closed to a store login', 'select staff_request_gate()', 'HSW03');
+  perform pg_temp.path('/push_settings'); perform pg_temp.fails('the push switch is closed to a store login', 'select staff_request_gate()', 'HSW03');
+  perform pg_temp.path('/rpc/push_daily'); perform pg_temp.fails('push sending is closed to a store login', 'select staff_request_gate()', 'HSW03');
+  if to_regclass('public.push_devices') is not null then
+    perform register_push_device('staff-test-token-1');
+    select count(*) into n from push_devices where user_id = sa;          perform pg_temp.expect('094: a store login registers its phone', n = 1);
+    perform pg_temp.fails('094: a store login cannot register a phone for someone else',
+      format($q$insert into push_devices (token, user_id) values ('staff-test-token-2', %L)$q$, per), '42501');
+    select count(*) into n from push_settings;                           perform pg_temp.expect('094: a store login cannot read the push switch', n = 0);
+    select count(*) into n from push_log;                                perform pg_temp.expect('094: a store login cannot read the push log', n = 0);
+    perform unregister_push_device('staff-test-token-1');
+    select count(*) into n from push_devices where user_id = sa;          perform pg_temp.expect('094: a store login removes its phone', n = 0);
+    perform pg_temp.back();
+    select count(*) into n from pg_policy p join pg_class c on c.oid = p.polrelid where c.relname = 'push_devices' and p.polname = 'staff_device_deny';
+    perform pg_temp.expect('094: push_devices is not blocked for store logins', n = 0);
+    perform pg_temp.expect('094: a store login is among the store''s push recipients', sa = any(push_store_people(S1)));
+  else
+    perform pg_temp.back();
+    raise notice 'ok  (094 is not installed: the push table checks were skipped)';
+  end if;
 
   raise notice 'ALL STAFF CHECKS PASSED';
 end $$;

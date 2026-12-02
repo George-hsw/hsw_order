@@ -5,7 +5,8 @@ Server side of staff logins for the Android app. Migration `supabase/migrations/
 
 This works the way shared retail tills do (Square, Lightspeed, Shopify POS staff PINs):
 
-1. The store's own login (for example "Brookvale Store") signs in once on the device with email, password and two-step, as today.
+1. The store's own login (for example "Brookvale Store") signs in once on the device with email, password and two-step. Two-step is
+   **required** for store logins whenever it is switched on (as for admins, operations and area managers).
 2. A staff member unlocks the app with a **4-digit staff ID** and a **6-digit passcode**. The database returns a staff session id.
 3. The app sends that id in the header **`x-staff-session`** on every request. The database records the staff member on every row
    they write, and lets the store login reach **only Customer order, Labels, Stock take and Price check**.
@@ -18,7 +19,7 @@ Personal logins (every login today) are not affected. Nothing changes for a logi
 
 | Object | What it holds |
 |---|---|
-| `app_users.is_store_account` (boolean, default false) | Marks a store's shared login. A store login can never also be an admin, area manager or operations login (check constraint `app_users_store_account_plain`). |
+| `app_users.is_store_account` (boolean, default false) | Marks a store's shared login. A store login can never also be an admin, area manager or operations login (check constraint `app_users_store_account_plain`). It must be in its store with the **Store** permission (`store_members.role = 'staff'`). If it has `manager`, unlocking is refused (`HSW07`) and live sessions stop. |
 | `store_staff` | One row per staff member: `store_id`, `code` (4 digits, unique within the store, kept after deactivation), `name`, `passcode_hash` (bcrypt, cost 10), `active`, `failed_count`, `locked_until`, `passcode_set_at`. Never deleted. No client can read it directly. |
 | `staff_sessions` | One row per unlock: `id` (the header value), `staff_id`, `store_id`, `user_id` (the store login), `started_at`, `last_seen_at`, `ends_at` (start + 12 h), `ended_at`, `end_reason`. No client can read it. |
 | `staff_events` | The log: `unlock_ok`, `unlock_failed` (detail `reason`: `wrong_passcode`, `unknown_id`, `locked`, `inactive`), `locked_out`, `lock`, `passcode_reset`, `added`, `renamed`, `deactivated`, `reactivated`, `row_deleted`. Readable by admins and that store's managers. Never holds a passcode. |
@@ -44,7 +45,7 @@ So `staff_id` means "the staff member who last wrote this row on a store device"
 - **Idle:** ends 5 minutes after the last use. Any write through the four areas counts as use, and so does `staff_session_touch`.
 - **Hard limit:** 12 hours after unlocking, whatever the activity.
 - **Ends straight away** on `staff_lock`, a passcode reset, deactivating the staff member, the login no longer being a store login, the
-  login being turned off or given a temporary password, or the login leaving that store.
+  login being turned off or given a temporary password, the login leaving that store, or the login being given the manager permission there.
 
 ### Lock-out
 
@@ -77,11 +78,27 @@ store login, and `ai_ok()` now returns false for one. `manage-user` is admin-onl
 - **Reads in the four areas do not need a staff session.** As specified, only writes need one. A store login whose device is locked can still read its store's quotes and customers (names, emails, addresses), counts and labels through the API. The app's lock screen hides them, but the server does not. To tighten this, add the same session test to the read policies of `documents`, `payments`, `document_emails` and `quote_drafts`. The cost is that Realtime on those tables stops for store logins, because Realtime sends no headers.
 - **Layer a is the only check on SECURITY DEFINER RPCs outside the four areas** (for example `order_needs`, `store_item_sales`, `respond_request` and the closure functions). They bypass RLS. If the pre-request setting were removed (by hand, by a Supabase platform change, or by PostgREST not setting `request.path`), a store login would get those RPCs back with its normal store rights. Layers b and c would still hold. If `request.path` is missing, the gate fails closed: store logins are refused everything, and personal logins are unaffected. **Check this on a branch (section 5).**
 - **New tables are not covered automatically.** Layer b only covers tables that existed when 095 ran. A later migration that adds a table outside the four areas must add the same `staff_device_deny` policy. New RPCs are safe: the gate refuses them by default.
-- **094 (push devices):** if `094_push_devices.sql` runs before 095, its tables get `staff_device_deny`, so store logins cannot register for push. If store devices should get push, add those tables to `staff_device_tables()`, or give them their own rule.
-- **Shared things on a store login:** one quote draft (`quote_drafts` is keyed by login), so staff on the same device see each other's draft. The app should clear it on lock or staff switch. The hourly email limit in `send-document` (40) is per login, so all staff share it.
+- **Shared things on a store login:** one quote draft (`quote_drafts` is keyed by login). It is **kept across lock and staff switches** on purpose, so a quote one person started can be finished by the next. Whoever saves it is recorded: `staff_id` on the draft is the last staff member to change it, and on the saved document it is whoever saved it. The hourly email limit in `send-document` (40) is per login, so all staff share it.
 - **Passcodes in logs:** `staff_unlock` never logs the passcode. But Postgres statement logging set to `all` (or pgaudit) would record RPC arguments. Leave `log_statement` at its default.
-- **Two-step:** "as today" means the store login is asked for two-step only if it has set one up. `mfa_needed` requires it only for admins, operations and area managers.
+- **Two-step:** while two-step is on (`mfa_mode` `on` or `strict`), a store login must set it up (`mfa_needed` returns `enrol`, then `challenge`). Until its token is aal2, the gate allows only the sign-in RPCs (`HSW06` for everything else), and `staff_unlock` refuses it too. While two-step is `off`, store logins are not asked, the same as everyone. The check is in the gate (API) and in `staff_unlock`. Without an unlock no four-area write is possible. But Realtime reads are not checked for aal2, so on a password-only token Realtime could still stream the four areas' tables.
 - `staff_sessions` and `staff_events` are never pruned. They grow by about one row per unlock.
+
+### Push notifications (094)
+
+Store devices receive push:
+
+- A store login may call `register_push_device` once it has passed two-step, and `unregister_push_device` at any time. Neither needs a staff session. It may also read and change only its own `push_devices` rows (094's own policy).
+- `push_log` and `push_settings` stay closed to store logins. If 094 ran first, 095 gives them `staff_device_deny`. If 094 runs after 095, they are still closed by their own admin-only rules, because a store login is never an admin.
+- This holds whichever of 094 and 095 runs first. The RPC names are on the gate's list even before 094 exists, and `push_devices` never gets `staff_device_deny`.
+
+**Who receives which push.** This is from reading `094_push_devices.sql` at commit dc5ce61. `push_store_people(store)` is every active member of the store, so a store login receives that store's transfer, customer-order, overdue-invoice and copied-order pushes.
+
+**What the push branch should change:**
+
+1. **Tapping a push opens a screen the device cannot use.** Several pushes open screens that store devices cannot reach: `transfers` (stock transfer), `order` (copied order, and a customer order with a vendor). Those screens are refused with `HSW03`. Either the Android app opens an allowed screen on a store device (`docs` for a customer order, Home otherwise), or 094 sends store logins a store-device `view`.
+2. **A store login can never hide a push.** `push_claim` leaves out people who hid the bell notice (`notice_dismissals`). Store logins cannot write `notice_dismissals` (refused by 095), so they cannot hide one and will get every push.
+3. **The device that caused a push does not get it.** `push_claim` leaves out the person who caused the push (`auth.uid()`). When a staff member saves a customer order on a store device, the store login is that person. So the store login's devices, including any other phone signed in as the same store login, do not get that push. That is probably right for the device that saved it.
+4. **Overdue and copied orders.** These go to store logins, but the screens they open (Documents, Order) are partly or wholly outside the four areas. Documents is inside Customer order, so `docs` is fine. Copied orders (`order`) are not, so see item 1.
 
 ---
 
@@ -119,6 +136,7 @@ Realtime needs no header. The edge functions allow the header in CORS (`_shared/
 | `staff_unlock(p_store uuid, p_code text, p_passcode text)` | store login | jsonb, see below. Never raises for a wrong passcode. |
 | `staff_lock(p_session uuid)` | store login | boolean: a live session was ended |
 | `staff_session_touch(p_session uuid)` | store login | `{ok:true, staff_id, name, store_id, idle_expires_at, expires_at}` or `{ok:false, error:'expired'}` |
+| `register_push_device(p_token, p_platform, p_app_version)` / `unregister_push_device(p_token)` (094) | store login | Register once after sign-in and two-step. No staff session needed. |
 | `staff_list(p_store uuid)` | admin, store manager | `id, code, name, active, locked_until, passcode_set_at, created_at, last_unlock_at`. Never the hash. |
 | `staff_add(p_store uuid, p_name text, p_code text, p_passcode text)` | admin, store manager | the new staff id |
 | `staff_reset_passcode(p_staff uuid, p_passcode text)` | admin, store manager | void. Also clears a lock-out and ends that staff member's sessions. |
@@ -147,6 +165,8 @@ Realtime needs no header. The edge functions allow the header in CORS (`_shared/
 
 ### 3.5 Errors
 
+Sign-in order on a store device: email and password, then `mfa_needed` (enrol or challenge), then `register_push_device`, then the unlock screen.
+
 Errors from the database come back from supabase-js as `error.code`:
 
 | Code | HTTP | Meaning | App |
@@ -156,6 +176,8 @@ Errors from the database come back from supabase-js as `error.code`:
 | `HSW03` | 400 | Not available on a store device (outside the four areas) | Hide that feature. Seeing this means a bug in the app. |
 | `HSW04` | 400 | Management: bad staff ID, name or passcode (the message says which) | Show the message |
 | `HSW05` | 400 | Management: staff ID already used in this store | Show the message |
+| `HSW06` | 400 | Two-step not passed on this token while two-step is on | Show the two-step screen |
+| `HSW07` | 400 | This store login has the manager permission in the store | "Ask the admin to set this store login to Store" |
 | `42501` | 403 | No access (not that store's manager, or a row-level rule refused it) | Show the message |
 
 Edge functions (`record-payment`, `send-document`) answer 403 with JSON
@@ -170,7 +192,8 @@ login.
 | Labels | `label_queue`, `label_jobs`, `label_prefs` | `queue_label`, `take_labels`, `move_labels` |
 | Stock take | `stock_counts`, `stock_count_lines`, `stock_count_summaries` | `open_count`, `save_count_line`, `count_uncounted`, `count_zero_uncounted`, `set_count_status`, `post_count_side`, `delete_count`, `store_categories`, `store_divisions`, `store_vendors` |
 | Price check | `items`, `store_stock`, `sync_runs` | `queue_label` (add to labels) |
-| Starting the app | `stores`, `stores_basic`, `app_users`, `store_members`, `app_events` | No staff session needed: `staff_unlock`, `staff_lock`, `staff_session_touch`, `mfa_needed`, `mfa_policy`, `password_changed`, `ai_ok` (false) |
+| Starting the app | `stores`, `stores_basic`, `app_users`, `store_members`, `app_events` | Before two-step: `mfa_needed`, `mfa_policy`, `password_changed`, `ai_ok` (false), `staff_lock`, `staff_session_touch`, `unregister_push_device`. After two-step, no staff session: `staff_unlock`, `register_push_device` |
+| Push (094) | `push_devices` (own rows only) | see above |
 
 Everything else is refused: Order and Orders, Needs, Stock transfers and closures, holds, Sales and uploads, Analytics, Stores and Users,
 Order settings, notices, George and the AI tables, and staff management. Hide these on a store device. That includes Price check's
@@ -181,7 +204,8 @@ Order settings, notices, George and the AI tables, and staff management. Hide th
 
 ## 4. Marking store logins (admin)
 
-Make the store login as today (Users, then Add, with the store's own email and the `staff` permission). Then mark it.
+Make the store login as today (Users, then Add, with the store's own email and the **Store** permission, `role = 'staff'`, never
+manager). Then mark it.
 **Not run by the migration. Run it by hand in the SQL editor after 095 is live:**
 
 ```sql
@@ -195,6 +219,12 @@ Make the store login as today (Users, then Add, with the store's own email and t
 -- update public.app_users set is_store_account = true
 --  where lower(email) in ('brookvale@hsw.com.au' /* , ... */);
 
+-- A store login must have role 'staff' in its store (manager is refused at unlock). Find any that do not, and fix them:
+-- select u.email, m.role, s.name from public.app_users u join public.store_members m on m.user_id = u.user_id join public.stores s on s.id = m.store_id
+--  where u.is_store_account and m.role <> 'staff';
+-- update public.store_members m set role = 'staff'
+--   from public.app_users u where u.user_id = m.user_id and u.is_store_account and m.role <> 'staff';
+
 -- Then add staff, as an admin or the store's manager (or from the app once it has a screen for it):
 -- select public.staff_add('<store uuid>', 'Ann Smith', '1001', '<6 digits>');
 
@@ -207,7 +237,8 @@ Make the store login as today (Users, then Add, with the store's own email and t
 ## 5. Testing safely before production
 
 **Locally (no real data):** `bash ai/tests/run-local.sh` needs Docker. It builds a throwaway Postgres on 127.0.0.1, applies every
-migration, and runs the RLS checks and then `supabase/tests/staff_logins.sql` (93 checks, rolled back afterwards). The same script runs in
+migration, and runs the RLS checks and then `supabase/tests/staff_logins.sql`, rolled back afterwards. It has about 120 checks; the
+push-table checks run only when 094 is present. The same script runs in
 the deploy workflow before anything is deployed. The local database has no PostgREST, so the gate is tested by calling it with the path and
 headers PostgREST would set.
 
@@ -249,8 +280,20 @@ headers PostgREST would set.
 --       execute format('alter table public.%I drop column if exists staff_id', t); end if; end loop; end $$;
 -- create or replace function public.ai_ok() returns boolean language sql stable security definer set search_path = public as $$
 --   select public.is_admin() or exists (select 1 from public.app_users u where u.user_id = auth.uid() and u.active and u.ai_enabled) $$;
+-- create or replace function public.mfa_needed() returns text language sql stable security definer set search_path = public as $$
+--   select case
+--     when auth.uid() is null or public.mfa_mode() = 'off' or public.mfa_aal2() then 'none'
+--     when public.mfa_enrolled(auth.uid()) then 'challenge'
+--     when exists (select 1 from public.app_users u where u.user_id = auth.uid() and (u.is_admin or u.is_operations or u.sees_all_sales) and u.active and not u.must_change_password)
+--       or (public.jwt_email() = 'george.mridun@hsw.com.au' and public.mfa_mode() = 'strict') then 'enrol'
+--     else 'none' end $$;
+-- create or replace function public.mfa_overview() returns table (email text, role text, enrolled boolean) language sql stable security definer set search_path = public as $$
+--   select u.email, case when u.is_admin then 'Admin' when u.is_operations then 'Operations' else 'Area manager' end, public.mfa_enrolled(u.user_id)
+--     from public.app_users u
+--    where (u.is_admin or u.is_operations or u.sees_all_sales) and u.active and (public.is_admin() or public.jwt_email() = 'george.mridun@hsw.com.au')
+--    order by 2, 1 $$;
 -- drop table public.staff_events, public.staff_sessions, public.store_staff;
--- drop function public.staff_request_gate(), public.staff_area_rpcs(), public.staff_free_rpcs(), public.staff_device_tables(), public.staff_stamp(),
+-- drop function public.staff_request_gate(), public.staff_area_rpcs(), public.staff_free_rpcs(), public.staff_signin_rpcs(), public.staff_device_tables(), public.staff_stamp(),
 --   public.staff_set_active(uuid, boolean), public.staff_rename(uuid, text), public.staff_reset_passcode(uuid, text), public.staff_add(uuid, text, text, text),
 --   public.staff_list(uuid), public.staff_require_manager(uuid), public.staff_session_for(uuid, uuid), public.staff_session_touch(uuid), public.staff_lock(uuid),
 --   public.staff_unlock(uuid, text, text), public.current_staff_id(), public.staff_current(), public.staff_live_session(uuid, uuid),
