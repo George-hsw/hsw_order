@@ -8,19 +8,30 @@ import androidx.compose.material3.AlertDialog
 import au.com.hsw.orders.data.GeorgeBridge
 import au.com.hsw.orders.data.Usage
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.core.SeekableTransitionState
+import androidx.compose.animation.core.rememberTransition
+import androidx.activity.compose.PredictiveBackHandler
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.rememberCoroutineScope
+import au.com.hsw.orders.domain.AREAS
+import au.com.hsw.orders.domain.labelFor
+import au.com.hsw.orders.ui.theme.LocalNavScope
+import au.com.hsw.orders.ui.theme.LocalSharedScope
+import au.com.hsw.orders.ui.theme.ShellMotion
+import java.time.LocalDate
+import kotlinx.coroutines.launch
+import kotlin.coroutines.cancellation.CancellationException
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -36,9 +47,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import android.os.Build
 import au.com.hsw.orders.data.DeepLinks
@@ -46,15 +54,9 @@ import au.com.hsw.orders.data.GeorgeReminders
 import au.com.hsw.orders.domain.allowedTarget
 import au.com.hsw.orders.domain.BUILT_AREAS
 import au.com.hsw.orders.domain.visibleAreas
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -73,18 +75,15 @@ import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
-import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import au.com.hsw.orders.data.ADMIN_EMAIL
 import au.com.hsw.orders.data.Access
 import au.com.hsw.orders.domain.AreaId
 import au.com.hsw.orders.ui.components.LoadingState
 import au.com.hsw.orders.ui.components.MessageState
-import au.com.hsw.orders.ui.components.HswLogo
 import au.com.hsw.orders.ui.screens.ChangePasswordScreen
 import au.com.hsw.orders.ui.screens.AdminArea
 import au.com.hsw.orders.ui.screens.GeorgeLayer
-import au.com.hsw.orders.ui.screens.HomeScreen
 import au.com.hsw.orders.ui.screens.LabelsScreen
 import au.com.hsw.orders.ui.screens.OrderArea
 import au.com.hsw.orders.ui.screens.OrderJump
@@ -96,7 +95,6 @@ import au.com.hsw.orders.ui.screens.QuoteArea
 import au.com.hsw.orders.domain.QuoteLine
 import au.com.hsw.orders.ui.screens.StockTakeArea
 import au.com.hsw.orders.ui.screens.TransferArea
-import androidx.activity.compose.BackHandler
 import au.com.hsw.orders.ui.screens.LoginScreen
 import au.com.hsw.orders.ui.screens.MfaScreen
 import au.com.hsw.orders.ui.theme.HswColor
@@ -146,7 +144,7 @@ private fun NoAccess(vm: AppViewModel) {
     }
 }
 
-/** The signed-in app: the top bar with the wordmark and who you are, and Home under it. */
+/** The signed-in app: Home (its bar with the wordmark, the store and the date) and each area under its own bar, with the bell and the account on both. */
 @Composable
 private fun Shell(vm: AppViewModel, access: Access, onMessage: (String) -> Unit) {
     var open by rememberSaveable { mutableStateOf<AreaId?>(null) } // kept when the display size or the screen turns
@@ -156,7 +154,20 @@ private fun Shell(vm: AppViewModel, access: Access, onMessage: (String) -> Unit)
     var start by remember { mutableStateOf<String?>(null) } // the tab an area opens on (a web view name), when the bell or the tour sends someone there
     var visit by remember { mutableIntStateOf(0) } // changes to open an area afresh on that tab
     fun goHome() { open = null; jump = null; quoteSeed = null; salesStart = null; start = null }
-    BackHandler(enabled = open != null) { goHome() }
+    val reduced = rememberReducedMotion()
+    val nav = remember { SeekableTransitionState(Screen(open, visit)) }
+    val scope = rememberCoroutineScope()
+    // Back from an area: the swipe shrinks the area toward its tile as it goes; letting go goes Home, cancelling settles it back.
+    PredictiveBackHandler(enabled = open != null) { progress ->
+        val home = Screen(null, visit)
+        try {
+            progress.collect { e -> if (!reduced) nav.seekTo(e.progress.coerceIn(0f, 1f), home) }
+            goHome()
+        } catch (e: CancellationException) {
+            scope.launch { nav.animateTo(Screen(open, visit, jump, quoteSeed, salesStart, start)) }
+            throw e
+        }
+    }
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("hsw", Context.MODE_PRIVATE) }
     /** Straight to a tab by its web view name, opening its area afresh there (the web's setView / goTab). */
@@ -224,57 +235,80 @@ private fun Shell(vm: AppViewModel, access: Access, onMessage: (String) -> Unit)
     }
     if (askPlace) PlaceNotice(onShare = { askPlace = false; locate.launch(Manifest.permission.ACCESS_COARSE_LOCATION) }, onNotNow = { askPlace = false; Usage.placeDeclined(access.email) })
 
-    GeorgeLayer(access, onMessage) { Scaffold(
-        containerColor = HswColor.paper,
-        topBar = {
-            Row(
-                // The web's .topbar: paper-2 with a hairline rule along the bottom only.
-                Modifier.fillMaxWidth().background(HswColor.paper2)
-                    .drawBehind { val y = size.height - 0.5.dp.toPx(); drawLine(HswColor.ink, Offset(0f, y), Offset(size.width, y), 1.dp.toPx()) }
-                    .statusBarsPadding().padding(horizontal = HswSize.spaceMd, vertical = HswSize.spaceXs),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                HswLogo(width = 110.dp)
-                // Who is signed in: the web hides the name and email at phone width (44rem and under), so only a wider screen shows them.
-                Column(Modifier.weight(1f).padding(horizontal = HswSize.spaceSm), horizontalAlignment = Alignment.End) {
-                    if (LocalConfiguration.current.screenWidthDp > PHONE_MAX_DP) {
-                        Text(access.displayName, style = androidx.compose.material3.MaterialTheme.typography.labelMedium, maxLines = 1)
-                        Text(access.email, style = androidx.compose.material3.MaterialTheme.typography.bodySmall, color = HswColor.muted, maxLines = 1)
+    // The account sheet (the top bar's initials) and the sign-out-everywhere confirmation it opens.
+    var account by remember { mutableStateOf(false) }
+    var everywhere by remember { mutableStateOf(false) }
+    val actions: @Composable RowScope.() -> Unit = {
+        if (bell) NoticesBell(noticeState, onHide = notices::hide, onDone = notices::done, onGo = ::goTarget, onReload = notices::reload)
+        AccountButton(access) { account = true }
+    }
+
+    // Home and the areas: the tile grows into its area and shrinks back on back; a back swipe drives that as it goes (predictive back).
+    val screen = Screen(open, visit, jump, quoteSeed, salesStart, start)
+    LaunchedEffect(screen) { if (nav.targetState != screen || nav.currentState != screen) nav.animateTo(screen) }
+    var homeSeen by rememberSaveable { mutableStateOf(false) }
+
+    GeorgeLayer(access, onMessage) {
+        SharedTransitionLayout {
+            rememberTransition(nav, label = "area").AnimatedContent(
+                contentKey = { it.area to it.visit }, // a new area, or the same one opened afresh on a tab
+                transitionSpec = {
+                    (if (reduced) fadeIn(Motion.reducedFade()) togetherWith fadeOut(Motion.reducedFade())
+                    else fadeIn(ShellMotion.enter()) togetherWith fadeOut(ShellMotion.move())).using(null)
+                },
+            ) { s -> // the screen this slot shows, so one leaving never draws the next one's state
+                CompositionLocalProvider(LocalSharedScope provides this@SharedTransitionLayout, LocalNavScope provides this) {
+                    val area = s.area
+                    if (area == null) {
+                        val stagger = remember { !homeSeen }
+                        LaunchedEffect(Unit) { homeSeen = true }
+                        HomePage(access, last, LocalDate.now(), stagger, actions,
+                            onPick = { id -> prefs.edit().putString(lastKey, id.key).apply(); last = id; jump = null; quoteSeed = null; salesStart = null; open = id })
+                    } else {
+                        AreaPage(area, AREAS.firstOrNull { it.id == area }?.labelFor(access.isOps).orEmpty(), onBack = ::goHome, actions = actions) {
+                            AreaContent(s, area, access, onMessage, go = { a, j, q, st -> jump = j; quoteSeed = q; salesStart = st; open = a })
+                        }
                     }
                 }
-                if (open != null) TextButton(onClick = ::goHome) { Text("Home", color = HswColor.link) }
-                if (bell) NoticesBell(noticeState, onHide = notices::hide, onDone = notices::done, onGo = ::goTarget, onReload = notices::reload)
-                if (access.works) TextButton(onClick = { tour = true }, modifier = Modifier.size(HswSize.hit).semantics { contentDescription = "Take the tour" }, contentPadding = PaddingValues(0.dp)) {
-                    Text("?", color = HswColor.ink2, fontWeight = FontWeight.Bold)
-                }
-                TextButton(onClick = { vm.signOut() }, modifier = Modifier.padding(0.dp)) { Text("Sign out", color = HswColor.link) }
             }
-        },
-    ) { padding ->
-        Box(Modifier.padding(padding)) { key(open, visit) {
-            when (open) {
-                null -> HomeScreen(
-                    access = access, last = last,
-                    onPick = { id -> prefs.edit().putString(lastKey, id.key).apply(); last = id; jump = null; quoteSeed = null; salesStart = null; open = id },
-                    onSignOutEverywhere = { vm.signOut(everywhere = true) },
-                )
-                AreaId.Price -> PriceCheckScreen(access, onMessage, onOrder = { j -> jump = j; open = AreaId.Order }, onQuote = { l -> quoteSeed = l; open = AreaId.Quote }, onSales = { st -> salesStart = st; open = AreaId.Sales })
-                AreaId.Quote -> QuoteArea(access, quoteSeed, onMessage, start)
-                AreaId.Order -> OrderArea(access, jump, onMessage, start)
-                AreaId.StockTake -> StockTakeArea(access, onMessage, start)
-                AreaId.Labels -> Scoped(AreaId.Labels) { LabelsScreen(access, onMessage, vm = hiltViewModel()) }
-                AreaId.Transfer -> Scoped(AreaId.Transfer) { TransferArea(access, onMessage, start) }
-                AreaId.Sales -> Scoped(AreaId.Sales, salesStart) { SalesArea(access, salesStart, onOrder = if (access.works) ({ j -> jump = j; open = AreaId.Order }) else null, onMessage = onMessage) }
-                AreaId.Admin -> Scoped(AreaId.Admin) { AdminArea(access, onMessage, start) }
-                else -> open = null // an area that is not built is never offered, so this is not reached
-            }
-        } }
-    } }
+        }
+    }
+    if (account) AccountSheet(
+        access, onDismiss = { account = false },
+        onTour = if (access.works) ({ tour = true }) else null,
+        onSignOutEverywhere = { everywhere = true },
+        onSignOut = { vm.signOut() },
+    )
+    if (everywhere) SignOutEverywhereDialog(onConfirm = { everywhere = false; vm.signOut(everywhere = true) }, onDismiss = { everywhere = false })
     if (tour && access.works) TourLayer(
         isAdmin = access.isAdmin, manager = access.stores.isNotEmpty() || access.isAdmin,
         onShow = { v -> if (v == null) goHome() else if (!(open == areaOfView(v) && start == v)) goView(v) },
         onClose = { tour = false; if (!seenOnAccount) markSeen() },
     )
+}
+
+/** What Home and each area show; [s] is the screen this slot was opened with. */
+private data class Screen(
+    val area: AreaId? = null, val visit: Int = 0, val jump: OrderJump? = null, val quoteSeed: List<QuoteLine>? = null,
+    val salesStart: SalesStart? = null, val start: String? = null,
+)
+
+/** The area under its bar. [go] moves to another area with what it should open on (an item to order, lines to quote, an item's sales). */
+@Composable
+private fun AreaContent(
+    s: Screen, area: AreaId, access: Access, onMessage: (String) -> Unit,
+    go: (AreaId, OrderJump?, List<QuoteLine>?, SalesStart?) -> Unit,
+) {
+    when (area) {
+        AreaId.Price -> PriceCheckScreen(access, onMessage, onOrder = { j -> go(AreaId.Order, j, null, null) }, onQuote = { l -> go(AreaId.Quote, null, l, null) }, onSales = { st -> go(AreaId.Sales, null, null, st) })
+        AreaId.Quote -> QuoteArea(access, s.quoteSeed, onMessage, s.start)
+        AreaId.Order -> OrderArea(access, s.jump, onMessage, s.start)
+        AreaId.StockTake -> StockTakeArea(access, onMessage, s.start)
+        AreaId.Labels -> Scoped(AreaId.Labels) { LabelsScreen(access, onMessage, vm = hiltViewModel()) }
+        AreaId.Transfer -> Scoped(AreaId.Transfer) { TransferArea(access, onMessage, s.start) }
+        AreaId.Sales -> Scoped(AreaId.Sales, s.salesStart) { SalesArea(access, s.salesStart, onOrder = if (access.works) ({ j -> go(AreaId.Order, j, null, null) }) else null, onMessage = onMessage) }
+        AreaId.Admin -> Scoped(AreaId.Admin) { AdminArea(access, onMessage, s.start) }
+    }
 }
 
 /**
@@ -323,9 +357,6 @@ object IdleTouches {
     val events: SharedFlow<Unit> = _events
     fun touched() { _events.tryEmit(Unit) }
 }
-
-/** The web's phone layout applies at 44rem (704 px) and narrower. */
-private const val PHONE_MAX_DP = 704
 
 /** The usage log's name for an area with no tabs of its own, as the web names its views ("home", "price" and so on). */
 private fun singleViewKey(open: AreaId?): String? = when (open) {
