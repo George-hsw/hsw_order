@@ -66,6 +66,8 @@ object HswNative {
     val bar = 64.dp
     /** The shelf strip: the thin teal band that marks the current thing (the last-used tile, the chosen tab), and nothing else. */
     val strip = 4.dp
+    /** A Material text field's height: a button beside a field (Scan) is this tall so the two line up. */
+    val field = 56.dp
 }
 
 /** The app is light only, like the web app. */

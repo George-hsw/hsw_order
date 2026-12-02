@@ -3,14 +3,12 @@ package au.com.hsw.orders.ui.screens
 import au.com.hsw.orders.data.Usage
 import au.com.hsw.orders.ui.theme.animatedItems
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -40,8 +38,13 @@ import au.com.hsw.orders.domain.lineCost
 import au.com.hsw.orders.domain.navText
 import au.com.hsw.orders.domain.parseInstant
 import au.com.hsw.orders.ui.components.HswButton
+import au.com.hsw.orders.ui.components.FilterChips
+import au.com.hsw.orders.ui.components.LoadingBlock
+import au.com.hsw.orders.ui.components.ScreenLead
+import au.com.hsw.orders.ui.components.Stat
+import au.com.hsw.orders.ui.components.StatGrid
+import au.com.hsw.orders.ui.components.tabular
 import au.com.hsw.orders.ui.components.HswField
-import au.com.hsw.orders.ui.components.LoadingState
 import au.com.hsw.orders.ui.components.Muted
 import au.com.hsw.orders.ui.theme.HswColor
 import au.com.hsw.orders.ui.theme.HswSize
@@ -126,6 +129,27 @@ fun OrdersScreen(access: Access, onMessage: (String) -> Unit, vm: OrdersViewMode
     LaunchedEffect(Unit) { vm.messages.collect(onMessage) }
     var ask by remember { mutableStateOf<Ask?>(null) }
     val who = { e: String? -> access.who(e).ifEmpty { "–" } }
+
+    OrdersBody(access, s, vm, onReceive = { ask = Ask.Receive(it) }, onDelete = { ask = Ask.Delete(it) })
+
+    s.orders?.firstOrNull { it.id == s.openId }?.let { o -> OrderDetail(o, who, vm, onMessage, onMarkReceived = { ask = Ask.Receive(o) }) }
+    when (val a = ask) {
+        is Ask.Delete -> ConfirmDialog(
+            "Delete the ${a.o.vendorNo} order?", "${a.o.lines} ${if (a.o.lines == 1) "line" else "lines"} for ${a.o.storeName.ifEmpty { "this store" }} will be removed. This cannot be undone.",
+            "Delete order", onConfirm = { vm.remove(a.o) }, onDismiss = { ask = null }, danger = true,
+        )
+        is Ask.Receive -> ConfirmDialog(
+            "Mark the ${a.o.vendorNo} order received?", "This records that ${a.o.storeName.ifEmpty { "the store" }} received it. It does not change anything in NAV.",
+            "Mark received", onConfirm = { vm.markReceived(a.o) }, onDismiss = { ask = null },
+        )
+        null -> Unit
+    }
+}
+
+/** The Orders list for a state: the search, the status filter and one card per order. Separate so it can be drawn in a screenshot test. */
+@Composable
+internal fun OrdersBody(access: Access, s: OrdersState, vm: OrdersViewModel, onReceive: (OrderSummary) -> Unit, onDelete: (OrderSummary) -> Unit) {
+    val who = { e: String? -> access.who(e).ifEmpty { "–" } }
     val multi = access.multi
 
     val shown = remember(s.orders, s.filter, s.q) {
@@ -145,59 +169,37 @@ fun OrdersScreen(access: Access, onMessage: (String) -> Unit, vm: OrdersViewMode
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(HswSize.spaceMd), verticalArrangement = Arrangement.spacedBy(HswSize.spaceSm)) {
         item(key = "head") {
             Column(verticalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
-                Text("Orders", style = MaterialTheme.typography.displaySmall)
-                Muted("Every order for your ${if (multi) "stores" else "store"}, newest first.")
+                ScreenLead("Every order for your ${if (multi) "stores" else "store"}, newest first")
                 HswField("Search orders", s.q, vm::setQ, placeholder = "Vendor, NAV number, person or store…")
-                Segmented(OrdersFilter.entries.map { it to it.label }, s.filter, vm::setFilter)
+                FilterChips(OrdersFilter.entries.map { it to it.label }, s.filter, vm::setFilter)
             }
         }
         when {
             s.failed -> item(key = "failed") { StateBlock("Orders did not load", "Check your connection and try again.", error = true, onRetry = vm::load) }
-            s.orders == null -> item(key = "loading") { Box(Modifier.fillMaxWidth().height(160.dp)) { LoadingState() } }
+            s.orders == null -> item(key = "loading") { LoadingBlock() }
             shown.isEmpty() -> item(key = "empty") {
                 val none = s.orders!!.isEmpty()
                 StateBlock(if (none) "No orders yet" else "No orders match", if (none) "Orders appear here as soon as you save an item on the Order tab." else "Try a different search or status.")
             }
             else -> animatedItems(shown, key = { it.id }) { o ->
                 OrderCard {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
                         Text(o.vendorNo, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
                         StatusChip(o.status, o.receivedAt != null)
                     }
                     Muted("Started ${whenOf(o.createdAt)}${if (multi) ", ${o.storeName}" else ""}, by ${who(o.createdBy)}")
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(HswSize.spaceMd)) {
-                        FactPair("Lines", o.lines.toString()); FactPair("Units", o.units.toString()); FactPair("Cost", money(o.cost))
-                        FactPair("NAV order", o.navRef ?: "Not yet", muted = o.navRef == null)
-                    }
-                    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs), verticalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
-                        if (o.status == OrderStatus.ORDERED && o.receivedAt == null) HswButton("Mark received", { ask = Ask.Receive(o) })
+                    StatGrid(listOf(
+                        Stat("Lines", o.lines.toString()), Stat("Units", o.units.toString()), Stat("Cost", money(o.cost)),
+                        Stat("NAV order", o.navRef ?: "Not yet", if (o.navRef == null) HswColor.muted else HswColor.ink),
+                    ))
+                    FlowRow(Modifier.fillMaxWidth().padding(top = HswSize.space2xs), horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs), verticalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
                         HswButton("Open", { vm.open(o.id) }, primary = false)
-                        if (o.status != OrderStatus.ORDERED) DangerButton("Delete", { ask = Ask.Delete(o) })
+                        if (o.status == OrderStatus.ORDERED && o.receivedAt == null) HswButton("Mark received", { onReceive(o) }, primary = false)
+                        if (o.status != OrderStatus.ORDERED) DangerButton("Delete", { onDelete(o) })
                     }
                 }
             }
         }
-    }
-
-    s.orders?.firstOrNull { it.id == s.openId }?.let { o -> OrderDetail(o, who, vm, onMessage, onMarkReceived = { ask = Ask.Receive(o) }) }
-    when (val a = ask) {
-        is Ask.Delete -> ConfirmDialog(
-            "Delete the ${a.o.vendorNo} order?", "${a.o.lines} ${if (a.o.lines == 1) "line" else "lines"} for ${a.o.storeName.ifEmpty { "this store" }} will be removed. This cannot be undone.",
-            "Delete order", onConfirm = { vm.remove(a.o) }, onDismiss = { ask = null }, danger = true,
-        )
-        is Ask.Receive -> ConfirmDialog(
-            "Mark the ${a.o.vendorNo} order received?", "This records that ${a.o.storeName.ifEmpty { "the store" }} received it. It does not change anything in NAV.",
-            "Mark received", onConfirm = { vm.markReceived(a.o) }, onDismiss = { ask = null },
-        )
-        null -> Unit
-    }
-}
-
-@Composable
-private fun FactPair(label: String, value: String, muted: Boolean = false) {
-    Column {
-        Text(label, style = MaterialTheme.typography.bodySmall, color = HswColor.muted)
-        Text(value, style = MaterialTheme.typography.titleMedium, color = if (muted) HswColor.muted else HswColor.ink)
     }
 }
 
@@ -215,21 +217,21 @@ private fun OrderDetail(order: OrderSummary, who: (String?) -> String, vm: Order
         if (received) Muted("Received ${whenOf(order.receivedAt)} by ${who(order.receivedBy)}.")
         when (val l = load) {
             LinesLoad.Failed -> StateBlock("The lines did not load", error = true)
-            LinesLoad.Loading -> Box(Modifier.fillMaxWidth().height(96.dp)) { LoadingState() }
+            LinesLoad.Loading -> LoadingBlock(96.dp)
             is LinesLoad.Ready -> if (l.lines.isEmpty()) StateBlock("No lines") else groupByVendor(l.lines).forEach { g ->
                 Column(Modifier.padding(top = HswSize.spaceXs), verticalArrangement = Arrangement.spacedBy(HswSize.space2xs)) {
                     Text(g.vendor, style = MaterialTheme.typography.titleMedium)
                     Muted("${g.totals.lines} ${if (g.totals.lines == 1) "line" else "lines"}, ${g.totals.units} units, ${money(g.totals.cost)}")
                     g.lines.forEach { line ->
                         Rule()
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
+                        Row(Modifier.fillMaxWidth().padding(vertical = HswSize.space2xs), horizontalArrangement = Arrangement.spacedBy(HswSize.spaceSm)) {
                             Column(Modifier.weight(1f)) {
-                                Text(line.itemCode, style = MaterialTheme.typography.labelLarge, color = HswColor.muted)
+                                Text(line.itemCode, style = MaterialTheme.typography.bodySmall.tabular(), color = HswColor.muted)
                                 Text(line.description, style = MaterialTheme.typography.bodyMedium)
                             }
                             Column(horizontalAlignment = Alignment.End) {
-                                Text("× ${line.qty}", style = MaterialTheme.typography.titleMedium)
-                                Text(money(lineCost(line.qty, line.unitCost)), style = MaterialTheme.typography.bodySmall)
+                                Text("× ${line.qty}", style = MaterialTheme.typography.titleMedium.tabular())
+                                Text(money(lineCost(line.qty, line.unitCost)), style = MaterialTheme.typography.bodySmall.tabular(), color = HswColor.muted)
                             }
                         }
                     }

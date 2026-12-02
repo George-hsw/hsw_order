@@ -2,7 +2,6 @@ package au.com.hsw.orders.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -10,7 +9,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -45,9 +43,18 @@ import au.com.hsw.orders.domain.parseInstant
 import au.com.hsw.orders.domain.parseQty
 import au.com.hsw.orders.domain.syncedLabel
 import au.com.hsw.orders.domain.vendorOf
+import au.com.hsw.orders.ui.components.Disclosure
 import au.com.hsw.orders.ui.components.HswButton
+import au.com.hsw.orders.ui.components.HswIconButton
+import au.com.hsw.orders.ui.components.focusRing
+import au.com.hsw.orders.ui.theme.pressFeedback
+import au.com.hsw.orders.ui.components.ICON_MINUS
+import au.com.hsw.orders.ui.components.ICON_PLUS
+import au.com.hsw.orders.ui.components.LoadingBlock
+import au.com.hsw.orders.ui.components.tabular
+import au.com.hsw.orders.ui.theme.HswNative
+import androidx.compose.ui.text.style.TextAlign
 import au.com.hsw.orders.ui.components.HswField
-import au.com.hsw.orders.ui.components.LoadingState
 import au.com.hsw.orders.ui.components.Muted
 import au.com.hsw.orders.ui.theme.HswColor
 import au.com.hsw.orders.ui.theme.HswSize
@@ -114,7 +121,7 @@ fun ItemSheet(sheet: Sheet, existing: OrderLine?, refused: String?, busy: Boolea
 
         Text("Sales at this store", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = HswSize.spaceXs))
         when (val sales = sheet.sales) {
-            SalesLoad.Loading -> Column(Modifier.fillMaxWidth().heightIn(min = 80.dp)) { LoadingState() }
+            SalesLoad.Loading -> LoadingBlock(80.dp)
             SalesLoad.Failed -> Muted("Sales are not available right now.")
             is SalesLoad.Ready -> if (sales.weeks.isEmpty()) Muted("No sales recorded for this item in the weeks loaded. The weekly report lists an item only when it sold, was ranked or lost sales.") else {
                 val w = sales.weeks[0]
@@ -127,14 +134,19 @@ fun ItemSheet(sheet: Sheet, existing: OrderLine?, refused: String?, busy: Boolea
                     if (w.potentialLoss > 0) append(" Estimated sales lost while out of stock: ${money2(w.potentialLoss)}.")
                 }, style = MaterialTheme.typography.bodyMedium)
                 Row(Modifier.fillMaxWidth()) {
-                    listOf("Week" to 2f, "Sold" to 1f, "Sales" to 1.4f, "Lost" to 1.4f).forEach { (h, wgt) -> Text(h, Modifier.weight(wgt), style = MaterialTheme.typography.labelMedium, color = HswColor.muted) }
+                    // Figures right-aligned under their headings, so the columns line up.
+                    listOf("Week" to 2f, "Sold" to 1f, "Sales" to 1.4f, "Lost" to 1.4f).forEachIndexed { i, (h, wgt) ->
+                        Text(h, Modifier.weight(wgt), style = MaterialTheme.typography.bodySmall, color = HswColor.muted, textAlign = if (i == 0) TextAlign.Start else TextAlign.End)
+                    }
                 }
                 sales.weeks.take(6).forEach { x ->
-                    Row(Modifier.fillMaxWidth()) {
-                        Text(weekLabel(x), Modifier.weight(2f), style = MaterialTheme.typography.bodySmall)
-                        Text(jsNum(x.qty), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
-                        Text(money2(x.netSales), Modifier.weight(1.4f), style = MaterialTheme.typography.bodySmall)
-                        Text(if (x.potentialLoss > 0) money2(x.potentialLoss) else "–", Modifier.weight(1.4f), style = MaterialTheme.typography.bodySmall)
+                    Rule()
+                    Row(Modifier.fillMaxWidth().padding(vertical = HswSize.space2xs)) {
+                        val cell = MaterialTheme.typography.bodyMedium.tabular()
+                        Text(weekLabel(x), Modifier.weight(2f), style = cell)
+                        Text(jsNum(x.qty), Modifier.weight(1f), style = cell, textAlign = TextAlign.End)
+                        Text(money2(x.netSales), Modifier.weight(1.4f), style = cell, textAlign = TextAlign.End)
+                        Text(if (x.potentialLoss > 0) money2(x.potentialLoss) else "–", Modifier.weight(1.4f), style = cell, textAlign = TextAlign.End)
                     }
                 }
                 Muted("Item sales are before GST. A week that is missing had no sale, rank or lost sales recorded.")
@@ -142,8 +154,7 @@ fun ItemSheet(sheet: Sheet, existing: OrderLine?, refused: String?, busy: Boolea
         }
 
         var about by remember { mutableStateOf(false) }
-        Text("More about this item ${if (about) "▴" else "▾"}", Modifier.heightIn(min = HswSize.hit).clickable { about = !about }.padding(vertical = HswSize.spaceSm),
-            color = HswColor.link, style = MaterialTheme.typography.labelLarge)
+        Disclosure("More about this item", about, { about = !about })
         if (about) listOf(
             "Barcode" to item.barcode, "Vendor item no." to item.vendorItemNo, "Division" to item.division, "Category" to item.category,
             "Status" to item.status, "Unit of measure" to (item.salesUom ?: item.baseUom),
@@ -159,26 +170,26 @@ fun ItemSheet(sheet: Sheet, existing: OrderLine?, refused: String?, busy: Boolea
         else {
             Text("Order quantity" + if (moq > 1) "  (minimum ${jsNum(moq)})" else "", style = MaterialTheme.typography.labelMedium)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
-                HswButton("−", { step(-1) }, Modifier.width(56.dp), primary = false, enabled = (qty ?: 0) > 0)
+                HswIconButton(ICON_MINUS, "One less", { step(-1) }, enabled = (qty ?: 0) > 0)
                 androidx.compose.foundation.text.BasicTextField(
                     value = field, onValueChange = { field = it }, singleLine = true,
-                    textStyle = MaterialTheme.typography.titleLarge.copy(color = HswColor.ink, textAlign = androidx.compose.ui.text.style.TextAlign.Center),
+                    textStyle = MaterialTheme.typography.titleLarge.tabular().copy(color = HswColor.ink, textAlign = androidx.compose.ui.text.style.TextAlign.Center),
                     keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number, imeAction = ImeAction.Done),
                     keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { submit() }),
                     cursorBrush = androidx.compose.ui.graphics.SolidColor(HswColor.focus),
-                    modifier = Modifier.weight(1f).heightIn(min = HswSize.hit).focusRequester(focus),
+                    modifier = Modifier.weight(1f).heightIn(min = HswNative.touch).focusRequester(focus),
                     decorationBox = { inner ->
                         androidx.compose.foundation.layout.Box(
-                            Modifier.fillMaxWidth().background(HswColor.paper2, MaterialTheme.shapes.small).border(1.dp, HswColor.field, MaterialTheme.shapes.small).padding(HswSize.spaceSm), contentAlignment = Alignment.Center,
+                            Modifier.fillMaxWidth().heightIn(min = HswNative.touch).background(HswColor.paper2, MaterialTheme.shapes.small).border(1.dp, HswColor.field, MaterialTheme.shapes.small).padding(horizontal = HswSize.spaceSm), contentAlignment = Alignment.Center,
                         ) { inner() }
                     },
                 )
-                HswButton("+", { step(1) }, Modifier.width(56.dp), primary = false)
+                HswIconButton(ICON_PLUS, "One more", { step(1) })
             }
             if (moq > 1) HswButton("Add ${jsNum(moq)}", { step(moq.toInt()) }, primary = false)
             if (qty == null) Text("Enter a whole number, like 6.", color = HswColor.error, style = MaterialTheme.typography.bodyMedium)
             warnings.forEach { w -> Text(w.text, color = if (w.level == Level.Error) HswColor.error else HswColor.warn, style = MaterialTheme.typography.bodyMedium) }
-            if (qty != null && qty > 0 && stock != null) Muted("Costs ${money(lineCost(qty, stock.storeCost))}")
+            if (qty != null && qty > 0 && stock != null) Text("Costs ${money(lineCost(qty, stock.storeCost))}", style = MaterialTheme.typography.bodyMedium.tabular(), color = HswColor.muted)
         }
         FlowRow(Modifier.fillMaxWidth().padding(top = HswSize.spaceXs), horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs, Alignment.End), verticalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
             if (existing != null) DangerButton("Remove from order", onRemove, enabled = !busy)
@@ -194,8 +205,13 @@ private fun jsRound(v: Double) = kotlin.math.floor(v + 0.5).roundToLong()
 /** The web .btn.danger: a plain button whose words are in the error colour, for removing or deleting. */
 @Composable
 fun DangerButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+    // The same size, padding, press and focus ring as HswButton, so it lines up beside one.
+    val source = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val shape = MaterialTheme.shapes.small
     androidx.compose.material3.OutlinedButton(
-        onClick = onClick, enabled = enabled, modifier = modifier.heightIn(min = HswSize.hit), shape = MaterialTheme.shapes.small,
+        onClick = onClick, enabled = enabled, shape = shape, interactionSource = source,
+        modifier = modifier.heightIn(min = HswNative.touch).focusRing(source, shape).pressFeedback(source),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = HswSize.spaceMd, vertical = HswSize.spaceXs),
         colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(containerColor = HswColor.paper2, contentColor = HswColor.error, disabledContentColor = HswColor.muted),
         border = androidx.compose.foundation.BorderStroke(1.dp, if (enabled) HswColor.error else HswColor.rule),
     ) { Text(text, style = MaterialTheme.typography.labelLarge) }
@@ -225,17 +241,18 @@ fun CopyDialog(lines: List<OrderLine>, wasCopied: Boolean, onMessage: (String) -
 
     HswDialog("Copy for NAV", onClose) {
         Muted("Copy the lines, then paste them into the first empty line of the NAV purchase order for this vendor. NAV fills in the costs.")
+        // A dialog is already a card: each vendor is a section between hairlines, not a card of its own.
         groups.forEach { g ->
-            OrderCard {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
-                    Text(g.vendor, style = MaterialTheme.typography.titleMedium)
-                    if (g.vendor in copied) ToneChip("Copied", Tone.Ok)
-                }
-                Muted("${g.totals.lines} ${if (g.totals.lines == 1) "line" else "lines"}, ${g.totals.units} units, ${money(g.totals.cost)}")
-                HswButton(if (g.vendor in copied) "Copy again" else "Copy", { copy(g.vendor) }, Modifier.fillMaxWidth(), primary = false)
+            Rule()
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
+                Text(g.vendor, style = MaterialTheme.typography.titleMedium)
+                if (g.vendor in copied) ToneChip("Copied", Tone.Ok)
             }
+            Text("${g.totals.lines} ${if (g.totals.lines == 1) "line" else "lines"}, ${g.totals.units} units, ${money(g.totals.cost)}", style = MaterialTheme.typography.bodyMedium.tabular(), color = HswColor.muted)
+            HswButton(if (g.vendor in copied) "Copy again" else "Copy", { copy(g.vendor) }, Modifier.fillMaxWidth(), primary = false)
         }
-        Text("Entered in NAV?", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = HswSize.spaceSm))
+        Rule()
+        Text("Entered in NAV?", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = HswSize.space2xs))
         HswField("NAV order number", ref, { ref = it }, placeholder = "PO-004512", imeAction = ImeAction.Done, onDone = { if (valid) onOrdered(ref.trim()) })
         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs, Alignment.End), verticalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
             HswButton("Not yet", onClose, primary = false)
@@ -261,14 +278,9 @@ fun StorePrefs(storeName: String, blocked: List<BlockedItem>?, failed: Boolean, 
     val list = blocked ?: emptyList()
     val isBlocked = list.map { it.itemCode }.toSet()
     OrderCard {
-        Row(Modifier.fillMaxWidth().heightIn(min = HswSize.hit).clickable { open = !open }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
-            Text("Store preferences", style = MaterialTheme.typography.titleMedium)
-            if (list.isNotEmpty()) ToneChip("${list.size} blocked", Tone.Warn)
-            androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
-            Text(if (open) "▴" else "▾", color = HswColor.muted)
-        }
+        Disclosure("Store preferences", open, { open = !open }, aside = false, trailing = if (list.isNotEmpty()) ({ ToneChip("${list.size} blocked", Tone.Warn) }) else null)
         if (!open) return@OrderCard
-        Text("Items this store will not order", style = MaterialTheme.typography.titleSmall)
+        Text("Items this store will not order", style = MaterialTheme.typography.titleMedium)
         Muted("Not sellable here, or in clearance? Block it. It is left out of the suggested order, Needs ordering, the bell and the order lists at $storeName only. Other stores are not affected.")
         HswField("Find an item to block", prefs.text, vm::prefsText, placeholder = "Number, barcode or name", imeAction = ImeAction.Search)
         Picker("Reason", PREF_REASONS.map { it to it }, prefs.reason, vm::prefsReason)
@@ -277,7 +289,7 @@ fun StorePrefs(storeName: String, blocked: List<BlockedItem>?, failed: Boolean, 
             val v = h.stock?.vendorNo ?: h.item.vendorNo
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
                 Column(Modifier.weight(1f)) {
-                    Text(name, style = MaterialTheme.typography.titleSmall)
+                    Text(name, style = MaterialTheme.typography.titleMedium)
                     Text(h.item.code + (v?.let { ", $it" } ?: ""), style = MaterialTheme.typography.bodySmall, color = HswColor.muted)
                 }
                 if (h.item.code in isBlocked) ToneChip("Already blocked")
@@ -286,14 +298,14 @@ fun StorePrefs(storeName: String, blocked: List<BlockedItem>?, failed: Boolean, 
         }
         if (failed) Note("The blocked list did not load, so items blocked here may still show. Reload to try again.", bad = true)
         when {
-            blocked == null -> Muted("Loading…")
+            blocked == null -> LoadingBlock(96.dp)
             failed && list.isEmpty() -> Unit
             list.isEmpty() -> Muted("No blocked items at $storeName.")
             else -> list.forEach { b ->
                 Rule()
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
                     Column(Modifier.weight(1f)) {
-                        Text(b.description, style = MaterialTheme.typography.titleSmall)
+                        Text(b.description, style = MaterialTheme.typography.titleMedium)
                         val day = parseInstant(b.blockedAt)?.let { shortDay.format(it.atZone(ZoneId.systemDefault())) } ?: ""
                         Text(b.itemCode + (b.vendorNo?.let { ", $it" } ?: "") + (b.blockedBy?.let { ", blocked by ${it.split('@')[0]}" } ?: "") + ", $day",
                             style = MaterialTheme.typography.bodySmall, color = HswColor.muted)

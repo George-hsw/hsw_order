@@ -61,11 +61,22 @@ import au.com.hsw.orders.data.OrderStatus
 import au.com.hsw.orders.domain.Cover
 import au.com.hsw.orders.domain.MovCheck
 import au.com.hsw.orders.domain.jsNum
+import au.com.hsw.orders.ui.components.Chevron
 import au.com.hsw.orders.ui.components.HswButton
+import au.com.hsw.orders.ui.components.HswCard
+import au.com.hsw.orders.ui.components.ICON_CLOSE
+import au.com.hsw.orders.ui.components.ICON_FLAG
+import au.com.hsw.orders.ui.components.LineIcon
+import au.com.hsw.orders.ui.components.tabular
+import au.com.hsw.orders.ui.components.ValueRow
+import androidx.compose.material3.IconButton
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.text.style.TextOverflow
 import au.com.hsw.orders.ui.components.Muted
 import au.com.hsw.orders.ui.theme.HswColor
 import au.com.hsw.orders.ui.components.shelfStrip
 import au.com.hsw.orders.ui.theme.HswSize
+import au.com.hsw.orders.ui.theme.HswNative
 import au.com.hsw.orders.ui.theme.Motion
 import au.com.hsw.orders.ui.theme.rememberReducedMotion
 
@@ -180,11 +191,13 @@ fun Picker(label: String, options: List<Pair<String, String>>, selected: String,
                     .clickable(enabled = enabled, role = Role.DropdownList) { open = true }.padding(horizontal = HswSize.spaceSm),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(options.firstOrNull { it.first == selected }?.second ?: placeholder, Modifier.weight(1f), color = if (enabled) HswColor.ink else HswColor.muted, maxLines = 1)
-                Text("▾", color = HswColor.muted)
+                Text(options.firstOrNull { it.first == selected }?.second ?: placeholder, Modifier.weight(1f), color = if (enabled) HswColor.ink else HswColor.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Chevron(open)
             }
             DropdownMenu(open, { open = false }, containerColor = HswColor.paper2) {
-                options.forEach { (id, name) -> DropdownMenuItem(text = { Text(name) }, onClick = { open = false; onPick(id) }) }
+                options.forEach { (id, name) ->
+                    DropdownMenuItem(text = { Text(name, style = MaterialTheme.typography.bodyLarge, color = if (id == selected) HswColor.ink else HswColor.ink2, fontWeight = if (id == selected) FontWeight.SemiBold else FontWeight.Normal) }, onClick = { open = false; onPick(id) })
+                }
             }
         }
     }
@@ -200,7 +213,7 @@ fun QtyBox(
     var focused by remember { mutableStateOf(false) }
     BasicTextField(
         value = value, onValueChange = onChange, enabled = enabled, singleLine = true,
-        textStyle = MaterialTheme.typography.titleMedium.copy(color = if (enabled) HswColor.ink else HswColor.muted, textAlign = TextAlign.End, fontWeight = if (highlight) FontWeight.SemiBold else FontWeight.Normal),
+        textStyle = MaterialTheme.typography.titleMedium.tabular().copy(color = if (enabled) HswColor.ink else HswColor.muted, textAlign = TextAlign.End, fontWeight = if (highlight) FontWeight.SemiBold else FontWeight.Normal),
         keyboardOptions = KeyboardOptions(keyboardType = keyboard, imeAction = imeAction),
         keyboardActions = KeyboardActions(onDone = { onIme() }, onNext = { onIme() }),
         cursorBrush = SolidColor(HswColor.focus),
@@ -214,29 +227,20 @@ fun QtyBox(
                     .padding(horizontal = HswSize.spaceXs, vertical = HswSize.spaceSm),
                 contentAlignment = Alignment.CenterEnd,
             ) {
-                if (value.isEmpty() && enabled) Text(placeholder, color = HswColor.muted, style = MaterialTheme.typography.titleMedium)
+                if (value.isEmpty() && enabled) Text(placeholder, color = HswColor.muted, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Normal))
                 inner()
             }
         },
     )
 }
 
-/** A label and its value on one line (the web dl rows). */
+/** A label and its value on one line (the web dl rows): the shared [ValueRow]. */
 @Composable
-fun FactRow(label: String, value: String, strong: Boolean = false) {
-    Row(Modifier.fillMaxWidth().padding(vertical = HswSize.space3xs), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-        Text(label, color = HswColor.muted, style = MaterialTheme.typography.bodyMedium)
-        Text(value, style = if (strong) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium)
-    }
-}
+fun FactRow(label: String, value: String, strong: Boolean = false) = ValueRow(label, value, strong = strong)
 
+/** The shared card ([HswCard]), under the name the Order screens gave it first. */
 @Composable
-fun OrderCard(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    Column(
-        modifier.fillMaxWidth().background(HswColor.paper2, MaterialTheme.shapes.medium).border(1.dp, HswColor.rule, MaterialTheme.shapes.medium).padding(HswSize.spaceMd),
-        verticalArrangement = Arrangement.spacedBy(HswSize.spaceXs),
-    ) { content() }
-}
+fun OrderCard(modifier: Modifier = Modifier, selected: Boolean = false, content: @Composable () -> Unit) = HswCard(modifier, selected) { content() }
 
 /** "Are you sure?" before anything that cannot be undone, the same dialog as Home's (the web Confirm). */
 @Composable
@@ -257,14 +261,14 @@ fun HswDialog(title: String, onClose: () -> Unit, content: @Composable () -> Uni
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
             Modifier.fillMaxWidth().padding(HswSize.spaceSm).imePadding().clip(MaterialTheme.shapes.large).background(HswColor.paper2)
-                .verticalScroll(rememberScrollState()).padding(HswSize.spaceMd),
-            verticalArrangement = Arrangement.spacedBy(HswSize.spaceXs),
+                .verticalScroll(rememberScrollState()).padding(start = HswSize.spaceLg, end = HswSize.spaceXs, top = HswSize.spaceXs, bottom = HswSize.spaceLg),
+            verticalArrangement = Arrangement.spacedBy(HswSize.spaceSm),
         ) {
-            Row(verticalAlignment = Alignment.Top) {
-                Text(title, Modifier.weight(1f).padding(top = HswSize.spaceXs), style = MaterialTheme.typography.titleLarge)
-                TextButton(onClick = onClose, modifier = Modifier.semantics { contentDescription = "Close" }) { Text("✕", color = HswColor.ink) }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(title, Modifier.weight(1f).padding(top = HswSize.spaceSm, bottom = HswSize.space2xs).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+                IconButton(onClick = onClose) { LineIcon(ICON_CLOSE, HswColor.ink2, description = "Close") }
             }
-            content()
+            Column(Modifier.padding(end = HswSize.spaceMd), verticalArrangement = Arrangement.spacedBy(HswSize.spaceSm)) { content() }
         }
     }
 }
@@ -279,11 +283,13 @@ fun MovFlag(check: MovCheck, total: Double, float: Boolean = false) {
     val reduced = rememberReducedMotion()
     Column {
         Box {
+            // In the bar at the bottom ([float]) it is a compact chip, so the bar stays two lines of figures and a button.
             Row(
-                Modifier.heightIn(min = HswSize.hit).clip(MaterialTheme.shapes.small).background(HswColor.warnSoft).border(1.dp, HswColor.warn, MaterialTheme.shapes.small)
-                    .clickable(role = Role.Button) { open = !open }.padding(horizontal = HswSize.spaceSm),
+                Modifier.heightIn(min = if (float) HswSize.control else HswNative.touch).clip(MaterialTheme.shapes.small).background(HswColor.warnSoft).border(1.dp, HswColor.warn, MaterialTheme.shapes.small)
+                    .clickable(role = Role.Button) { open = !open }.padding(horizontal = if (float) HswSize.spaceXs else HswSize.spaceSm),
                 verticalAlignment = Alignment.CenterVertically,
-            ) { Text("⚑ Review: below minimum", color = HswColor.warn, style = MaterialTheme.typography.labelLarge) }
+                horizontalArrangement = Arrangement.spacedBy(if (float) HswSize.space2xs else HswSize.spaceXs),
+            ) { LineIcon(ICON_FLAG, HswColor.warn); Text("Review: below minimum", color = HswColor.warn, style = if (float) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLarge, maxLines = 1) }
             if (float) DropdownMenu(open, { open = false }, containerColor = HswColor.paper2) { Box(Modifier.widthIn(max = 320.dp).padding(HswSize.spaceMd)) { MovPanel(check, total) } }
         }
         if (!float) AnimatedVisibility(open, enter = fadeIn(if (reduced) Motion.reducedFade() else Motion.settle()), exit = fadeOut(Motion.reducedFade())) {

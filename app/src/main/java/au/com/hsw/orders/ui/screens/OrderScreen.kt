@@ -3,8 +3,6 @@ package au.com.hsw.orders.ui.screens
 import android.content.Context
 import au.com.hsw.orders.ui.theme.animatedItems
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,11 +12,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
@@ -41,7 +37,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import au.com.hsw.orders.data.Access
@@ -68,9 +63,23 @@ import au.com.hsw.orders.domain.soldOver
 import au.com.hsw.orders.domain.syncedLabel
 import au.com.hsw.orders.domain.units
 import au.com.hsw.orders.domain.Level
+import au.com.hsw.orders.ui.components.BottomBar
+import au.com.hsw.orders.ui.components.BottomBarRoom
+import au.com.hsw.orders.ui.components.Disclosure
+import au.com.hsw.orders.ui.components.FilterChips
 import au.com.hsw.orders.ui.components.HswButton
+import au.com.hsw.orders.ui.components.ICON_SCAN
+import au.com.hsw.orders.ui.components.LoadingBlock
+import au.com.hsw.orders.ui.components.ScreenLead
+import au.com.hsw.orders.ui.components.SectionTitle
+import au.com.hsw.orders.ui.components.Stat
+import au.com.hsw.orders.ui.components.StatGrid
+import au.com.hsw.orders.ui.components.tabular
+import au.com.hsw.orders.ui.theme.HswNative
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.text.style.TextOverflow
 import au.com.hsw.orders.ui.components.HswField
-import au.com.hsw.orders.ui.components.LoadingState
 import au.com.hsw.orders.ui.components.Muted
 import au.com.hsw.orders.ui.theme.HswColor
 import au.com.hsw.orders.ui.theme.HswSize
@@ -107,33 +116,7 @@ fun OrderScreen(access: Access, jump: OrderJump?, onMessage: (String) -> Unit, o
     }
     val afterSheet = { fromScan: Boolean -> if (fromScan && scanning) scan() }
 
-    val showBar = d.cat != null && d.ready
-    Box(Modifier.fillMaxSize()) {
-        LazyColumn(
-            Modifier.fillMaxSize().imePadding(),
-            contentPadding = PaddingValues(start = HswSize.spaceMd, end = HswSize.spaceMd, top = HswSize.spaceMd, bottom = if (showBar) 120.dp else HswSize.spaceLg),
-            verticalArrangement = Arrangement.spacedBy(HswSize.spaceSm),
-        ) {
-            item(key = "head") { Header(access, s, d, vm) { prefsStore.edit().putString(STORE_KEY, it).apply() } }
-            when (s.cat) {
-                CatLoad.Loading -> item(key = "catloading") { Box(Modifier.fillMaxWidth().height(160.dp)) { LoadingState() } }
-                CatLoad.Error -> item(key = "caterror") { StateBlock("The items did not load", "Check your connection and try again.", error = true, onRetry = vm::retryVendors) }
-                is CatLoad.Ready -> Unit
-            }
-            if (d.cat != null && d.stale) item(key = "stale") {
-                val day = d.synced?.let { au.com.hsw.orders.domain.parseInstant(it) }?.let { DateTimeFormatter.ofPattern("EEEE", au.com.hsw.orders.domain.AU).format(it.atZone(java.time.ZoneId.systemDefault())) }
-                Note("This store’s stock has not refreshed since ${day ?: "it was set up"}. Check the figures against NAV before you order.", bad = true)
-            }
-            if (d.cat != null && s.vendor.isEmpty()) noVendorItems(access, s, d, vm)
-            if (d.cat != null && s.vendor.isNotEmpty()) when (s.orderLoad) {
-                OrderLoad.Loading -> item(key = "orderloading") { Box(Modifier.fillMaxWidth().height(160.dp)) { LoadingState() } }
-                OrderLoad.Error -> item(key = "ordererror") { StateBlock("The order did not load", "Check your connection and try again.", error = true, onRetry = vm::loadOrder) }
-                is OrderLoad.Ready -> vendorItems(access, s, d, vm, ::scan)
-            }
-        }
-        RaiseGeorge(showBar)
-        if (showBar) StickyBar(d, Modifier.align(Alignment.BottomCenter)) { vm.setCopyOpen(true) }
-    }
+    OrderBody(access, s, d, vm, ::scan) { prefsStore.edit().putString(STORE_KEY, it).apply() }
 
     s.sheet?.let { sh ->
         ItemSheet(
@@ -153,16 +136,45 @@ fun OrderScreen(access: Access, jump: OrderJump?, onMessage: (String) -> Unit, o
     }
 }
 
+/** What the Order tab shows for a state: the list and, once a vendor's order is open, the totals bar. Separate so it can be drawn in a screenshot test. */
+@Composable
+internal fun OrderBody(access: Access, s: OrderState, d: OrderDerived, vm: OrderViewModel, scan: () -> Unit, saveStore: (String) -> Unit) {
+    val showBar = d.cat != null && d.ready
+    Box(Modifier.fillMaxSize()) {
+        LazyColumn(
+            Modifier.fillMaxSize().imePadding(),
+            contentPadding = PaddingValues(start = HswSize.spaceMd, end = HswSize.spaceMd, top = HswSize.spaceMd, bottom = if (showBar) BottomBarRoom else HswSize.spaceLg),
+            verticalArrangement = Arrangement.spacedBy(HswSize.spaceSm),
+        ) {
+            item(key = "head") { Header(access, s, d, vm, saveStore) }
+            when (s.cat) {
+                CatLoad.Loading -> item(key = "catloading") { LoadingBlock() }
+                CatLoad.Error -> item(key = "caterror") { StateBlock("The items did not load", "Check your connection and try again.", error = true, onRetry = vm::retryVendors) }
+                is CatLoad.Ready -> Unit
+            }
+            if (d.cat != null && d.stale) item(key = "stale") {
+                val day = d.synced?.let { au.com.hsw.orders.domain.parseInstant(it) }?.let { DateTimeFormatter.ofPattern("EEEE", au.com.hsw.orders.domain.AU).format(it.atZone(java.time.ZoneId.systemDefault())) }
+                Note("This store’s stock has not refreshed since ${day ?: "it was set up"}. Check the figures against NAV before you order.", bad = true)
+            }
+            if (d.cat != null && s.vendor.isEmpty()) noVendorItems(access, s, d, vm)
+            if (d.cat != null && s.vendor.isNotEmpty()) when (s.orderLoad) {
+                OrderLoad.Loading -> item(key = "orderloading") { LoadingBlock() }
+                OrderLoad.Error -> item(key = "ordererror") { StateBlock("The order did not load", "Check your connection and try again.", error = true, onRetry = vm::loadOrder) }
+                is OrderLoad.Ready -> vendorItems(access, s, d, vm, scan)
+            }
+        }
+        RaiseGeorge(showBar)
+        if (showBar) StickyBar(d, Modifier.align(Alignment.BottomCenter)) { vm.setCopyOpen(true) }
+    }
+}
+
 const val STORE_KEY = "hsw-orders-store"
 
 @Composable
 private fun Header(access: Access, s: OrderState, d: OrderDerived, vm: OrderViewModel, saveStore: (String) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
-        Text("Order", style = MaterialTheme.typography.displaySmall)
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(HswSize.space2xs)) {
-            Muted(d.storeName + if (d.cat != null) ", ${syncedLabel(d.synced)}" else "", Modifier.weight(1f, fill = false))
-            if (d.stale && d.cat != null) ToneChip("Out of date", Tone.Warn)
-        }
+    Column(verticalArrangement = Arrangement.spacedBy(HswSize.spaceSm)) {
+        // The bar says Order and the tab says Order: the first line here is the store and how fresh its stock is.
+        ScreenLead(d.storeName + if (d.cat != null) ", ${syncedLabel(d.synced)}" else "", trailing = if (d.stale && d.cat != null) ({ ToneChip("Out of date", Tone.Warn) }) else null)
         if (access.multi) Picker("Store", access.stores.map { it.id to it.name }, s.storeId, { saveStore(it); vm.changeStore(it) })
         if (d.cat != null) {
             val opts = buildList {
@@ -182,13 +194,13 @@ private fun LazyListScope.noVendorItems(access: Access, s: OrderState, d: OrderD
     if (vendors.isNotEmpty()) {
         item(key = "needshead") {
             Column(verticalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
-                Text("Needs ordering", style = MaterialTheme.typography.titleLarge)
+                SectionTitle("Needs ordering", count = s.needList?.count { n -> vendors.any { it.vendor == n.vendorNo } }?.takeIf { it > 0 }?.toString())
                 if (s.needFailed) StateBlock(
                     if (s.needList != null) "Could not refresh this list" else "The list did not load",
                     (if (s.needList != null) "What shows is the last list worked out. " else "") + "What needs ordering could not be worked out just now. You can still choose a vendor above.",
                     error = true, onRetry = vm::loadNeeds, compact = true,
                 )
-                if (s.needList == null && !s.needFailed) Box(Modifier.fillMaxWidth().height(96.dp)) { LoadingState() }
+                if (s.needList == null && !s.needFailed) LoadingBlock(96.dp)
             }
         }
         s.needList?.let { needList ->
@@ -196,15 +208,18 @@ private fun LazyListScope.noVendorItems(access: Access, s: OrderState, d: OrderD
             if (list.isEmpty()) item(key = "needsnone") { Muted("Nothing needs ordering right now. Choose a vendor above to order anything yourself.") }
             animatedItems(list, key = { "need-" + it.vendorNo }) { n ->
                 OrderCard {
-                    Text(n.vendorNo, style = MaterialTheme.typography.titleMedium)
-                    Muted("${n.items} ${if (n.items == 1) "item" else "items"}, ${units(n.units)} units, about ${money(n.cost)}")
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(n.vendorNo, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                        Text("about ${money(n.cost)}", style = MaterialTheme.typography.bodyLarge.tabular(), color = HswColor.ink2)
+                    }
+                    Muted("${n.items} ${if (n.items == 1) "item" else "items"}, ${units(n.units)} units")
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(HswSize.space2xs), verticalArrangement = Arrangement.spacedBy(HswSize.space2xs)) {
                         if (n.customers > 0) ToneChip("${n.customers} for waiting customers", Tone.Bad)
                         val open = s.drafts.firstOrNull { it.vendorNo == n.vendorNo && it.status == OrderStatus.OPEN }
                         movCheck(n.vendorNo, n.cost + (open?.cost ?: 0.0))?.let { m -> if (!m.met) ToneChip("Review: below ${money(m.mov)} minimum", Tone.Warn) }
                         if (n.held > 0) ToneChip("${n.held} for you to decide", Tone.Warn)
                     }
-                    HswButton("Review the order", { vm.chooseVendor(n.vendorNo) }, Modifier.fillMaxWidth())
+                    HswButton("Review the order", { vm.chooseVendor(n.vendorNo) }, Modifier.fillMaxWidth(), primary = false)
                 }
             }
         }
@@ -218,7 +233,7 @@ private fun LazyListScope.noVendorItems(access: Access, s: OrderState, d: OrderD
         )
     }
     if (s.needs.isNotEmpty()) {
-        item(key = "custhead") { Text("Customer orders to order", style = MaterialTheme.typography.titleLarge) }
+        item(key = "custhead") { SectionTitle("Customer orders to order", count = s.needs.size.toString()) }
         animatedItems(s.needs, key = { "cust-" + it.id }) { n ->
             OrderCard {
                 Text(n.docNumber, style = MaterialTheme.typography.titleMedium)
@@ -232,11 +247,11 @@ private fun LazyListScope.noVendorItems(access: Access, s: OrderState, d: OrderD
     }
     val inProgress = s.drafts.filter { it.lines > 0 }
     if (inProgress.isNotEmpty()) {
-        item(key = "draftshead") { Text("Orders in progress", style = MaterialTheme.typography.titleLarge) }
+        item(key = "draftshead") { SectionTitle("Orders in progress", count = inProgress.size.toString()) }
         animatedItems(inProgress, key = { "draft-" + it.id }) { o ->
             OrderCard {
-                Row(verticalAlignment = Alignment.CenterVertically) { Text(o.vendorNo, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium); StatusChip(o.status) }
-                Muted("${o.lines} ${if (o.lines == 1) "line" else "lines"}, ${o.units} units, ${money(o.cost)}")
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) { Text(o.vendorNo, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium); StatusChip(o.status) }
+                StatGrid(listOf(Stat("Lines", o.lines.toString()), Stat("Units", o.units.toString()), Stat("Cost", money(o.cost))), columns = 3)
                 HswButton("Resume", { vm.chooseVendor(o.vendorNo) }, Modifier.fillMaxWidth(), primary = false)
             }
         }
@@ -262,10 +277,7 @@ private fun LazyListScope.vendorItems(access: Access, s: OrderState, d: OrderDer
 
     item(key = "vendorhead") {
         Column(verticalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
-            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
-                Text(vendor, style = MaterialTheme.typography.titleLarge)
-                Muted("${d.range.size} items, ${d.orderedCount} on order${if (s.pending > 0) ", saving…" else ""}")
-            }
+            SectionTitle(vendor, count = "${d.range.size} items, ${d.orderedCount} on order${if (s.pending > 0) ", saving…" else ""}")
             if (d.showTabs) Segmented(
                 buildList {
                     add(Pane.Suggested to "Suggested order (${d.prepLines.count { !it.hold }})")
@@ -305,9 +317,9 @@ private fun OrderBar(s: OrderState, d: OrderDerived, vm: OrderViewModel, scan: (
     Column(verticalArrangement = Arrangement.spacedBy(HswSize.spaceSm)) {
         Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
             HswField("Find an item from ${s.vendor}", s.find, vm::setFind, Modifier.weight(1f), placeholder = "Search this vendor, or scan…", imeAction = ImeAction.Search, onDone = vm::onFinderEnter)
-            HswButton("Scan", scan, Modifier.padding(bottom = HswSize.space3xs))
+            HswButton("Scan", scan, Modifier.heightIn(min = HswNative.field), primary = false, icon = ICON_SCAN)
         }
-        Segmented(
+        FilterChips(
             buildList {
                 add(Show.All to "All (${d.range.size})"); add(Show.Ordered to "On order (${d.orderedCount})"); add(Show.Not to "Not ordered (${d.range.size - d.orderedCount})")
                 if (d.enough) add(Show.Low to "Low stock (${d.lowCount})")
@@ -331,11 +343,10 @@ private fun OrderBar(s: OrderState, d: OrderDerived, vm: OrderViewModel, scan: (
             Picker("Sort by", SortBy.entries.map { it.name to it.label }, s.sortBy.name, { vm.setSort(SortBy.valueOf(it)) }, Modifier.weight(1f))
         }
         if ((d.filtered || s.sortBy != SortBy.Code) && d.range.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
-            Muted("Showing ${d.rows.size} of ${d.range.size} items.", Modifier.weight(1f))
+            Muted("Showing ${d.rows.size} of ${d.range.size} items", Modifier.weight(1f))
             TextButton(onClick = vm::clearFilters) { Text("Clear filters", color = HswColor.link) }
         }
-        Text("How suggestions and scanning work ${if (help) "▴" else "▾"}", Modifier.heightIn(min = HswSize.hit).clickable { help = !help }.padding(vertical = HswSize.spaceSm),
-            color = HswColor.link, style = MaterialTheme.typography.labelLarge)
+        Disclosure("How suggestions and scanning work", help, { help = !help })
         if (help) Column(verticalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
             val r = s.rates
             if (d.enough && d.range.isNotEmpty() && r != null) FlowRow(horizontalArrangement = Arrangement.spacedBy(HswSize.space2xs), verticalArrangement = Arrangement.spacedBy(HswSize.space2xs), itemVerticalAlignment = Alignment.CenterVertically) {
@@ -359,16 +370,14 @@ private fun ItemRowCard(p: Product, s: OrderState, d: OrderDerived, vm: OrderVie
     val cover = coverOf(d, p)
     val gp = gpPercent(p.item.price, st?.storeCost)
     val noOrder = d.noOrder(p)
-    Column(
-        Modifier.fillMaxWidth().background(HswColor.paper2, MaterialTheme.shapes.medium)
-            .border(if (l != null) 2.dp else 1.dp, if (l != null) HswColor.accentEdge else HswColor.rule, MaterialTheme.shapes.medium).padding(HswSize.spaceSm),
-        verticalArrangement = Arrangement.spacedBy(HswSize.space2xs),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(code, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = HswColor.muted)
-            TextButton(onClick = { vm.openSheet(p) }, modifier = Modifier.heightIn(min = HswSize.hit)) { Text("Details", color = HswColor.link) }
+    OrderCard(selected = l != null) {
+        Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
+            Column(Modifier.weight(1f).padding(top = HswSize.spaceXs), verticalArrangement = Arrangement.spacedBy(HswSize.space3xs)) {
+                Text(code, style = MaterialTheme.typography.bodySmall.tabular(), color = HswColor.muted)
+                Text(p.item.description, style = MaterialTheme.typography.titleMedium)
+            }
+            TextButton(onClick = { vm.openSheet(p) }, modifier = Modifier.heightIn(min = HswNative.touch)) { Text("Details", color = HswColor.link, style = MaterialTheme.typography.labelLarge) }
         }
-        Text(p.item.description, style = MaterialTheme.typography.titleMedium)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(HswSize.space2xs), verticalArrangement = Arrangement.spacedBy(HswSize.space2xs)) {
             if (noOrder != null) Tag("${p.item.status.trim().uppercase()}: not orderable", noOrder, Tone.Bad)
             if (d.isTos(p) && noOrder == null) Tag("TOS", "NAV status TOS.", Tone.Warn)
@@ -384,34 +393,30 @@ private fun ItemRowCard(p: Product, s: OrderState, d: OrderDerived, vm: OrderVie
             }
             itemWarnings(p.item, st, l?.qty ?: 0).forEach { w -> Tag(w.text.split('.', ':')[0], w.text, if (w.level == Level.Error) Tone.Bad else Tone.Warn) }
         }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(HswSize.spaceMd), verticalArrangement = Arrangement.spacedBy(HswSize.space2xs), itemVerticalAlignment = Alignment.CenterVertically) {
-            MiniFact("In stock", shownStock(st?.inventory)?.let(::jsNum) ?: "–")
+        // The same figures in the same place on every row, then what they mean as chips.
+        StatGrid(buildList {
+            add(Stat("In stock", shownStock(st?.inventory)?.let(::jsNum) ?: "–"))
+            add(Stat("On order", n(st?.qtyOnPo)))
+            if (SHOW_SALES) add(Stat("Sold last week", n(st?.salesQty)))
+            add(Stat("MOQ", n(st?.moq)))
+            add(Stat("GP", gp?.let { String.format(java.util.Locale.US, "%.1f%%", it) } ?: "–", if (gp != null && gp < 0) HswColor.error else HswColor.ink))
+        })
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(HswSize.space2xs), verticalArrangement = Arrangement.spacedBy(HswSize.space2xs), itemVerticalAlignment = Alignment.CenterVertically) {
             if (noStock(st?.inventory, st?.qtySoldNotPosted)) Tag("No stock", "Nothing in stock, and nothing sold that is waiting to be posted.", Tone.Purple)
             cover?.let { CoverChip(it) }
-            MiniFact("On order", n(st?.qtyOnPo))
-            if (SHOW_SALES) MiniFact("Sold last week", n(st?.salesQty))
-            MiniFact("MOQ", n(st?.moq))
-            MiniFact("GP", gp?.let { String.format(java.util.Locale.US, "%.1f%%", it) } ?: "–", bad = gp != null && gp < 0)
             if (d.enough && r != null) {
                 val sold = soldOver(r.history?.get(code) ?: weekly, d.soldWeeks)
                 Tag("Sold ${d.soldWeeks} wks: ${jsNum(sold)}",
                     "Units sold in the last ${d.soldWeeks} weeks. Last week ${jsNum(weekly.lastOrNull() ?: 0.0)}, last 4 weeks ${jsNum(soldOver(weekly, 4))}.${if (ins != null && ins.rate > 0) " Stock lasts ${coverText(ins.cover).replace(" of stock", "")}${if (l != null) " with this order" else ""}." else ""}")
-            } else MiniFact("Sold ${d.soldWeeks} wks", "–")
+            } else Text("Sold ${d.soldWeeks} wks: –", style = MaterialTheme.typography.bodySmall.tabular(), color = HswColor.muted)
         }
+        Rule()
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(HswSize.spaceSm)) {
-            Text("Order qty", style = MaterialTheme.typography.labelMedium)
+            Text("Order qty", style = MaterialTheme.typography.bodyMedium, color = HswColor.muted)
             QtyCell(p, l?.qty, l?.revision ?: 0, locked = noOrder != null && l == null) { vm.setQty(p, it) }
             Spacer(Modifier.weight(1f))
-            if (l != null) Text(money(lineCost(l.qty, l.unitCost)), style = MaterialTheme.typography.titleMedium)
+            if (l != null) Text(money(lineCost(l.qty, l.unitCost)), style = MaterialTheme.typography.titleMedium.tabular())
         }
-    }
-}
-
-@Composable
-private fun MiniFact(label: String, value: String, bad: Boolean = false) {
-    Column {
-        Text(label, style = MaterialTheme.typography.bodySmall, color = HswColor.muted)
-        Text(value, style = MaterialTheme.typography.titleMedium, color = if (bad) HswColor.error else HswColor.ink)
     }
 }
 
@@ -439,15 +444,12 @@ private fun LazyListScope.holdItems(vendor: String, lines: List<HoldLine>) {
     item(key = "holdintro") { Muted("Operations wants these always in stock. Anything below its minimum is in the Suggested order.") }
     animatedItems(lines, key = { "hold-" + it.code }) { l ->
         OrderCard {
-            Text(l.code, style = MaterialTheme.typography.labelLarge, color = HswColor.muted)
+            Text(l.code, style = MaterialTheme.typography.bodySmall.tabular(), color = HswColor.muted)
             Text(l.description, style = MaterialTheme.typography.titleMedium)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(HswSize.spaceMd), itemVerticalAlignment = Alignment.CenterVertically) {
-                MiniFact("Minimum", jsNum(l.min)); MiniFact("In stock", jsNum(l.stock)); MiniFact("On order", jsNum(l.onOrder))
-                Column {
-                    Text("To order", style = MaterialTheme.typography.bodySmall, color = HswColor.muted)
-                    if (l.toOrder > 0) Text(jsNum(l.toOrder), color = HswColor.warn, style = MaterialTheme.typography.titleMedium) else Text("Covered", color = HswColor.success, style = MaterialTheme.typography.titleMedium)
-                }
-            }
+            StatGrid(listOf(
+                Stat("Minimum", jsNum(l.min)), Stat("In stock", jsNum(l.stock)), Stat("On order", jsNum(l.onOrder)),
+                if (l.toOrder > 0) Stat("To order", jsNum(l.toOrder), HswColor.warn) else Stat("To order", "Covered", HswColor.success),
+            ))
         }
     }
 }
@@ -470,7 +472,7 @@ private fun PreparedOrder(vendor: String, weeks: Int, orderCost: Double, lines: 
     val decide = lines.count { it.hold }
     val mov = if (chosen.isNotEmpty()) movCheck(vendor, orderCost + cost) else null // what is already on the order counts towards the minimum
 
-    if (loading) { Box(Modifier.fillMaxWidth().height(160.dp)) { LoadingState() }; return }
+    if (loading) { LoadingBlock(); return }
     Column(verticalArrangement = Arrangement.spacedBy(HswSize.spaceSm)) {
         if (added > 0) Row(Modifier.fillMaxWidth().background(HswColor.accentSoft, MaterialTheme.shapes.small).padding(horizontal = HswSize.spaceMd), verticalAlignment = Alignment.CenterVertically) {
             Text("Added $added ${if (added == 1) "line" else "lines"} to the order.", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
@@ -480,7 +482,7 @@ private fun PreparedOrder(vendor: String, weeks: Int, orderCost: Double, lines: 
             StateBlock("Nothing needs ordering for $vendor right now", "Everything it sells is covered for $weeks ${if (weeks == 1) "week" else "weeks"}. Use All items to order anything yourself.")
             return@Column
         }
-        Text("Prepared order", style = MaterialTheme.typography.titleLarge)
+        SectionTitle("Prepared order")
         Muted("To hold $weeks ${if (weeks == 1) "week" else "weeks"} of stock, from recent sales, stock, orders and waiting customers. Change any quantity or untick a line. Nothing is ordered until you copy it into NAV.")
         if (edited) HswButton("Reset to suggestions", { qty.clear(); checked.clear() }, Modifier.fillMaxWidth(), primary = false, enabled = !busy)
         HswButton(if (busy) "Adding…" else "Add ${chosen.size} ${if (chosen.size == 1) "line" else "lines"} to the order", { onAdd(chosen.map { it.code to toQty(valueOf(it)) }) },
@@ -488,22 +490,21 @@ private fun PreparedOrder(vendor: String, weeks: Int, orderCost: Double, lines: 
         Text(
             "${chosen.size} ${if (chosen.size == 1) "line" else "lines"}, ${units(unitsChosen.toDouble())} ${if (unitsChosen == 1) "unit" else "units"}, about ${money(cost)} at cost." +
                 if (decide > 0) " $decide ${if (decide == 1) "line is" else "lines are"} unticked for you to decide, because one minimum order lasts a very long time." else "",
-            style = MaterialTheme.typography.bodyMedium,
+            style = MaterialTheme.typography.bodyMedium.tabular(),
         )
         mov?.let { if (!it.met) MovFlag(it, orderCost + cost) }
         lines.forEach { l ->
             val q = toQty(valueOf(l))
             val on = isOn(l)
-            Column(
-                Modifier.fillMaxWidth().background(if (on) HswColor.paper2 else HswColor.paper3, MaterialTheme.shapes.medium).border(1.dp, HswColor.rule, MaterialTheme.shapes.medium).padding(HswSize.spaceSm),
-                verticalArrangement = Arrangement.spacedBy(HswSize.space2xs),
-            ) {
+            OrderCard(Modifier.alpha(if (on) 1f else 0.72f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(on, { checked[l.code] = it }, colors = CheckboxDefaults.colors(checkedColor = HswColor.accent, checkmarkColor = HswColor.accentInk, uncheckedColor = HswColor.field))
-                    Text(l.code, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = HswColor.muted)
+                    Checkbox(on, { checked[l.code] = it }, Modifier.offset(x = -HswSize.spaceSm), colors = CheckboxDefaults.colors(checkedColor = HswColor.accent, checkmarkColor = HswColor.accentInk, uncheckedColor = HswColor.field))
+                    Column(Modifier.weight(1f).offset(x = -HswSize.spaceSm)) {
+                        Text(l.code, style = MaterialTheme.typography.bodySmall.tabular(), color = HswColor.muted)
+                        Text(l.description, style = MaterialTheme.typography.titleMedium)
+                    }
                     QtyBox(valueOf(l), { qty[l.code] = it.filter(Char::isDigit) }, "Order quantity for ${l.description}")
                 }
-                Text(l.description, style = MaterialTheme.typography.titleMedium)
                 Text(
                     buildString {
                         l.source?.let { append(if (it == PrepSource.Push) "Asked by operations. " else "Always in stock. ") }
@@ -511,12 +512,12 @@ private fun PreparedOrder(vendor: String, weeks: Int, orderCost: Double, lines: 
                     },
                     style = MaterialTheme.typography.bodySmall, color = HswColor.muted,
                 )
-                if (l.source != null || l.hold) Text(if (l.hold) "Your call: one MOQ lasts a long time" else if (l.source == PrepSource.Push) "Asked by operations" else "Always in stock", color = HswColor.warn, style = MaterialTheme.typography.labelMedium)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(HswSize.spaceMd)) {
-                    MiniFact("In stock", jsNum(l.stock)); MiniFact("Sold, ${l.soldWeeks} wks", jsNum(l.sold)); MiniFact("On order", jsNum(l.onOrder))
-                    MiniFact("MOQ", jsNum(l.moq)); MiniFact("Suggested", jsNum(l.qty))
-                    if (on && q > 0) MiniFact("Cost", money(q * l.cost))
-                }
+                if (l.source != null || l.hold) ToneChip(if (l.hold) "Your call: one MOQ lasts a long time" else if (l.source == PrepSource.Push) "Asked by operations" else "Always in stock", Tone.Warn)
+                StatGrid(buildList {
+                    add(Stat("In stock", jsNum(l.stock))); add(Stat("Sold, ${l.soldWeeks} wks", jsNum(l.sold))); add(Stat("On order", jsNum(l.onOrder)))
+                    add(Stat("MOQ", jsNum(l.moq))); add(Stat("Suggested", jsNum(l.qty)))
+                    if (on && q > 0) add(Stat("Cost", money(q * l.cost)))
+                }, columns = 3)
             }
         }
     }
@@ -527,20 +528,21 @@ private fun PreparedOrder(vendor: String, weeks: Int, orderCost: Double, lines: 
 private fun Ledger(access: Access, s: OrderState, d: OrderDerived, vm: OrderViewModel) {
     val order = d.order
     OrderCard {
+        SectionTitle("This order", Modifier.padding(bottom = HswSize.space2xs))
         if (d.moqShort > 0) Text("MOQ not met on ${d.moqShort} ${if (d.moqShort == 1) "line" else "lines"}. Check before you copy.", color = HswColor.error, style = MaterialTheme.typography.titleMedium)
         d.mov?.let { if (!it.met) MovFlag(it, d.totals.cost) }
         FactRow("Vendor", s.vendor)
-        Row(Modifier.fillMaxWidth().padding(vertical = HswSize.space3xs), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 28.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text("Status", color = HswColor.muted, style = MaterialTheme.typography.bodyMedium)
-            if (order != null) StatusChip(order.status) else Text("Not started", style = MaterialTheme.typography.titleMedium)
+            if (order != null) StatusChip(order.status) else Text("Not started", style = MaterialTheme.typography.bodyLarge)
         }
         FactRow("Started by", if (order != null) access.who(order.createdBy).ifEmpty { "–" } else "Starts when you add a quantity")
         FactRow("Stock", syncedLabel(d.synced).replace("Stock ", ""))
         HswButton("Save and start another order", vm::holdAndNext, Modifier.fillMaxWidth(), primary = false)
         if (d.holds.isNotEmpty()) {
             Rule()
-            Text("On hold", style = MaterialTheme.typography.bodySmall, color = HswColor.muted)
-            d.holds.forEach { o -> TextButton(onClick = { vm.chooseVendor(o.vendorNo) }, modifier = Modifier.heightIn(min = HswSize.hit)) { Text("${o.vendorNo}, ${o.lines} ${if (o.lines == 1) "line" else "lines"}", color = HswColor.link) } }
+            Text("On hold", style = MaterialTheme.typography.bodyMedium, color = HswColor.muted)
+            d.holds.forEach { o -> TextButton(onClick = { vm.chooseVendor(o.vendorNo) }, modifier = Modifier.heightIn(min = HswNative.touch), contentPadding = PaddingValues(0.dp)) { Text("${o.vendorNo}, ${o.lines} ${if (o.lines == 1) "line" else "lines"}", color = HswColor.link, style = MaterialTheme.typography.labelLarge) } }
         }
     }
 }
@@ -549,17 +551,14 @@ private fun Ledger(access: Access, s: OrderState, d: OrderDerived, vm: OrderView
 @Composable
 private fun StickyBar(d: OrderDerived, modifier: Modifier, onCopy: () -> Unit) {
     val t = d.totals
-    Row(
-        modifier.fillMaxWidth().background(HswColor.paper2).border(1.dp, HswColor.ink).padding(horizontal = HswSize.spaceMd, vertical = HswSize.spaceSm),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(HswSize.spaceMd),
-    ) {
+    BottomBar(modifier) {
         Column(Modifier.weight(1f)) {
-            Text("${d.s.vendor}: ${t.lines} ${if (t.lines == 1) "line" else "lines"}, ${t.units} units", style = MaterialTheme.typography.bodySmall, color = HswColor.muted)
-            Text(money(t.cost), style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold))
-            if (d.moqShort > 0) Text("MOQ not met on ${d.moqShort}", color = HswColor.error, style = MaterialTheme.typography.labelMedium)
+            Text("${d.s.vendor}: ${t.lines} ${if (t.lines == 1) "line" else "lines"}, ${t.units} units", style = MaterialTheme.typography.bodySmall.tabular(), color = HswColor.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(money(t.cost), style = MaterialTheme.typography.titleLarge.tabular())
+            if (d.moqShort > 0) Text("MOQ not met on ${d.moqShort}", color = HswColor.error, style = MaterialTheme.typography.bodySmall)
             d.mov?.let { if (!it.met) MovFlag(it, t.cost, float = true) }
         }
         // Without lines there is nothing to copy: the button stays, greyed, and does nothing (the web aria-disabled).
-        HswButton("Copy for NAV", { if (t.lines > 0) onCopy() }, Modifier.width(150.dp), enabled = t.lines > 0)
+        HswButton("Copy for NAV", { if (t.lines > 0) onCopy() }, enabled = t.lines > 0)
     }
 }

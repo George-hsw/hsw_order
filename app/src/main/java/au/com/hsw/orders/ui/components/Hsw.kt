@@ -68,10 +68,10 @@ fun HswLogo(width: Dp, modifier: Modifier = Modifier) {
 
 /**
  * Primary: the brand teal with ink on it. Secondary: paper with a hairline ink edge. Both are 48 dp tall (Material's touch target), use the pill
- * radius, press down a touch, and show a focus ring for a keyboard or switch.
+ * radius, press down a touch, and show a focus ring for a keyboard or switch. [icon] puts a line icon before the words (Scan).
  */
 @Composable
-fun HswButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, primary: Boolean = true, enabled: Boolean = true, danger: Boolean = false) {
+fun HswButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, primary: Boolean = true, enabled: Boolean = true, danger: Boolean = false, icon: String? = null) {
     val source = remember { MutableInteractionSource() }
     val shape = MaterialTheme.shapes.small
     val m = modifier.heightIn(min = HswNative.touch).focusRing(source, shape).pressFeedback(source)
@@ -85,14 +85,20 @@ fun HswButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, 
                 disabledContainerColor = HswColor.paper3, disabledContentColor = HswColor.muted,
             ),
             border = BorderStroke(1.dp, if (enabled) HswColor.ink else HswColor.rule),
-        ) { Text(text, style = MaterialTheme.typography.labelLarge) }
+        ) { ButtonFace(text, icon, if (!enabled) HswColor.muted else if (danger) HswColor.paper2 else HswColor.accentInk) }
     } else {
         OutlinedButton(
             onClick = onClick, enabled = enabled, modifier = m, shape = shape, interactionSource = source, contentPadding = padding,
             colors = ButtonDefaults.outlinedButtonColors(containerColor = HswColor.paper2, contentColor = HswColor.ink, disabledContentColor = HswColor.muted),
             border = BorderStroke(1.dp, if (enabled) HswColor.ink else HswColor.rule),
-        ) { Text(text, style = MaterialTheme.typography.labelLarge) }
+        ) { ButtonFace(text, icon, if (enabled) HswColor.ink else HswColor.muted) }
     }
+}
+
+@Composable
+private fun ButtonFace(text: String, icon: String?, color: Color) {
+    if (icon != null) { LineIcon(icon, color); androidx.compose.foundation.layout.Spacer(Modifier.width(HswSize.spaceXs)) }
+    Text(text, style = MaterialTheme.typography.labelLarge)
 }
 
 /** The web's :focus-visible: a 2 dp ring in the focus colour, just outside the control, while it has keyboard focus. */
