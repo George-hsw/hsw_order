@@ -49,6 +49,7 @@ import au.com.hsw.orders.ui.screens.Scoped
 import au.com.hsw.orders.ui.screens.QuoteArea
 import au.com.hsw.orders.domain.QuoteLine
 import au.com.hsw.orders.ui.screens.StockTakeArea
+import au.com.hsw.orders.ui.screens.TransferArea
 import androidx.activity.compose.BackHandler
 import au.com.hsw.orders.ui.screens.LoginScreen
 import au.com.hsw.orders.ui.screens.MfaScreen
@@ -139,6 +140,7 @@ private fun Shell(vm: AppViewModel, access: Access, onMessage: (String) -> Unit)
                 AreaId.Order -> OrderArea(access, jump, onMessage)
                 AreaId.StockTake -> StockTakeArea(access, onMessage)
                 AreaId.Labels -> Scoped(AreaId.Labels) { LabelsScreen(access, onMessage, vm = hiltViewModel()) }
+                AreaId.Transfer -> Scoped(AreaId.Transfer) { TransferArea(access, onMessage) }
                 else -> open = null // an area that is not built is never offered, so this is not reached
             }
         }
