@@ -8,6 +8,7 @@ import au.com.hsw.orders.data.Enrolment
 import au.com.hsw.orders.data.MfaNeed
 import au.com.hsw.orders.data.GeorgeReminders
 import au.com.hsw.orders.data.ProfileRepository
+import au.com.hsw.orders.data.PushRegistrar
 import au.com.hsw.orders.data.SignInResult
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -35,6 +36,7 @@ class AppViewModel @Inject constructor(
     private val auth: AuthRepository,
     private val profiles: ProfileRepository,
     private val reminders: GeorgeReminders,
+    private val push: PushRegistrar,
 ) : ViewModel() {
     private val _gate = MutableStateFlow<Gate>(Gate.Checking)
     val gate: StateFlow<Gate> = _gate.asStateFlow()
@@ -56,7 +58,7 @@ class AppViewModel @Inject constructor(
             auth.signedIn.collect {
                 when (it) {
                     null -> _gate.value = Gate.Checking
-                    false -> { _gate.value = Gate.SignedOut; reminders.clear() } // nothing of theirs is notified after they sign out
+                    false -> { _gate.value = Gate.SignedOut; reminders.clear(); runCatching { push.unregister() } } // nothing of theirs is notified after they sign out
                     true -> resolve()
                 }
             }
@@ -76,6 +78,7 @@ class AppViewModel @Inject constructor(
             val need = auth.mfaNeed()
             if (need != null) { _gate.value = Gate.Mfa(need); if (need == MfaNeed.Enrol) beginEnrolment(); return }
             _gate.value = Gate.Ready(profiles.load(email, userId))
+            runCatching { push.register(userId) } // does nothing until push is set up (see PushRegistrar)
         } catch (e: Exception) {
             _gate.value = Gate.Failed(offline = e is IOException)
         }
@@ -115,6 +118,9 @@ class AppViewModel @Inject constructor(
         _idleOut.value = true
         viewModelScope.launch { runCatching { auth.signOut(everywhere = true) }.onFailure { runCatching { auth.signOut() } } } // offline: at least this phone
     }
+
+    /** This phone can receive a push (never, until push is set up): only then is the person asked to allow notifications at start. */
+    val pushEnabled: Boolean get() = push.enabled
 
     val tourSeen: Boolean get() = auth.tourSeen
     fun markTourSeen() { viewModelScope.launch { auth.markTourSeen() } }

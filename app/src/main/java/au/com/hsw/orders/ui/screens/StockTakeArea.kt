@@ -24,8 +24,8 @@ enum class StockTakeTab(val label: String) { Count("Count"), Counts("Counts") }
  * Like the Order area, each tab starts fresh every time it is shown, and system back leaves the area for Home.
  */
 @Composable
-fun StockTakeArea(access: Access, onMessage: (String) -> Unit) {
-    var tab by rememberSaveable { mutableStateOf(StockTakeTab.Count) }
+fun StockTakeArea(access: Access, onMessage: (String) -> Unit, start: String? = null) {
+    var tab by rememberSaveable { mutableStateOf(if (start == "counts") StockTakeTab.Counts else StockTakeTab.Count) } // start: a web view name, from a tapped notification
     LaunchedEffect(tab) { val v = if (tab == StockTakeTab.Count) "count" else "counts"; Usage.track("tab_view", mapOf("tab" to v)); GeorgeBridge.setPage(v) } // the usage log, as the web names its views
     Column(Modifier.fillMaxSize()) {
         Segmented(StockTakeTab.entries.map { it to it.label }, tab, { tab = it }, Modifier.padding(start = HswSize.spaceMd, end = HswSize.spaceMd, top = HswSize.spaceSm))

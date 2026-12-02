@@ -40,6 +40,12 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import android.os.Build
+import au.com.hsw.orders.data.DeepLinks
+import au.com.hsw.orders.data.GeorgeReminders
+import au.com.hsw.orders.domain.allowedTarget
+import au.com.hsw.orders.domain.BUILT_AREAS
+import au.com.hsw.orders.domain.visibleAreas
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.DisposableEffect
@@ -108,11 +114,12 @@ fun App(vm: AppViewModel = hiltViewModel()) {
     Box(Modifier.fillMaxSize().background(HswColor.paper)) {
         // Each step of signing in cross-fades into the next; with animations off it is a quick fade.
         AnimatedContent(
-            targetState = gate::class,
+            targetState = gate,
+            contentKey = { it::class }, // a new step fades in; the same step updating does not
             transitionSpec = { fadeIn(if (reduced) Motion.reducedFade() else Motion.glide()) togetherWith fadeOut(Motion.reducedFade()) },
             label = "gate",
-        ) {
-            when (val g = gate) {
+        ) { shown ->
+            when (val g = shown) { // the step this slot shows, so the step fading out never draws the next one (a second Shell)
                 Gate.Checking -> LoadingState()
                 Gate.SignedOut -> LoginScreen(vm)
                 Gate.MustChangePassword -> ChangePasswordScreen(vm)
@@ -197,6 +204,24 @@ private fun Shell(vm: AppViewModel, access: Access, onMessage: (String) -> Unit)
             Usage.PlaceStep.Nothing -> Unit
         }
     }
+    // A tapped notification: straight to its screen, if this person may open it (an area they have, one of their stores).
+    val tapped by DeepLinks.pending.collectAsState()
+    LaunchedEffect(tapped, access) {
+        val t = tapped ?: return@LaunchedEffect
+        val areas = visibleAreas(access.isAdmin, access.works, access.isOps).map { it.id }.filter { it in BUILT_AREAS }.toSet()
+        if (areas.isEmpty()) return@LaunchedEffect // still finding out what this person may open
+        DeepLinks.consume()
+        allowedTarget(t, areas, access.stores.map { it.id }.toSet())?.let(::goTarget)
+    }
+    // Allowing notifications: asked once per account at start, after the tour and the place question, and only when push works on this phone.
+    val notify = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    LaunchedEffect(tour && access.works, askPlace) {
+        if ((tour && access.works) || askPlace || !vm.pushEnabled || Build.VERSION.SDK_INT < 33 || GeorgeReminders.mayNotify(context)) return@LaunchedEffect
+        val key = "push-asked:${access.email}"
+        if (prefs.getBoolean(key, false)) return@LaunchedEffect
+        prefs.edit().putBoolean(key, true).apply()
+        notify.launch(Manifest.permission.POST_NOTIFICATIONS)
+    }
     if (askPlace) PlaceNotice(onShare = { askPlace = false; locate.launch(Manifest.permission.ACCESS_COARSE_LOCATION) }, onNotNow = { askPlace = false; Usage.placeDeclined(access.email) })
 
     GeorgeLayer(access, onMessage) { Scaffold(
@@ -236,7 +261,7 @@ private fun Shell(vm: AppViewModel, access: Access, onMessage: (String) -> Unit)
                 AreaId.Price -> PriceCheckScreen(access, onMessage, onOrder = { j -> jump = j; open = AreaId.Order }, onQuote = { l -> quoteSeed = l; open = AreaId.Quote }, onSales = { st -> salesStart = st; open = AreaId.Sales })
                 AreaId.Quote -> QuoteArea(access, quoteSeed, onMessage, start)
                 AreaId.Order -> OrderArea(access, jump, onMessage, start)
-                AreaId.StockTake -> StockTakeArea(access, onMessage)
+                AreaId.StockTake -> StockTakeArea(access, onMessage, start)
                 AreaId.Labels -> Scoped(AreaId.Labels) { LabelsScreen(access, onMessage, vm = hiltViewModel()) }
                 AreaId.Transfer -> Scoped(AreaId.Transfer) { TransferArea(access, onMessage, start) }
                 AreaId.Sales -> Scoped(AreaId.Sales, salesStart) { SalesArea(access, salesStart, onOrder = if (access.works) ({ j -> jump = j; open = AreaId.Order }) else null, onMessage = onMessage) }
