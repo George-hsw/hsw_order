@@ -41,3 +41,18 @@ The HSW design system (web `DESIGN.md`, `src/tokens.css`) is unchanged: paper, i
 - Lists with stable keys: `animatedItems(list, key = …)` in place of `items(…)`.
 - First-time entrances: `Modifier.riseIn(index, enabled)`, once per screen region.
 - Check it at 390 dp and add it to `ShellScreenshotTest` if it is part of the shell.
+
+## Inside an area
+Settled on Order, Customer order, Price check and Labels; every other area follows the same rules. The pieces live in `ui/components/Area.kt` (plus `HswButton(icon = …)` in `Hsw.kt`).
+- **No second title.** The bar already names the area, so a screen opens with `ScreenLead`: one line that says what this screen is for or where it is (the store, the sync time, a count), with an optional muted detail line and a trailing chip. The Builder is the one exception: it keeps the document's own name as a `titleLarge` heading, because that changes (quote, invoice, measurements).
+- **One card.** `HswCard`: paper-2, a 1 dp rule edge, the card radius, `spaceMd` padding, `spaceXs` between rows (`selected = true` swaps in the 2 dp teal edge for a line already on the order). Never a card inside a card: inside one, separate parts with `Rule()` and spacing. `OrderCard` and `Block` are now `HswCard`.
+- **Headings.** `SectionTitle(text, count = …)` heads a list section (`titleLarge`, a muted tabular count beside it). Card titles are `titleMedium` or `titleLarge`, never `displaySmall` except for the one big figure a screen is about (Price check's price).
+- **Figures.** Every amount, quantity, code and date uses `.tabular()`. A label with its value on one line is `ValueRow` (label muted on the left, value on the right, 28 dp tall); three or four figures side by side are `StatGrid` (equal columns, label `bodySmall` muted above a `titleMedium` value). `FactRow` and `LedgerRow` are `ValueRow`.
+- **One primary.** One teal button per screen, the thing most people came to do: Copy for NAV, Save, Print, Order this item. Per-card actions are secondary; destructive ones are `DangerButton` (now the same height, padding, press and focus ring as `HswButton`). In a dialog the actions are end-aligned with the primary last.
+- **Bottom bars.** `BottomBar`: paper-2 with a hairline on top, its colour drawn on under the navigation bar so it reaches the edge, at least 72 dp, the figure on the left and the primary on the right (thumb reach). Give the list `BottomBarRoom` of bottom padding so the last row clears it.
+- **Filters.** An area's own tabs and two or three way switches are `Segmented`. A filter with more choices is `FilterChips`: chips that wrap, never scroll sideways, 40 dp to see and 48 dp to touch.
+- **Show and hide.** `Disclosure` (48 dp, the chevron turns 180° in `durShort`, snaps under reduced motion). `aside = true` for help text (link colour), `false` for a section heading (ink).
+- **Icons.** Only the 24 dp `LineIcon` set (chevron, close, plus, minus, flag, calendar, scan, and the shell's). No text glyphs as icons (▾ ✕ ⚑ × − +). Icon-only buttons are `HswIconButton` (48 dp, outlined, focus ring) with a description.
+- **States.** Loading inside a screen is `LoadingBlock(height)`, sized near what it replaces so nothing jumps. Empty and failed use `StateBlock`/`MessageState` as before. No trailing full stop on a one-line label, heading or chip; full sentences keep theirs.
+- **Lists.** One row height per kind: a search result is at least 56 dp (name over code, price at the end); a menu item `bodyLarge`.
+- **Testing.** Split a screen into `XScreen` (effects, launchers, dialogs) and `internal fun XBody(…)` that draws from state, so a Roborazzi test can draw it without a server (see `AreaFakes`).

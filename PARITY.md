@@ -146,3 +146,10 @@ JDK 21 and the Android SDK are required. `local.properties` holds `sdk.dir` (not
 
 ## Screenshot tests
 `ShellScreenshotTest` (Roborazzi on Robolectric, JVM only) draws sign-in, the idle note, choosing a password, the two-step code, Home for the admin and for a one-store person, Home scrolled, the account sheet (alone and open over Home) and an area's bar at rest and scrolled, at 390 dp. The references are in `app/src/test/screenshots`. A plain `testDebugUnitTest` draws them all without writing; `-Proborazzi.record=true` rewrites the images and `-Proborazzi.verify=true` compares against them.
+
+The areas have their own at 390 dp, drawn from realistic fake data with no server (`AreaFakes`: view models built with repositories whose constructors never run, and their state put straight in):
+- `OrderScreenshotTest`: `order_start`, `order_vendor`, `order_items`, `order_suggested`, `orders`, `order_item_sheet`, `order_copy`.
+- `CustomerOrderScreenshotTest`: `quote_builder`, `quote_builder_items`, `quote_documents`, `quote_reports`, `quote_tansel`, `quote_payment`, `quote_email`.
+- `PriceLabelsScreenshotTest`: `price_results`, `price_item`, `labels`, `labels_queue`.
+
+To make that possible, Order, Orders, the Builder, Documents, Reports, Price check and Labels each have an `internal fun …Body` that draws the screen from its state; the `…Screen` keeps the loading, the scanner and camera launchers, and the dialogs. Nothing they do or call changed. The design pass that went with it is in DESIGN-ANDROID.md, "Inside an area".
