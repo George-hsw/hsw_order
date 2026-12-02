@@ -63,19 +63,25 @@ private fun parseSheet(xml: String, strings: List<String>): List<SheetRow?> {
     return rows
 }
 
-/** Reads every sheet of a workbook. */
-fun readWorkbook(data: ByteArray): List<WorkSheet> {
-    val files = HashMap<String, String>()
+/** The zip's entries whose names pass `keep`, as text, read in one pass. A file that is not a zip gives none. */
+internal fun unzipText(data: ByteArray, keep: (String) -> Boolean, each: (String, String) -> Unit) {
     runCatching {
         ZipInputStream(ByteArrayInputStream(data)).use { zip ->
             while (true) {
                 val e = zip.nextEntry ?: break
-                if (e.name == "xl/workbook.xml" || e.name == "xl/_rels/workbook.xml.rels" || e.name == "xl/sharedStrings.xml" || e.name.startsWith("xl/worksheets/")) {
-                    files[e.name] = zip.readBytes().toString(Charsets.UTF_8)
-                }
+                if (keep(e.name)) each(e.name, zip.readBytes().toString(Charsets.UTF_8))
             }
         }
     }
+}
+
+/**
+ * Reads a workbook. `want` limits which sheets are decompressed and parsed (by name), which matters for a 17 MB file with 25 sheets: each wanted
+ * sheet is parsed as soon as it is unzipped, so its text is never held beside the others. Sheets that are skipped still appear, with no rows.
+ */
+fun readWorkbook(data: ByteArray, want: (String) -> Boolean = { true }): List<WorkSheet> {
+    val files = HashMap<String, String>()
+    unzipText(data, { it == "xl/workbook.xml" || it == "xl/_rels/workbook.xml.rels" || it == "xl/sharedStrings.xml" }) { n, t -> files[n] = t }
     val workbook = files["xl/workbook.xml"] ?: throw IllegalArgumentException("That is not an Excel (.xlsx) file.")
     val targets = HashMap<String, String>()
     for (m in Regex("<Relationship\\b[^>]*>").findAll(files["xl/_rels/workbook.xml.rels"] ?: "")) {
@@ -86,10 +92,13 @@ fun readWorkbook(data: ByteArray): List<WorkSheet> {
     val strings = files["xl/sharedStrings.xml"]?.let { xml ->
         Regex("<si\\b[^>]*>([\\s\\S]*?)</si>").findAll(xml).map { m -> decode(Regex("<t\\b[^>]*>([\\s\\S]*?)</t>").findAll(m.groupValues[1]).joinToString("") { it.groupValues[1] }) }.toList()
     } ?: emptyList()
-    return Regex("<sheet\\b[^>]*>").findAll(workbook).map { m ->
-        val path = targets[attr(m.value, "r:id")] ?: ""
-        WorkSheet(attr(m.value, "name"), Regex("state=\"(hidden|veryHidden)\"").containsMatchIn(m.value), files[path]?.let { parseSheet(it, strings) } ?: emptyList())
+    val list = Regex("<sheet\\b[^>]*>").findAll(workbook).map { m ->
+        Triple(attr(m.value, "name"), Regex("state=\"(hidden|veryHidden)\"").containsMatchIn(m.value), targets[attr(m.value, "r:id")] ?: "")
     }.toList()
+    val wanted = list.filter { it.third.isNotEmpty() && want(it.first) }.map { it.third }.toSet()
+    val parsed = HashMap<String, List<SheetRow?>>()
+    unzipText(data, { it in wanted }) { n, t -> parsed[n] = parseSheet(t, strings) }
+    return list.map { (name, hidden, path) -> WorkSheet(name, hidden, parsed[path] ?: emptyList()) }
 }
 
 /** The cell as trimmed text ('' when empty). A number reads as JavaScript prints it (6, not 6.0). */
@@ -155,8 +164,11 @@ fun decodeUtf8(bytes: ByteArray): Pair<String, Boolean> {
 
 // ---------- parse.ts ----------
 
-/** A check before saving, worded as the sales upload's: a blocking one that fails stops the upload; a warning is shown but does not. */
-data class Check(val label: String, val ok: Boolean, val detail: String, val blocking: Boolean)
+/**
+ * A check before saving, worded as the sales upload's: a blocking one that fails stops the upload; a warning is shown but does not. `store` (sales
+ * only) is the storeKey of the one store the check is about.
+ */
+data class Check(val label: String, val ok: Boolean, val detail: String, val blocking: Boolean, val store: String? = null)
 
 fun blocked(checks: List<Check>) = checks.any { it.blocking && !it.ok }
 
