@@ -1,0 +1,65 @@
+package au.com.hsw.orders.ui.screens
+
+import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.HasDefaultViewModelProviderFactory
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelStoreOwner
+import androidx.lifecycle.VIEW_MODEL_STORE_OWNER_KEY
+import androidx.lifecycle.viewmodel.CreationExtras
+import androidx.lifecycle.viewmodel.MutableCreationExtras
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
+import au.com.hsw.orders.data.Access
+import au.com.hsw.orders.ui.theme.HswSize
+
+enum class OrderTab(val label: String) { Order("Order"), Orders("Orders") }
+
+/**
+ * The Order area: the Order tab (stock ordering, one vendor at a time) and the Orders tab (every order, newest first), as on the web.
+ * Like the shell, it switches by state: system back leaves the area for Home. Each tab gets fresh state every time it is shown, the
+ * same as the web app, which mounts a tab's screen anew each time; leaving a tab ends its loads and live updates.
+ */
+@Composable
+fun OrderArea(access: Access, jump: OrderJump?, onMessage: (String) -> Unit) {
+    var tab by rememberSaveable { mutableStateOf(OrderTab.Order) }
+    Column(Modifier.fillMaxSize()) {
+        Segmented(OrderTab.entries.map { it to it.label }, tab, { tab = it }, Modifier.padding(start = HswSize.spaceMd, end = HswSize.spaceMd, top = HswSize.spaceSm))
+        Box(Modifier.weight(1f)) {
+            when (tab) {
+                OrderTab.Order -> Scoped(tab, jump) { OrderScreen(access, jump, onMessage, onSaved = {}, vm = hiltViewModel()) }
+                OrderTab.Orders -> Scoped(tab, null) { OrdersScreen(access, onMessage, vm = hiltViewModel()) }
+            }
+        }
+    }
+}
+
+/** Gives the content its own view models, cleared when it leaves the screen (another tab, Home, or a new jump). */
+@Composable
+private fun Scoped(tab: OrderTab, jump: OrderJump?, content: @Composable () -> Unit) {
+    val activity = LocalContext.current as ComponentActivity
+    val owner = remember(tab, jump) { VisitOwner(activity) }
+    DisposableEffect(owner) { onDispose { owner.viewModelStore.clear() } }
+    CompositionLocalProvider(LocalViewModelStoreOwner provides owner) { content() }
+}
+
+private class VisitOwner(private val activity: ComponentActivity) : ViewModelStoreOwner, HasDefaultViewModelProviderFactory {
+    override val viewModelStore = ViewModelStore()
+    override val defaultViewModelProviderFactory: ViewModelProvider.Factory get() = activity.defaultViewModelProviderFactory
+    override val defaultViewModelCreationExtras: CreationExtras
+        get() = MutableCreationExtras(activity.defaultViewModelCreationExtras).apply { set(VIEW_MODEL_STORE_OWNER_KEY, this@VisitOwner) }
+}

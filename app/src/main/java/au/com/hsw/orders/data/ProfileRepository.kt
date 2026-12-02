@@ -15,6 +15,8 @@ class ProfileRepository @Inject constructor(private val client: SupabaseClient) 
         val people = client.from("app_users")
             .select(Columns.list("user_id", "email", "full_name", "active", "is_admin", "sees_all_sales", "is_operations", "ai_enabled")) { order("full_name", Order.ASCENDING) }
             .decodeList<AppUser>()
-        return buildAccess(email, userId, people, stores)
+        // Who is in which store, and as what: a store's manager may change its ordering preferences. An extra: if it fails, nobody manages.
+        val members = runCatching { client.from("store_members").select(Columns.list("user_id", "store_id", "role")).decodeList<Member>() }.getOrDefault(emptyList())
+        return buildAccess(email, userId, people, stores, members)
     }
 }

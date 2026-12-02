@@ -1,0 +1,88 @@
+package au.com.hsw.orders.domain
+
+// What the Order table shows beside each item (the web app's src/lib/orderview.ts), plus which statuses can be ordered
+// (vendorRules.ts) and each supplier's minimum order value (mov.ts).
+
+/** NAV's price includes GST at 10%; the store cost does not. */
+const val GST_DIVISOR = 1.1
+/** The weeks of sales the stock colour is measured against. */
+const val COVER_WEEKS = 12
+/** The weeks the little sales chart shows. */
+const val CHART_WEEKS = 13
+
+/** Gross profit as a percentage of the price before GST, or null when the price or the cost is not known. */
+fun gpPercent(priceIncGst: Double?, cost: Double?): Double? {
+    if (priceIncGst == null || priceIncGst <= 0 || cost == null || cost <= 0) return null
+    val ex = priceIncGst / GST_DIVISOR
+    return Math.round(((ex - cost) / ex) * 1000) / 10.0
+}
+
+/** Units sold over the last `weeks` of a series that is oldest first. */
+fun soldOver(series: List<Double>?, weeks: Int): Double = (series ?: emptyList()).takeLast(weeks.coerceAtLeast(0)).sumOf { maxOf(0.0, it) }
+
+enum class Cover(val label: String, val help: String) {
+    Short("Short", "In stock plus on order is less than the units sold"),
+    Even("Enough", "In stock plus on order equals the units sold"),
+    Covered("Covered", "In stock plus on order is more than the units sold"),
+}
+
+/** What the store sees as In stock: stock already net of sales not yet posted, never below zero. */
+fun shownStock(inventory: Double?): Double? = inventory?.let { maxOf(0.0, it) }
+
+/** True when nothing is in stock and nothing was sold-not-posted, so the Order table shows the purple No stock tag. */
+fun noStock(inventory: Double?, soldNotPosted: Double?): Boolean = inventory != null && inventory == 0.0 && (soldNotPosted ?: 0.0) == 0.0
+
+/**
+ * Red, yellow or green: stock plus what is on order, against the units sold over the weeks measured. Stock below zero is always short.
+ * An item that has not sold is covered if anything is held, and short if nothing is held, unless it is a plain no-stock item (no colour).
+ */
+fun coverStatus(inventory: Double?, onOrder: Double?, sold: Double, soldNotPosted: Double = 0.0): Cover? {
+    if ((inventory ?: 0.0) < 0) return Cover.Short
+    val have = maxOf(0.0, inventory ?: 0.0) + maxOf(0.0, onOrder ?: 0.0)
+    if (sold <= 0) return if (have > 0) Cover.Covered else if (soldNotPosted != 0.0) Cover.Short else null
+    return if (have < sold) Cover.Short else if (have == sold) Cover.Even else Cover.Covered
+}
+
+// ---------- Which statuses can be ordered (vendorRules.ts; the database applies the same rule, migration 082) ----------
+
+val ORDER_STATUSES = listOf("ACTIVE", "NEW", "TOS")
+data class VendorStatuses(val supplier: String, val statuses: List<String>)
+val VENDOR_ORDER_STATUSES = mapOf("MYH" to VendorStatuses("My Home Storage", listOf("ACTIVE", "NEW")))
+
+private fun either(s: List<String>) = "${s.dropLast(1).joinToString(", ")} or ${s.last()}"
+
+/** Why this item cannot be ordered from this vendor, or null when it can. */
+fun noOrderReason(vendorNo: String?, status: String?): String? {
+    val code = (vendorNo ?: "").trim().take(3).uppercase()
+    val rule = VENDOR_ORDER_STATUSES[code]
+    val allowed = rule?.statuses ?: ORDER_STATUSES
+    if ((status ?: "").trim().uppercase() in allowed) return null
+    return "${if (rule != null) "${rule.supplier} items" else "Items"} can be ordered only with status ${either(allowed)}."
+}
+
+// ---------- Minimum order value (mov.ts): dollars ex GST, keyed by the 3-letter HSW supplier code ----------
+
+data class Mov(val mov: Double, val note: String? = null)
+
+val MOV: Map<String, Mov> = mapOf(
+    "EVR" to Mov(300.0), "ARC" to Mov(200.0), "ANA" to Mov(750.0), "BET" to Mov(250.0), "BUD" to Mov(324.0), "ZLS" to Mov(750.0),
+    "DNE" to Mov(400.0), "FIS" to Mov(275.0), "CRS" to Mov(350.0), "EVO" to Mov(300.0), "EFP" to Mov(400.0), "CPS" to Mov(250.0),
+    "FTG" to Mov(300.0), "DRF" to Mov(500.0), "ISA" to Mov(500.0, "2.75% fuel levy applies"), "JOS" to Mov(500.0), "JTY" to Mov(500.0),
+    "KEN" to Mov(300.0), "KES" to Mov(300.0), "LSC" to Mov(550.0), "LTW" to Mov(700.0, "$50 charge if under"), "MMA" to Mov(300.0),
+    "TRA" to Mov(250.0), "SHL" to Mov(150.0), "BRB" to Mov(400.0), "STE" to Mov(400.0), "TAN" to Mov(750.0, "$24.95 shipping fee if under"),
+    "THR" to Mov(300.0), "THU" to Mov(400.0), "TOL" to Mov(250.0),
+    "VER" to Mov(500.0), // The Verge Collective (trading as Stackers Australia), VERG001
+    "MYH" to Mov(2000.0), // My Home Storage, MYHO001
+)
+
+data class MovCheck(val mov: Double, val short: Double, val met: Boolean, val note: String? = null)
+
+/** The MOV for a vendor number, or null when the vendor has none on the list. */
+fun movFor(vendorNo: String?): Mov? = MOV[(vendorNo ?: "").trim().take(3).uppercase()]
+
+/** Whether an order of this cost (ex GST) reaches the vendor's MOV. Null when the vendor has no MOV. Worked in cents. */
+fun movCheck(vendorNo: String?, cost: Double): MovCheck? {
+    val m = movFor(vendorNo) ?: return null
+    val short = maxOf(0L, Math.round(m.mov * 100) - Math.round(cost * 100)) / 100.0
+    return MovCheck(m.mov, short, short == 0.0, m.note)
+}

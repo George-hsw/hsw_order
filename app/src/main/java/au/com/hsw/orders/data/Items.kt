@@ -29,6 +29,9 @@ data class ItemRow(
     val price: Double? = null,
     val blocked: Boolean = false,
     val promotion: String? = null,
+    @SerialName("sales_uom") val salesUom: String? = null,
+    @SerialName("base_uom") val baseUom: String? = null,
+    @SerialName("exclude_from_replen") val excludeFromReplen: Boolean = false,
 )
 
 /** What one store holds of one item, as at the last sync (the web app's StockRow). */
@@ -41,9 +44,16 @@ data class StockRow(
     @SerialName("qty_sold_not_posted") val qtySoldNotPosted: Double? = null,
     val moq: Double = 1.0,
     @SerialName("vendor_no") val vendorNo: String? = null,
+    @SerialName("store_id") val storeId: String? = null,
+    val unavailable: Double = 0.0,
+    @SerialName("store_cost") val storeCost: Double = 0.0,
+    @SerialName("sales_qty") val salesQty: Double = 0.0,
+    @SerialName("po_blocked") val poBlocked: Boolean = false,
+    @SerialName("synced_at") val syncedAt: String? = null,
 )
 
 /** Everything shown about one item in one store. */
+@Serializable
 data class Product(val item: ItemRow, val stock: StockRow?)
 
 /**

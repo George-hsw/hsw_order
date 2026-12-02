@@ -41,6 +41,8 @@ import au.com.hsw.orders.ui.components.MessageState
 import au.com.hsw.orders.ui.components.HswLogo
 import au.com.hsw.orders.ui.screens.ChangePasswordScreen
 import au.com.hsw.orders.ui.screens.HomeScreen
+import au.com.hsw.orders.ui.screens.OrderArea
+import au.com.hsw.orders.ui.screens.OrderJump
 import au.com.hsw.orders.ui.screens.PriceCheckScreen
 import androidx.activity.compose.BackHandler
 import au.com.hsw.orders.ui.screens.LoginScreen
@@ -95,7 +97,8 @@ private fun NoAccess(vm: AppViewModel) {
 @Composable
 private fun Shell(vm: AppViewModel, access: Access, onMessage: (String) -> Unit) {
     var open by remember { mutableStateOf<AreaId?>(null) }
-    BackHandler(enabled = open != null) { open = null }
+    var jump by remember { mutableStateOf<OrderJump?>(null) } // set when another screen sends someone to order an item
+    BackHandler(enabled = open != null) { open = null; jump = null }
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("hsw", Context.MODE_PRIVATE) }
     val lastKey = "last-area:${access.email}"
@@ -113,7 +116,7 @@ private fun Shell(vm: AppViewModel, access: Access, onMessage: (String) -> Unit)
                     Text(access.displayName, style = androidx.compose.material3.MaterialTheme.typography.labelMedium, maxLines = 1)
                     Text(access.email, style = androidx.compose.material3.MaterialTheme.typography.bodySmall, color = HswColor.muted, maxLines = 1)
                 }
-                if (open != null) TextButton(onClick = { open = null }) { Text("Home", color = HswColor.link) }
+                if (open != null) TextButton(onClick = { open = null; jump = null }) { Text("Home", color = HswColor.link) }
                 TextButton(onClick = { vm.signOut() }, modifier = Modifier.padding(0.dp)) { Text("Sign out", color = HswColor.link) }
             }
         },
@@ -122,10 +125,11 @@ private fun Shell(vm: AppViewModel, access: Access, onMessage: (String) -> Unit)
             when (open) {
                 null -> HomeScreen(
                     access = access, last = last,
-                    onPick = { id -> prefs.edit().putString(lastKey, id.key).apply(); last = id; open = id },
+                    onPick = { id -> prefs.edit().putString(lastKey, id.key).apply(); last = id; jump = null; open = id },
                     onSignOutEverywhere = { vm.signOut(everywhere = true) },
                 )
-                AreaId.Price -> PriceCheckScreen(access, onMessage)
+                AreaId.Price -> PriceCheckScreen(access, onMessage, onOrder = { j -> jump = j; open = AreaId.Order })
+                AreaId.Order -> OrderArea(access, jump, onMessage)
                 else -> open = null // an area that is not built is never offered, so this is not reached
             }
         }

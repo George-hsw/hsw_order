@@ -34,13 +34,23 @@ data class Access(
     val isArea: Boolean,
     val isOps: Boolean,
     val stores: List<StoreRow>,
+    /** Full names by lower-case email, for "started by" and the like: everyone this person can see. */
+    val names: Map<String, String> = emptyMap(),
+    /** The stores this person manages (role manager), who may change a store's preferences. */
+    val managerOf: Set<String> = emptySet(),
 ) {
     /** Belongs to a store (or is an admin). */
     val works get() = isAdmin || stores.isNotEmpty()
     val noAccess get() = !isAdmin && !isArea && !isOps && stores.isEmpty()
+    /** May pick the store. */
+    val multi get() = isAdmin || stores.size > 1
+    /** May change this store's preferences: its manager, or the admin. */
+    fun canManage(storeId: String) = isAdmin || storeId in managerOf
+    /** A person's name from their email, or the email itself; empty for none. */
+    fun who(email: String?): String = if (email.isNullOrEmpty()) "" else names[email.lowercase()] ?: email
 }
 
-fun buildAccess(email: String, userId: String, people: List<AppUser>, stores: List<StoreRow>): Access {
+fun buildAccess(email: String, userId: String, people: List<AppUser>, stores: List<StoreRow>, members: List<Member> = emptyList()): Access {
     val e = email.lowercase()
     val me = people.firstOrNull { it.userId == userId }
     val isOwner = e == ADMIN_EMAIL
@@ -54,5 +64,7 @@ fun buildAccess(email: String, userId: String, people: List<AppUser>, stores: Li
         isOps && active.isEmpty() -> "Operations"
         else -> me?.fullName?.takeIf { it.isNotBlank() } ?: active.firstOrNull()?.name ?: ""
     }
-    return Access(e, name, isOwner, isAdmin, isArea, isOps, active)
+    val names = people.associate { it.email.lowercase() to it.fullName }
+    val managerOf = members.filter { it.userId == userId && it.role == "manager" }.map { it.storeId }.toSet()
+    return Access(e, name, isOwner, isAdmin, isArea, isOps, active, names, managerOf)
 }
