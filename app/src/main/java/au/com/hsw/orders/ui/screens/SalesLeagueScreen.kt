@@ -1,5 +1,6 @@
 package au.com.hsw.orders.ui.screens
 
+import au.com.hsw.orders.data.Usage
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -81,7 +82,7 @@ class SalesLeagueViewModel @Inject constructor(private val repo: SalesRepository
         if (weeks.isEmpty()) { _league.value = Async(null, false); return }
         _league.value = Async()
         job = viewModelScope.launch {
-            _league.value = try { Async(combineLeague(weeks.map { w -> async { repo.league(w) } }.awaitAll()), false) } catch (e: Exception) { e.unlessCancelled(); Async(null, false, true) }
+            _league.value = try { Async(combineLeague(weeks.map { w -> async { repo.league(w) } }.awaitAll()), false) } catch (e: Exception) { e.unlessCancelled(); Usage.trackError("load", e); Async(null, false, true) }
         }
     }
 }

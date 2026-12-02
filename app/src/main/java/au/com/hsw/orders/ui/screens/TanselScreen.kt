@@ -1,5 +1,6 @@
 package au.com.hsw.orders.ui.screens
 
+import au.com.hsw.orders.data.Usage
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -87,7 +88,7 @@ class TanselViewModel @Inject constructor(private val items: ItemsRepository, pr
         job = viewModelScope.launch {
             val got = LinkedHashMap<String, Product?>()
             for (code in codes) {
-                got[code] = try { items.find(storeId, code).firstOrNull { it.item.code.equals(code, ignoreCase = true) } } catch (e: Exception) { e.unlessCancelled(); null }
+                got[code] = try { items.find(storeId, code).firstOrNull { it.item.code.equals(code, ignoreCase = true) } } catch (e: Exception) { e.unlessCancelled(); Usage.trackError("tansel lookup", e); null }
             }
             _found.value = got
         }
@@ -117,7 +118,9 @@ fun TanselScreen(access: Access, onQuote: (List<QuoteLine>) -> Unit, onMessage: 
     val r = remember(c) { fit(c) }
     LaunchedEffect(r.codes.map { it.code }, storeId) { vm.lookUp(storeId, r.codes.map { it.code }) }
 
-    fun startQuote() = onQuote(r.codes.map { QuoteLine(code = it.code, qty = it.qty.toString()) })
+    LaunchedEffect(r.fits, c.product, storeId) { if (r.fits) Usage.track("tansel_fit", mapOf("product" to c.product.key), storeId) }
+
+    fun startQuote() { Usage.track("tansel_quote", mapOf("lines" to r.codes.size), storeId); onQuote(r.codes.map { QuoteLine(code = it.code, qty = it.qty.toString()) }) }
     val fam = c.product
     val priced = { p: Product? -> p?.item?.price != null }
     val lineTotal = r.codes.sumOf { x -> found[x.code]?.item?.price?.let { it * x.qty } ?: 0.0 }

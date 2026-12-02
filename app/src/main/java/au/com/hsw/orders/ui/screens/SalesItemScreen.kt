@@ -1,5 +1,6 @@
 package au.com.hsw.orders.ui.screens
 
+import au.com.hsw.orders.data.Usage
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -94,7 +95,7 @@ class SalesItemViewModel @Inject constructor(private val repo: SalesRepository) 
         findJob?.cancel()
         _state.update { it.copy(look = Look.Looking, missed = "") }
         findJob = viewModelScope.launch {
-            val found = try { repo.lookupItem(storeId, v) } catch (e: Exception) { e.unlessCancelled(); _state.update { it.copy(look = Look.Error) }; done(false); return@launch }
+            val found = try { repo.lookupItem(storeId, v) } catch (e: Exception) { e.unlessCancelled(); Usage.trackError("item lookup", e); _state.update { it.copy(look = Look.Error) }; done(false); return@launch }
             if (found == null) { _state.update { it.copy(item = null, look = Look.Missing, missed = v) }; done(false); return@launch }
             _state.update { it.copy(item = found, look = Look.Idle, text = found.code) }
             done(true)
@@ -109,11 +110,11 @@ class SalesItemViewModel @Inject constructor(private val repo: SalesRepository) 
         _state.update { it.copy(history = Async(), rates = Async()) }
         readJob = viewModelScope.launch {
             launch {
-                val h: Async<List<ItemWeek>> = try { Async(repo.itemHistory(storeId, code), false) } catch (e: Exception) { e.unlessCancelled(); Async(null, false, true) }
+                val h: Async<List<ItemWeek>> = try { Async(repo.itemHistory(storeId, code), false) } catch (e: Exception) { e.unlessCancelled(); Usage.trackError("load", e); Async(null, false, true) }
                 _state.update { it.copy(history = h) }
             }
             launch { // the weeks of sales for every item here: the outlook is worked from them
-                val r: Async<Rates> = try { Async(repo.itemRates(storeId), false) } catch (e: Exception) { e.unlessCancelled(); Async<Rates>(null, false, true) }
+                val r: Async<Rates> = try { Async(repo.itemRates(storeId), false) } catch (e: Exception) { e.unlessCancelled(); Usage.trackError("load", e); Async<Rates>(null, false, true) }
                 _state.update { it.copy(rates = r) }
             }
         }

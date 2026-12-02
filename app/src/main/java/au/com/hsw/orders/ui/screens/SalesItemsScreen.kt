@@ -1,5 +1,6 @@
 package au.com.hsw.orders.ui.screens
 
+import au.com.hsw.orders.data.Usage
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -88,7 +89,7 @@ class SalesItemsViewModel @Inject constructor(private val repo: SalesRepository)
         job?.cancel()
         _items.value = Async()
         job = viewModelScope.launch {
-            _items.value = try { Async(repo.items(storeId, week), false) } catch (e: Exception) { e.unlessCancelled(); Async(null, false, true) }
+            _items.value = try { Async(repo.items(storeId, week), false) } catch (e: Exception) { e.unlessCancelled(); Usage.trackError("load", e); Async(null, false, true) }
         }
     }
 }

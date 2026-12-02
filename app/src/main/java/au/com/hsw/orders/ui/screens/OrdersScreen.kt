@@ -1,5 +1,6 @@
 package au.com.hsw.orders.ui.screens
 
+import au.com.hsw.orders.data.Usage
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -98,13 +99,13 @@ class OrdersViewModel @Inject constructor(private val repo: OrdersRepository) : 
     }
 
     fun remove(o: OrderSummary) = viewModelScope.launch {
-        try { repo.deleteOrder(o.id); _messages.emit("${o.vendorNo} order deleted."); load() }
-        catch (e: Exception) { if (e is kotlinx.coroutines.CancellationException) throw e; _messages.emit("Could not delete the order. Try again.") }
+        try { repo.deleteOrder(o.id); Usage.track("order_deleted", mapOf("vendor" to o.vendorNo), o.storeId); _messages.emit("${o.vendorNo} order deleted."); load() }
+        catch (e: Exception) { if (e is kotlinx.coroutines.CancellationException) throw e; Usage.trackError("orders", e); _messages.emit("Could not delete the order. Try again.") }
     }
 
     fun markReceived(o: OrderSummary) = viewModelScope.launch {
-        try { repo.receiveOrder(o.id, ""); _messages.emit("${o.vendorNo} order marked received."); _state.update { it.copy(openId = null) }; load() }
-        catch (e: Exception) { if (e is kotlinx.coroutines.CancellationException) throw e; _messages.emit(e.message?.takeIf { it.isNotBlank() } ?: "Could not mark it received. Try again.") }
+        try { repo.receiveOrder(o.id, ""); Usage.track("order_received", mapOf("vendor" to o.vendorNo), o.storeId); _messages.emit("${o.vendorNo} order marked received."); _state.update { it.copy(openId = null) }; load() }
+        catch (e: Exception) { if (e is kotlinx.coroutines.CancellationException) throw e; Usage.trackError("orders", e); _messages.emit(e.message?.takeIf { it.isNotBlank() } ?: "Could not mark it received. Try again.") }
     }
 }
 

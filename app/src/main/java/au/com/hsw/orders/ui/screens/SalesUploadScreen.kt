@@ -1,5 +1,6 @@
 package au.com.hsw.orders.ui.screens
 
+import au.com.hsw.orders.data.Usage
 import android.content.Context
 import android.net.Uri
 import android.provider.DocumentsContract
@@ -176,7 +177,7 @@ class SalesUploadViewModel @Inject constructor(private val repo: SalesRepository
     fun loadLog() {
         _state.update { it.copy(log = it.log.copy(loading = true, failed = false)) }
         viewModelScope.launch {
-            val r: Async<List<UploadRecord>> = try { Async(repo.uploads(), false) } catch (e: Exception) { e.unlessCancelled(); Async(null, false, true) }
+            val r: Async<List<UploadRecord>> = try { Async(repo.uploads(), false) } catch (e: Exception) { e.unlessCancelled(); Usage.trackError("load", e); Async(null, false, true) }
             _state.update { it.copy(log = r) }
         }
     }
@@ -229,6 +230,7 @@ class SalesUploadViewModel @Inject constructor(private val repo: SalesRepository
                 is Parsed.Detailed -> repo.importDetailed(p.data, stores, email) { done, total -> patch(id) { it.copy(progress = done to total) } }
             }
             patch(id) { it.copy(phase = Phase.Done, imported = res.rows) }
+            Usage.track("upload", mapOf("report" to when (p) { is Parsed.Weekly -> "weekly"; is Parsed.Daily -> "daily"; is Parsed.Detailed -> "detailed" }, "week" to p.week.week))
             true
         } catch (x: Exception) {
             x.unlessCancelled()
@@ -252,6 +254,7 @@ class SalesUploadViewModel @Inject constructor(private val repo: SalesRepository
             val d = p.data
             val res = repo.importDetailed(d.copy(sheets = d.sheets.filter { (it.storeName ?: it.tab) !in skipped }), stores, email) { done, total -> patch(id) { it.copy(progress = done to total) } }
             patch(id) { it.copy(phase = Phase.Done, imported = res.rows, skipped = skipped.toList()) }
+            Usage.track("upload", mapOf("report" to "detailed_partial", "week" to d.week.week))
             _messages.tryEmit("Loaded ${part.load.size} stores. ${part.skip.size} left out."); onLoaded(); loadLog()
         } catch (x: Exception) { x.unlessCancelled(); patch(id) { it.copy(phase = Phase.Error, error = saveError(x)) } }
     }
@@ -312,6 +315,7 @@ class SalesUploadViewModel @Inject constructor(private val repo: SalesRepository
             _state.update { it.copy(folder = it.folder.copy(phase = if (dryRun) FolderPhase.Checked else FolderPhase.Done)) }
             if (!dryRun) {
                 val loaded = out.flatMap { listOf(it.weekly, it.daily, it.detailed) }.count { it.status == Status.Loaded }
+                Usage.track("upload", mapOf("report" to "folder", "reports" to loaded))
                 if (loaded > 0) { _messages.tryEmit("Saved $loaded reports and checked them against the files."); onLoaded() }
             }
         } catch (e: Exception) {

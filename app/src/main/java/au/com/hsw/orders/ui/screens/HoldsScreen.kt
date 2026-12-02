@@ -1,5 +1,6 @@
 package au.com.hsw.orders.ui.screens
 
+import au.com.hsw.orders.data.Usage
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -66,7 +67,7 @@ class HoldsViewModel @Inject constructor(private val repo: ClosuresRepository) :
                 val holds = async { repo.holds() }
                 val s = stores.await(); val h = holds.await()
                 _state.update { it.copy(stores = s, holds = h) }
-            } catch (e: Exception) { e.unlessCancelled(); _state.update { it.copy(failed = true) } }
+            } catch (e: Exception) { e.unlessCancelled(); Usage.trackError("load", e); _state.update { it.copy(failed = true) } }
         }
     }
 

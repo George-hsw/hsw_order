@@ -1,5 +1,6 @@
 package au.com.hsw.orders.ui.screens
 
+import au.com.hsw.orders.data.Usage
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import au.com.hsw.orders.data.ItemsRepository
@@ -84,10 +85,13 @@ class PriceCheckViewModel @Inject constructor(private val items: ItemsRepository
                     picked = if (!live && (found.size == 1 || (fromScan && found.isNotEmpty()))) found.first() else null,
                 )
             }
+            if (!live) Usage.track("price_check", mapOf("found" to found.size), storeId) // a live search while typing is not counted as a lookup
             found.isNotEmpty()
         } catch (e: IOException) {
+            Usage.trackError("price check", e)
             _state.update { it.copy(lookup = Lookup.Error) }; false
         } catch (e: Exception) {
+            Usage.trackError("price check", e)
             _state.update { it.copy(lookup = Lookup.Error) }; false
         }
     }
@@ -100,8 +104,10 @@ class PriceCheckViewModel @Inject constructor(private val items: ItemsRepository
             _state.update { it.copy(queuing = true) }
             try {
                 val waiting = items.queueLabel(storeId, p.item, price)
+                Usage.track("price_label_queue", storeId = storeId)
                 _messages.tryEmit("Added to the print queue${if (multi) " for $storeName" else ""}. $waiting ${if (waiting == 1) "label" else "labels"} waiting in Labels.")
             } catch (e: Exception) {
+                Usage.trackError("label queue", e)
                 _messages.tryEmit("Could not add it to the print queue. Check your connection and try again.")
             } finally {
                 _state.update { it.copy(queuing = false) }

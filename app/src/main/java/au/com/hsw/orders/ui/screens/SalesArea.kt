@@ -1,5 +1,6 @@
 package au.com.hsw.orders.ui.screens
 
+import au.com.hsw.orders.data.Usage
 import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -128,7 +129,7 @@ class SalesViewModel @Inject constructor(private val repo: SalesRepository) : Vi
                 val id = start?.storeId?.takeIf { s -> stores.any { it.id == s } } ?: saved?.takeIf { s -> stores.any { it.id == s } } ?: stores.firstOrNull()?.id ?: ""
                 _state.update { it.copy(stores = Async(stores, false), allStores = all, storeId = id) }
                 loadHistory()
-            } catch (e: Exception) { e.unlessCancelled(); _state.update { it.copy(stores = Async(null, false, true)) } }
+            } catch (e: Exception) { e.unlessCancelled(); Usage.trackError("load", e); _state.update { it.copy(stores = Async(null, false, true)) } }
         }
         loadWeeks()
     }
@@ -137,7 +138,7 @@ class SalesViewModel @Inject constructor(private val repo: SalesRepository) : Vi
         _state.update { it.copy(weeks = it.weeks.copy(loading = true, failed = false)) }
         viewModelScope.launch {
             try { val w = repo.weeks(); _state.update { it.copy(weeks = Async(w, false)) }; pickWeek() }
-            catch (e: Exception) { e.unlessCancelled(); _state.update { it.copy(weeks = Async(null, false, true)) } }
+            catch (e: Exception) { e.unlessCancelled(); Usage.trackError("load", e); _state.update { it.copy(weeks = Async(null, false, true)) } }
         }
     }
 
@@ -148,7 +149,7 @@ class SalesViewModel @Inject constructor(private val repo: SalesRepository) : Vi
         _state.update { it.copy(history = Async(null, true)) }
         historyJob = viewModelScope.launch {
             try { val h = repo.history(id); _state.update { it.copy(history = Async(h, false)) }; pickWeek() }
-            catch (e: Exception) { e.unlessCancelled(); _state.update { it.copy(history = Async(null, false, true)) } }
+            catch (e: Exception) { e.unlessCancelled(); Usage.trackError("load", e); _state.update { it.copy(history = Async(null, false, true)) } }
         }
     }
 
@@ -174,11 +175,11 @@ class SalesViewModel @Inject constructor(private val repo: SalesRepository) : Vi
         _extras.value = StoreExtras(key)
         extrasJob = viewModelScope.launch {
             launch {
-                val r: Async<List<DayTotal>> = try { Async(sumDays(weeks.map { w -> async { repo.days(storeId, w) } }.awaitAll()), false) } catch (e: Exception) { e.unlessCancelled(); Async(null, false, true) }
+                val r: Async<List<DayTotal>> = try { Async(sumDays(weeks.map { w -> async { repo.days(storeId, w) } }.awaitAll()), false) } catch (e: Exception) { e.unlessCancelled(); Usage.trackError("load", e); Async(null, false, true) }
                 _extras.update { if (it.key == key) it.copy(days = r) else it }
             }
             launch {
-                val r: Async<List<List<RankRow>>> = try { Async(weeks.map { w -> async { repo.ranks(storeId, w) } }.awaitAll(), false) } catch (e: Exception) { e.unlessCancelled(); Async(null, false, true) }
+                val r: Async<List<List<RankRow>>> = try { Async(weeks.map { w -> async { repo.ranks(storeId, w) } }.awaitAll(), false) } catch (e: Exception) { e.unlessCancelled(); Usage.trackError("load", e); Async(null, false, true) }
                 _extras.update { if (it.key == key) it.copy(ranks = r) else it }
             }
             launch {
@@ -205,6 +206,7 @@ fun SalesArea(access: Access, start: SalesStart?, onOrder: ((OrderJump) -> Unit)
     LaunchedEffect(Unit) { vm.start(access, prefs.getString(STORE_KEY, null), start) }
     val s by vm.state.collectAsState()
     var sub by rememberSaveable { mutableStateOf(if (start != null) SalesSub.Item else SalesSub.Store) }
+    LaunchedEffect(sub, s.storeId) { if (s.storeId.isNotEmpty()) Usage.track("sales_view", mapOf("view" to sub.name.lowercase()), s.storeId) } // the usage log, as the web names its views
     var period by rememberSaveable { mutableStateOf(PeriodKey.Week) }
     var from by rememberSaveable { mutableStateOf<Int?>(null) } // custom range, as week keys
     var to by rememberSaveable { mutableStateOf<Int?>(null) }

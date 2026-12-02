@@ -1,5 +1,6 @@
 package au.com.hsw.orders.ui.screens
 
+import au.com.hsw.orders.data.Usage
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -167,7 +168,7 @@ class StockCountViewModel @Inject constructor(
         _state.update { it.copy(range = Loaded.Loading) }
         rangeJob = viewModelScope.launch {
             val r = try { Loaded.Ready(if (c.scopeType == "vendor") orders.range(s.storeId, value) else repo.categoryRange(s.storeId, value)) }
-            catch (e: Exception) { e.unlessCancelled(); Loaded.Failed }
+            catch (e: Exception) { e.unlessCancelled(); Usage.trackError("load", e); Loaded.Failed }
             _state.update { it.copy(range = r) }
         }
     }
@@ -210,6 +211,7 @@ class StockCountViewModel @Inject constructor(
             return true
         } catch (e: Exception) {
             e.unlessCancelled()
+            Usage.trackError("stock count", e)
             _state.update { it.copy(message = "Could not look that up. Check your connection and try again.") }
             return false
         } finally { _state.update { it.copy(looking = false) } }
@@ -228,7 +230,7 @@ class StockCountViewModel @Inject constructor(
             try {
                 val found = items.find(s.storeId, code)
                 (found.firstOrNull { it.item.code == code } ?: found.firstOrNull())?.let { openItem(it) }
-            } catch (e: Exception) { e.unlessCancelled(); say("Could not open that item. Try again.") }
+            } catch (e: Exception) { e.unlessCancelled(); Usage.trackError("stock count", e); say("Could not open that item. Try again.") }
         }
     }
 
@@ -245,6 +247,7 @@ class StockCountViewModel @Inject constructor(
         try {
             val next = repo.saveCountLine(c.id, p.item, p.stock, counted, base)
             _state.update { it.copy(lines = next, sheet = null) }
+            Usage.track("stock_count_item", mapOf("kind" to c.kind, "removed" to (counted == null)), s.storeId)
             // The web says so over the camera; here it is a message, shown during a scan session.
             if (sheet.fromScan) say(if (counted == null) "${p.item.description} removed" else "${p.item.description}: $counted")
             onText("")
@@ -260,6 +263,7 @@ class StockCountViewModel @Inject constructor(
             return false
         } catch (e: Exception) {
             e.unlessCancelled()
+            Usage.trackError("stock count", e)
             say("Could not save that count. Try again.")
             return false
         } finally { _state.update { it.copy(busy = false) } }
@@ -286,7 +290,7 @@ class StockCountViewModel @Inject constructor(
         uncountedJob?.cancel()
         _state.update { it.copy(uncounted = Loaded.Loading) }
         uncountedJob = viewModelScope.launch {
-            val r = try { Loaded.Ready(repo.uncounted(c.id, UNCOUNTED_SHOWN)) } catch (e: Exception) { e.unlessCancelled(); Loaded.Failed }
+            val r = try { Loaded.Ready(repo.uncounted(c.id, UNCOUNTED_SHOWN)) } catch (e: Exception) { e.unlessCancelled(); Usage.trackError("load", e); Loaded.Failed }
             _state.update { it.copy(uncounted = r) }
         }
     }
@@ -304,7 +308,7 @@ class StockCountViewModel @Inject constructor(
                 changed(next)
                 setFinishing(false)
                 _state.update { it.copy(navOpen = true) }
-            } catch (e: Exception) { e.unlessCancelled(); say("Could not save the count. Try again.") }
+            } catch (e: Exception) { e.unlessCancelled(); Usage.trackError("count save", e); say("Could not save the count. Try again.") }
             finally { _state.update { it.copy(finishBusy = false) } }
         }
     }
@@ -315,7 +319,7 @@ class StockCountViewModel @Inject constructor(
         _state.update { it.copy(finishBusy = true) }
         viewModelScope.launch {
             try { val added = repo.zeroUncounted(c.id); say("$added ${if (added == 1) "item" else "items"} counted as zero.") }
-            catch (e: Exception) { e.unlessCancelled(); say("Could not do that. Try again.") }
+            catch (e: Exception) { e.unlessCancelled(); Usage.trackError("count zero", e); say("Could not do that. Try again.") }
             finally { _state.update { it.copy(finishBusy = false) } }
         }
     }

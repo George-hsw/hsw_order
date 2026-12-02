@@ -1,5 +1,6 @@
 package au.com.hsw.orders.ui.screens
 
+import au.com.hsw.orders.data.Usage
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -123,6 +124,7 @@ fun TransferArea(access: Access, onMessage: (String) -> Unit, badge: TransferBad
     var tab by rememberSaveable { mutableStateOf(tabs.first().first) }
     val waiting by badge.waiting.collectAsState()
     LaunchedEffect(Unit) { badge.start(access.stores.map { it.id }) }
+    LaunchedEffect(tab) { Usage.track("tab_view", mapOf("tab" to tab.name.lowercase())) } // the usage log, as the web names its views (transfers, closures, holds)
     Column(Modifier.fillMaxSize()) {
         AreaTabs(tabs, tab, { tab = it }, badgeOn = TransferTab.Transfers, badge = waiting, Modifier.padding(start = HswSize.spaceMd, end = HswSize.spaceMd, top = HswSize.spaceSm))
         Box(Modifier.weight(1f)) {

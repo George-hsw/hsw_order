@@ -1,5 +1,6 @@
 package au.com.hsw.orders.ui.screens
 
+import au.com.hsw.orders.data.Usage
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -124,7 +125,7 @@ class StockTakeViewModel @Inject constructor(private val repo: StockCountsReposi
         countsJob?.cancel()
         _state.update { it.copy(counts = Loaded.Loading) }
         countsJob = viewModelScope.launch {
-            val r = try { Loaded.Ready(repo.listCounts(listOf(id))) } catch (e: Exception) { e.unlessCancelled(); Loaded.Failed }
+            val r = try { Loaded.Ready(repo.listCounts(listOf(id))) } catch (e: Exception) { e.unlessCancelled(); Usage.trackError("load", e); Loaded.Failed }
             if (s.storeId == id) _state.update { it.copy(counts = r) }
         }
     }
@@ -151,7 +152,7 @@ class StockTakeViewModel @Inject constructor(private val repo: StockCountsReposi
                     if (pick == Pick.Vendor) orders.vendors(id).options.map { ScopeOption(it.vendor, it.vendor, "", it.items) }
                     else repo.categories(id).map { ScopeOption(it.category, it.category, it.division ?: "", it.items) },
                 )
-            } catch (e: Exception) { e.unlessCancelled(); Loaded.Failed }
+            } catch (e: Exception) { e.unlessCancelled(); Usage.trackError("load", e); Loaded.Failed }
             if (s.storeId == id && s.pick == pick) _state.update { it.copy(picker = r) }
         }
     }
@@ -165,15 +166,16 @@ class StockTakeViewModel @Inject constructor(private val repo: StockCountsReposi
         viewModelScope.launch {
             try {
                 val c = repo.openCount(s.storeId, kind, "", scopeType, scopeValue)
+                Usage.track("stock_count_start", mapOf("kind" to kind, "scope" to scopeType), s.storeId)
                 _state.update { it.copy(active = c, rolling = false, picker = Loaded.Off) }
-            } catch (e: Exception) { e.unlessCancelled(); _messages.emit("Could not start the count. Try again.") }
+            } catch (e: Exception) { e.unlessCancelled(); Usage.trackError("stock take", e); _messages.emit("Could not start the count. Try again.") }
             finally { _state.update { it.copy(starting = false) } }
         }
     }
 
     fun remove(c: CountRow) = viewModelScope.launch {
         try { repo.deleteCount(c.id); _messages.emit("Count deleted."); loadCounts() }
-        catch (e: Exception) { e.unlessCancelled(); _messages.emit("Could not delete the count. Try again.") }
+        catch (e: Exception) { e.unlessCancelled(); Usage.trackError("stock take", e); _messages.emit("Could not delete the count. Try again.") }
     }
 }
 

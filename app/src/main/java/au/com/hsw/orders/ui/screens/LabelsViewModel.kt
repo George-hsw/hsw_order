@@ -1,5 +1,6 @@
 package au.com.hsw.orders.ui.screens
 
+import au.com.hsw.orders.data.Usage
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -170,7 +171,7 @@ class LabelsViewModel @Inject constructor(private val repo: LabelsRepository, @A
         _state.update { it.copy(waitingFailed = false) }
         waitingJob = viewModelScope.launch {
             try { val q = repo.labelQueue(id); if (s.storeId == id) _state.update { it.copy(live = id to q) } }
-            catch (e: Exception) { e.unlessCancelled(); if (s.storeId == id) _state.update { it.copy(waitingFailed = true) } }
+            catch (e: Exception) { e.unlessCancelled(); Usage.trackError("load", e); if (s.storeId == id) _state.update { it.copy(waitingFailed = true) } }
         }
     }
 
@@ -179,7 +180,7 @@ class LabelsViewModel @Inject constructor(private val repo: LabelsRepository, @A
         jobsJob?.cancel()
         _state.update { it.copy(jobs = Loaded.Loading) }
         jobsJob = viewModelScope.launch {
-            val r = try { Loaded.Ready(repo.listLabelJobs(id)) } catch (e: Exception) { e.unlessCancelled(); Loaded.Failed }
+            val r = try { Loaded.Ready(repo.listLabelJobs(id)) } catch (e: Exception) { e.unlessCancelled(); Usage.trackError("load", e); Loaded.Failed }
             if (s.storeId == id) _state.update { it.copy(jobs = r) }
         }
     }
@@ -191,7 +192,7 @@ class LabelsViewModel @Inject constructor(private val repo: LabelsRepository, @A
         _state.update { it.copy(sep = id to on, sorting = false, note = "") }
         viewModelScope.launch {
             try { repo.setLabelSeparate(id, on) }
-            catch (e: Exception) { e.unlessCancelled(); say("The switch was not saved. Check your connection and try again."); _state.update { it.copy(sep = id to !on) } }
+            catch (e: Exception) { e.unlessCancelled(); Usage.trackError("label switch", e); say("The switch was not saved. Check your connection and try again."); _state.update { it.copy(sep = id to !on) } }
         }
     }
 
@@ -229,7 +230,7 @@ class LabelsViewModel @Inject constructor(private val repo: LabelsRepository, @A
         if (d != null) { _state.update { it.copy(draft = d.copy(queue = next(d.queue))) }; return }
         _state.update { st -> st.copy(live = st.live?.let { it.first to next(it.second) }) }
         viewModelScope.launch {
-            try { save() } catch (e: Exception) { e.unlessCancelled(); say("That change was not saved. Check your connection and try again."); loadWaiting() }
+            try { save() } catch (e: Exception) { e.unlessCancelled(); Usage.trackError("label queue", e); say("That change was not saved. Check your connection and try again."); loadWaiting() }
         }
     }
 
@@ -264,7 +265,7 @@ class LabelsViewModel @Inject constructor(private val repo: LabelsRepository, @A
             repo.queueLabel(s.storeId, line.copy(qty = min(MAX_QTY, qty)))
             loadWaiting()
             true
-        } catch (e: Exception) { e.unlessCancelled(); say("Could not add it. Check your connection and try again."); false }
+        } catch (e: Exception) { e.unlessCancelled(); Usage.trackError("label queue", e); say("Could not add it. Check your connection and try again."); false }
     }
 
     fun pick(it: PriceItem) = _state.update { st -> st.copy(picked = it, note = "") }
@@ -275,7 +276,7 @@ class LabelsViewModel @Inject constructor(private val repo: LabelsRepository, @A
     suspend fun addPicked(qty: Int, to: String, lock: Boolean): Boolean {
         val p = s.picked ?: return false
         try { repo.queueLabel(s.storeId, QueueItem(p.code, p.description, p.price, p.barcode, qty, category = to)) }
-        catch (e: Exception) { e.unlessCancelled(); return false }
+        catch (e: Exception) { e.unlessCancelled(); Usage.trackError("label queue", e); return false }
         if (lock && to != "") { _state.update { it.copy(sorting = false) }; setSettings { it.copy(template = to, locked = true) } }
         _state.update { it.copy(note = "Added $qty to ${if (to == "") "Sort later" else templateOf(to).name}: ${p.description}", picked = null) }
         loadWaiting()
@@ -302,7 +303,7 @@ class LabelsViewModel @Inject constructor(private val repo: LabelsRepository, @A
             try {
                 repo.saveLabelJob(LabelJobInput(draft?.job?.id, id, view.template, startAt, view.barcode, view.teal, regroup(labels), labels.size))
                 loadJobs()
-            } catch (e: Exception) { e.unlessCancelled(); say("The labels are printing, but this print could not be saved to Past prints.") }
+            } catch (e: Exception) { e.unlessCancelled(); Usage.trackError("label job", e); say("The labels are printing, but this print could not be saved to Past prints.") }
         }
     }
 
@@ -318,7 +319,7 @@ class LabelsViewModel @Inject constructor(private val repo: LabelsRepository, @A
             if (s.draft?.job?.id == j.id) _state.update { it.copy(draft = null) }
             loadJobs()
             say("Past print deleted.")
-        } catch (e: Exception) { e.unlessCancelled(); say("Could not delete it. Try again.") }
+        } catch (e: Exception) { e.unlessCancelled(); Usage.trackError("label job delete", e); say("Could not delete it. Try again.") }
     }
 
     private fun printNow(labels: List<QueueItem>, taken: List<Taken>) {
@@ -338,7 +339,7 @@ class LabelsViewModel @Inject constructor(private val repo: LabelsRepository, @A
             setSettings { if (vw.separate) it.copy(startBy = it.startBy + (vw.t.id to next)) else it.copy(startAt = next) }
             viewModelScope.launch {
                 try { coroutineScope { left.map { i -> async { repo.queueLabel(id, i.copy(discount = "", category = to)) } }.awaitAll() }; loadWaiting() }
-                catch (e: Exception) { e.unlessCancelled(); say("The labels not printed could not be added to the queue.") }
+                catch (e: Exception) { e.unlessCancelled(); Usage.trackError("label queue", e); say("The labels not printed could not be added to the queue.") }
             }
         } else {
             take(taken)

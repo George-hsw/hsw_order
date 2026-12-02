@@ -1,5 +1,7 @@
 package au.com.hsw.orders.ui.screens
 
+import androidx.compose.runtime.LaunchedEffect
+import au.com.hsw.orders.data.Usage
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -32,6 +34,9 @@ fun QuoteArea(access: Access, seed: List<QuoteLine>?, onMessage: (String) -> Uni
     var openDoc by remember { mutableStateOf<DocRow?>(null) } // a quote or invoice being reopened
     var lines by remember { mutableStateOf(seed) } // lines a new quote starts with (Price check sends one in)
     var docRefresh by remember { mutableIntStateOf(0) } // bumped when a quote is saved so Documents reloads
+
+    // The usage log names these as the web's views do.
+    LaunchedEffect(tab) { Usage.track("tab_view", mapOf("tab" to when (tab) { QuoteTab.New -> "quote: new"; QuoteTab.Docs -> "quote: documents"; QuoteTab.Reports -> "quote: reports"; QuoteTab.Tansel -> "tansel" })) }
 
     fun goTab(t: QuoteTab) { if (t == QuoteTab.New) { openDoc = null; lines = null; builderKey++ }; tab = t }
     fun quoteFrom(l: List<QuoteLine>) { openDoc = null; lines = l; builderKey++; tab = QuoteTab.New }

@@ -1,5 +1,6 @@
 package au.com.hsw.orders.ui.screens
 
+import au.com.hsw.orders.data.Usage
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -95,6 +96,7 @@ class TransfersViewModel @Inject constructor(private val repo: ClosuresRepositor
                 _state.update { it.copy(data = Loaded.Ready(r)) }
             } catch (e: Exception) {
                 e.unlessCancelled()
+                Usage.trackError("load", e)
                 _state.update { if (it.data is Loaded.Ready) it else it.copy(data = Loaded.Failed) }
             }
         }

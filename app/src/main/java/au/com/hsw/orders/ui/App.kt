@@ -1,6 +1,11 @@
 package au.com.hsw.orders.ui
 
+import android.Manifest
 import android.content.Context
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material3.AlertDialog
+import au.com.hsw.orders.data.Usage
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -40,6 +45,7 @@ import au.com.hsw.orders.ui.components.LoadingState
 import au.com.hsw.orders.ui.components.MessageState
 import au.com.hsw.orders.ui.components.HswLogo
 import au.com.hsw.orders.ui.screens.ChangePasswordScreen
+import au.com.hsw.orders.ui.screens.AdminArea
 import au.com.hsw.orders.ui.screens.HomeScreen
 import au.com.hsw.orders.ui.screens.LabelsScreen
 import au.com.hsw.orders.ui.screens.OrderArea
@@ -114,6 +120,21 @@ private fun Shell(vm: AppViewModel, access: Access, onMessage: (String) -> Unit)
     val lastKey = "last-area:${access.email}"
     var last by remember { mutableStateOf(AreaId.entries.firstOrNull { it.key == prefs.getString(lastKey, null) }) }
 
+    // Usage log for the admin's Analytics tab: one sign-in per run of the app, and each screen opened. Areas with tabs record their own tab.
+    LaunchedEffect(Unit) { Usage.startSession() }
+    LaunchedEffect(open) { singleViewKey(open)?.let { Usage.track("tab_view", mapOf("tab" to it)) } }
+    // Where they signed in: once per run. The person is told what is recorded and can say no.
+    var askPlace by remember { mutableStateOf(false) }
+    val locate = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> if (ok) Usage.recordPlace(context) else Usage.placeDenied() }
+    LaunchedEffect(Unit) {
+        when (Usage.placeStep(context, access.email)) {
+            Usage.PlaceStep.Ask -> askPlace = true
+            Usage.PlaceStep.Read -> Usage.recordPlace(context)
+            Usage.PlaceStep.Nothing -> Unit
+        }
+    }
+    if (askPlace) PlaceNotice(onShare = { askPlace = false; locate.launch(Manifest.permission.ACCESS_COARSE_LOCATION) }, onNotNow = { askPlace = false; Usage.placeDeclined(access.email) })
+
     Scaffold(
         containerColor = HswColor.paper,
         topBar = {
@@ -145,8 +166,36 @@ private fun Shell(vm: AppViewModel, access: Access, onMessage: (String) -> Unit)
                 AreaId.Labels -> Scoped(AreaId.Labels) { LabelsScreen(access, onMessage, vm = hiltViewModel()) }
                 AreaId.Transfer -> Scoped(AreaId.Transfer) { TransferArea(access, onMessage) }
                 AreaId.Sales -> Scoped(AreaId.Sales, salesStart) { SalesArea(access, salesStart, onOrder = if (access.works) ({ j -> jump = j; open = AreaId.Order }) else null, onMessage = onMessage) }
+                AreaId.Admin -> Scoped(AreaId.Admin) { AdminArea(access, onMessage) }
                 else -> open = null // an area that is not built is never offered, so this is not reached
             }
         }
     }
+}
+
+/** The usage log's name for an area with no tabs of its own, as the web names its views ("home", "price" and so on). */
+private fun singleViewKey(open: AreaId?): String? = when (open) {
+    null -> "home"
+    AreaId.Price -> "price"
+    AreaId.Labels -> "labels"
+    AreaId.Sales -> "sales"
+    else -> null
+}
+
+/** The notice before the phone asks for its location (the web's "Share where you are signing in?"). */
+@Composable
+private fun PlaceNotice(onShare: () -> Unit, onNotNow: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onNotNow,
+        title = { Text("Share where you are signing in?") },
+        text = {
+            Column {
+                Text("HSW notes the place you sign in from, so your admin can spot a sign-in that is not you. It is recorded once each time you sign in, with the time, and only admins can see it.")
+                Text("Your phone will ask you to allow it next. You can say no and carry on as normal.", Modifier.padding(top = HswSize.spaceSm))
+            }
+        },
+        confirmButton = { TextButton(onClick = onShare) { Text("Share my location", color = HswColor.link) } },
+        dismissButton = { TextButton(onClick = onNotNow) { Text("Not now", color = HswColor.ink) } },
+        containerColor = HswColor.paper2,
+    )
 }

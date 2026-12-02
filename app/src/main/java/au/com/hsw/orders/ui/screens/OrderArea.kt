@@ -1,5 +1,7 @@
 package au.com.hsw.orders.ui.screens
 
+import androidx.compose.runtime.LaunchedEffect
+import au.com.hsw.orders.data.Usage
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Box
@@ -37,6 +39,7 @@ enum class OrderTab(val label: String) { Order("Order"), Orders("Orders") }
 @Composable
 fun OrderArea(access: Access, jump: OrderJump?, onMessage: (String) -> Unit) {
     var tab by rememberSaveable { mutableStateOf(OrderTab.Order) }
+    LaunchedEffect(tab) { Usage.track("tab_view", mapOf("tab" to if (tab == OrderTab.Order) "order" else "orders")) } // the usage log, as the web names its views
     Column(Modifier.fillMaxSize()) {
         Segmented(OrderTab.entries.map { it to it.label }, tab, { tab = it }, Modifier.padding(start = HswSize.spaceMd, end = HswSize.spaceMd, top = HswSize.spaceSm))
         Box(Modifier.weight(1f)) {

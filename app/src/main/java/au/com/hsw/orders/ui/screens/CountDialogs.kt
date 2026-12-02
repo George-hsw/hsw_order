@@ -1,5 +1,6 @@
 package au.com.hsw.orders.ui.screens
 
+import au.com.hsw.orders.data.Usage
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -271,6 +272,7 @@ fun CountNavDialog(
                 sidesToPost(next.navPosRef, next.navNegRef, split).firstOrNull()?.let { tab = it }
             } catch (e: Exception) {
                 e.unlessCancelled()
+                Usage.trackError("count nav", e)
                 onMessage("Could not record that. Try again.")
             } finally { busy = false }
         }

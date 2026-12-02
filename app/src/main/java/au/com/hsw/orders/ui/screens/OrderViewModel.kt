@@ -1,5 +1,6 @@
 package au.com.hsw.orders.ui.screens
 
+import au.com.hsw.orders.data.Usage
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import au.com.hsw.orders.data.Access
@@ -350,11 +351,11 @@ class OrderViewModel @Inject constructor(
 
     private fun loadHoldsAndPushed(id: String) {
         viewModelScope.launch {
-            val h = runCatching { context.holds(listOf(id)) }.getOrDefault(emptyList())
+            val h = runCatching { context.holds(listOf(id)) }.onFailure { Usage.trackError("holds", it) }.getOrDefault(emptyList())
             if (s.storeId == id) _state.update { it.copy(holdRows = h) }
         }
         viewModelScope.launch {
-            val p = runCatching { context.pushed(listOf(id)) }.getOrDefault(emptyMap())
+            val p = runCatching { context.pushed(listOf(id)) }.onFailure { Usage.trackError("pushed items", it) }.getOrDefault(emptyMap())
             if (s.storeId == id) _state.update { it.copy(pushed = p) }
         }
     }
@@ -435,7 +436,7 @@ class OrderViewModel @Inject constructor(
     private fun loadRates() {
         val id = s.storeId
         ratesJob?.cancel()
-        ratesJob = viewModelScope.launch { runCatching { context.itemRates(id) }.onSuccess { r -> if (s.storeId == id) _state.update { it.copy(rates = r) } } }
+        ratesJob = viewModelScope.launch { runCatching { context.itemRates(id) }.onSuccess { r -> if (s.storeId == id) _state.update { it.copy(rates = r) } }.onFailure { Usage.trackError("item rates", it) } }
     }
 
     fun loadBlocked() {
@@ -447,6 +448,7 @@ class OrderViewModel @Inject constructor(
                 if (s.storeId == id) _state.update { it.copy(blocked = b, blockedFailed = false) }
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
+                Usage.trackError("blocked items", e)
                 if (s.storeId == id) _state.update { it.copy(blocked = it.blocked ?: emptyList(), blockedFailed = true) }
             }
         }
@@ -456,7 +458,7 @@ class OrderViewModel @Inject constructor(
         val id = s.storeId
         customersJob?.cancel()
         customersJob = viewModelScope.launch {
-            val n = runCatching { context.customerOrders(listOf(id)) }.getOrDefault(emptyList())
+            val n = runCatching { context.customerOrders(listOf(id)) }.onFailure { Usage.trackError("customer orders", it) }.getOrDefault(emptyList())
             if (s.storeId == id) _state.update { it.copy(needs = n) }
         }
     }
@@ -480,6 +482,7 @@ class OrderViewModel @Inject constructor(
                 if (s.storeId == id) _state.update { it.copy(needList = n) }
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
+                Usage.trackError("order needs", e)
                 if (s.storeId == id) _state.update { it.copy(needFailed = true, needList = it.needList ?: memo) }
             }
         }
@@ -538,6 +541,7 @@ class OrderViewModel @Inject constructor(
                 val od = orders.openOrder(store, vendor)
                 target = od.order; made = od.order
                 _state.update { it.copy(orderLoad = OrderLoad.Ready(od.order)) }
+                Usage.track("order_started", mapOf("vendor" to vendor), store)
                 watchLines(od.order.id)
             }
             val next = orders.saveLine(target.id, LineInput(p.item, qty, p.stock?.storeCost ?: 0.0, vendor), base)
@@ -584,6 +588,7 @@ class OrderViewModel @Inject constructor(
                     val o = orders.openOrder(store, vendor)
                     od = o.order
                     _state.update { it.copy(orderLoad = OrderLoad.Ready(o.order)) }
+                    Usage.track("order_started", mapOf("vendor" to vendor), store)
                     watchLines(o.order.id)
                 }
                 var latest: List<OrderLine>? = null
@@ -594,9 +599,11 @@ class OrderViewModel @Inject constructor(
                 latest?.let { l -> _state.update { it.copy(lines = l) } }
                 _state.update { it.copy(filled = done.toList(), pane = Pane.Items, show = Show.Ordered, limit = PAGE) }
                 onSaved()
+                Usage.track("suggested_fill", mapOf("lines" to done.size), store)
                 say("Added ${done.size} ${if (done.size == 1) "line" else "lines"} to the order. Change any quantity in All items.")
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
+                Usage.trackError("suggested fill", e)
                 say("Could not add all of the lines. Check your connection and try again.")
                 if (done.isNotEmpty()) _state.update { it.copy(filled = done.toList()) }
                 od?.let { o -> runCatching { orders.orderLines(o.id) }.onSuccess { l -> _state.update { it.copy(lines = l) } } }
@@ -624,6 +631,7 @@ class OrderViewModel @Inject constructor(
                 say("Took out the suggested quantities.")
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
+                Usage.trackError("suggested undo", e)
                 say("Could not take them all out. Check your connection and try again.")
             } finally { _state.update { it.copy(filling = false) } }
         }
@@ -636,7 +644,7 @@ class OrderViewModel @Inject constructor(
         _state.update { it.copy(sheet = Sheet(p, base, focusQty, fromScan = fromScan), find = "", limit = PAGE) }
         val id = s.storeId
         viewModelScope.launch {
-            val sales = try { SalesLoad.Ready(context.itemHistory(id, p.item.code)) } catch (e: Exception) { if (e is kotlinx.coroutines.CancellationException) throw e; SalesLoad.Failed }
+            val sales = try { SalesLoad.Ready(context.itemHistory(id, p.item.code)) } catch (e: Exception) { if (e is kotlinx.coroutines.CancellationException) throw e; Usage.trackError("load", e); SalesLoad.Failed }
             _state.update { st -> st.copy(sheet = st.sheet?.takeIf { it.product.item.code == p.item.code }?.copy(sales = sales) ?: st.sheet) }
         }
     }
@@ -698,9 +706,11 @@ class OrderViewModel @Inject constructor(
                     say("$vendor order ${o.navRef ?: ""} marked as ordered.")
                     chooseVendor("")
                 } else _state.update { it.copy(orderLoad = OrderLoad.Ready(o)) }
+                Usage.track(if (status == OrderStatus.COPIED) "order_copied" else "order_ordered", mapOf("vendor" to vendor), order.storeId)
                 onSaved()
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
+                Usage.trackError("order", e)
                 say("Could not update the order. Try again.")
             }
         }
@@ -712,12 +722,14 @@ class OrderViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 orders.deleteOrder(order.id)
+                Usage.track("order_deleted", mapOf("vendor" to vendor), order.storeId)
                 _state.update { it.copy(copyOpen = false) }
                 say("$vendor order deleted.")
                 chooseVendor("")
                 onSaved()
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
+                Usage.trackError("order", e)
                 say("Could not delete the order. Try again.")
             }
         }
@@ -738,6 +750,7 @@ class OrderViewModel @Inject constructor(
                 say("$name now aims to hold $w ${if (w == 1) "week" else "weeks"} of stock.")
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
+                Usage.trackError("cover target", e)
                 say("That did not save. The target applies on this screen only until it does.")
             }
         }
@@ -747,10 +760,12 @@ class OrderViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 context.setFulfilment(n.id, Fulfilment.Ordered)
+                Usage.track("customer_order_step", mapOf("to" to "ordered"), s.storeId)
                 say("${n.docNumber} for ${n.customerName} marked as ordered.")
                 loadCustomerOrders()
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
+                Usage.trackError("customer order", e)
                 say("Could not update the customer order. Try again.")
             }
         }
@@ -767,7 +782,7 @@ class OrderViewModel @Inject constructor(
         val id = s.storeId
         prefsJob = viewModelScope.launch {
             delay(220)
-            runCatching { items.find(id, t) }.onSuccess { r ->
+            runCatching { items.find(id, t) }.onFailure { Usage.trackError("blocked search", it) }.onSuccess { r ->
                 if (_prefs.value.text.trim() == t) _prefs.update { p -> p.copy(hits = r.filter { noOrderReason(it.stock?.vendorNo ?: it.item.vendorNo, it.item.status) == null }) }
             }
         }
@@ -787,6 +802,7 @@ class OrderViewModel @Inject constructor(
                 if (on) { prefsJob?.cancel(); _prefs.update { it.copy(text = "", hits = emptyList()) } }
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
+                Usage.trackError("blocked items", e)
                 say("Could not ${if (on) "block" else "unblock"} $name. Only the store’s manager can change this list.")
             } finally { _prefs.update { it.copy(busy = null) } }
         }

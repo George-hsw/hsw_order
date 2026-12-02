@@ -1,5 +1,6 @@
 package au.com.hsw.orders.ui.screens
 
+import au.com.hsw.orders.data.Usage
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -83,7 +84,7 @@ class StockCountsViewModel @Inject constructor(private val repo: StockCountsRepo
         loadJob?.cancel()
         _state.update { it.copy(counts = Loaded.Loading) }
         loadJob = viewModelScope.launch {
-            val r = try { Loaded.Ready(repo.listCounts(storeIds)) } catch (e: Exception) { e.unlessCancelled(); Loaded.Failed }
+            val r = try { Loaded.Ready(repo.listCounts(storeIds)) } catch (e: Exception) { e.unlessCancelled(); Usage.trackError("load", e); Loaded.Failed }
             _state.update { it.copy(counts = r) }
         }
     }
@@ -97,7 +98,7 @@ class StockCountsViewModel @Inject constructor(private val repo: StockCountsRepo
         _state.update { it.copy(openId = c?.id, current = c, nav = false, lines = if (c == null) Loaded.Off else Loaded.Loading) }
         if (c == null) return
         linesJob = viewModelScope.launch {
-            val r = try { Loaded.Ready(repo.countLines(c.id)) } catch (e: Exception) { e.unlessCancelled(); Loaded.Failed }
+            val r = try { Loaded.Ready(repo.countLines(c.id)) } catch (e: Exception) { e.unlessCancelled(); Usage.trackError("load", e); Loaded.Failed }
             _state.update { it.copy(lines = r) }
         }
     }
@@ -125,7 +126,7 @@ class StockCountsViewModel @Inject constructor(private val repo: StockCountsRepo
 
     fun remove(c: CountRow) = viewModelScope.launch {
         try { repo.deleteCount(c.id); _messages.emit("Count deleted."); load() }
-        catch (e: Exception) { e.unlessCancelled(); _messages.emit("Could not delete the count. Try again.") }
+        catch (e: Exception) { e.unlessCancelled(); Usage.trackError("counts", e); _messages.emit("Could not delete the count. Try again.") }
     }
 }
 

@@ -1,5 +1,6 @@
 package au.com.hsw.orders.ui.screens
 
+import au.com.hsw.orders.data.Usage
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import au.com.hsw.orders.data.AllocSave
@@ -99,7 +100,7 @@ class ClosureDetailViewModel @Inject constructor(private val repo: ClosuresRepos
                     // The shortfalls shown beside each quantity, for a draft that was already planned.
                     needJob = viewModelScope.launch { runCatching { repo.need(plan.picked.toList(), plan.codes, id) }.onSuccess { n -> updatePlan { it.copy(need = n) } } }
                 }
-            } catch (e: Exception) { e.unlessCancelled(); _state.value = DetailState(Loaded.Failed) }
+            } catch (e: Exception) { e.unlessCancelled(); Usage.trackError("load", e); _state.value = DetailState(Loaded.Failed) }
         }
     }
 

@@ -1,5 +1,6 @@
 package au.com.hsw.orders.ui.screens
 
+import au.com.hsw.orders.data.Usage
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -65,7 +66,7 @@ class ClosuresViewModel @Inject constructor(private val repo: ClosuresRepository
     fun loadStores() {
         _state.update { it.copy(stores = Loaded.Loading) }
         viewModelScope.launch {
-            val r = try { Loaded.Ready(repo.opsStores()) } catch (e: Exception) { e.unlessCancelled(); Loaded.Failed }
+            val r = try { Loaded.Ready(repo.opsStores()) } catch (e: Exception) { e.unlessCancelled(); Usage.trackError("load", e); Loaded.Failed }
             _state.update { it.copy(stores = r) }
         }
     }
@@ -78,7 +79,7 @@ class ClosuresViewModel @Inject constructor(private val repo: ClosuresRepository
             val r = try {
                 val c = async { repo.list() }; val s = async { repo.requestStatuses() }
                 Loaded.Ready(c.await() to s.await())
-            } catch (e: Exception) { e.unlessCancelled(); Loaded.Failed }
+            } catch (e: Exception) { e.unlessCancelled(); Usage.trackError("load", e); Loaded.Failed }
             _state.update { it.copy(list = r) }
         }
     }

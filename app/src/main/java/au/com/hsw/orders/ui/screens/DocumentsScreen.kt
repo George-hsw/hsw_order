@@ -1,5 +1,6 @@
 package au.com.hsw.orders.ui.screens
 
+import au.com.hsw.orders.data.Usage
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -84,6 +85,7 @@ class DocumentsViewModel @Inject constructor(private val repo: QuoteRepository) 
         viewModelScope.launch {
             try {
                 repo.setFulfilment(d.id, next.first)
+                Usage.track("customer_order_step", mapOf("to" to next.first.key), d.storeId)
                 _messages.send("${d.docNumber}: ${next.first.label}.")
                 load()
             } catch (e: Exception) { e.unlessCancelled(); _messages.send("Could not update the customer order. Try again.") }

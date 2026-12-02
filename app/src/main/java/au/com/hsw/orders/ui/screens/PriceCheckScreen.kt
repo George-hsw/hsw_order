@@ -1,5 +1,6 @@
 package au.com.hsw.orders.ui.screens
 
+import au.com.hsw.orders.data.Usage
 import au.com.hsw.orders.domain.QuoteLine
 
 import android.content.Context
@@ -109,7 +110,7 @@ fun PriceCheckScreen(access: Access, onMessage: (String) -> Unit, onOrder: (Orde
             }
         }
 
-        s.picked?.let { p -> ItemCard(p, canBack = s.results.size > 1, onBack = { vm.pick(null) }, queuing = s.queuing, onQueue = { vm.queueLabel(store?.name ?: "", multi) }, onOrder = { v -> onOrder(OrderJump(storeId, v, p.item.code)) }, onQuote = { onQuote(listOf(QuoteLine(code = p.item.code, qty = "1"))) }, onSales = { onSales(SalesStart(storeId, p.item.code)) }) }
+        s.picked?.let { p -> ItemCard(p, canBack = s.results.size > 1, onBack = { vm.pick(null) }, queuing = s.queuing, onQueue = { vm.queueLabel(store?.name ?: "", multi) }, onOrder = { v -> onOrder(OrderJump(storeId, v, p.item.code)) }, onQuote = { Usage.track("price_check_quote", storeId = storeId); onQuote(listOf(QuoteLine(code = p.item.code, qty = "1"))) }, onSales = { onSales(SalesStart(storeId, p.item.code)) }) }
         Box(Modifier.heightIn(min = HswSize.spaceLg))
     }
 }
