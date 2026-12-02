@@ -405,6 +405,27 @@ end $$;
 create index if not exists documents_staff_idx on public.documents (staff_id) where staff_id is not null;
 create index if not exists payments_staff_idx on public.payments (staff_id) where staff_id is not null;
 
+-- ---------- Quote drafts: one per staff member on a store login ----------
+-- Personal logins keep one draft each, synced across their devices, exactly as before. On a store login each staff member has their own
+-- draft, kept across locks, never seen by the others. The key becomes (user_id, staff_key): staff_key is the staff member, or all zeros for
+-- a personal login's draft. It is the primary key (not two partial indexes) so the app's plain upsert, which PostgREST aims at the primary
+-- key, still finds the one row: a personal login's row always has staff_id null (the trigger), so it still has exactly one.
+alter table public.quote_drafts add column if not exists staff_key uuid
+  generated always as (coalesce(staff_id, '00000000-0000-0000-0000-000000000000'::uuid)) stored;
+do $$
+begin
+  if not exists (select 1 from information_schema.key_column_usage
+                  where table_schema = 'public' and table_name = 'quote_drafts' and constraint_name = 'quote_drafts_pkey' and column_name = 'staff_key') then
+    alter table public.quote_drafts drop constraint quote_drafts_pkey, add constraint quote_drafts_pkey primary key (user_id, staff_key);
+  end if;
+end $$;
+-- A store login reads, changes and deletes only the draft of the staff member unlocked in this request (none while locked). Realtime sends
+-- no headers, so a store login gets no draft events at all: nothing of one staff member's draft reaches another's screen.
+drop policy if exists quote_drafts_this_staff on public.quote_drafts;
+create policy quote_drafts_this_staff on public.quote_drafts as restrictive for all to authenticated
+  using (not (select public.is_store_account()) or staff_id = (select public.current_staff_id()))
+  with check (not (select public.is_store_account()) or staff_id = (select public.current_staff_id()));
+
 -- ---------- What a store login may reach ----------
 -- The tables (and views) of the four areas, plus what the app reads to start (its login, stores, people, the item list, stock, sync time).
 -- Everything else is refused by the gate and by the restrictive policy below.

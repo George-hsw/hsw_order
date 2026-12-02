@@ -372,6 +372,50 @@ begin
     raise notice 'ok  (094 is not installed: the push table checks were skipped)';
   end if;
 
+  -- ---- Quote drafts: each staff member on a store login has their own; a personal login keeps one ----
+  -- The upsert is the one PostgREST makes for the app's plain .upsert() (conflict on the primary key).
+  perform pg_temp.as_user(sa, 'store1@staff.test');
+  r := staff_unlock(S1, '1002', '739104'); h := r ->> 'session_id';      -- Bob
+  perform pg_temp.header(h);
+  insert into quote_drafts (user_id, payload, source) values (sa, '{"who":"bob"}', 'tab')
+    on conflict (user_id, staff_key) do update set payload = excluded.payload, source = excluded.source;
+  insert into quote_drafts (user_id, payload, source) values (sa, '{"who":"bob2"}', 'tab')
+    on conflict (user_id, staff_key) do update set payload = excluded.payload, source = excluded.source;
+  select count(*) into n from quote_drafts;                              perform pg_temp.expect('drafts: staff B sees only their own draft', n = 1);
+  select count(*) into n from quote_drafts where payload ->> 'who' = 'bob2';
+  perform pg_temp.expect('drafts: the upsert updates staff B''s own draft in place', n = 1);
+  update quote_drafts set payload = '{"who":"hijack"}' where user_id = sa;
+  delete from quote_drafts where user_id = sa and staff_id = ann;
+  insert into quote_drafts (user_id, payload, source, staff_id) values (sa, '{"who":"forged"}', 'tab', ann)
+    on conflict (user_id, staff_key) do update set payload = excluded.payload;
+  perform pg_temp.back();
+  select count(*) into n from quote_drafts where user_id = sa;          perform pg_temp.expect('drafts: two staff on one store login have two drafts', n = 2);
+  select count(*) into n from quote_drafts where user_id = sa and staff_id = ann and payload::text = '{}';
+  perform pg_temp.expect('drafts: staff B cannot change, delete or overwrite staff A''s draft', n = 1);
+  select count(*) into n from quote_drafts where user_id = sa and staff_id = bob and payload ->> 'who' = 'forged';
+  perform pg_temp.expect('drafts: a staff_id in the request is ignored (it went to B''s own draft)', n = 1);
+
+  perform pg_temp.as_user(sa, 'store1@staff.test');
+  select count(*) into n from quote_drafts;                              perform pg_temp.expect('drafts: no draft is readable while locked', n = 0);
+  perform pg_temp.fails('drafts: no draft can be written while locked',
+    format($q$insert into quote_drafts (user_id, payload) values (%L, '{}')$q$, sa), 'HSW01');
+  perform staff_lock(h::uuid);
+  r := staff_unlock(S1, '1001', '271828');                               perform pg_temp.header(r ->> 'session_id'); -- Ann again, a new session
+  select count(*) into n from quote_drafts where staff_id = ann and payload::text = '{}';
+  perform pg_temp.expect('drafts: after lock and unlock staff A gets their own draft back', n = 1 and (select count(*) from quote_drafts) = 1);
+  perform pg_temp.back();
+
+  perform pg_temp.as_user(per, 'person1@staff.test');
+  insert into quote_drafts (user_id, payload, source) values (per, '{"v":1}', 'pc')
+    on conflict (user_id, staff_key) do update set payload = excluded.payload, source = excluded.source;
+  insert into quote_drafts (user_id, payload, source, staff_id) values (per, '{"v":2}', 'phone', ann)
+    on conflict (user_id, staff_key) do update set payload = excluded.payload, source = excluded.source;
+  select count(*) into n from quote_drafts where user_id = per and payload ->> 'v' = '2' and staff_id is null;
+  perform pg_temp.expect('drafts: a personal login still has one draft, shared by its devices', n = 1 and (select count(*) from quote_drafts) = 1);
+  delete from quote_drafts where user_id = per;
+  select count(*) into n from quote_drafts;                              perform pg_temp.expect('drafts: a personal login clears its draft as before', n = 0);
+  perform pg_temp.back();
+
   raise notice 'ALL STAFF CHECKS PASSED';
 end $$;
 

@@ -24,6 +24,7 @@ Personal logins (every login today) are not affected. Nothing changes for a logi
 | `staff_sessions` | One row per unlock: `id` (the header value), `staff_id`, `store_id`, `user_id` (the store login), `started_at`, `last_seen_at`, `ends_at` (start + 12 h), `ended_at`, `end_reason`. No client can read it. |
 | `staff_events` | The log: `unlock_ok`, `unlock_failed` (detail `reason`: `wrong_passcode`, `unknown_id`, `locked`, `inactive`), `locked_out`, `lock`, `passcode_reset`, `added`, `renamed`, `deactivated`, `reactivated`, `row_deleted`. Readable by admins and that store's managers. Never holds a passcode. |
 | `staff_id` (nullable, references `store_staff`) | Added to `documents`, `payments`, `document_emails`, `quote_drafts`, `stock_counts`, `stock_count_lines`, `label_queue`, `label_jobs`, `label_prefs`. |
+| `quote_drafts.staff_key` (generated: `staff_id`, or all zeros) | The draft's primary key is now (`user_id`, `staff_key`). A personal login has one draft, as before. On a store login, each staff member has their own draft (section 3.7). |
 
 ### How `staff_id` is set
 
@@ -75,10 +76,11 @@ store login, and `ai_ok()` now returns false for one. `manage-user` is admin-onl
 
 - **The session id is a bearer token, held on the device.** It only works together with that store login's own sign-in token. Another login cannot use it. But anyone who has both (for example someone with root access to the unlocked device, or malware on it) can act as that staff member until the session ends. The 5-minute idle limit and the 12-hour hard limit cap the damage.
 - **Attribution is only as good as the passcodes.** A staff member who knows a colleague's passcode can work as them. Passcodes are 6 digits, so if the database itself were stolen, an attacker could work out any one passcode from its bcrypt hash in hours. The online limits (5 per ID, 20 per store login, per 15 minutes) are the real protection.
-- **Reads in the four areas do not need a staff session.** As specified, only writes need one. A store login whose device is locked can still read its store's quotes and customers (names, emails, addresses), counts and labels through the API. The app's lock screen hides them, but the server does not. To tighten this, add the same session test to the read policies of `documents`, `payments`, `document_emails` and `quote_drafts`. The cost is that Realtime on those tables stops for store logins, because Realtime sends no headers.
+- **Reads in the four areas do not need a staff session.** As specified, only writes need one. A store login whose device is locked can still read its store's quotes and customers (names, emails, addresses), counts and labels through the API. The app's lock screen hides them, but the server does not. (Quote drafts are the exception: a store login can read only the unlocked staff member's own draft, and none while locked.) To tighten this, add the same session test to the read policies of `documents`, `payments` and `document_emails`. The cost is that Realtime on those tables stops for store logins, because Realtime sends no headers.
 - **Layer a is the only check on SECURITY DEFINER RPCs outside the four areas** (for example `order_needs`, `store_item_sales`, `respond_request` and the closure functions). They bypass RLS. If the pre-request setting were removed (by hand, by a Supabase platform change, or by PostgREST not setting `request.path`), a store login would get those RPCs back with its normal store rights. Layers b and c would still hold. If `request.path` is missing, the gate fails closed: store logins are refused everything, and personal logins are unaffected. **Check this on a branch (section 5).**
 - **New tables are not covered automatically.** Layer b only covers tables that existed when 095 ran. A later migration that adds a table outside the four areas must add the same `staff_device_deny` policy. New RPCs are safe: the gate refuses them by default.
-- **Shared things on a store login:** one quote draft (`quote_drafts` is keyed by login). It is **kept across lock and staff switches** on purpose, so a quote one person started can be finished by the next. Whoever saves it is recorded: `staff_id` on the draft is the last staff member to change it, and on the saved document it is whoever saved it. The hourly email limit in `send-document` (40) is per login, so all staff share it.
+- **Quote drafts are per staff member** on a store login (section 3.7). The database enforces this: rule `quote_drafts_this_staff` lets a store login read, change or delete only the unlocked staff member's own draft. When the draft is saved, the document records whoever saved it. Store logins get no Realtime events for drafts (see 3.7).
+- **Shared by all staff on a store login:** the hourly email limit in `send-document` (40) is per login.
 - **Passcodes in logs:** `staff_unlock` never logs the passcode. But Postgres statement logging set to `all` (or pgaudit) would record RPC arguments. Leave `log_statement` at its default.
 - **Two-step:** while two-step is on (`mfa_mode` `on` or `strict`), a store login must set it up (`mfa_needed` returns `enrol`, then `challenge`). Until its token is aal2, the gate allows only the sign-in RPCs (`HSW06` for everything else), and `staff_unlock` refuses it too. While two-step is `off`, store logins are not asked, the same as everyone. The check is in the gate (API) and in `staff_unlock`. Without an unlock no four-area write is possible. But Realtime reads are not checked for aal2, so on a password-only token Realtime could still stream the four areas' tables.
 - `staff_sessions` and `staff_events` are never pruned. They grow by about one row per unlock.
@@ -160,7 +162,7 @@ Realtime needs no header. The edge functions allow the header in CORS (`_shared/
 
 - Call `staff_session_touch` while the person is using the screen. Once a minute at most is enough, for example on taps.
 - If touch returns `expired`, or any call fails with `HSW01`, clear the session id and show the unlock screen.
-- The **Lock** button and switching staff call `staff_lock(session_id)` first. Clear the shared quote draft on lock if staff should not see each other's work.
+- The **Lock** button and switching staff call `staff_lock(session_id)` first. Do **not** delete the draft on lock: it is that staff member's, and it comes back when they unlock. Do clear the quote on screen, so the next person does not see it.
 - The app can also lock itself when it goes to the background.
 
 ### 3.5 Errors
@@ -199,6 +201,20 @@ Everything else is refused: Order and Orders, Needs, Stock transfers and closure
 Order settings, notices, George and the AI tables, and staff management. Hide these on a store device. That includes Price check's
 "Order" and "How it has sold here" buttons. `count_zero_uncounted` stays manager-only, as before: it follows the store login's own role in
 `store_members`, which should be `staff`.
+
+### 3.7 The quote draft on a store device
+
+Each staff member has their own Customer order draft. It is kept across locks and never shown to another staff member. Personal logins are
+unchanged: one draft per login, synced live across their devices (`src/lib/draftSync.ts`).
+
+- **Load:** after each unlock, with the header set, load it with `from('quote_drafts').select('payload,updated_at,source').eq('user_id', uid).maybeSingle()`. The database returns only this staff member's row, so there is never more than one.
+- **Save:** save with the same plain `upsert({ user_id: uid, payload, source, updated_at })` as today, with the header set. Do not send `staff_id`; the database sets it. The upsert's conflict target is the primary key (`user_id`, `staff_key`), so it updates this staff member's row. Never use `onConflict: 'user_id'`: there is no longer a unique key on `user_id` alone.
+- **Clear** (after saving the quote as a document): `delete().eq('user_id', uid)`. It removes only this staff member's draft.
+- **While locked:** reads return nothing and writes fail with `HSW01`. Stop the debounced save on lock, and clear the quote on screen.
+- **Do not subscribe to Realtime for drafts on a store device.** Realtime sends no `x-staff-session` header, so it cannot tell which staff member is unlocked. The database therefore sends a store login no draft events at all. There is nothing to sync live anyway: a draft belongs to one staff member on one store login.
+- **Another device:** a staff member who unlocks on a second device with the same store login gets the same draft when it loads. It is not live; re-load it when the app comes back to the foreground.
+- **Old drafts:** a store login's drafts from before it was marked (`staff_id` null) are no longer visible to it. Delete them if needed:
+  `delete from quote_drafts q using app_users u where u.user_id = q.user_id and u.is_store_account and q.staff_id is null;`
 
 ---
 
@@ -271,6 +287,10 @@ headers PostgREST would set.
 
 ```sql
 -- alter role authenticator reset pgrst.db_pre_request; notify pgrst, 'reload config';
+-- drop policy if exists quote_drafts_this_staff on public.quote_drafts;
+-- delete from public.quote_drafts where staff_id is not null;   -- staff drafts: back to one draft per login
+-- alter table public.quote_drafts drop constraint quote_drafts_pkey, add constraint quote_drafts_pkey primary key (user_id);
+-- alter table public.quote_drafts drop column staff_key;
 -- do $$ declare t text; begin
 --   for t in select c.relname from pg_policy p join pg_class c on c.oid = p.polrelid where p.polname = 'staff_device_deny' loop
 --     execute format('drop policy staff_device_deny on public.%I', t); end loop;
