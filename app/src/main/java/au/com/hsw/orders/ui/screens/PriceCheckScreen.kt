@@ -4,8 +4,6 @@ import au.com.hsw.orders.data.Usage
 import au.com.hsw.orders.domain.QuoteLine
 
 import android.content.Context
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,8 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -39,6 +35,15 @@ import au.com.hsw.orders.data.Access
 import au.com.hsw.orders.data.ItemRow
 import au.com.hsw.orders.data.Product
 import au.com.hsw.orders.ui.components.HswButton
+import au.com.hsw.orders.ui.components.HswCard
+import au.com.hsw.orders.ui.components.ICON_SCAN
+import au.com.hsw.orders.ui.components.LoadingBlock
+import au.com.hsw.orders.ui.components.ScreenLead
+import au.com.hsw.orders.ui.components.ValueRow
+import au.com.hsw.orders.ui.components.tabular
+import au.com.hsw.orders.data.StoreRow
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
 import au.com.hsw.orders.ui.components.HswField
 import au.com.hsw.orders.ui.components.Muted
 import au.com.hsw.orders.ui.theme.HswColor
@@ -86,78 +91,69 @@ fun PriceCheckScreen(access: Access, onMessage: (String) -> Unit, onOrder: (Orde
             .addOnFailureListener { onMessage("The scanner could not start. Type the item number instead.") }
     }
 
+    PriceCheckBody(
+        stores, storeId, multi, s, onStore = { storeId = it; prefs.edit().putString("hsw-orders-store", it).apply() },
+        onText = vm::onText, onFind = vm::find, onScan = ::scan, onPick = vm::pick, onQueue = { vm.queueLabel(store?.name ?: "", multi) },
+        onOrder = { p, v -> onOrder(OrderJump(storeId, v, p.item.code)) },
+        onQuote = { p -> Usage.track("price_check_quote", storeId = storeId); onQuote(listOf(QuoteLine(code = p.item.code, qty = "1"))) },
+        onSales = { p -> onSales(SalesStart(storeId, p.item.code)) },
+    )
+}
+
+/** Price check for a state: the store, the finder with its matches, and the item picked. Separate so it can be drawn in a screenshot test. */
+@Composable
+internal fun PriceCheckBody(
+    stores: List<StoreRow>, storeId: String, multi: Boolean, s: PriceCheckState, onStore: (String) -> Unit, onText: (String) -> Unit, onFind: () -> Unit, onScan: () -> Unit,
+    onPick: (Product?) -> Unit, onQueue: () -> Unit, onOrder: (Product, String) -> Unit, onQuote: (Product) -> Unit, onSales: (Product) -> Unit,
+) {
+    val store = stores.firstOrNull { it.id == storeId }
     Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(HswSize.spaceMd), verticalArrangement = Arrangement.spacedBy(HswSize.spaceSm)) {
-        Text("Price check", style = MaterialTheme.typography.displaySmall)
-        Muted("${store?.name ?: ""}. Scan a barcode, or type an item number or name.".trimStart('.', ' '))
+        // The bar says Price check: the first line here is the store, then how to use it.
+        ScreenLead(store?.name ?: "", detail = "Scan a barcode, or type an item number or name.")
 
-        if (multi) StorePicker(stores.map { it.id to it.name }, storeId) { storeId = it; prefs.edit().putString("hsw-orders-store", it).apply() }
+        if (multi) Picker("Store", stores.map { it.id to it.name }, storeId, onStore, Modifier.fillMaxWidth())
 
-        Card {
-            HswField("Item number, barcode or name", s.text, vm::onText, imeAction = ImeAction.Search, onDone = vm::find)
-            Row(horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
-                HswButton("Find", vm::find, Modifier.weight(1f), primary = false, enabled = s.lookup != Lookup.Looking)
-                HswButton("Scan", ::scan, Modifier.weight(1f))
+        HswCard {
+            HswField("Item number, barcode or name", s.text, onText, imeAction = ImeAction.Search, onDone = onFind)
+            Row(Modifier.padding(top = HswSize.space2xs), horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
+                HswButton("Find", onFind, Modifier.weight(1f), primary = false, enabled = s.lookup != Lookup.Looking)
+                // Scan is the main thing until an item is showing; then Order this item is.
+                HswButton("Scan", onScan, Modifier.weight(1f), primary = s.picked == null, icon = ICON_SCAN)
             }
             val t = s.text.trim()
             when {
-                s.lookup == Lookup.Looking && s.results.isEmpty() -> Muted("Looking…")
+                s.lookup == Lookup.Looking && s.results.isEmpty() -> LoadingBlock(64.dp)
                 s.lookup == Lookup.Idle && s.picked == null && s.results.isEmpty() && t.isNotEmpty() && t.length < LIVE_MIN -> Muted("Keep typing: matches appear from $LIVE_MIN characters.")
                 s.lookup == Lookup.None -> Text("No item matches “${s.asked}”. Check the number or try part of the name.", color = HswColor.error, style = MaterialTheme.typography.bodyMedium)
                 s.lookup == Lookup.Error -> Text("Could not look that up. Check your connection and try again.", color = HswColor.error, style = MaterialTheme.typography.bodyMedium)
             }
             if (s.picked == null && s.results.isNotEmpty()) {
                 Muted(if (s.results.size == 30) "The first 30 matches. Type more to narrow it." else "${s.results.size} ${if (s.results.size == 1) "match" else "matches"}")
-                s.results.forEach { r -> HitRow(r) { vm.pick(r) } }
+                Column {
+                    s.results.forEach { r -> Rule(); HitRow(r) { onPick(r) } }
+                }
             }
         }
 
-        s.picked?.let { p -> ItemCard(p, canBack = s.results.size > 1, onBack = { vm.pick(null) }, queuing = s.queuing, onQueue = { vm.queueLabel(store?.name ?: "", multi) }, onOrder = { v -> onOrder(OrderJump(storeId, v, p.item.code)) }, onQuote = { Usage.track("price_check_quote", storeId = storeId); onQuote(listOf(QuoteLine(code = p.item.code, qty = "1"))) }, onSales = { onSales(SalesStart(storeId, p.item.code)) }) }
+        s.picked?.let { p -> ItemCard(p, canBack = s.results.size > 1, onBack = { onPick(null) }, queuing = s.queuing, onQueue = onQueue, onOrder = { v -> onOrder(p, v) }, onQuote = { onQuote(p) }, onSales = { onSales(p) }) }
         Box(Modifier.heightIn(min = HswSize.spaceLg))
-    }
-}
-
-@Composable
-private fun Card(content: @Composable () -> Unit) {
-    Column(
-        Modifier.fillMaxWidth().background(HswColor.paper2, MaterialTheme.shapes.medium).border(1.dp, HswColor.rule, MaterialTheme.shapes.medium).padding(HswSize.spaceMd),
-        verticalArrangement = Arrangement.spacedBy(HswSize.spaceXs),
-    ) { content() }
-}
-
-@Composable
-private fun StorePicker(options: List<Pair<String, String>>, selected: String, onPick: (String) -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    Column(verticalArrangement = Arrangement.spacedBy(HswSize.space2xs)) {
-        Text("Store", style = MaterialTheme.typography.labelMedium)
-        Box {
-            Row(
-                Modifier.fillMaxWidth().heightIn(min = HswSize.hit).background(HswColor.paper2, MaterialTheme.shapes.medium).border(1.dp, HswColor.field, MaterialTheme.shapes.medium)
-                    .clickable { open = true }.padding(horizontal = HswSize.spaceSm),
-                verticalAlignment = Alignment.CenterVertically,
-            ) { Text(options.firstOrNull { it.first == selected }?.second ?: "", Modifier.weight(1f)); Text("▾", color = HswColor.muted) }
-            DropdownMenu(open, { open = false }, containerColor = HswColor.paper2) {
-                options.forEach { (id, name) -> DropdownMenuItem(text = { Text(name) }, onClick = { open = false; onPick(id) }) }
-            }
-        }
     }
 }
 
 @Composable
 private fun HitRow(p: Product, onClick: () -> Unit) {
     val it: ItemRow = p.item
-    Column(Modifier.fillMaxWidth().heightIn(min = HswSize.hit).clickable(onClick = onClick).padding(vertical = HswSize.spaceXs)) {
-        Text(it.description.ifBlank { it.code }, style = MaterialTheme.typography.titleMedium)
-        Text(
-            buildString { append(it.code); it.price?.let { pr -> append(", ${money(pr)}") }; if (!it.promotion.isNullOrBlank()) append(", on promotion") },
-            style = MaterialTheme.typography.bodySmall, color = HswColor.muted,
-        )
+    // One row height for every match: the name over its code, the price at the end in one column.
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(role = Role.Button, onClick = onClick).padding(vertical = HswSize.spaceXs),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(HswSize.spaceSm),
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(it.description.ifBlank { it.code }, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(it.code + if (!it.promotion.isNullOrBlank()) ", on promotion" else "", style = MaterialTheme.typography.bodySmall.tabular(), color = HswColor.muted)
+        }
+        it.price?.let { pr -> Text(money(pr), style = MaterialTheme.typography.bodyLarge.tabular()) }
     }
-    Box(Modifier.fillMaxWidth().heightIn(max = 1.dp).background(HswColor.rule))
-}
-
-@Composable
-private fun Chip(text: String, bg: androidx.compose.ui.graphics.Color, fg: androidx.compose.ui.graphics.Color) {
-    Text(text, Modifier.background(bg, MaterialTheme.shapes.small).padding(horizontal = HswSize.spaceXs, vertical = HswSize.space3xs), color = fg, style = MaterialTheme.typography.labelMedium)
 }
 
 @Composable
@@ -166,34 +162,33 @@ private fun ItemCard(p: Product, canBack: Boolean, onBack: () -> Unit, queuing: 
     val st = p.stock
     val price = it.price
     val status = it.status.trim().uppercase()
-    Card {
+    HswCard {
         Text(it.description.ifBlank { it.code }, style = MaterialTheme.typography.titleLarge)
-        Muted(it.code + (if (!it.barcode.isNullOrBlank()) ", barcode ${it.barcode}" else ""))
-        Text(if (price != null) money(price) else "No price", style = MaterialTheme.typography.displaySmall)
+        Text(it.code + (if (!it.barcode.isNullOrBlank()) ", barcode ${it.barcode}" else ""), style = MaterialTheme.typography.bodyMedium.tabular(), color = HswColor.muted)
+        // The moment of this screen: the price, large.
+        Text(if (price != null) money(price) else "No price", Modifier.padding(top = HswSize.spaceXs), style = MaterialTheme.typography.displaySmall.tabular())
         Muted(if (price != null) "Price including GST, from NAV" else "This item has no price in NAV")
         Row(horizontalArrangement = Arrangement.spacedBy(HswSize.space2xs)) {
-            if (status.isNotEmpty() && status != "ACTIVE") Chip(if (status == "NEW") "New item" else status, HswColor.paper3, HswColor.ink2)
-            if (it.blocked) Chip("Blocked in NAV", HswColor.warnSoft, HswColor.warn)
-            if (!it.promotion.isNullOrBlank()) Chip("On promotion", HswColor.successSoft, HswColor.success)
+            if (status.isNotEmpty() && status != "ACTIVE") ToneChip(if (status == "NEW") "New item" else status, Tone.Plain)
+            if (it.blocked) ToneChip("Blocked in NAV", Tone.Warn)
+            if (!it.promotion.isNullOrBlank()) ToneChip("On promotion", Tone.Ok)
         }
+        Rule()
         Fact("In stock here", st?.let { qty(it.inventory) } ?: "No stock record")
         Fact("On order", st?.let { qty(it.qtyOnPo) } ?: "–")
         if (st != null && st.transferIn != 0.0) Fact("On its way (transfer)", qty(st.transferIn))
         Fact("Order in multiples of", qty(st?.moq ?: 1.0))
         Fact("Vendor", (st?.vendorNo ?: it.vendorNo ?: "–") + (if (!it.vendorItemNo.isNullOrBlank()) " (${it.vendorItemNo})" else ""))
         Fact("Category", (it.division?.takeIf { d -> d.isNotBlank() }?.let(::divisionLabel) ?: "–") + (if (!it.category.isNullOrBlank()) ", ${it.category}" else ""))
+        Column(Modifier.padding(top = HswSize.spaceXs), verticalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
         HswButton("How it has sold here", onSales, Modifier.fillMaxWidth(), primary = false)
         HswButton("Start a quote", onQuote, Modifier.fillMaxWidth(), primary = false)
         if (price != null) HswButton(if (queuing) "Adding…" else "Add to print queue", onQueue, Modifier.fillMaxWidth(), primary = false, enabled = !queuing)
         (st?.vendorNo ?: it.vendorNo)?.takeIf { v -> v.isNotEmpty() }?.let { v -> HswButton("Order this item", { onOrder(v) }, Modifier.fillMaxWidth()) }
         if (canBack) HswButton("Back to the list", onBack, Modifier.fillMaxWidth(), primary = false)
+        }
     }
 }
 
 @Composable
-private fun Fact(label: String, value: String) {
-    Row(Modifier.fillMaxWidth().padding(vertical = HswSize.space2xs), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(label, color = HswColor.muted, style = MaterialTheme.typography.bodyMedium)
-        Text(value, style = MaterialTheme.typography.titleMedium)
-    }
-}
+private fun Fact(label: String, value: String) = ValueRow(label, value)
