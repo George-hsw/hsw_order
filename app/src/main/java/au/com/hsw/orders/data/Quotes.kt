@@ -116,7 +116,7 @@ class QuoteRepository @Inject constructor(private val client: SupabaseClient) {
      * Saves the document: changes the saved one (id), or adds a new one. A new customer order starts at To order; an invoice made from a
      * quote names the quote, so the database moves its deposit across. Returns the id.
      */
-    suspend fun save(id: String?, row: JsonObject, fulfilmentToOrder: Boolean, fromQuote: String?, docNumber: String): String {
+    suspend fun save(id: String?, row: JsonObject, fulfilmentToOrder: Boolean, fromQuote: String?, docNumber: String, again: String = "Try saving again."): String {
         try {
             val r = if (id != null) client.from("documents").update(row) { select(Columns.raw("id")); filter { eq("id", id) } }
             else client.from("documents").insert(JsonObject(row + listOfNotNull(
@@ -128,7 +128,7 @@ class QuoteRepository @Inject constructor(private val client: SupabaseClient) {
             if (rows?.size != 1) throw QuoteError("JSON object requested, multiple (or no) rows returned")
             return rows[0].jsonObject.str("id")!!
         } catch (e: PostgrestRestException) {
-            throw QuoteError(if (e.code == "23505") "$docNumber already exists for this store. Try saving again." else e.error)
+            throw QuoteError(if (e.code == "23505") "$docNumber already exists for this store. $again" else e.error)
         }
     }
 

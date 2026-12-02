@@ -95,6 +95,7 @@ dependencies {
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.ktor.client.mock) // a fake ai-chat server for George's tests
 
 
     debugImplementation(libs.androidx.ui.tooling)
