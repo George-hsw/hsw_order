@@ -1,5 +1,10 @@
 package au.com.hsw.orders.ui.screens
 
+import au.com.hsw.orders.ui.components.Disclosure
+import au.com.hsw.orders.ui.components.ScreenLead
+import au.com.hsw.orders.ui.components.LoadingBlock
+import au.com.hsw.orders.ui.components.tabular
+import au.com.hsw.orders.ui.components.ICON_PLUS
 import androidx.compose.foundation.clickable
 import au.com.hsw.orders.ui.theme.animatedItems
 import androidx.compose.foundation.layout.Arrangement
@@ -72,7 +77,7 @@ fun StoresScreen(vm: AdminViewModel) {
         }.getOrNull()?.let { value = it }
     }
     val d = s.data
-    if (d == null) return if (s.failed) StateBlock("The stores did not load", "Check your connection and try again.", error = true, onRetry = vm::load) else LoadingState()
+    if (d == null) return if (s.failed) StateBlock("The stores did not load", "Check your connection and try again.", error = true, onRetry = vm::load) else LoadingBlock()
     val active = d.stores.filter { it.active }
     val inStore = { id: String -> d.members.filter { it.storeId == id } }
     val managersOf = { id: String -> inStore(id).filter { it.role == "manager" }.mapNotNull { m -> d.people.firstOrNull { it.userId == m.userId } }.filter { it.active } }
@@ -82,9 +87,8 @@ fun StoresScreen(vm: AdminViewModel) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(HswSize.spaceMd), verticalArrangement = Arrangement.spacedBy(HswSize.spaceSm)) {
         item(key = "head") {
             Column(verticalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
-                Text("Stores", style = MaterialTheme.typography.displaySmall)
-                Muted("Using ${active.size} of $MAX_STORES active stores. Open a store to see who is in it and edit its details. Add and manage people under Users. The last NAV sync shows for each store.")
-                HswButton("Add store", { openId = "new" }, enabled = active.size < MAX_STORES)
+                ScreenLead("Using ${active.size} of $MAX_STORES active stores.", detail = "Open a store to see who is in it and edit its details. Add and manage people under Users. The last NAV sync shows for each store.")
+                HswButton("Add store", { openId = "new" }, Modifier.fillMaxWidth(), enabled = active.size < MAX_STORES, icon = ICON_PLUS)
             }
         }
         item(key = "kpis") {
@@ -100,17 +104,17 @@ fun StoresScreen(vm: AdminViewModel) {
             OrderCard {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
                     Text(st.name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = if (st.active) HswColor.ink else HswColor.muted)
-                    Text(st.code, style = MaterialTheme.typography.labelLarge)
+                    Text(st.code, style = MaterialTheme.typography.labelLarge.tabular(), color = HswColor.muted)
                 }
                 if (!st.active) Muted("(inactive)")
                 if (mgrs.isEmpty()) ToneChip("No manager yet", Tone.Warn) else mgrs.forEach { m -> Text("${m.fullName}  ·  ${m.email}", style = MaterialTheme.typography.bodyMedium) }
                 FactRow("People", inStore(st.id).size.toString())
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
                     Text("ABN", Modifier.weight(1f), color = HswColor.muted, style = MaterialTheme.typography.bodyMedium)
-                    if (st.abn.isNotEmpty()) Text(st.abn, style = MaterialTheme.typography.titleMedium) else ToneChip("Not set", Tone.Warn)
+                    if (st.abn.isNotEmpty()) Text(st.abn, style = MaterialTheme.typography.bodyMedium.tabular()) else ToneChip("Not set", Tone.Warn)
                 }
                 SyncCell(st.id, runs, s.syncFailed)
-                HswButton("Open", { openId = st.id }, primary = false)
+                HswButton("Open", { openId = st.id }, Modifier.fillMaxWidth(), primary = false)
             }
         }
     }
@@ -239,10 +243,7 @@ private fun StorePanel(store: AdminStore?, stores: List<AdminStore>, people: Lis
                 enabled = !busy && !alreadyHere && clean.isNotEmpty() && (known != null || newName.trim().isNotEmpty()))
         }
 
-        Row(Modifier.fillMaxWidth().heightIn(min = HswSize.hit).clickable(role = Role.Button) { details = !details }, verticalAlignment = Alignment.CenterVertically) {
-            Text("Store details", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            Text(if (details) "▴" else "▾", color = HswColor.muted)
-        }
+        Disclosure("Store details", details, { details = !details }, aside = false)
         if (details) {
             HswField("Store name", draft.name, { draft = draft.copy(name = it) })
             HswField("Store code, 2 to 6 letters or digits", draft.code, { draft = draft.copy(code = it.take(6)) })

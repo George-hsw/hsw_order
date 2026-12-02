@@ -1,5 +1,7 @@
 package au.com.hsw.orders.ui.screens
 
+import au.com.hsw.orders.ui.components.BackLink
+import androidx.compose.ui.semantics.heading
 import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -171,8 +173,8 @@ fun AiScreen(vm: AdminViewModel, onMessage: (String) -> Unit, onBack: () -> Unit
     LazyColumn(Modifier.fillMaxSize().imePadding(), contentPadding = PaddingValues(HswSize.spaceMd), verticalArrangement = Arrangement.spacedBy(HswSize.spaceSm)) {
         item(key = "head") {
             Column(verticalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
-                Text("AI assistant", style = MaterialTheme.typography.displaySmall)
-                HswButton("Back to usage", onBack, primary = false)
+                BackLink("Back to usage", onBack)
+                Text("AI assistant", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
                 Segmented(AiPane.entries.map { it to it.label }, pane, { pane = it })
             }
         }

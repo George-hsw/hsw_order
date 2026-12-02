@@ -1,5 +1,8 @@
 package au.com.hsw.orders.ui.screens
 
+import au.com.hsw.orders.ui.components.ScreenLead
+import au.com.hsw.orders.ui.components.LoadingBlock
+import au.com.hsw.orders.ui.components.tabular
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -114,8 +117,7 @@ private fun UsageScreen(vm: AdminViewModel, onAi: () -> Unit) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(HswSize.spaceMd), verticalArrangement = Arrangement.spacedBy(HswSize.spaceSm)) {
         item(key = "head") {
             Column(verticalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
-                Text("Analytics", style = MaterialTheme.typography.displaySmall)
-                Muted("Who is using the app, what they do, what goes wrong, and anything unusual. Times are Sydney time.")
+                ScreenLead("Who is using the app, what they do, what goes wrong, and anything unusual.", detail = "Times are Sydney time.")
                 Segmented(UsePeriod.entries.map { it to it.label }, period, { period = it })
                 Actions {
                     HswButton("Refresh", { reload++ }, primary = false)
@@ -126,7 +128,7 @@ private fun UsageScreen(vm: AdminViewModel, onAi: () -> Unit) {
         val l = log
         when {
             failed -> item(key = "failed") { StateBlock("Could not load the usage log", "Has migration 013 been applied? Check your connection and try again.", error = true, onRetry = { reload++ }) }
-            l == null || d == null -> item(key = "loading") { LoadingState() }
+            l == null || d == null -> item(key = "loading") { LoadingBlock() }
             else -> {
                 if (l.truncated) item(key = "cut") { Note("There is more activity than can be shown, so this is the newest part of the period.", bad = true) }
                 item(key = "issues") {
@@ -165,8 +167,8 @@ private fun UsageScreen(vm: AdminViewModel, onAi: () -> Unit) {
                 }
                 item(key = "hours") {
                     ChartCard("Time of day", "Sign-ins by hour", TableData(listOf("Hour", "Sign-ins"), hours.mapIndexed { h, c -> listOf("$h:00", n(c)) })) {
-                        ColumnChart(hours.indices.map { it.toString() }, listOf(ColumnSeries("Sign-ins", VizTone.Ty, hours.map { it.toDouble() })), fmt = { jsNum(it) },
-                            label = "Sign-ins by hour of the day", height = 200.dp)
+                        ColumnChart(hours.indices.map { it.toString() }, listOf(ColumnSeries("Sign-ins", VizTone.Ly, hours.map { it.toDouble() })), fmt = { jsNum(it) },
+                            label = "Sign-ins by hour of the day", height = 176.dp)
                     }
                 }
                 item(key = "stores") {
@@ -225,7 +227,7 @@ private fun Cells(cells: List<Pair<String, String>>) {
     cells.forEach { (k, v) ->
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(k, color = HswColor.muted, style = MaterialTheme.typography.bodyMedium)
-            Text(v, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+            Text(v, style = MaterialTheme.typography.bodyMedium.tabular(), fontWeight = FontWeight.SemiBold)
         }
     }
 }

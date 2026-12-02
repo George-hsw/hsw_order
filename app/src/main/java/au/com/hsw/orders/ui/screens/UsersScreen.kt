@@ -1,5 +1,7 @@
 package au.com.hsw.orders.ui.screens
 
+import au.com.hsw.orders.ui.components.ScreenLead
+import au.com.hsw.orders.ui.components.ICON_PLUS
 import androidx.compose.foundation.background
 import au.com.hsw.orders.ui.theme.animatedItems
 import androidx.compose.foundation.border
@@ -91,9 +93,8 @@ fun UsersScreen(access: Access, vm: AdminViewModel) {
     LazyColumn(Modifier.fillMaxSize().imePadding(), contentPadding = PaddingValues(HswSize.spaceMd), verticalArrangement = Arrangement.spacedBy(HswSize.spaceSm)) {
         item(key = "head") {
             Column(verticalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
-                Text("Users", style = MaterialTheme.typography.displaySmall)
-                Muted("Everyone who can sign in. Admins change everything. Managers read every store’s sales and nothing else. Store users work in their own stores.")
-                HswButton("Add user", { adding = true })
+                ScreenLead("Everyone who can sign in.", detail = "Admins change everything. Managers read every store’s sales and nothing else. Store users work in their own stores.")
+                HswButton("Add user", { adding = true }, Modifier.fillMaxWidth(), icon = ICON_PLUS)
             }
         }
         item(key = "twostep") { TwoStepCard(access.isOwner, vm) }
