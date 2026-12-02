@@ -8,7 +8,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
@@ -76,8 +75,16 @@ import au.com.hsw.orders.domain.problemOf
 import au.com.hsw.orders.domain.searchItems
 import au.com.hsw.orders.domain.templateOf
 import au.com.hsw.orders.ui.components.HswButton
+import au.com.hsw.orders.ui.components.HswIconButton
+import au.com.hsw.orders.ui.components.ICON_MINUS
+import au.com.hsw.orders.ui.components.ICON_PLUS
+import au.com.hsw.orders.ui.components.ICON_SCAN
+import au.com.hsw.orders.ui.components.LoadingBlock
+import au.com.hsw.orders.ui.components.ScreenLead
+import au.com.hsw.orders.ui.components.SectionTitle
+import au.com.hsw.orders.ui.components.tabular
+import au.com.hsw.orders.ui.theme.HswNative
 import au.com.hsw.orders.ui.components.HswField
-import au.com.hsw.orders.ui.components.LoadingState
 import au.com.hsw.orders.ui.components.Muted
 import au.com.hsw.orders.ui.theme.HswColor
 import au.com.hsw.orders.ui.theme.HswSize
@@ -88,7 +95,7 @@ import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import kotlinx.coroutines.launch
 import java.io.File
 
-private sealed interface LabelsAsk {
+internal sealed interface LabelsAsk {
     data object Clear : LabelsAsk
     data object SpacesLeft : LabelsAsk
     data class Delete(val job: LabelJob) : LabelsAsk
@@ -148,15 +155,46 @@ fun LabelsScreen(access: Access, onMessage: (String) -> Unit, vm: LabelsViewMode
     val afterCard = { if (scanning) scan() }
 
     if (stores.isEmpty()) { StateBlock("No stores yet", "Add a store on the Stores tab first."); return }
+
+    LabelsBody(access, s, v, vm, list, onScan = ::scan, afterCard = afterCard, onStore = { id ->
+        scanning = false
+        prefs.edit().putString(STORE_KEY, id).apply(); vm.changeStore(id)
+    }, onMessage = onMessage, onAsk = { ask = it })
+
+    when (val a = ask) {
+        LabelsAsk.Clear -> ConfirmDialog(
+            "Clear the queue?",
+            "The ${v.total} ${if (v.split) "${if (v.onToSort) "unsorted" else v.t.name} " else ""}${if (v.total == 1) "label" else "labels"} waiting will be removed${if (s.draft != null) "" else " on every device in this store"}.",
+            "Clear queue", onConfirm = vm::clearAll, onDismiss = { ask = null }, danger = true,
+        )
+        LabelsAsk.SpacesLeft -> ConfirmDialog(
+            "${v.sheet.spaceLeft} ${if (v.sheet.spaceLeft == 1) "space" else "spaces"} left on the sheet",
+            "The last sheet has ${v.sheet.onLast} of ${v.per} labels. Add more to fill it, or print now and keep the rest of the sheet for next time.",
+            "Print now", onConfirm = vm::printAll, onDismiss = { ask = null }, cancelLabel = "Add more",
+        )
+        is LabelsAsk.Delete -> ConfirmDialog(
+            "Delete this past print?",
+            "${a.job.labelCount} ${if (a.job.labelCount == 1) "label" else "labels"} printed ${vm.whenPrinted(a.job.printedAt)}. This cannot be undone.",
+            "Delete", onConfirm = { vm.deleteJob(a.job) }, onDismiss = { ask = null }, danger = true,
+        )
+        null -> Unit
+    }
+}
+
+/** The Labels screen for a state: the type switch, the finder, the queue and past prints. Separate so it can be drawn in a screenshot test. */
+@Composable
+internal fun LabelsBody(
+    access: Access, s: LabelsState, v: LabelsView, vm: LabelsViewModel, list: androidx.compose.foundation.lazy.LazyListState, onScan: () -> Unit, afterCard: () -> Unit,
+    onStore: (String) -> Unit, onMessage: (String) -> Unit, onAsk: (LabelsAsk) -> Unit,
+) {
+    val stores = access.stores
     val t = v.t
     val queue = v.queue
 
     LazyColumn(Modifier.fillMaxSize().imePadding(), state = list, contentPadding = PaddingValues(HswSize.spaceMd), verticalArrangement = Arrangement.spacedBy(HswSize.spaceSm)) {
         item(key = "head") {
-            Column(verticalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
-                Text("Labels", style = MaterialTheme.typography.displaySmall)
-                Muted("Scan or search items to add their labels, here or from Price check on any device. Print when the sheet is full, or print what you have.")
-            }
+            // The bar says Labels: the first line here says what the queue is for.
+            ScreenLead("Scan or search items to add their labels, here or from Price check on any device", detail = "Print when the sheet is full, or print what you have.")
         }
         s.draft?.let { d ->
             item(key = "draft") {
@@ -165,10 +203,7 @@ fun LabelsScreen(access: Access, onMessage: (String) -> Unit, vm: LabelsViewMode
         }
         item(key = "bar") {
             Column(verticalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
-                if (stores.size > 1) Picker("Store", stores.map { it.id to it.name }, s.storeId, { id ->
-                    scanning = false
-                    prefs.edit().putString(STORE_KEY, id).apply(); vm.changeStore(id)
-                })
+                if (stores.size > 1) Picker("Store", stores.map { it.id to it.name }, s.storeId, onStore)
                 TypeSwitch(
                     TEMPLATES.map { x -> Triple(x.id, x.name + (v.countIn(x.id).takeIf { it > 0 }?.let { " · $it" } ?: ""), x.hint) } +
                         (if (v.split && v.toSort > 0) listOf(Triple(SORT_KEY, "To sort · ${v.toSort}", "")) else emptyList()),
@@ -193,7 +228,7 @@ fun LabelsScreen(access: Access, onMessage: (String) -> Unit, vm: LabelsViewMode
         item(key = "finder") {
             Column(verticalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
                 ItemFinder(
-                    items = s.items, asking = v.asking, onScan = ::scan, onMessage = onMessage,
+                    items = s.items, asking = v.asking, onScan = onScan, onMessage = onMessage,
                     onPick = vm::pick, onAdd = { it, n -> vm.add(it.code, it.description, n) },
                 )
                 val p = s.picked
@@ -207,7 +242,7 @@ fun LabelsScreen(access: Access, onMessage: (String) -> Unit, vm: LabelsViewMode
         when {
             v.loading -> item(key = "qstate") {
                 if (s.waitingFailed) StateBlock("The labels waiting did not load", error = true, onRetry = vm::loadWaiting)
-                else Box(Modifier.fillMaxWidth().height(120.dp)) { LoadingState() }
+                else LoadingBlock(120.dp)
             }
             queue.isEmpty() -> item(key = "qstate") {
                 StateBlock("No ${if (v.split) "${t.name} " else ""}labels waiting", "Scan an item or search for it, give the number of labels, and add it.")
@@ -232,9 +267,9 @@ fun LabelsScreen(access: Access, onMessage: (String) -> Unit, vm: LabelsViewMode
                             Muted("of ${v.per}. Use this to carry on with a sheet that is already part used.")
                         }
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs), verticalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
-                            if (!v.onToSort) HswButton("Print ${v.total} ${if (v.total == 1) "label" else "labels"}", { if (v.sheet.spaceLeft > 0) ask = LabelsAsk.SpacesLeft else vm.printAll() }, enabled = v.total != 0)
+                            if (!v.onToSort) HswButton("Print ${v.total} ${if (v.total == 1) "label" else "labels"}", { if (v.sheet.spaceLeft > 0) onAsk(LabelsAsk.SpacesLeft) else vm.printAll() }, enabled = v.total != 0)
                             if (!v.onToSort && v.sheet.spaceLeft > 0 && v.full.print.isNotEmpty()) HswButton("Print full sheets only (${v.full.print.size})", vm::printFull, primary = false)
-                            DangerButton("Clear queue", { ask = LabelsAsk.Clear })
+                            DangerButton("Clear queue", { onAsk(LabelsAsk.Clear) })
                         }
                     }
                 }
@@ -242,41 +277,19 @@ fun LabelsScreen(access: Access, onMessage: (String) -> Unit, vm: LabelsViewMode
         }
 
         item(key = "pasthead") {
-            Row(Modifier.padding(top = HswSize.spaceLg), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
-                Text("Past prints", style = MaterialTheme.typography.titleLarge)
-                s.jobs.data?.let { Muted("${it.size}") }
-            }
+            SectionTitle("Past prints", Modifier.padding(top = HswSize.spaceMd), count = s.jobs.data?.size?.toString())
         }
         when (val jobs = s.jobs) {
-            Loaded.Loading -> item(key = "pastload") { Muted("Loading past prints…") }
+            Loaded.Loading -> item(key = "pastload") { LoadingBlock(96.dp) }
             Loaded.Failed -> item(key = "pastfail") { StateBlock("The past prints did not load", error = true, onRetry = vm::loadJobs) }
             is Loaded.Ready -> if (jobs.data.isEmpty()) item(key = "pastnone") {
                 StateBlock("Nothing printed yet", "Each print is kept here, so you can see it, change it, print it again or delete it.")
             } else items(jobs.data, key = { "job-" + it.id }) { j ->
                 PastPrint(j, vm.whenPrinted(j.printedAt), access.names[j.printedBy.lowercase()] ?: j.printedBy,
-                    onEdit = { vm.editJob(j) }, onReprint = { vm.reprintJob(j) }, onDelete = { ask = LabelsAsk.Delete(j) })
+                    onEdit = { vm.editJob(j) }, onReprint = { vm.reprintJob(j) }, onDelete = { onAsk(LabelsAsk.Delete(j)) })
             }
             Loaded.Off -> Unit
         }
-    }
-
-    when (val a = ask) {
-        LabelsAsk.Clear -> ConfirmDialog(
-            "Clear the queue?",
-            "The ${v.total} ${if (v.split) "${if (v.onToSort) "unsorted" else t.name} " else ""}${if (v.total == 1) "label" else "labels"} waiting will be removed${if (s.draft != null) "" else " on every device in this store"}.",
-            "Clear queue", onConfirm = vm::clearAll, onDismiss = { ask = null }, danger = true,
-        )
-        LabelsAsk.SpacesLeft -> ConfirmDialog(
-            "${v.sheet.spaceLeft} ${if (v.sheet.spaceLeft == 1) "space" else "spaces"} left on the sheet",
-            "The last sheet has ${v.sheet.onLast} of ${v.per} labels. Add more to fill it, or print now and keep the rest of the sheet for next time.",
-            "Print now", onConfirm = vm::printAll, onDismiss = { ask = null }, cancelLabel = "Add more",
-        )
-        is LabelsAsk.Delete -> ConfirmDialog(
-            "Delete this past print?",
-            "${a.job.labelCount} ${if (a.job.labelCount == 1) "label" else "labels"} printed ${vm.whenPrinted(a.job.printedAt)}. This cannot be undone.",
-            "Delete", onConfirm = { vm.deleteJob(a.job) }, onDismiss = { ask = null }, danger = true,
-        )
-        null -> Unit
     }
 }
 
@@ -289,7 +302,7 @@ private fun buildBold(before: String, bold: String, after: String) = buildAnnota
 private fun NoteWithAction(text: AnnotatedString, action: String, onAction: () -> Unit) {
     Column(Modifier.fillMaxWidth().background(HswColor.accentSoft, MaterialTheme.shapes.small).padding(start = HswSize.spaceMd, end = HswSize.spaceXs, top = HswSize.spaceSm)) {
         Text(text, color = HswColor.ink, style = MaterialTheme.typography.bodyMedium)
-        TextButton(onClick = onAction, modifier = Modifier.heightIn(min = HswSize.hit)) { Text(action, color = HswColor.link) }
+        TextButton(onClick = onAction, modifier = Modifier.heightIn(min = HswNative.touch)) { Text(action, color = HswColor.link, style = MaterialTheme.typography.labelLarge) }
     }
 }
 
@@ -297,9 +310,10 @@ private fun NoteWithAction(text: AnnotatedString, action: String, onAction: () -
 @Composable
 private fun CheckRow(label: String, checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
     Row(
-        Modifier.fillMaxWidth().heightIn(min = HswSize.hit).clip(MaterialTheme.shapes.small)
+        Modifier.fillMaxWidth().heightIn(min = HswNative.touch).clip(MaterialTheme.shapes.small)
             .clickable(enabled = enabled, role = Role.Checkbox) { onChange(!checked) },
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs),
     ) {
         Checkbox(checked, null, enabled = enabled, colors = CheckboxDefaults.colors(checkedColor = HswColor.accent, checkmarkColor = HswColor.accentInk, uncheckedColor = HswColor.field))
         Text(label, color = if (enabled) HswColor.ink else HswColor.muted, style = MaterialTheme.typography.bodyLarge)
@@ -390,13 +404,13 @@ private fun QueueLine(i: QueueItem, t: LabelTemplate, split: Boolean, category: 
         }
         BoxRow("Labels") { CommitBox(i.qty.toString(), "Number of labels for ${i.code}", KeyboardType.Number, onQty) }
         if (split) Picker("Move to", listOf("" to "To sort") + TEMPLATES.map { it.id to it.name }, category, onMove)
-        HswButton("Remove", onRemove, primary = false)
+        HswButton("Remove", onRemove, Modifier.padding(top = HswSize.space2xs), primary = false)
     }
 }
 
 @Composable
 private fun BoxRow(label: String, box: @Composable () -> Unit) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(HswSize.spaceSm)) {
         Text(label, Modifier.weight(1f), color = HswColor.muted, style = MaterialTheme.typography.bodyMedium)
         box()
     }
@@ -410,8 +424,8 @@ private fun PastPrint(j: LabelJob, printed: String, by: String, onEdit: () -> Un
         FactRow("Type", templateOf(j.template).name)
         FactRow("Labels", j.labelCount.toString())
         Text("Items", color = HswColor.muted, style = MaterialTheme.typography.bodyMedium)
-        Text(j.lines.take(3).joinToString(", ") { "${it.qty} × ${it.code}" } + if (j.lines.size > 3) " and ${j.lines.size - 3} more" else "", style = MaterialTheme.typography.bodyMedium)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs), verticalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
+        Text(j.lines.take(3).joinToString(", ") { "${it.qty} × ${it.code}" } + if (j.lines.size > 3) " and ${j.lines.size - 3} more" else "", style = MaterialTheme.typography.bodyMedium.tabular())
+        FlowRow(Modifier.padding(top = HswSize.space2xs), horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs), verticalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
             HswButton("Edit", onEdit, primary = false)
             HswButton("Print again", onReprint, primary = false)
             DangerButton("Delete", onDelete)
@@ -463,7 +477,7 @@ private fun ItemFinder(items: List<PriceItem>, asking: Boolean, onScan: () -> Un
             HswField("Find an item", find, { find = it }, Modifier.weight(1f), placeholder = "Type a code, barcode or name…", imeAction = ImeAction.Search, onDone = {
                 (findByScan(find, index) ?: matches.singleOrNull())?.let(::choose)
             })
-            HswButton("Scan", onScan)
+            HswButton("Scan", onScan, Modifier.heightIn(min = HswNative.field), primary = false, icon = ICON_SCAN)
         }
         if (matches.isNotEmpty()) Column(Modifier.fillMaxWidth().border(1.dp, HswColor.rule, MaterialTheme.shapes.medium).background(HswColor.paper2, MaterialTheme.shapes.medium)) {
             matches.forEachIndexed { n, m ->
@@ -497,9 +511,9 @@ private fun LabelCard(item: PriceItem, onAdd: suspend (Int, String, Boolean) -> 
         Text(buildBold("", item.code, " ${item.description}"), style = MaterialTheme.typography.bodyLarge)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
             Text("Labels", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-            HswButton("−", { qty = (n - 1).toString() }, primary = false, enabled = !busy && n > 1)
+            HswIconButton(ICON_MINUS, "One label fewer", { qty = (n - 1).toString() }, enabled = !busy && n > 1)
             QtyBox(qty, { qty = it.filter { c -> c in '0'..'9' }.take(2) }, "Number of labels for ${item.code}")
-            HswButton("+", { qty = (n + 1).toString() }, primary = false, enabled = !busy && n < MAX_QTY)
+            HswIconButton(ICON_PLUS, "One label more", { qty = (n + 1).toString() }, enabled = !busy && n < MAX_QTY)
         }
         CheckRow("Lock the type I choose", lock, onChange = { lock = it })
         FlowRow(horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs), verticalArrangement = Arrangement.spacedBy(HswSize.spaceXs), maxItemsInEachRow = 2) {
@@ -507,7 +521,7 @@ private fun LabelCard(item: PriceItem, onAdd: suspend (Int, String, Boolean) -> 
             HswButton("Sort later", { add("") }, Modifier.fillMaxWidth(), primary = false, enabled = !busy && n >= 1)
         }
         if (failed) Text("Not added. Check your connection and try again.", color = HswColor.error, style = MaterialTheme.typography.bodyMedium)
-        TextButton(onClick = onSkip, enabled = !busy, modifier = Modifier.heightIn(min = HswSize.hit)) { Text("Skip this item", color = HswColor.link) }
+        TextButton(onClick = onSkip, enabled = !busy, modifier = Modifier.heightIn(min = HswNative.touch)) { Text("Skip this item", color = HswColor.link, style = MaterialTheme.typography.labelLarge) }
     }
 }
 
