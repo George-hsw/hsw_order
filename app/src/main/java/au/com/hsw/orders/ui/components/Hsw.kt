@@ -1,6 +1,32 @@
 package au.com.hsw.orders.ui.components
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.IconButton
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.autofill.ContentType
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.draw.drawWithContent
+import au.com.hsw.orders.ui.theme.HswNative
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.contentType
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -40,15 +66,19 @@ fun HswLogo(width: Dp, modifier: Modifier = Modifier) {
     Image(painterResource(R.drawable.hsw_logo), contentDescription = "Howards Storage World", modifier = modifier.width(width).aspectRatio(861f / 230f))
 }
 
-/** Primary: the brand teal with ink on it. Secondary: paper with a hairline ink edge. Both are at least 44dp tall. */
+/**
+ * Primary: the brand teal with ink on it. Secondary: paper with a hairline ink edge. Both are 48 dp tall (Material's touch target), use the pill
+ * radius, press down a touch, and show a focus ring for a keyboard or switch.
+ */
 @Composable
 fun HswButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, primary: Boolean = true, enabled: Boolean = true, danger: Boolean = false) {
     val source = remember { MutableInteractionSource() }
     val shape = MaterialTheme.shapes.small
-    val m = modifier.heightIn(min = HswSize.hit).pressFeedback(source)
+    val m = modifier.heightIn(min = HswNative.touch).focusRing(source, shape).pressFeedback(source)
+    val padding = PaddingValues(horizontal = HswSize.spaceMd, vertical = HswSize.spaceXs)
     if (primary) {
         Button(
-            onClick = onClick, enabled = enabled, modifier = m, shape = shape, interactionSource = source,
+            onClick = onClick, enabled = enabled, modifier = m, shape = shape, interactionSource = source, contentPadding = padding,
             colors = ButtonDefaults.buttonColors(
                 containerColor = if (danger) HswColor.error else HswColor.accent,
                 contentColor = if (danger) HswColor.paper2 else HswColor.accentInk,
@@ -58,28 +88,53 @@ fun HswButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, 
         ) { Text(text, style = MaterialTheme.typography.labelLarge) }
     } else {
         OutlinedButton(
-            onClick = onClick, enabled = enabled, modifier = m, shape = shape, interactionSource = source,
+            onClick = onClick, enabled = enabled, modifier = m, shape = shape, interactionSource = source, contentPadding = padding,
             colors = ButtonDefaults.outlinedButtonColors(containerColor = HswColor.paper2, contentColor = HswColor.ink, disabledContentColor = HswColor.muted),
             border = BorderStroke(1.dp, if (enabled) HswColor.ink else HswColor.rule),
         ) { Text(text, style = MaterialTheme.typography.labelLarge) }
     }
 }
 
-/** A labelled text field: the label above, a hairline box below. */
+/** The web's :focus-visible: a 2 dp ring in the focus colour, just outside the control, while it has keyboard focus. */
+@Composable
+fun Modifier.focusRing(source: MutableInteractionSource, shape: Shape): Modifier {
+    val focused by source.collectIsFocusedAsState()
+    if (!focused) return this
+    return drawWithContent {
+        drawContent()
+        val gap = 3.dp.toPx(); val w = 2.dp.toPx()
+        val ring = shape.createOutline(Size(size.width + 2 * gap, size.height + 2 * gap), layoutDirection, this)
+        translate(-gap, -gap) { drawOutline(ring, HswColor.focus, style = Stroke(w)) }
+    }
+}
+
+/**
+ * A labelled text field: the label above, a hairline box below. A password field has a show or hide button. [contentType] tells the phone's
+ * autofill (a password manager) what the field holds; Next moves to the following field.
+ */
 @Composable
 fun HswField(
     label: String, value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier,
     keyboard: KeyboardType = KeyboardType.Text, password: Boolean = false, placeholder: String? = null,
-    imeAction: ImeAction = ImeAction.Next, onDone: (() -> Unit)? = null,
+    imeAction: ImeAction = ImeAction.Next, onDone: (() -> Unit)? = null, contentType: ContentType? = null,
 ) {
+    var shown by rememberSaveable { mutableStateOf(false) }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(HswSize.space2xs)) {
         Text(label, style = MaterialTheme.typography.labelMedium, color = HswColor.ink)
         OutlinedTextField(
             value = value, onValueChange = onChange, singleLine = true,
-            modifier = Modifier.fillMaxWidth().heightIn(min = HswSize.hit),
+            modifier = Modifier.fillMaxWidth().heightIn(min = HswSize.hit)
+                .then(if (contentType != null) Modifier.semantics { this.contentType = contentType } else Modifier),
             shape = MaterialTheme.shapes.medium,
             placeholder = placeholder?.let { { Text(it, color = HswColor.muted) } },
-            visualTransformation = if (password) PasswordVisualTransformation() else VisualTransformation.None,
+            trailingIcon = if (password) {
+                {
+                    IconButton(onClick = { shown = !shown }) {
+                        LineIcon(if (shown) ICON_EYE_OFF else ICON_EYE, HswColor.ink2, description = if (shown) "Hide password" else "Show password")
+                    }
+                }
+            } else null,
+            visualTransformation = if (password && !shown) PasswordVisualTransformation() else VisualTransformation.None,
             keyboardOptions = KeyboardOptions(keyboardType = if (password) KeyboardType.Password else keyboard, imeAction = imeAction),
             keyboardActions = KeyboardActions(onDone = { onDone?.invoke() }),
             colors = OutlinedTextFieldDefaults.colors(
@@ -88,6 +143,32 @@ fun HswField(
                 cursorColor = HswColor.focus,
             ),
         )
+    }
+}
+
+/**
+ * The shelf strip, the HSW signature: the teal band of a shelf label along the bottom edge. It marks the one current thing (the area used
+ * last on Home, an area's chosen tab) and is used nowhere else. A fill with nothing on it, as the teal always is.
+ */
+fun Modifier.shelfStrip(): Modifier = drawWithContent {
+    drawContent()
+    val h = HswNative.strip.toPx()
+    drawRect(HswColor.accent, Offset(0f, size.height - h), Size(size.width, h))
+}
+
+/** Line icons in a 24 x 24 box, stroked like the web's (1.75, round caps): an eye, the eye struck through, a back arrow. */
+const val ICON_EYE = "M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0"
+const val ICON_EYE_OFF = "M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0 M4 4l16 16"
+const val ICON_BACK = "M19 12H5 M11 18l-6-6 6-6"
+
+/** A line drawing from an SVG path in a 24 x 24 box, stroked 1.75 with round caps, the same as the web icons. Decorative unless [description] is given. */
+@Composable
+fun LineIcon(svgPath: String, color: Color, modifier: Modifier = Modifier, size: Dp = 24.dp, description: String? = null) {
+    val path = remember(svgPath) { PathParser().parsePathString(svgPath).toPath() }
+    Canvas(modifier.size(size).then(if (description != null) Modifier.semantics { contentDescription = description } else Modifier)) {
+        withTransform({ scale(this.size.width / 24f, this.size.width / 24f, pivot = Offset.Zero) }) {
+            drawPath(path, color, style = Stroke(width = 1.75f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+        }
     }
 }
 
