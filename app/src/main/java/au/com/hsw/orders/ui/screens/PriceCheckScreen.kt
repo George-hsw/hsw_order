@@ -36,6 +36,11 @@ import au.com.hsw.orders.data.ItemRow
 import au.com.hsw.orders.data.Product
 import au.com.hsw.orders.ui.components.HswButton
 import au.com.hsw.orders.ui.components.HswCard
+import au.com.hsw.orders.ui.components.ActionRow
+import au.com.hsw.orders.ui.components.BackLink
+import au.com.hsw.orders.ui.components.ICON_CHART
+import au.com.hsw.orders.ui.components.ICON_DOC
+import au.com.hsw.orders.ui.components.ICON_PRINT
 import au.com.hsw.orders.ui.components.ICON_SCAN
 import au.com.hsw.orders.ui.components.LoadingBlock
 import au.com.hsw.orders.ui.components.ScreenLead
@@ -163,6 +168,8 @@ private fun ItemCard(p: Product, canBack: Boolean, onBack: () -> Unit, queuing: 
     val price = it.price
     val status = it.status.trim().uppercase()
     HswCard {
+        // Back to the matches is a quiet link above the item, not another button.
+        if (canBack) BackLink("Back to the list", onBack, Modifier.padding(bottom = HswSize.space2xs))
         Text(it.description.ifBlank { it.code }, style = MaterialTheme.typography.titleLarge)
         Text(it.code + (if (!it.barcode.isNullOrBlank()) ", barcode ${it.barcode}" else ""), style = MaterialTheme.typography.bodyMedium.tabular(), color = HswColor.muted)
         // The moment of this screen: the price, large.
@@ -180,12 +187,14 @@ private fun ItemCard(p: Product, canBack: Boolean, onBack: () -> Unit, queuing: 
         Fact("Order in multiples of", qty(st?.moq ?: 1.0))
         Fact("Vendor", (st?.vendorNo ?: it.vendorNo ?: "–") + (if (!it.vendorItemNo.isNullOrBlank()) " (${it.vendorItemNo})" else ""))
         Fact("Category", (it.division?.takeIf { d -> d.isNotBlank() }?.let(::divisionLabel) ?: "–") + (if (!it.category.isNullOrBlank()) ", ${it.category}" else ""))
-        Column(Modifier.padding(top = HswSize.spaceXs), verticalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
-        HswButton("How it has sold here", onSales, Modifier.fillMaxWidth(), primary = false)
-        HswButton("Start a quote", onQuote, Modifier.fillMaxWidth(), primary = false)
-        if (price != null) HswButton(if (queuing) "Adding…" else "Add to print queue", onQueue, Modifier.fillMaxWidth(), primary = false, enabled = !queuing)
-        (st?.vendorNo ?: it.vendorNo)?.takeIf { v -> v.isNotEmpty() }?.let { v -> HswButton("Order this item", { onOrder(v) }, Modifier.fillMaxWidth()) }
-        if (canBack) HswButton("Back to the list", onBack, Modifier.fillMaxWidth(), primary = false)
+        // One primary (Order this item), then the other next steps as one quiet list of rows.
+        (st?.vendorNo ?: it.vendorNo)?.takeIf { v -> v.isNotEmpty() }?.let { v -> HswButton("Order this item", { onOrder(v) }, Modifier.fillMaxWidth().padding(top = HswSize.spaceXs)) }
+        Column(Modifier.padding(top = HswSize.space2xs)) {
+            Rule()
+            ActionRow("How it has sold here", onSales, icon = ICON_CHART)
+            Rule()
+            ActionRow("Start a quote", onQuote, icon = ICON_DOC)
+            if (price != null) { Rule(); ActionRow(if (queuing) "Adding…" else "Add to print queue", onQueue, icon = ICON_PRINT, enabled = !queuing) }
         }
     }
 }

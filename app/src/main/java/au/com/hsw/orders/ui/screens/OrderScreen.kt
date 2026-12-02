@@ -530,7 +530,7 @@ private fun Ledger(access: Access, s: OrderState, d: OrderDerived, vm: OrderView
     OrderCard {
         SectionTitle("This order", Modifier.padding(bottom = HswSize.space2xs))
         if (d.moqShort > 0) Text("MOQ not met on ${d.moqShort} ${if (d.moqShort == 1) "line" else "lines"}. Check before you copy.", color = HswColor.error, style = MaterialTheme.typography.titleMedium)
-        d.mov?.let { if (!it.met) MovFlag(it, d.totals.cost) }
+        // The minimum-order flag is in the bar at the bottom, beside Copy for NAV; once is enough (the web's phone layout shows it twice).
         FactRow("Vendor", s.vendor)
         Row(Modifier.fillMaxWidth().heightIn(min = 28.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text("Status", color = HswColor.muted, style = MaterialTheme.typography.bodyMedium)

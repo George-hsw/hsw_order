@@ -40,6 +40,6 @@ val AppTypography = Typography(
     bodyMedium = TextStyle(fontFamily = Face, fontWeight = FontWeight.Normal, fontSize = 14.sp, lineHeight = 20.sp),
     bodySmall = TextStyle(fontFamily = Face, fontWeight = FontWeight.Normal, fontSize = 12.sp, lineHeight = 16.sp),
     labelLarge = TextStyle(fontFamily = Face, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, lineHeight = 20.sp),
-    labelMedium = TextStyle(fontFamily = Face, fontWeight = FontWeight.Medium, fontSize = 14.sp, lineHeight = 18.sp),
+    labelMedium = TextStyle(fontFamily = Face, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, lineHeight = 18.sp), // the web's label and .chip: 600
     labelSmall = Base.labelSmall.copy(fontFamily = Face),
 )

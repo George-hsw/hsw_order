@@ -247,7 +247,7 @@ internal fun BuilderBody(
                                     .padding(horizontal = HswSize.spaceSm, vertical = HswSize.spaceXs),
                             ) {
                                 Text(androidx.compose.ui.text.buildAnnotatedString {
-                                    pushStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.Bold)); append(m.code); pop(); append(" "); append(m.description)
+                                    pushStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.SemiBold)); append(m.code); pop(); append(" "); append(m.description)
                                 }, style = MaterialTheme.typography.bodyMedium)
                                 Text(
                                     (m.price?.takeIf { it != 0.0 }?.let { money(Math.round(it * 100)) } ?: "no price") + (if (m.status.isNotEmpty() && m.status != "ACTIVE") ", ${m.status}" else ""),

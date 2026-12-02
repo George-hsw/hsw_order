@@ -68,6 +68,15 @@ const val ICON_MINUS = "M5 12h14"
 const val ICON_FLAG = "M5 21V4 M5 4h11l-2 4 2 4H5"
 const val ICON_CALENDAR = "M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z M4 10h16 M8 3v4 M16 3v4"
 const val ICON_SCAN = "M4 8V5a1 1 0 0 1 1-1h3 M16 4h3a1 1 0 0 1 1 1v3 M20 16v3a1 1 0 0 1-1 1h-3 M8 20H5a1 1 0 0 1-1-1v-3 M7 12h10"
+/** A chevron pointing on (a row that opens something), bars rising (sales), a page (a quote), a printer, a check mark. */
+const val ICON_CHEVRON_RIGHT = "M9 6l6 6-6 6"
+const val ICON_CHART = "M4 20h16 M7 16v-5 M12 16V6 M17 16v-8"
+const val ICON_DOC = "M7 3h7l5 5v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z M14 3v5h5 M9 13h6 M9 17h6"
+const val ICON_PRINT = "M7 9V4h10v5 M7 17H5a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-2 M7 14h10v6H7z"
+const val ICON_CHECK = "M5 12l5 5 9-10"
+/** Arrows up and down: a change on last year, so it never relies on colour alone. */
+const val ICON_UP = "M12 19V5 M6 11l6-6 6 6"
+const val ICON_DOWN = "M12 5v14 M6 13l6 6 6-6"
 
 /** Figures that line up in a column (OpenType tabular numbers): money, quantities, counts. */
 fun TextStyle.tabular(): TextStyle = copy(fontFeatureSettings = "tnum")
@@ -214,6 +223,35 @@ fun <T> FilterChips(options: List<Pair<T, String>>, selected: T, onSelect: (T) -
                 contentAlignment = Alignment.Center,
             ) { Text(label, style = MaterialTheme.typography.labelLarge.tabular(), color = if (on) HswColor.ink else HswColor.ink2, maxLines = 1) }
         }
+    }
+}
+
+/**
+ * A secondary action as a row in a list of them (the things you might do next with an item, after the one primary): a line icon, the words,
+ * a chevron at the end. 52 dp tall, the whole row is the target. Put [Rule]s between rows, or none inside a card's last group.
+ */
+@Composable
+fun ActionRow(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, icon: String? = null, enabled: Boolean = true) {
+    val color = if (enabled) HswColor.ink else HswColor.muted
+    Row(
+        modifier.fillMaxWidth().heightIn(min = 52.dp).clickable(enabled = enabled, role = Role.Button, onClick = onClick).padding(vertical = HswSize.spaceXs),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(HswSize.spaceSm),
+    ) {
+        icon?.let { LineIcon(it, if (enabled) HswColor.ink2 else HswColor.muted) }
+        Text(text, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, color = color, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        LineIcon(ICON_CHEVRON_RIGHT, HswColor.muted, size = 20.dp)
+    }
+}
+
+/** A quiet way back inside a screen (back to a list): the back arrow and the words in the link colour, 48 dp to touch, no button chrome. */
+@Composable
+fun BackLink(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Row(
+        modifier.heightIn(min = HswNative.touch).clip(MaterialTheme.shapes.small).clickable(role = Role.Button, onClick = onClick).padding(end = HswSize.spaceXs),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(HswSize.space2xs),
+    ) {
+        LineIcon(ICON_BACK, HswColor.link, size = 20.dp)
+        Text(text, style = MaterialTheme.typography.labelLarge, color = HswColor.link)
     }
 }
 
