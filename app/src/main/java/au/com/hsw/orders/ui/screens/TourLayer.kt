@@ -1,5 +1,7 @@
 package au.com.hsw.orders.ui.screens
 
+import au.com.hsw.orders.ui.components.HswIconButton
+import au.com.hsw.orders.ui.components.ICON_CLOSE
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
@@ -27,7 +29,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -106,7 +107,7 @@ fun TourLayer(isAdmin: Boolean, manager: Boolean, onShow: (String?) -> Unit, onC
                         Text(s.body, color = HswColor.ink2, style = MaterialTheme.typography.bodyMedium)
                     }
                 }
-                TextButton(onClick = ::finish, modifier = Modifier.align(Alignment.TopEnd).size(HswSize.hit).semantics { contentDescription = "Skip the tour" }) { Text("✕", color = HswColor.ink) }
+                HswIconButton(ICON_CLOSE, "Skip the tour", ::finish, Modifier.align(Alignment.TopEnd))
             }
             Row(Modifier.fillMaxWidth().padding(top = HswSize.spaceMd), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(HswSize.spaceMd)) {
                 // The web's .dots: 8 dp, wrapping, the current one in the accent edge and a little larger.

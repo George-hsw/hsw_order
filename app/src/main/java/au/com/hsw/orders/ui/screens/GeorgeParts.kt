@@ -1,5 +1,7 @@
 package au.com.hsw.orders.ui.screens
 
+import au.com.hsw.orders.ui.components.tabular
+import androidx.compose.material3.LocalTextStyle
 import android.Manifest
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
@@ -360,17 +362,17 @@ fun GeorgeQuoteCard(card: QuoteCard, active: Boolean, vm: GeorgeViewModel, onMes
     val scope = rememberCoroutineScope()
     val q = card.quote; val c = q.customer; val totals = card.computed
     OrderCard(Modifier.semantics { contentDescription = "${q.docType} to check" }) {
-        Text(buildAnnotatedString { withStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.Bold)) { append(q.docType) }; append(" for ${q.storeName}") })
+        Text(buildAnnotatedString { withStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.SemiBold)) { append(q.docType) }; append(" for ${q.storeName}") })
         Muted(listOf(c.name, c.phone, c.email, c.address).filter { it.isNotEmpty() }.joinToString(", "))
         totals.lines.forEach { l ->
             Row(verticalAlignment = Alignment.Top) {
                 Text("${jsNum(l.qty)} × ${l.description} (${l.code})", Modifier.weight(1f))
-                Text(money(l.totalCents), fontWeight = FontWeight.Bold)
+                Text(money(l.totalCents), style = LocalTextStyle.current.tabular())
             }
         }
-        if (totals.deliveryCents > 0) Row { Text("Delivery", Modifier.weight(1f)); Text(money(totals.deliveryCents), fontWeight = FontWeight.Bold) }
-        if (totals.installCents > 0) Row { Text("Installation", Modifier.weight(1f)); Text(money(totals.installCents), fontWeight = FontWeight.Bold) }
-        Text("Total ${money(totals.totalCents)}", fontWeight = FontWeight.Bold)
+        if (totals.deliveryCents > 0) Row { Text("Delivery", Modifier.weight(1f)); Text(money(totals.deliveryCents), style = LocalTextStyle.current.tabular()) }
+        if (totals.installCents > 0) Row { Text("Installation", Modifier.weight(1f)); Text(money(totals.installCents), style = LocalTextStyle.current.tabular()) }
+        Text("Total ${money(totals.totalCents)}", style = LocalTextStyle.current.tabular(), fontWeight = FontWeight.SemiBold)
         Muted("GST included ${money(totals.gstCents)}")
         when {
             saved.isNotEmpty() -> Muted("Saved as $saved. Open it under Quote, Documents${if (q.docType == DocType.ORDER) "; it is also listed on the Order screen to be ordered" else ""}.", Modifier.semantics { liveRegion = LiveRegionMode.Polite })

@@ -1,5 +1,7 @@
 package au.com.hsw.orders.ui.screens
 
+import au.com.hsw.orders.ui.components.HswIconButton
+import au.com.hsw.orders.ui.components.ICON_CLOSE
 import android.Manifest
 import android.net.Uri
 import androidx.activity.compose.BackHandler
@@ -170,7 +172,7 @@ private fun Dock(vm: GeorgeViewModel, peekState: PeekState) {
                         Modifier.heightIn(min = HswSize.hit).clip(MaterialTheme.shapes.small).background(HswColor.paper2).border(1.dp, HswColor.rule, MaterialTheme.shapes.small)
                             .clickable(role = Role.Button, onClick = p.second).padding(horizontal = HswSize.spaceSm),
                         contentAlignment = Alignment.CenterStart,
-                    ) { Text(p.first, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = if (i == 0) HswColor.accentEdge else HswColor.ink2) }
+                    ) { Text(p.first, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = if (i == 0) HswColor.accentEdge else HswColor.ink2) }
                 }
             }
             // Tapping the star tilts it and the suggestions slide up out of it; tapping a suggestion opens the chat and asks it.
@@ -211,7 +213,7 @@ private fun Panel(vm: GeorgeViewModel, photoOn: Boolean, onMessage: (String) -> 
             }
             Quiet("History", { vm.toggleHistory() }, pressed = vm.view == "history")
             if (vm.turns.isNotEmpty()) Quiet("New chat", { vm.newChat() }, enabled = !vm.busy)
-            TextButton({ vm.close() }, Modifier.semantics { contentDescription = "Close George" }) { Text("✕", color = HswColor.ink) }
+            HswIconButton(ICON_CLOSE, "Close George", { vm.close() })
         }
         Rule()
 
@@ -296,7 +298,7 @@ private fun History(vm: GeorgeViewModel, onDelete: (ChatSummary) -> Unit) {
             Rule()
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f).heightIn(min = HswSize.hit).clickable(role = Role.Button) { vm.reopen(c) }.padding(vertical = HswSize.spaceXs)) {
-                    Text(c.title.ifEmpty { "Chat" }, fontWeight = FontWeight.Bold)
+                    Text(c.title.ifEmpty { "Chat" }, style = MaterialTheme.typography.bodyLarge)
                     Text(mediumWhen(c.updatedAt), style = MaterialTheme.typography.bodySmall, color = HswColor.muted)
                 }
                 Quiet("Delete", { onDelete(c) }, description = "Delete the chat ${c.title.ifEmpty { "Chat" }}")
@@ -463,7 +465,7 @@ private fun TalkView(vm: GeorgeViewModel, reduced: Boolean, modifier: Modifier) 
             Box(Modifier.fillMaxSize().padding(HswSize.spaceLg).scale(inner).background(lerp(HswColor.paper2, HswColor.accent, 0.28f), CircleShape))
             GeorgeStar(Modifier.size(72.dp).scale(starScale).rotate(if (!reduced && stage == TalkStage.Thinking) turn else 0f), color = if (stage == TalkStage.Paused) HswColor.muted else HswColor.accent)
         }
-        Text(stage.says, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, fontWeight = FontWeight.Bold)
+        Text(stage.says, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, fontWeight = FontWeight.SemiBold)
         if (vm.problem.isNotEmpty()) Text(vm.problem)
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(HswSize.space2xs), modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
             if (vm.heard.isNotEmpty()) Text("You said: ${vm.heard}", style = MaterialTheme.typography.bodySmall, color = HswColor.muted)

@@ -1,5 +1,6 @@
 package au.com.hsw.orders.ui.screens
 
+import au.com.hsw.orders.ui.components.tabular
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -97,7 +98,7 @@ fun NoticesBell(state: NoticesState, onHide: (List<Notice>) -> Unit, onDone: (St
             if (count > 99) "99+" else "$count",
             Modifier.align(Alignment.TopEnd).padding(top = 2.dp).heightIn(min = 20.dp).widthIn(min = 20.dp)
                 .background(if (urgent) HswColor.error else HswColor.ink, MaterialTheme.shapes.extraLarge).padding(horizontal = HswSize.space3xs),
-            color = HswColor.paper2, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold,
+            color = HswColor.paper2, style = MaterialTheme.typography.labelMedium.tabular(), fontWeight = FontWeight.SemiBold,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
         )
         if (open) NoticePanel(state, onClose = { open = false }, onHide = onHide, onDone = onDone, onGo = { t -> open = false; onGo(t) }, onReload = onReload)
@@ -135,7 +136,7 @@ private fun NoticePanel(state: NoticesState, onClose: () -> Unit, onHide: (List<
             verticalArrangement = Arrangement.spacedBy(HswSize.spaceSm),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Notifications", Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text("Notifications", Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
                 if (state.shown.isNotEmpty()) Quiet("Mark all read", { onHide(state.shown) })
             }
             when {
@@ -164,7 +165,7 @@ private fun NoticeRow(n: Notice, onHide: (List<Notice>) -> Unit, onDone: (String
         Column(Modifier.weight(1f).padding(start = HswSize.spaceMd - 4.dp, end = HswSize.spaceSm, top = HswSize.spaceSm, bottom = HswSize.spaceSm), verticalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
             Column(verticalArrangement = Arrangement.spacedBy(HswSize.space3xs)) {
                 Text("${LEVEL_WORD[n.level]}, ${n.group}", color = HswColor.muted, style = MaterialTheme.typography.bodySmall)
-                Text(n.title, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium)
+                Text(n.title, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
                 n.detail?.let { Text(it, color = HswColor.muted, style = MaterialTheme.typography.bodyMedium) }
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs), verticalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
