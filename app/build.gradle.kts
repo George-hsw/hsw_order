@@ -12,6 +12,11 @@ plugins {
 val localProps = Properties().apply { rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) } }
 fun setting(name: String) = localProps.getProperty(name) ?: System.getenv(name) ?: ""
 
+// The release key lives outside the repo. keystore.properties is found through HSW_KEYSTORE_PROPERTIES (or local.properties' entry of
+// that name), else ../HSW_ORDERS_SIGNING/keystore.properties. Without it, a release build is left unsigned.
+val keystoreFile = file(setting("HSW_KEYSTORE_PROPERTIES").ifEmpty { "${rootDir}/../HSW_ORDERS_SIGNING/keystore.properties" })
+val keystoreProps = Properties().apply { keystoreFile.takeIf { it.exists() }?.inputStream()?.use { load(it) } }
+
 
 android {
     namespace = "au.com.hsw.orders"
@@ -30,16 +35,24 @@ android {
         buildConfigField("String", "SUPABASE_ANON_KEY", "\"${setting("SUPABASE_ANON_KEY")}\"")
     }
 
+    signingConfigs {
+        if (keystoreProps.getProperty("storeFile") != null) create("release") {
+            storeFile = file(keystoreProps.getProperty("storeFile"))
+            storePassword = keystoreProps.getProperty("storePassword")
+            keyAlias = keystoreProps.getProperty("keyAlias")
+            keyPassword = keystoreProps.getProperty("keyPassword")
+        }
+    }
+
     buildTypes {
         release {
+            signingConfig = signingConfigs.findByName("release")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            // Signing config: add your keystore.properties block here.
-            // See references/native-android-release.md.
         }
     }
 
