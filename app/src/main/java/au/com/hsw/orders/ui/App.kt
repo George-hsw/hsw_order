@@ -44,6 +44,7 @@ import au.com.hsw.orders.ui.screens.HomeScreen
 import au.com.hsw.orders.ui.screens.OrderArea
 import au.com.hsw.orders.ui.screens.OrderJump
 import au.com.hsw.orders.ui.screens.PriceCheckScreen
+import au.com.hsw.orders.ui.screens.StockTakeArea
 import androidx.activity.compose.BackHandler
 import au.com.hsw.orders.ui.screens.LoginScreen
 import au.com.hsw.orders.ui.screens.MfaScreen
@@ -130,6 +131,7 @@ private fun Shell(vm: AppViewModel, access: Access, onMessage: (String) -> Unit)
                 )
                 AreaId.Price -> PriceCheckScreen(access, onMessage, onOrder = { j -> jump = j; open = AreaId.Order })
                 AreaId.Order -> OrderArea(access, jump, onMessage)
+                AreaId.StockTake -> StockTakeArea(access, onMessage)
                 else -> open = null // an area that is not built is never offered, so this is not reached
             }
         }

@@ -48,11 +48,11 @@ fun OrderArea(access: Access, jump: OrderJump?, onMessage: (String) -> Unit) {
     }
 }
 
-/** Gives the content its own view models, cleared when it leaves the screen (another tab, Home, or a new jump). */
+/** Gives the content its own view models, cleared when it leaves the screen or any key changes (another tab, Home, a new jump). */
 @Composable
-private fun Scoped(tab: OrderTab, jump: OrderJump?, content: @Composable () -> Unit) {
+fun Scoped(vararg keys: Any?, content: @Composable () -> Unit) {
     val activity = LocalContext.current as ComponentActivity
-    val owner = remember(tab, jump) { VisitOwner(activity) }
+    val owner = remember(*keys) { VisitOwner(activity) }
     DisposableEffect(owner) { onDispose { owner.viewModelStore.clear() } }
     CompositionLocalProvider(LocalViewModelStoreOwner provides owner) { content() }
 }

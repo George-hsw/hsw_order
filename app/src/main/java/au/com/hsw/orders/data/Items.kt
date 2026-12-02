@@ -65,9 +65,6 @@ fun actualStock(s: StockRow): StockRow {
     return if (n != 0.0) s.copy(inventory = s.inventory - abs(n)) else s
 }
 
-private const val ITEM_COLUMNS = "code,description,vendor_no,vendor_item_no,barcode,division,category,status,price,blocked,promotion"
-private const val STOCK_COLUMNS = "item_code,inventory,qty_on_po,transfer_in,qty_sold_not_posted,moq,vendor_no"
-
 @Singleton
 class ItemsRepository @Inject constructor(private val client: SupabaseClient) {
     /** A barcode, an item number, or words from the name. Mirrors findItems in the web app's supabaseApi.ts. */
@@ -80,7 +77,7 @@ class ItemsRepository @Inject constructor(private val client: SupabaseClient) {
             val digits = if (clean.all { it.isDigit() }) clean.trimStart('0') else ""
             val forms = linkedSetOf(clean, clean.uppercase())
             if (digits.isNotEmpty()) for (pad in 0..5) forms.add("0".repeat(pad) + digits)
-            items = client.from("items").select(Columns.raw(ITEM_COLUMNS)) {
+            items = client.from("items").select(Columns.raw(ITEM_COLUMNS_FULL)) {
                 filter { or { forms.forEach { f -> eq("barcode", f); eq("code", f) } } }
                 limit(5)
             }.decodeList()
@@ -88,7 +85,7 @@ class ItemsRepository @Inject constructor(private val client: SupabaseClient) {
         if (items.isEmpty()) {
             // Words from the name (every word must appear), or the start of an item number.
             val words = clean.split(' ').take(5)
-            items = client.from("items").select(Columns.raw(ITEM_COLUMNS)) {
+            items = client.from("items").select(Columns.raw(ITEM_COLUMNS_FULL)) {
                 filter {
                     if (words.size == 1) or { ilike("description", "%${words[0]}%"); ilike("code", "${words[0]}%") }
                     else words.forEach { ilike("description", "%$it%") }
@@ -98,7 +95,8 @@ class ItemsRepository @Inject constructor(private val client: SupabaseClient) {
             }.decodeList()
         }
         if (items.isEmpty()) return emptyList()
-        val stock = client.from("store_stock").select(Columns.raw(STOCK_COLUMNS)) {
+        // The same columns as the web app's findItems: a stock take needs the store's cost and when its stock last synced.
+        val stock = client.from("store_stock").select(Columns.raw(STOCK_COLUMNS_FULL)) {
             filter { eq("store_id", storeId); isIn("item_code", items.map { it.code }) }
         }.decodeList<StockRow>().associateBy { it.itemCode }
         return items.map { Product(it, stock[it.code]?.let(::actualStock)) }

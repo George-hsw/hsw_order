@@ -40,4 +40,4 @@ fun Area.blurbFor(isOps: Boolean) = if (isOps && opsBlurb != null) opsBlurb else
  * Areas that exist in this Android app so far. Home shows only these: an area is never offered
  * until it works. Add an id here in the same change that builds the area, and update PARITY.md.
  */
-val BUILT_AREAS: Set<AreaId> = setOf(AreaId.Price, AreaId.Order)
+val BUILT_AREAS: Set<AreaId> = setOf(AreaId.Price, AreaId.Order, AreaId.StockTake)

@@ -163,8 +163,13 @@ class OrdersRepository @Inject constructor(private val client: SupabaseClient, p
     }.map { lenient.decodeFromJsonElement(it) }
 
     /** The vendor list for ordering: counts only items with a status that can be ordered, and when the store last synced. */
-    suspend fun orderVendors(storeId: String): VendorList = coroutineScope {
-        val vendors = async { client.postgrest.rpc("order_vendors", buildJsonObject { put("p_store", storeId) }).data }
+    suspend fun orderVendors(storeId: String): VendorList = vendorList("order_vendors", storeId)
+
+    /** Every vendor the store holds items from, with its item counts (a rolling stock count chooses from these). */
+    suspend fun vendors(storeId: String): VendorList = vendorList("store_vendors", storeId)
+
+    private suspend fun vendorList(fn: String, storeId: String): VendorList = coroutineScope {
+        val vendors = async { client.postgrest.rpc(fn, buildJsonObject { put("p_store", storeId) }).data }
         val sync = async {
             client.from("sync_runs").select(Columns.raw("finished_at")) {
                 filter { eq("store_id", storeId); eq("ok", true); filterNot("finished_at", FilterOperator.IS, "null") }
