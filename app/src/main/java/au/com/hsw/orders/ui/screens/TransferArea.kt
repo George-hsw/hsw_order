@@ -1,5 +1,7 @@
 package au.com.hsw.orders.ui.screens
 
+import au.com.hsw.orders.ui.components.tabular
+import androidx.compose.ui.semantics.heading
 import au.com.hsw.orders.data.GeorgeBridge
 import au.com.hsw.orders.data.Usage
 import androidx.compose.foundation.background
@@ -201,7 +203,7 @@ fun unitsWord(n: Int) = "$n ${if (n == 1) "unit" else "units"}"
 fun wholeOf(text: String): Int = text.filter { it in '0'..'9' }.take(9).toIntOrNull() ?: 0
 
 /** Bold item code, then the rest. */
-fun boldCode(code: String, rest: String) = buildAnnotatedString { withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(code) }; append(rest) }
+fun boldCode(code: String, rest: String) = buildAnnotatedString { withStyle(SpanStyle(fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum")) { append(code) }; append(rest) }
 
 /** One figure with its label and a line under it (the web StatTile in Charts.tsx: .stat, .stat-label, .stat-value, .stat-ly). `delta` sits under the value (Sales). */
 @Composable
@@ -210,10 +212,10 @@ fun StatTile(label: String, value: String, ly: String? = null, modifier: Modifie
         modifier.background(HswColor.paper2, MaterialTheme.shapes.medium).border(1.dp, HswColor.rule, MaterialTheme.shapes.medium).padding(HswSize.spaceMd),
         verticalArrangement = Arrangement.spacedBy(HswSize.space3xs),
     ) {
-        Text(label, color = HswColor.muted, style = MaterialTheme.typography.bodySmall)
-        Text(value, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+        Text(label, color = HswColor.muted, style = MaterialTheme.typography.bodySmall, maxLines = 2)
+        Text(value, style = MaterialTheme.typography.headlineSmall.tabular(), fontWeight = FontWeight.SemiBold)
         delta?.invoke()
-        ly?.let { Text(it, color = HswColor.muted, style = MaterialTheme.typography.bodySmall) }
+        ly?.let { Text(it, color = HswColor.muted, style = MaterialTheme.typography.bodySmall.tabular()) }
     }
 }
 
@@ -256,7 +258,7 @@ fun SelectQtyBox(value: Int, onChange: (Int) -> Unit, label: String, modifier: M
         value = field,
         onValueChange = { v -> field = v; onChange(wholeOf(v.text)) },
         enabled = enabled, singleLine = true,
-        textStyle = MaterialTheme.typography.titleMedium.copy(color = if (enabled) HswColor.ink else HswColor.muted, textAlign = TextAlign.End),
+        textStyle = MaterialTheme.typography.titleMedium.tabular().copy(color = if (enabled) HswColor.ink else HswColor.muted, textAlign = TextAlign.End),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
         cursorBrush = SolidColor(HswColor.focus),
         modifier = modifier.width(84.dp).heightIn(min = HswSize.hit)
@@ -345,7 +347,7 @@ fun ItemPicker(disabled: Boolean = false, onMessage: (String) -> Unit, onAdd: su
                     if (n > 0) Rule()
                     val source = remember { MutableInteractionSource() }
                     Row(
-                        Modifier.fillMaxWidth().heightIn(min = HswSize.hit).pressFeedback(source).clickable(source, null) { choose(m) }.padding(horizontal = HswSize.spaceSm, vertical = HswSize.spaceXs),
+                        Modifier.fillMaxWidth().heightIn(min = 56.dp).pressFeedback(source).clickable(source, null) { choose(m) }.padding(horizontal = HswSize.spaceSm, vertical = HswSize.spaceXs),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs),
                     ) {
                         Text(boldCode(m.code, " ${m.description}"), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
@@ -361,7 +363,7 @@ fun ItemPicker(disabled: Boolean = false, onMessage: (String) -> Unit, onAdd: su
 @Composable
 fun SectionHead(title: String, note: String? = null) {
     Column(verticalArrangement = Arrangement.spacedBy(HswSize.space2xs)) {
-        Text(title, style = MaterialTheme.typography.titleLarge)
+        Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
         note?.let { Muted(it) }
     }
 }

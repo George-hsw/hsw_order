@@ -1,5 +1,15 @@
 package au.com.hsw.orders.ui.screens
 
+import au.com.hsw.orders.ui.components.BackLink
+import au.com.hsw.orders.ui.components.Disclosure
+import au.com.hsw.orders.ui.components.HswIconButton
+import au.com.hsw.orders.ui.components.ICON_CLOSE
+import au.com.hsw.orders.ui.components.Stat
+import au.com.hsw.orders.ui.components.StatGrid
+import au.com.hsw.orders.ui.components.tabular
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.clickable
 import au.com.hsw.orders.ui.theme.animatedItems
 import androidx.compose.foundation.layout.Arrangement
@@ -85,7 +95,7 @@ private sealed interface PlanAsk {
 
 /** A draft: choose the stores, see the suggestion, adjust, send (the web Planner). */
 @Composable
-private fun Planner(d: ClosureDetail, p: PlanState, stores: List<StoreRow>, storeName: (String) -> String, access: Access, vm: ClosureDetailViewModel, onMessage: (String) -> Unit, onBack: () -> Unit) {
+internal fun Planner(d: ClosureDetail, p: PlanState, stores: List<StoreRow>, storeName: (String) -> String, access: Access, vm: ClosureDetailViewModel, onMessage: (String) -> Unit, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     var ask by remember { mutableStateOf<PlanAsk?>(null) }
     val isPush = d.closure.kind == "push" // a push has no stock pool: every chosen store is asked for its own quantity
@@ -108,18 +118,17 @@ private fun Planner(d: ClosureDetail, p: PlanState, stores: List<StoreRow>, stor
     LazyColumn(Modifier.fillMaxSize().imePadding(), contentPadding = PaddingValues(HswSize.spaceMd), verticalArrangement = Arrangement.spacedBy(HswSize.spaceSm)) {
         item(key = "head") {
             Column(verticalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
-                Text(title, style = MaterialTheme.typography.displaySmall)
+                BackLink(if (isPush) "All sends" else "All transfers", onBack)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
+                    Text(title, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+                    ToneChip("Draft", Tone.Warn)
+                }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs), verticalArrangement = Arrangement.spacedBy(HswSize.space2xs), itemVerticalAlignment = Alignment.CenterVertically) {
                     Muted(
                         (if (isPush) "${sum.items} ${if (sum.items == 1) "item" else "items"} to send to stores${closingStore?.let { ", from ${it.name}" } ?: ""}"
                         else "${closingStore?.name ?: "Closing store"}, ${sum.items} items, ${u(sum.units)} units") +
                             ". Started ${transferDay(d.closure.createdAt)}${if (d.closure.createdBy.isNotEmpty()) " by ${access.who(d.closure.createdBy)}" else ""}.",
                     )
-                    ToneChip("Draft", Tone.Warn)
-                }
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs), verticalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
-                    HswButton(if (isPush) "All sends" else "All transfers", onBack, primary = false)
-                    DangerButton("Delete draft", { ask = PlanAsk.Delete })
                 }
             }
         }
@@ -145,19 +154,19 @@ private fun Planner(d: ClosureDetail, p: PlanState, stores: List<StoreRow>, stor
         item(key = "list") {
             var open by remember { mutableStateOf(p.lines.isEmpty()) }
             OrderCard {
-                Text(
-                    (if (open) "▾ " else "▸ ") + "Items on this list (${p.lines.size}). Add, change or remove${if (isPush) ". The quantity is what each store is asked for" else ""}",
-                    Modifier.fillMaxWidth().heightIn(min = HswSize.hit).clickable(role = Role.Button) { open = !open }.padding(vertical = HswSize.spaceXs),
-                    style = MaterialTheme.typography.titleMedium,
-                )
+                Disclosure("Items on this list (${p.lines.size})", open, { open = !open }, aside = false)
+                Muted("Add, change or remove${if (isPush) ". The quantity is what each store is asked for" else ""}")
                 if (open) {
                     ItemPicker(disabled = p.listBusy, onMessage = onMessage) { item, qty -> vm.addLine(item.code, qty) }
                     p.lines.forEach { l ->
                         Rule()
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
-                            Column(Modifier.weight(1f)) { Text(l.itemCode, style = MaterialTheme.typography.titleMedium); Muted(l.description) }
+                            Column(Modifier.weight(1f)) {
+                                Text(l.description, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                Text(l.itemCode, style = MaterialTheme.typography.bodySmall.tabular(), color = HswColor.muted)
+                            }
                             CommitQtyBox(l.qty, "${if (isPush) "Per store" else "Quantity"} of ${l.itemCode}", enabled = !p.listBusy) { q -> q != l.qty && vm.changeLine(l.itemCode, q) }
-                            HswButton("Remove", { scope.launch { vm.changeLine(l.itemCode, 0) } }, primary = false, enabled = !p.listBusy)
+                            HswIconButton(ICON_CLOSE, "Remove ${l.itemCode}", { scope.launch { vm.changeLine(l.itemCode, 0) } }, enabled = !p.listBusy)
                         }
                     }
                 }
@@ -197,18 +206,18 @@ private fun Planner(d: ClosureDetail, p: PlanState, stores: List<StoreRow>, stor
                 else animatedItems(storeRows, key = { "s-" + it.store }) { r ->
                     OrderCard {
                         Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
-                            Text(storeName(r.store), style = MaterialTheme.typography.titleLarge)
-                            Muted("${unitsWord(r.units)}, ${money(r.lines.sumOf { it.qty * (cost[it.code] ?: 0.0) })}")
+                            Text(storeName(r.store), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                            Text("${unitsWord(r.units)}, ${money(r.lines.sumOf { it.qty * (cost[it.code] ?: 0.0) })}", style = MaterialTheme.typography.bodyMedium.tabular(), color = HswColor.muted)
                         }
                         r.lines.forEach { l ->
                             Rule()
                             Text(boldCode(l.code, " ${info[l.code]?.description ?: ""}"), style = MaterialTheme.typography.bodyMedium)
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(HswSize.spaceSm)) {
-                                FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(HswSize.spaceSm)) {
-                                    if (!isPush) CountFact("Available", (info[l.code]?.qty ?: 0).toString())
-                                    CountFact("Store needs", l.shortfall.toString())
-                                    if (!isPush) CountFact("Suggested", l.suggested.toString())
-                                }
+                                StatGrid(buildList {
+                                    if (!isPush) add(Stat("Available", (info[l.code]?.qty ?: 0).toString()))
+                                    add(Stat("Store needs", l.shortfall.toString()))
+                                    if (!isPush) add(Stat("Suggested", l.suggested.toString()))
+                                }, Modifier.weight(1f), columns = 3)
                                 Column(horizontalAlignment = Alignment.End) {
                                     SelectQtyBox(l.qty, { q -> vm.setQty(r.store, l.code, q) }, "Units of ${l.code} for ${storeName(r.store)}")
                                     if (!isPush && l.over && l.qty > 0) ToneChip("Above need", Tone.Warn)
@@ -222,9 +231,9 @@ private fun Planner(d: ClosureDetail, p: PlanState, stores: List<StoreRow>, stor
                     OrderCard(if (r.overAllocated) Modifier.alpha(0.6f) else Modifier) {
                         Text(boldCode(r.code, " ${info[r.code]?.description ?: ""}"), style = MaterialTheme.typography.bodyMedium, color = if (r.overAllocated) HswColor.muted else HswColor.ink)
                         val going = r.stores.filter { it.qty > 0 }
-                        if (going.isEmpty()) Muted("No one yet") else going.forEach { st -> Text(buildAnnotatedString { append(storeName(st.store) + " "); withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(st.qty.toString()) } }, style = MaterialTheme.typography.bodyMedium) }
+                        if (going.isEmpty()) Muted("No one yet") else going.forEach { st -> Text(buildAnnotatedString { append(storeName(st.store) + " "); withStyle(SpanStyle(fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum")) { append(st.qty.toString()) } }, style = MaterialTheme.typography.bodyMedium) }
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(HswSize.spaceSm)) {
-                            FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(HswSize.spaceSm), itemVerticalAlignment = Alignment.CenterVertically) {
+                            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(HswSize.spaceSm), verticalAlignment = Alignment.CenterVertically) {
                                 if (!isPush) {
                                     CountFact("Available", r.closing.toString())
                                     if (r.left > 0) ToneChip("Left over ${r.left}", Tone.Warn) else CountFact("Left over", r.left.toString())
@@ -243,6 +252,7 @@ private fun Planner(d: ClosureDetail, p: PlanState, stores: List<StoreRow>, stor
                     scope.launch { vm.prepareSend(storeName)?.let { ask = PlanAsk.Send(it) } }
                 }, Modifier.fillMaxWidth(), enabled = hasPlan && problems.isEmpty() && !p.sending && !p.working)
                 if (!p.planned) Muted(if (isPush) "Choose the stores and set the quantities to see who gets what." else "Choose the stores and work out the suggestions to see who gets what.")
+                DangerButton("Delete draft", { ask = PlanAsk.Delete }, Modifier.padding(top = HswSize.spaceSm))
             }
         }
     }
@@ -289,7 +299,7 @@ private fun Planner(d: ClosureDetail, p: PlanState, stores: List<StoreRow>, stor
 
 /** A sent closure: how each store answered, what is left, and a way to offer the left over to other stores (the web ClosureSent). */
 @Composable
-private fun Sent(d: ClosureDetail, offer: ReofferState?, stores: List<StoreRow>, storeName: (String) -> String, access: Access, vm: ClosureDetailViewModel, onBack: () -> Unit) {
+internal fun Sent(d: ClosureDetail, offer: ReofferState?, stores: List<StoreRow>, storeName: (String) -> String, access: Access, vm: ClosureDetailViewModel, onBack: () -> Unit) {
     var takeBack by remember { mutableStateOf<Pair<String, String>?>(null) }
     val closingStore = stores.firstOrNull { it.id == d.closure.closingStoreId }
     val progress = remember(d) { closureProgress(d.requests.map { it.status }) }
@@ -303,15 +313,15 @@ private fun Sent(d: ClosureDetail, offer: ReofferState?, stores: List<StoreRow>,
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(HswSize.spaceMd), verticalArrangement = Arrangement.spacedBy(HswSize.spaceSm)) {
         item(key = "head") {
             Column(verticalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
-                Text(title, style = MaterialTheme.typography.displaySmall)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs), verticalArrangement = Arrangement.spacedBy(HswSize.space2xs), itemVerticalAlignment = Alignment.CenterVertically) {
-                    Muted("${closingStore?.name ?: if (d.closure.kind == "push") "No sending store, so stores were asked to order" else "Closing store"}, sent ${transferWhen(d.closure.sentAt)}${if (d.closure.createdBy.isNotEmpty()) " by ${access.who(d.closure.createdBy)}" else ""}.")
+                BackLink("All transfers", onBack)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
+                    Text(title, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
                     ToneChip("Sent", Tone.Ok)
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
-                    HswButton("All transfers", onBack, primary = false)
-                    HswButton("Refresh", { vm.refresh() }, primary = false)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs), verticalArrangement = Arrangement.spacedBy(HswSize.space2xs), itemVerticalAlignment = Alignment.CenterVertically) {
+                    Muted("${closingStore?.name ?: if (d.closure.kind == "push") "No sending store, so stores were asked to order" else "Closing store"}, sent ${transferWhen(d.closure.sentAt)}${if (d.closure.createdBy.isNotEmpty()) " by ${access.who(d.closure.createdBy)}" else ""}.")
                 }
+                HswButton("Refresh", { vm.refresh() }, primary = false)
             }
         }
         item(key = "kpis") {
@@ -334,16 +344,16 @@ private fun Sent(d: ClosureDetail, offer: ReofferState?, stores: List<StoreRow>,
                     }
                     ToneChip(REQUEST_LABEL[r.status] ?: r.status, chipTone(REQUEST_CHIP[r.status] ?: ""))
                 }
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(HswSize.spaceMd), verticalArrangement = Arrangement.spacedBy(HswSize.space2xs)) {
-                    CountFact("Asked", "${lines.sumOf { it.qtyRequested }} (${money(lines.sumOf { it.qtyRequested * it.unitCost })})")
-                    CountFact("Accepted", if (r.status == "sent" || r.status == "cancelled") "–" else "${lines.sumOf { it.qtyAccepted ?: 0 }} (${money(lines.sumOf { (it.qtyAccepted ?: it.qtyRequested) * it.unitCost })})")
-                }
+                StatGrid(listOf(
+                    Stat("Asked", "${lines.sumOf { it.qtyRequested }} (${money(lines.sumOf { it.qtyRequested * it.unitCost })})"),
+                    Stat("Accepted", if (r.status == "sent" || r.status == "cancelled") "–" else "${lines.sumOf { it.qtyAccepted ?: 0 }} (${money(lines.sumOf { (it.qtyAccepted ?: it.qtyRequested) * it.unitCost })})"),
+                ), columns = 2)
                 when {
                     r.status == "declined" -> { Text(r.declineReason, style = MaterialTheme.typography.bodyMedium); Muted("${access.who(r.respondedBy)}, ${transferWhen(r.respondedAt)}") }
                     r.respondedAt != null -> Muted("${access.who(r.respondedBy)}, ${transferWhen(r.respondedAt)}${if (r.receivedAt != null) ". Received ${transferWhen(r.receivedAt)}" else if (r.copiedAt != null) ". Copied for NAV" else ""}")
                     else -> Muted("Not yet")
                 }
-                if (canTakeBack(r.status)) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { HswButton("Take back", { takeBack = r.id to storeName(r.toStoreId) }, primary = false) }
+                if (canTakeBack(r.status)) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { DangerButton("Take back", { takeBack = r.id to storeName(r.toStoreId) }) }
             }
         }
         item(key = "lefthead") { SectionHead("Left over", "What no live request holds: stock declined, lowered or taken back, and anything nobody needed.") }
@@ -352,9 +362,8 @@ private fun Sent(d: ClosureDetail, offer: ReofferState?, stores: List<StoreRow>,
             items(leftItems.take(30), key = { "l-" + it.itemCode }) { l ->
                 OrderCard {
                     Text(boldCode(l.itemCode, " ${l.description}"), style = MaterialTheme.typography.bodyMedium)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(HswSize.spaceMd), itemVerticalAlignment = Alignment.CenterVertically) {
-                        CountFact("On the sheet", l.qty.toString())
-                        CountFact("With stores", (l.qty - (left[l.itemCode] ?: 0)).toString())
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        StatGrid(listOf(Stat("On the sheet", l.qty.toString()), Stat("With stores", (l.qty - (left[l.itemCode] ?: 0)).toString())), Modifier.weight(1f), columns = 2)
                         ToneChip("Left over ${left[l.itemCode]}", Tone.Warn)
                     }
                 }
@@ -394,7 +403,7 @@ private fun Reoffer(d: ClosureDetail, o: ReofferState, left: Map<String, Int>, s
             else perStore.forEach { (s, unitsN, lines) ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
                     Text(storeName(s), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                    Muted("$lines ${if (lines == 1) "item" else "items"}, ${unitsWord(unitsN)}")
+                    Text("$lines ${if (lines == 1) "item" else "items"}, ${unitsWord(unitsN)}", style = MaterialTheme.typography.bodyMedium.tabular(), color = HswColor.muted)
                 }
             }
             if (unplaced > 0) Muted("$unplaced units would still be left over.")

@@ -1,5 +1,14 @@
 package au.com.hsw.orders.ui.screens
 
+import au.com.hsw.orders.ui.theme.HswColor
+import au.com.hsw.orders.ui.components.HswCard
+import au.com.hsw.orders.ui.components.HswIconButton
+import au.com.hsw.orders.ui.components.ICON_CLOSE
+import au.com.hsw.orders.ui.components.ScreenLead
+import au.com.hsw.orders.ui.components.SectionTitle
+import au.com.hsw.orders.ui.components.Stat
+import au.com.hsw.orders.ui.components.StatGrid
+import au.com.hsw.orders.ui.components.tabular
 import au.com.hsw.orders.data.Usage
 import au.com.hsw.orders.ui.theme.animatedItems
 import androidx.compose.foundation.layout.Arrangement
@@ -117,6 +126,18 @@ fun HoldsScreen(onMessage: (String) -> Unit, vm: HoldsViewModel) {
     if (s.failed) return StateBlock("The holds did not load", error = true, onRetry = vm::load)
     if (stores == null || holds == null) return LoadingState()
 
+    HoldsBody(stores, holds, names, s, vm, onMessage, onRemove = { ask = it })
+
+    ask?.let { h ->
+        val storeName = { id: String -> stores.firstOrNull { it.id == id }?.name ?: "A store" }
+        ConfirmDialog("Stop holding ${h.itemCode} at ${storeName(h.storeId)}?", "The store will no longer be asked to keep a minimum of this item.", "Stop holding",
+            onConfirm = { vm.remove(h, storeName(h.storeId)) }, onDismiss = { ask = null }, danger = true)
+    }
+}
+
+/** Always in stock for a state: adding a hold, and the held items. Drawn in screenshot tests. */
+@Composable
+internal fun HoldsBody(stores: List<StoreRow>, holds: List<HoldRow>, names: Map<String, String>?, s: HoldsState, vm: HoldsViewModel, onMessage: (String) -> Unit, onRemove: (HoldRow) -> Unit) {
     val active = stores.filter { it.active }
     val storeName = { id: String -> stores.firstOrNull { it.id == id }?.name ?: "A store" }
     val picked = s.chosen ?: active.map { it.id }.toSet()
@@ -125,8 +146,8 @@ fun HoldsScreen(onMessage: (String) -> Unit, vm: HoldsViewModel) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(HswSize.spaceMd), verticalArrangement = Arrangement.spacedBy(HswSize.spaceSm)) {
         item(key = "head") {
             Column(verticalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
-                Text("Always in stock", style = MaterialTheme.typography.displaySmall)
-                Muted("Choose items a store must always have, and the least it should hold. When a store falls below it, the item is added to that store’s suggested order, and it shows on the Hold tab of the vendor.")
+                ScreenLead("Choose items a store must always have, and the least it should hold",
+                    detail = "When a store falls below it, the item is added to that store’s suggested order, and it shows on the Hold tab of the vendor.")
             }
         }
         item(key = "add") {
@@ -144,32 +165,22 @@ fun HoldsScreen(onMessage: (String) -> Unit, vm: HoldsViewModel) {
         }
         item(key = "listhead") {
             Column(verticalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
-                Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
-                    Text("Held items", style = MaterialTheme.typography.titleLarge)
-                    Muted("${rows.size} ${if (rows.size == 1) "hold" else "holds"}")
-                }
-                Picker("Store", listOf("" to "All stores") + active.map { it.id to it.name }, s.filter, vm::setFilter)
+                SectionTitle("Held items", count = "${rows.size} ${if (rows.size == 1) "hold" else "holds"}")
+                Picker("Store", listOf("" to "All stores") + active.map { it.id to it.name }, s.filter, vm::setFilter, Modifier.fillMaxWidth())
             }
         }
         if (rows.isEmpty()) item(key = "none") { StateBlock("Nothing is held yet", "Add an item above to make sure stores always have it.") }
         else animatedItems(rows, key = { it.storeId + "|" + it.itemCode }) { h ->
-            OrderCard {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+            HswCard {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
                     Column(Modifier.weight(1f)) {
-                        Text(h.itemCode, style = MaterialTheme.typography.titleMedium)
-                        Muted(names?.get(h.itemCode) ?: "")
+                        Text(names?.get(h.itemCode)?.takeIf { it.isNotEmpty() } ?: h.itemCode, style = MaterialTheme.typography.titleMedium)
+                        Text(h.itemCode, style = MaterialTheme.typography.bodySmall.tabular(), color = HswColor.muted)
                     }
-                    HswButton("Remove", { ask = h }, primary = false)
+                    HswIconButton(ICON_CLOSE, "Remove ${h.itemCode} at ${storeName(h.storeId)}", { onRemove(h) })
                 }
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(HswSize.spaceMd)) {
-                    CountFact("Store", storeName(h.storeId)); CountFact("Minimum", n(h.minQty))
-                }
+                StatGrid(listOf(Stat("Store", storeName(h.storeId)), Stat("Minimum", n(h.minQty))), columns = 2)
             }
         }
-    }
-
-    ask?.let { h ->
-        ConfirmDialog("Stop holding ${h.itemCode} at ${storeName(h.storeId)}?", "The store will no longer be asked to keep a minimum of this item.", "Stop holding",
-            onConfirm = { vm.remove(h, storeName(h.storeId)) }, onDismiss = { ask = null }, danger = true)
     }
 }

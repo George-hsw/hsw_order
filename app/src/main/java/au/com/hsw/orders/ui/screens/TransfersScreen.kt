@@ -1,5 +1,12 @@
 package au.com.hsw.orders.ui.screens
 
+import au.com.hsw.orders.ui.theme.HswColor
+import au.com.hsw.orders.ui.components.HswCard
+import au.com.hsw.orders.ui.components.LoadingBlock
+import au.com.hsw.orders.ui.components.ScreenLead
+import au.com.hsw.orders.ui.components.ValueRow
+import au.com.hsw.orders.ui.components.tabular
+import androidx.compose.foundation.layout.padding
 import au.com.hsw.orders.data.Usage
 import au.com.hsw.orders.ui.theme.animatedItems
 import androidx.compose.foundation.layout.Arrangement
@@ -160,11 +167,26 @@ fun TransfersScreen(access: Access, onMessage: (String) -> Unit, vm: TransfersVi
     val data = s.data.data
     val all = data?.requests ?: emptyList()
     val lines = data?.lines ?: emptyList()
+    fun linesOf(id: String) = lines.filter { it.requestId == id }
+    TransfersBody(access, s, vm)
+
+    val open = s.openId?.let { id -> all.firstOrNull { it.id == id } }
+    if (open != null) RequestDialog(open, linesOf(open.id), storeName(open.toStoreId), multi, access, s, vm, onMessage)
+}
+
+/** A store's stock transfers for a state, waiting ones first. Drawn in screenshot tests. */
+@Composable
+internal fun TransfersBody(access: Access, s: TransfersState, vm: TransfersViewModel) {
+    val multi = access.multi
+    val storeName = { id: String -> access.stores.firstOrNull { it.id == id }?.name ?: "A store" }
+    val data = s.data.data
+    val all = data?.requests ?: emptyList()
+    val lines = data?.lines ?: emptyList()
+    fun linesOf(id: String) = lines.filter { it.requestId == id }
     val shown = remember(all, s.filter) {
         all.filter { s.filter.isEmpty() || it.toStoreId == s.filter }
             .sortedWith(compareByDescending<RequestRow> { awaitingAnswer(it.status) }.thenByDescending { it.sentAt })
     }
-    fun linesOf(id: String) = lines.filter { it.requestId == id }
     fun units(id: String) = linesOf(id).sumOf { it.qtyAccepted ?: it.qtyRequested }
     fun value(id: String) = linesOf(id).sumOf { (it.qtyAccepted ?: it.qtyRequested) * it.unitCost }
     val waiting = all.count { awaitingAnswer(it.status) }
@@ -172,42 +194,40 @@ fun TransfersScreen(access: Access, onMessage: (String) -> Unit, vm: TransfersVi
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(HswSize.spaceMd), verticalArrangement = Arrangement.spacedBy(HswSize.spaceSm)) {
         item(key = "head") {
             Column(verticalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
-                Text("Stock transfers", style = MaterialTheme.typography.displaySmall)
-                Muted("Stock sent to your store by management. Open each one, copy the adjustment into NAV, then mark it done. If your store cannot take it, decline it and say why." +
-                    if (waiting > 0) " $waiting ${if (waiting == 1) "is" else "are"} waiting to be copied." else "")
-                if (multi) Picker("Store", listOf("" to "All my stores") + access.stores.map { it.id to it.name }, s.filter, vm::setFilter)
+                // The bar and the tab name the area: the first line says what waits, then how it works.
+                ScreenLead(
+                    if (waiting > 0) "$waiting ${if (waiting == 1) "is" else "are"} waiting to be copied" else "Stock sent to your store by management",
+                    detail = (if (waiting > 0) "Stock sent to your store by management. " else "") +
+                        "Open each one, copy the adjustment into NAV, then mark it done. If your store cannot take it, decline it and say why.",
+                )
+                if (multi) Picker("Store", listOf("" to "All my stores") + access.stores.map { it.id to it.name }, s.filter, vm::setFilter, Modifier.fillMaxWidth())
             }
         }
         when {
             s.data is Loaded.Failed -> item(key = "failed") { StateBlock("Your stock transfers did not load", "Check your connection and try again.", error = true, onRetry = vm::load) }
-            data == null -> item(key = "loading") { Box(Modifier.fillMaxWidth().height(160.dp)) { LoadingState() } }
+            data == null -> item(key = "loading") { LoadingBlock(160.dp) }
             shown.isEmpty() -> item(key = "empty") { StateBlock("No stock transfers", "When management sends stock to your store, it shows here, and in the bell, as soon as it is sent.") }
             else -> animatedItems(shown, key = { it.id }) { r ->
                 val (label, chip) = storeStatus(r.status, r.copiedAt)
                 val u = units(r.id)
-                OrderCard {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                HswCard(selected = awaitingAnswer(r.status)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
                         Column(Modifier.weight(1f)) {
                             Text(r.fromStoreName.ifEmpty { "Management" }, style = MaterialTheme.typography.titleMedium)
                             if (r.round > 1) Muted("Sent again")
                         }
                         ToneChip(label, chipTone(chip))
                     }
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(HswSize.spaceMd), verticalArrangement = Arrangement.spacedBy(HswSize.space2xs)) {
-                        if (multi) CountFact("To", storeName(r.toStoreId))
-                        CountFact("Quantity", "${unitsWord(u)}, ${money(value(r.id))} at cost")
-                        CountFact("Sent", transferWhen(r.sentAt))
-                    }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                        HswButton(if (awaitingAnswer(r.status)) "Copy" else "Open", { vm.open(r.id) }, primary = awaitingAnswer(r.status))
-                    }
+                    if (multi) ValueRow("To", storeName(r.toStoreId))
+                    ValueRow("Quantity", "${unitsWord(u)}, ${money(value(r.id))} at cost")
+                    ValueRow("Sent", transferWhen(r.sentAt))
+                    // Waiting ones are marked by their edge; Copy is a per-card action, so it stays secondary.
+                    HswButton(if (awaitingAnswer(r.status)) "Copy" else "Open", { vm.open(r.id) }, Modifier.fillMaxWidth().padding(top = HswSize.space2xs), primary = false)
                 }
             }
         }
     }
 
-    val open = s.openId?.let { id -> all.firstOrNull { it.id == id } }
-    if (open != null) RequestDialog(open, linesOf(open.id), storeName(open.toStoreId), multi, access, s, vm, onMessage)
 }
 
 /** One request: its lines, Copy for NAV, Decline (while it waits) and Mark done (once copied). */
@@ -230,10 +250,10 @@ private fun RequestDialog(req: RequestRow, lines: List<RequestLineRow>, storeNam
             Rule()
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(HswSize.spaceSm)) {
                 Column(Modifier.weight(1f)) {
-                    Text(l.itemCode, style = MaterialTheme.typography.titleMedium)
-                    Muted(l.description)
+                    Text(l.description, style = MaterialTheme.typography.bodyLarge)
+                    Text(l.itemCode, style = MaterialTheme.typography.bodySmall.tabular(), color = HswColor.muted)
                 }
-                Text((l.qtyAccepted ?: l.qtyRequested).toString(), style = MaterialTheme.typography.titleMedium)
+                Text((l.qtyAccepted ?: l.qtyRequested).toString(), style = MaterialTheme.typography.titleMedium.tabular())
             }
         }
         Rule()

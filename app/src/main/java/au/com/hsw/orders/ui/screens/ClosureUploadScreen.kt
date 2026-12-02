@@ -1,5 +1,13 @@
 package au.com.hsw.orders.ui.screens
 
+import au.com.hsw.orders.ui.components.BackLink
+import au.com.hsw.orders.ui.components.Disclosure
+import au.com.hsw.orders.ui.components.HswIconButton
+import au.com.hsw.orders.ui.components.ICON_CHECK
+import au.com.hsw.orders.ui.components.ICON_CLOSE
+import au.com.hsw.orders.ui.components.LineIcon
+import au.com.hsw.orders.ui.components.tabular
+import androidx.compose.ui.text.style.TextOverflow
 import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -226,6 +234,14 @@ fun ClosureUploadScreen(stores: List<StoreRow>, onMessage: (String) -> Unit, onC
             vm.pick(name, runCatching { context.contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull())
         }
     }
+    ClosureUploadBody(stores, s, vm, onMessage, onCancel, onDone, onChoose = {
+        chooser.launch(arrayOf("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "text/csv", "text/comma-separated-values", "application/csv", "text/plain", "application/vnd.ms-excel"))
+    })
+}
+
+/** A new send for a state: the kind, the store, the list or sheet, and its checks. Drawn in screenshot tests. */
+@Composable
+internal fun ClosureUploadBody(stores: List<StoreRow>, s: UploadState, vm: ClosureUploadViewModel, onMessage: (String) -> Unit, onCancel: () -> Unit, onDone: (String) -> Unit, onChoose: () -> Unit) {
     val store = stores.firstOrNull { it.id == s.storeId }
     val push = s.kind == "push"
     val needsStore = s.kind == "closure" && store == null // a closure needs its closing store; a push may have no sending store
@@ -253,9 +269,12 @@ fun ClosureUploadScreen(stores: List<StoreRow>, onMessage: (String) -> Unit, onC
                 s.handLines.forEach { l ->
                     Rule()
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
-                        Column(Modifier.weight(1f)) { Text(l.code, style = MaterialTheme.typography.titleMedium); Muted(l.description) }
+                        Column(Modifier.weight(1f)) {
+                            Text(l.description, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Text(l.code, style = MaterialTheme.typography.bodySmall.tabular(), color = HswColor.muted)
+                        }
                         CommitQtyBox(l.qty, "Quantity of ${l.code}", enabled = !busy) { q -> vm.setHandQty(l.code, q) }
-                        HswButton("Remove", { vm.removeHand(l.code) }, primary = false, enabled = !busy)
+                        HswIconButton(ICON_CLOSE, "Remove ${l.code}", { vm.removeHand(l.code) }, enabled = !busy)
                     }
                 }
             } else {
@@ -264,9 +283,7 @@ fun ClosureUploadScreen(stores: List<StoreRow>, onMessage: (String) -> Unit, onC
                     verticalArrangement = Arrangement.spacedBy(HswSize.spaceXs), horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Text(if (s.reading) "Reading…" else "Choose the stock sheet", style = MaterialTheme.typography.bodyLarge)
-                    HswButton("Choose a file", {
-                        chooser.launch(arrayOf("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "text/csv", "text/comma-separated-values", "application/csv", "text/plain", "application/vnd.ms-excel"))
-                    }, primary = false, enabled = !s.reading && !busy)
+                    HswButton("Choose a file", onChoose, primary = false, enabled = !s.reading && !busy)
                     Muted("An Excel (.xlsx) or CSV file with an item number column and a quantity column.")
                 }
             }
@@ -281,8 +298,11 @@ fun ClosureUploadScreen(stores: List<StoreRow>, onMessage: (String) -> Unit, onC
                 preview.forEach { l ->
                     Rule()
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(HswSize.spaceSm)) {
-                        Column(Modifier.weight(1f)) { Text(l.code, style = MaterialTheme.typography.titleMedium); Muted(l.description.ifEmpty { "–" }) }
-                        Text(l.qty.toString(), style = MaterialTheme.typography.titleMedium)
+                        Column(Modifier.weight(1f)) {
+                            Text(l.description.ifEmpty { "–" }, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Text(l.code, style = MaterialTheme.typography.bodySmall.tabular(), color = HswColor.muted)
+                        }
+                        Text(l.qty.toString(), style = MaterialTheme.typography.titleMedium.tabular())
                     }
                 }
                 if (read.parsed.lines.size > preview.size) Muted("The first ${preview.size} are shown.")
@@ -299,7 +319,7 @@ fun ClosureUploadScreen(stores: List<StoreRow>, onMessage: (String) -> Unit, onC
                 if (needsStore && !stop) Muted("Choose the closing store above to continue.")
             }
         } else {
-            Row { HswButton("Back", onCancel, primary = false) }
+            BackLink("Back", onCancel)
         }
     }
 }
@@ -317,13 +337,12 @@ internal fun Checks(checks: List<Check>, blockedLead: String = "Blocked") {
             bad = stop.isNotEmpty(),
         )
         bad.forEach { c -> Text(boldCode("${c.label}.", " ${c.detail}"), style = MaterialTheme.typography.bodyMedium) }
-        Text(
-            (if (open) "▾ " else "▸ ") + "See every check",
-            Modifier.fillMaxWidth().heightIn(min = HswSize.hit).clickable(role = Role.Button) { open = !open }.padding(vertical = HswSize.spaceSm),
-            color = HswColor.link, style = MaterialTheme.typography.labelLarge,
-        )
+        Disclosure("See every check", open, { open = !open })
         if (open) checks.forEach { c ->
-            Text((if (c.ok) "✓ " else "✕ ") + c.label, color = if (c.ok) HswColor.success else HswColor.error, style = MaterialTheme.typography.bodyMedium)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
+                LineIcon(if (c.ok) ICON_CHECK else ICON_CLOSE, if (c.ok) HswColor.success else HswColor.error, size = 20.dp, description = if (c.ok) "Passed" else "Failed")
+                Text(c.label, color = if (c.ok) HswColor.success else HswColor.error, style = MaterialTheme.typography.bodyMedium)
+            }
         }
     }
 }

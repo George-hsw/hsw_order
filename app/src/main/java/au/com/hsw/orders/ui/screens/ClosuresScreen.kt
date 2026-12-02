@@ -1,5 +1,12 @@
 package au.com.hsw.orders.ui.screens
 
+import au.com.hsw.orders.ui.components.HswCard
+import au.com.hsw.orders.ui.components.LoadingBlock
+import au.com.hsw.orders.ui.components.ScreenLead
+import au.com.hsw.orders.ui.components.ICON_PLUS
+import au.com.hsw.orders.ui.components.tabular
+import au.com.hsw.orders.ui.theme.HswColor
+import androidx.compose.foundation.layout.padding
 import au.com.hsw.orders.data.Usage
 import au.com.hsw.orders.ui.theme.animatedItems
 import androidx.compose.foundation.layout.Arrangement
@@ -105,6 +112,12 @@ fun ClosuresScreen(access: Access, onMessage: (String) -> Unit, vm: ClosuresView
         ClosureScreen.List -> Unit
     }
 
+    ClosuresBody(access, stores, s, vm)
+}
+
+/** The sends, newest first, with how far each has got. Drawn in screenshot tests. */
+@Composable
+internal fun ClosuresBody(access: Access, stores: List<StoreRow>, s: ClosuresState, vm: ClosuresViewModel) {
     val storeName = { id: String? -> if (id == null) "Operations" else stores.firstOrNull { it.id == id }?.name ?: "A store" } // a push may have no sending store
     val titleOf = { c: ClosureRow -> c.name.ifEmpty { if (c.kind == "push") "Items for stores" else "${storeName(c.closingStoreId)} closing" } }
     val data = s.list.data
@@ -112,14 +125,14 @@ fun ClosuresScreen(access: Access, onMessage: (String) -> Unit, vm: ClosuresView
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(HswSize.spaceMd), verticalArrangement = Arrangement.spacedBy(HswSize.spaceSm)) {
         item(key = "head") {
             Column(verticalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
-                Text("Send to stores", style = MaterialTheme.typography.displaySmall)
-                Muted("Send a list of items to all stores or only some, and see how each store answers. Also used when a store closes, to share its stock. Stores see theirs under Stock transfers.")
-                HswButton("New send", { vm.go(ClosureScreen.Upload) })
+                ScreenLead("Send a list of items to all stores or only some, and see how each store answers",
+                    detail = "Also used when a store closes, to share its stock. Stores see theirs under Stock transfers.")
+                HswButton("New send", { vm.go(ClosureScreen.Upload) }, Modifier.fillMaxWidth(), icon = ICON_PLUS)
             }
         }
         when {
             s.list is Loaded.Failed -> item(key = "failed") { StateBlock("The transfers did not load", error = true, onRetry = vm::loadList) }
-            data == null -> item(key = "loading") { Box(Modifier.fillMaxWidth().height(160.dp)) { LoadingState() } }
+            data == null -> item(key = "loading") { LoadingBlock(160.dp) }
             data.first.isEmpty() -> item(key = "empty") {
                 Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                     StateBlock("Nothing sent yet", "Upload a sheet or search for the items, choose the stores, and send.")
@@ -128,7 +141,7 @@ fun ClosuresScreen(access: Access, onMessage: (String) -> Unit, vm: ClosuresView
             }
             else -> animatedItems(data.first, key = { it.id }) { c ->
                 val p = closureProgress(data.second.filter { it.first == c.id }.map { it.second })
-                OrderCard {
+                HswCard {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
                         Text(titleOf(c), Modifier.weight(1f, fill = false), style = MaterialTheme.typography.titleMedium)
                         if (c.kind == "push") ToneChip("Push")
@@ -144,8 +157,8 @@ fun ClosuresScreen(access: Access, onMessage: (String) -> Unit, vm: ClosuresView
                             }
                         }
                     }
-                    Muted("Started ${transferDay(c.createdAt)}, ${access.who(c.createdBy)}")
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { HswButton("Open", { vm.go(ClosureScreen.Open(c.id)) }, primary = false) }
+                    Text("Started ${transferDay(c.createdAt)}, ${access.who(c.createdBy)}", style = MaterialTheme.typography.bodyMedium.tabular(), color = HswColor.muted)
+                    HswButton("Open", { vm.go(ClosureScreen.Open(c.id)) }, Modifier.fillMaxWidth().padding(top = HswSize.space2xs), primary = false)
                 }
             }
         }
