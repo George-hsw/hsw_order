@@ -496,7 +496,7 @@ private fun SalesFolder(f: FolderState, vm: SalesUploadViewModel, onMessage: (St
                 if (st.status != Status.None) Column(verticalArrangement = Arrangement.spacedBy(HswSize.space2xs)) {
                     val (text, tone) = chipOf(st.status)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs), verticalArrangement = Arrangement.spacedBy(HswSize.space2xs)) {
-                        Text(KIND.getValue(k).title, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium)
+                        Text(KIND.getValue(k).title, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
                         ToneChip(text, tone)
                         if (st.verified == true) ToneChip("Matches the file exactly", Tone.Ok)
                         if (st.verified == false) ToneChip("Does not match the file", Tone.Bad)

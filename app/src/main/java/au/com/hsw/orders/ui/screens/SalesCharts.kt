@@ -1,5 +1,10 @@
 package au.com.hsw.orders.ui.screens
 
+import au.com.hsw.orders.ui.components.HswCard
+import au.com.hsw.orders.ui.components.LineIcon
+import au.com.hsw.orders.ui.components.ICON_UP
+import au.com.hsw.orders.ui.components.ICON_DOWN
+import au.com.hsw.orders.ui.components.tabular
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -70,12 +75,16 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-// The Sales charts, drawn natively: the web app's src/Charts.tsx (and its .viz rules in styles.css). Colours are the design tokens only:
-// this year is the brand teal (accent), last year the muted neutral; grid lines are the rule colour, tracks paper-3, the comparison mark ink.
-// Every chart has a Table view, a spoken description, and grows in only when reduced motion is off.
+// The Sales charts, drawn natively: the web app's src/Charts.tsx (and its .viz rules in styles.css). Colours are the design tokens only.
+// One accent, on the thing that matters: this year (or the chosen bar) is the brand teal; last year and the rest are a lighter neutral step
+// (the field grey), so they read as context. Grid lines are few and in the rule colour, axis labels small, muted and in tabular figures; the
+// chosen column is shaded paper-3, tracks are paper-3, the comparison mark ink. Every chart has a Table view, a spoken description, and grows
+// in only when reduced motion is off.
 
 /** This year or last year: the only two colours a chart uses. */
-enum class VizTone(val color: Color) { Ty(HswColor.accent), Ly(HswColor.muted) }
+enum class VizTone(val color: Color) { Ty(HswColor.accent), Ly(HswColor.field) }
+
+private val Tnum = "tnum"
 
 /** The web .sw swatch. */
 @Composable
@@ -96,13 +105,17 @@ fun Delta(f: Double?, label: String = "on last year") {
     if (f == null) { Text("No comparison", color = HswColor.muted, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold); return }
     val dir = if (f > 0.0005) 1 else if (f < -0.0005) -1 else 0
     val color = when (dir) { 1 -> HswColor.success; -1 -> HswColor.error; else -> HswColor.muted }
-    Text(
-        buildAnnotatedString {
-            append(when (dir) { 1 -> "▲"; -1 -> "▼"; else -> "–" }); append(" "); append(pctText(f)); append(" ")
-            withStyle(SpanStyle(fontWeight = FontWeight.Normal)) { append(label) }
-        },
-        color = color, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold,
-    )
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(HswSize.space3xs)) {
+        if (dir != 0) LineIcon(if (dir > 0) ICON_UP else ICON_DOWN, color, size = 14.dp, description = if (dir > 0) "Up" else "Down")
+        Text(
+            buildAnnotatedString {
+                if (dir == 0) append("– ")
+                append(pctText(f)); append(" ")
+                withStyle(SpanStyle(fontWeight = FontWeight.Normal)) { append(label) }
+            },
+            color = color, style = MaterialTheme.typography.bodySmall.tabular(), fontWeight = FontWeight.SemiBold,
+        )
+    }
 }
 
 // ---------- Chart card with a chart / table switch ----------
@@ -125,12 +138,7 @@ fun ChartCard(title: String, sub: String? = null, table: TableData, legend: (@Co
 
 /** The web .sheet.viz-card. */
 @Composable
-fun VizCard(content: @Composable () -> Unit) {
-    Column(
-        Modifier.fillMaxWidth().background(HswColor.paper2, MaterialTheme.shapes.medium).border(1.dp, HswColor.rule, MaterialTheme.shapes.medium).padding(HswSize.spaceMd),
-        verticalArrangement = Arrangement.spacedBy(HswSize.spaceSm),
-    ) { content() }
-}
+fun VizCard(content: @Composable () -> Unit) = HswCard { Column(verticalArrangement = Arrangement.spacedBy(HswSize.spaceSm)) { content() } }
 
 /** A table that stacks at phone width: the first cell as the row's heading, then each other cell beside its column name. */
 @Composable
@@ -143,7 +151,7 @@ fun VizTable(t: TableData) {
                 r.drop(1).forEachIndexed { j, c ->
                     Row(Modifier.fillMaxWidth().padding(vertical = HswSize.space3xs), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text(t.head.getOrElse(j + 1) { "" }, color = HswColor.muted, style = MaterialTheme.typography.bodyMedium)
-                        Text(c, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                        Text(c, style = MaterialTheme.typography.bodyMedium.tabular(), fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
@@ -173,7 +181,7 @@ fun ColumnChart(cats: List<String>, series: List<ColumnSeries>, fmt: (Double) ->
     var hover by remember(cats, series) { mutableStateOf<Int?>(null) }
     val grow = rememberGrow(cats to series)
     val measurer = rememberTextMeasurer()
-    val axisStyle = TextStyle(color = HswColor.muted, fontSize = 12.sp)
+    val axisStyle = TextStyle(color = HswColor.muted, fontSize = 12.sp, fontFamily = MaterialTheme.typography.bodySmall.fontFamily, fontFeatureSettings = Tnum)
     BoxWithConstraints(Modifier.fillMaxWidth().height(height).semantics { contentDescription = label }) {
         val wDp = maxWidth
         val L = 46.dp; val R = 6.dp; val T = 10.dp; val B = 26.dp
@@ -188,8 +196,9 @@ fun ColumnChart(cats: List<String>, series: List<ColumnSeries>, fmt: (Double) ->
             val barW = max(3.dp.toPx(), min(26.dp.toPx(), (band * 0.78f - gap * (series.size - 1)) / series.size))
             fun y(v: Double) = (t + ih - (v / top) * ih).toFloat()
             // the shaded column behind the bars: the one being read, or the chosen one
-            listOfNotNull(selected?.takeIf { it >= 0 }, hover).distinct().forEach { i -> drawRect(HswColor.accentSoft, Offset(l + band * i, t), Size(band, ih + b)) }
-            for (f in listOf(0.0, 0.25, 0.5, 0.75, 1.0)) {
+            listOfNotNull(selected?.takeIf { it >= 0 }, hover).distinct().forEach { i -> drawRect(HswColor.paper3, Offset(l + band * i, t), Size(band, ih + b)) }
+            // Three quiet grid lines (the base, half and the top), hairlines in the rule colour.
+            for (f in listOf(0.0, 0.5, 1.0)) {
                 val yy = y(f * top)
                 drawLine(HswColor.rule, Offset(l, yy), Offset(w - r, yy), 1.dp.toPx())
                 val txt = measurer.measure(compact(f * top), axisStyle)
@@ -242,12 +251,12 @@ fun ColumnChart(cats: List<String>, series: List<ColumnSeries>, fmt: (Double) ->
                         .clickable(role = Role.Button, onClickLabel = "Close") { hover = null }
                         .padding(horizontal = HswSize.spaceSm, vertical = HswSize.spaceXs),
                 ) {
-                    Text(cats[i], style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
+                    Text(cats[i], style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
                     series.forEach { s ->
                         Row(Modifier.fillMaxWidth().padding(top = HswSize.space3xs), verticalAlignment = Alignment.CenterVertically) {
                             Swatch(s.tone)
                             Text(s.name, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
-                            Text(fmt(s.values.getOrElse(i) { 0.0 }), Modifier.padding(start = HswSize.spaceSm), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                            Text(fmt(s.values.getOrElse(i) { 0.0 }), Modifier.padding(start = HswSize.spaceSm), style = MaterialTheme.typography.bodySmall.tabular(), fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
@@ -278,7 +287,7 @@ fun BarList(rows: List<BarRow>, selected: String? = null, onSelect: ((String) ->
                         Text(r.label, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         r.sub?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = HswColor.muted, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                     }
-                    Text(r.text, Modifier.padding(start = HswSize.spaceSm), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
+                    Text(r.text, Modifier.padding(start = HswSize.spaceSm), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium.tabular(), maxLines = 1)
                 }
                 Box(Modifier.fillMaxWidth().height(12.dp)) {
                     val shape = RoundedCornerShape(topEnd = 4.dp, bottomEnd = 4.dp)
@@ -286,7 +295,7 @@ fun BarList(rows: List<BarRow>, selected: String? = null, onSelect: ((String) ->
                     Box(
                         Modifier.fillMaxWidth().height(12.dp)
                             .graphicsLayer { scaleX = (max(0.0, r.value) / max).toFloat() * grow; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f) }
-                            .background((r.tone ?: tone).color, shape),
+                            .background(if (selected != null && !on) VizTone.Ly.color else (r.tone ?: tone).color, shape),
                     )
                     r.compare?.let { c ->
                         Canvas(Modifier.fillMaxWidth().height(12.dp)) {
@@ -335,7 +344,7 @@ fun Donut(parts: List<DonutPart>, centre: String, sub: String, fmt: (Double) -> 
                 }
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(part?.let { fmt(it.value) } ?: centre, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = HswColor.ink)
+                Text(part?.let { fmt(it.value) } ?: centre, style = MaterialTheme.typography.titleLarge.tabular(), color = HswColor.ink)
                 Text(part?.label ?: sub, style = MaterialTheme.typography.bodySmall, color = HswColor.muted)
             }
         }
@@ -351,7 +360,7 @@ fun Donut(parts: List<DonutPart>, centre: String, sub: String, fmt: (Double) -> 
                 ) {
                     Swatch(p.tone)
                     Text(p.label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                    Text("${if (total > 0) (p.value / total * 100).roundToInt() else 0}%", Modifier.padding(start = HswSize.spaceMd), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium)
+                    Text("${if (total > 0) (p.value / total * 100).roundToInt() else 0}%", Modifier.padding(start = HswSize.spaceMd), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium.tabular())
                 }
             }
         }
@@ -371,7 +380,7 @@ fun Meter(rank: Int, of: Int, label: String, text: String, selected: Boolean = f
     Column(m.padding(horizontal = HswSize.spaceXs, vertical = HswSize.space2xs), verticalArrangement = Arrangement.spacedBy(HswSize.space2xs)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-            Text(text, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
+            Text(text, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium.tabular(), maxLines = 1)
         }
         val shape = RoundedCornerShape(topEnd = 4.dp, bottomEnd = 4.dp)
         Box(Modifier.fillMaxWidth().height(10.dp).clip(shape).background(HswColor.paper3)) {

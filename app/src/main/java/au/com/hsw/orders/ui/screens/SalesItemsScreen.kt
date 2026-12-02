@@ -1,5 +1,9 @@
 package au.com.hsw.orders.ui.screens
 
+import au.com.hsw.orders.ui.components.LoadingBlock
+import au.com.hsw.orders.ui.components.ActionRow
+import au.com.hsw.orders.ui.components.ICON_CHART
+import au.com.hsw.orders.ui.components.tabular
 import au.com.hsw.orders.data.Usage
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -57,7 +61,6 @@ import au.com.hsw.orders.domain.topSellers
 import au.com.hsw.orders.domain.weekKey
 import au.com.hsw.orders.ui.components.HswButton
 import au.com.hsw.orders.ui.components.HswField
-import au.com.hsw.orders.ui.components.LoadingState
 import au.com.hsw.orders.ui.components.Muted
 import au.com.hsw.orders.ui.theme.HswColor
 import au.com.hsw.orders.ui.theme.HswSize
@@ -133,7 +136,7 @@ fun SalesItemsScreen(storeId: String, week: WeekRef, toTop: (Float) -> Unit, onO
     }
     val picked = all.firstOrNull { it.itemCode == open }
 
-    if (items.loading) { LoadingState(); return }
+    if (items.loading) { LoadingBlock(); return }
     if (items.failed) { StateBlock("Could not load items", error = true, onRetry = { vm.load(storeId, week, force = true) }); return }
     if (all.isEmpty()) { StateBlock("No item results for this store in this week", "The detailed report may not have been loaded yet."); return }
 
@@ -159,7 +162,7 @@ fun SalesItemsScreen(storeId: String, week: WeekRef, toTop: (Float) -> Unit, onO
                             .alpha(if (n == 0) 0.55f else 1f).padding(horizontal = HswSize.spaceMd, vertical = HswSize.spaceSm),
                         verticalArrangement = Arrangement.spacedBy(HswSize.space3xs),
                     ) {
-                        Text(localeNum(n), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+                        Text(localeNum(n), style = MaterialTheme.typography.headlineSmall.tabular(), fontWeight = FontWeight.SemiBold)
                         Text(flagShort(f), color = HswColor.ink2, style = MaterialTheme.typography.bodyMedium)
                         Text(if (on) "Showing below" else if (n > 0) "View items" else "None", Modifier.padding(top = HswSize.space2xs),
                             color = if (on) HswColor.ink else if (n > 0) HswColor.link else HswColor.muted, fontWeight = if (n > 0) FontWeight.SemiBold else FontWeight.Normal, style = MaterialTheme.typography.bodyMedium)
@@ -194,7 +197,7 @@ fun SalesItemsScreen(storeId: String, week: WeekRef, toTop: (Float) -> Unit, onO
             "Sales lost to no stock", "The report’s estimate, biggest first",
             TableData(listOf("Item", "Stock", "Lost sales"), lost.map { i -> listOf(i.description, jsNum(i.inventory), money2(i.potentialLoss)) }),
         ) {
-            BarList(lost.map { i -> BarRow(i.itemCode, i.description, i.potentialLoss, money2(i.potentialLoss), sub = i.itemCode) }, open, toggle, empty = "No lost sales reported this week.")
+            BarList(lost.map { i -> BarRow(i.itemCode, i.description, i.potentialLoss, money2(i.potentialLoss), sub = i.itemCode) }, open, toggle, tone = VizTone.Ly, empty = "No lost sales reported this week.")
         }
 
         Column(Modifier.onGloballyPositioned { listY = it.positionInRoot().y }) {
@@ -212,11 +215,12 @@ fun SalesItemsScreen(storeId: String, week: WeekRef, toTop: (Float) -> Unit, onO
                                 .clickable(role = Role.Button) { open = if (on) null else i.itemCode }.padding(vertical = HswSize.spaceXs, horizontal = HswSize.space2xs),
                             verticalArrangement = Arrangement.spacedBy(HswSize.space2xs),
                         ) {
-                            Text(i.description.ifEmpty { i.itemCode }, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium)
-                            Muted(i.itemCode + (if (i.storeRank != 0) ", ${ordinal(i.storeRank)} in store" else "") + (if (i.businessRank != 0) ", ${ordinal(i.businessRank)} in business" else ""))
+                            Text(i.description.ifEmpty { i.itemCode }, style = MaterialTheme.typography.bodyLarge)
+                            Text(i.itemCode + (if (i.storeRank != 0) ", ${ordinal(i.storeRank)} in store" else "") + (if (i.businessRank != 0) ", ${ordinal(i.businessRank)} in business" else ""),
+                                style = MaterialTheme.typography.bodySmall.tabular(), color = HswColor.muted)
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(HswSize.spaceMd)) {
-                                Text("Sold ${jsNum(i.qty)}", style = MaterialTheme.typography.bodyMedium)
-                                Text("Stock ${jsNum(i.inventory)}", style = MaterialTheme.typography.bodyMedium)
+                                Text("Sold ${jsNum(i.qty)}", style = MaterialTheme.typography.bodyMedium.tabular())
+                                Text("Stock ${jsNum(i.inventory)}", style = MaterialTheme.typography.bodyMedium.tabular())
                                 val f = itemFlag(i)
                                 if (f != ItemFlag.Ok) ToneChip(flagShort(f), flagTone(f)) else Muted("None")
                             }
@@ -248,9 +252,12 @@ private fun ItemPanel(item: ItemSale, onClose: () -> Unit, onOrder: ((String, St
         FactRow("Could sell at the average", money2(item.potentialSales))
         FactRow("Sales lost to no stock", money2(item.potentialLoss))
         FactRow("Order in multiples of", jsNum(item.moq))
-        HswButton("See week by week", { onTrend(item.itemCode) }, Modifier.fillMaxWidth(), primary = false)
+        // The next step as a quiet row, then the dialog's actions at the end with the one primary last.
+        Column { Rule(); ActionRow("See week by week", { onTrend(item.itemCode) }, icon = ICON_CHART); Rule() }
         val v = item.vendorNo
-        if (!v.isNullOrEmpty() && onOrder != null) HswButton("Order this item", { onOrder(v, item.itemCode) }, Modifier.fillMaxWidth())
-        HswButton("Close", onClose, Modifier.fillMaxWidth(), primary = false)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs, Alignment.End)) {
+            HswButton("Close", onClose, primary = false)
+            if (!v.isNullOrEmpty() && onOrder != null) HswButton("Order this item", { onOrder(v, item.itemCode) })
+        }
     }
 }

@@ -1,5 +1,7 @@
 package au.com.hsw.orders.ui.screens
 
+import au.com.hsw.orders.ui.components.LoadingBlock
+import au.com.hsw.orders.ui.components.tabular
 import au.com.hsw.orders.data.Usage
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -32,7 +34,6 @@ import au.com.hsw.orders.domain.ordinal
 import au.com.hsw.orders.domain.pctText
 import au.com.hsw.orders.domain.periodText
 import au.com.hsw.orders.domain.weekKey
-import au.com.hsw.orders.ui.components.LoadingState
 import au.com.hsw.orders.ui.theme.HswSize
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
@@ -104,7 +105,7 @@ fun SalesLeagueScreen(weeks: List<WeekDates>, stores: List<StoreRow>, vm: SalesL
     val bars = remember(trading, metric) { trading.mapNotNull { r -> value(metric, r)?.let { Ranked(r, it) } }.sortedByDescending { it.v } }
     val names = remember(stores) { stores.associate { it.id to it.name } }
 
-    if (league.loading) { LoadingState(); return }
+    if (league.loading) { LoadingBlock(); return }
     if (league.failed) { StateBlock("Could not load the stores", error = true, onRetry = { vm.load(weeks, force = true) }); return }
     if (all.isEmpty()) { StateBlock("No store results for ${periodText(weeks)}"); return }
 
@@ -119,7 +120,7 @@ fun SalesLeagueScreen(weeks: List<WeekDates>, stores: List<StoreRow>, vm: SalesL
     Column(verticalArrangement = Arrangement.spacedBy(HswSize.spaceMd)) {
         VizPick {
             FlowRow(verticalArrangement = Arrangement.Center) {
-                Text("${trading.size} stores traded${if (state.isNotEmpty()) " in $state" else ""} over ${periodText(weeks)}: ${money2(total)}, ", style = MaterialTheme.typography.bodyMedium)
+                Text("${trading.size} stores traded${if (state.isNotEmpty()) " in $state" else ""} over ${periodText(weeks)}: ${money2(total)}, ", style = MaterialTheme.typography.bodyMedium.tabular())
                 Delta(change(total, totalLy), "on last year")
             }
         }

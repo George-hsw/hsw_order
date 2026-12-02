@@ -1,5 +1,7 @@
 package au.com.hsw.orders.ui.screens
 
+import au.com.hsw.orders.ui.components.LoadingBlock
+import au.com.hsw.orders.ui.components.ICON_SCAN
 import au.com.hsw.orders.data.GeorgeBridge
 import au.com.hsw.orders.data.Usage
 import androidx.compose.foundation.layout.Arrangement
@@ -40,7 +42,6 @@ import au.com.hsw.orders.domain.pickMethod
 import au.com.hsw.orders.domain.weekLabel
 import au.com.hsw.orders.ui.components.HswButton
 import au.com.hsw.orders.ui.components.HswField
-import au.com.hsw.orders.ui.components.LoadingState
 import au.com.hsw.orders.ui.components.Muted
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
@@ -160,7 +161,7 @@ fun SalesItemScreen(storeId: String, initialCode: String?, onOrder: ((String, St
             HswField("Item number or barcode", s.text, vm::onText, imeAction = ImeAction.Search, onDone = { vm.find() })
             Row(horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
                 HswButton("Find", { vm.find() }, Modifier.weight(1f), primary = false, enabled = s.look != Look.Looking)
-                HswButton("Scan", ::scan, Modifier.weight(1f))
+                HswButton("Scan", ::scan, Modifier.weight(1f), primary = item == null, icon = ICON_SCAN)
             }
             when (s.look) {
                 Look.Looking -> VizPick { Muted("Looking…") }
@@ -182,7 +183,7 @@ fun SalesItemScreen(storeId: String, initialCode: String?, onOrder: ((String, St
             }
 
             when {
-                s.history.loading -> LoadingState()
+                s.history.loading -> LoadingBlock()
                 s.history.failed -> StateBlock("Could not load this item’s sales", error = true, onRetry = vm::retryHistory)
                 weeks.isEmpty() -> StateBlock("No sales recorded for this item", "The Detailed report lists an item only when it sold, was ranked or lost sales. Stock now: ${jsNum(item.inventory)}.")
                 else -> {
@@ -215,10 +216,10 @@ fun SalesItemScreen(storeId: String, initialCode: String?, onOrder: ((String, St
                         ColumnChart(cats, listOf(ColumnSeries("This store", VizTone.Ty, weeks.map { it.qty }), ColumnSeries("Average store", VizTone.Ly, weeks.map { it.chainAvg })), ::units, "Units sold each week, this store and the average store")
                     }
                     ChartCard("Sales each week", "Before GST", TableData(listOf("Week", "Sales"), weeks.reversed().map { listOf(weekLabel(it), money2(it.netSales)) })) {
-                        ColumnChart(cats, listOf(ColumnSeries("Sales", VizTone.Ty, weeks.map { it.netSales })), ::money2, "Sales each week", height = 208.dp)
+                        ColumnChart(cats, listOf(ColumnSeries("Sales", VizTone.Ty, weeks.map { it.netSales })), ::money2, "Sales each week", height = 176.dp)
                     }
                     ChartCard("Sales lost to no stock", "The report’s estimate each week", TableData(listOf("Week", "Lost sales"), weeks.reversed().map { listOf(weekLabel(it), money2(it.potentialLoss)) })) {
-                        ColumnChart(cats, listOf(ColumnSeries("Lost sales", VizTone.Ly, weeks.map { it.potentialLoss })), ::money2, "Sales lost to no stock each week", height = 208.dp)
+                        ColumnChart(cats, listOf(ColumnSeries("Lost sales", VizTone.Ly, weeks.map { it.potentialLoss })), ::money2, "Sales lost to no stock each week", height = 176.dp)
                     }
                     VizCard {
                         SectionHead("Week by week", "Only weeks where the item sold, was ranked or lost sales are listed. Item sales are before GST and leave out Elfa.")

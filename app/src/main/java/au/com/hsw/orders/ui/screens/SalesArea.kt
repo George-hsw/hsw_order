@@ -1,5 +1,8 @@
 package au.com.hsw.orders.ui.screens
 
+import au.com.hsw.orders.ui.components.LoadingBlock
+import au.com.hsw.orders.ui.components.ScreenLead
+import androidx.compose.foundation.layout.Row
 import au.com.hsw.orders.data.Usage
 import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
@@ -237,35 +240,36 @@ fun SalesArea(access: Access, start: SalesStart?, onOrder: ((OrderJump) -> Unit)
     val weekPicks = calendar.map { weekKey(it).toString() to weekOption(it) }
 
     Column(Modifier.fillMaxSize().onGloballyPositioned { viewTop = it.positionInRoot().y }.verticalScroll(scroll).padding(HswSize.spaceMd), verticalArrangement = Arrangement.spacedBy(HswSize.spaceMd)) {
-        Column(verticalArrangement = Arrangement.spacedBy(HswSize.space2xs)) {
-            Text("Sales", style = MaterialTheme.typography.displaySmall)
-            Muted(if (store != null) "${store.name}: how the week went, how you rank, and where to act." else "Weekly results from head office.")
-        }
-
         val tabs = buildList {
             add(SalesSub.Store to if (seesAll && !isAdmin) "Store" else "My store")
             add(SalesSub.Items to "Items"); add(SalesSub.Item to "Scan item")
             if (seesAll) add(SalesSub.All to "All stores")
             if (isAdmin) add(SalesSub.Upload to "Upload")
         }
+        // The bar says Sales: the area's own tabs come first, then one line on what this is (the store), then the choices.
         Segmented(tabs, sub, { sub = it }, shelf = true)
-        if ((stores.size > 1 || seesAll) && sub != SalesSub.All && sub != SalesSub.Upload) {
-            Picker("Store", stores.map { it.id to it.name }, s.storeId, { id -> vm.setStore(id); prefs.edit().putString(STORE_KEY, id).apply() })
-        }
-        if (ranged && periods.size > 1) Picker("Period", periods.map { it.name to it.label }, period.name, { period = PeriodKey.valueOf(it) })
-        if (ranged && period == PeriodKey.Custom && weekOptions.isNotEmpty()) {
-            Picker("From", weekPicks, (from ?: weekKey(periodWeeks.firstOrNull() ?: weekOptions[0])).toString(), { from = it.toInt() })
-            Picker("To", weekPicks, (to ?: weekKey(periodWeeks.lastOrNull() ?: weekOptions[0])).toString(), { to = it.toInt() })
-        }
-        if (sub != SalesSub.Upload && sub != SalesSub.Item && weekOptions.isNotEmpty() && (!ranged || period == PeriodKey.Week)) {
-            Picker("Week", weekPicks, s.week?.let { weekKey(it).toString() } ?: "", { k -> weekOptions.firstOrNull { weekKey(it).toString() == k }?.let(vm::setWeek) })
+        ScreenLead(store?.name ?: "", detail = if (store != null) "How the week went, how you rank, and where to act." else "Weekly results from head office.")
+        Column(verticalArrangement = Arrangement.spacedBy(HswSize.spaceSm)) {
+            if ((stores.size > 1 || seesAll) && sub != SalesSub.All && sub != SalesSub.Upload) {
+                Picker("Store", stores.map { it.id to it.name }, s.storeId, { id -> vm.setStore(id); prefs.edit().putString(STORE_KEY, id).apply() }, Modifier.fillMaxWidth())
+            }
+            if (ranged && periods.size > 1) Picker("Period", periods.map { it.name to it.label }, period.name, { period = PeriodKey.valueOf(it) }, Modifier.fillMaxWidth())
+            if (ranged && period == PeriodKey.Custom && weekOptions.isNotEmpty()) {
+                Row(horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
+                    Picker("From", weekPicks, (from ?: weekKey(periodWeeks.firstOrNull() ?: weekOptions[0])).toString(), { from = it.toInt() }, Modifier.weight(1f))
+                    Picker("To", weekPicks, (to ?: weekKey(periodWeeks.lastOrNull() ?: weekOptions[0])).toString(), { to = it.toInt() }, Modifier.weight(1f))
+                }
+            }
+            if (sub != SalesSub.Upload && sub != SalesSub.Item && weekOptions.isNotEmpty() && (!ranged || period == PeriodKey.Week)) {
+                Picker("Week", weekPicks, s.week?.let { weekKey(it).toString() } ?: "", { k -> weekOptions.firstOrNull { weekKey(it).toString() == k }?.let(vm::setWeek) }, Modifier.fillMaxWidth())
+            }
         }
 
         val week = s.week
         when {
             sub == SalesSub.Upload && isAdmin -> Scoped("upload") { SalesUploadScreen(access.email, s.allStores, onLoaded = vm::retry, onMessage = onMessage, vm = hiltViewModel()) }
             s.weeks.failed || s.history.failed -> StateBlock("Could not load sales", "Check your connection and try again.", error = true, onRetry = vm::retry)
-            s.weeks.loading || (sub != SalesSub.All && s.history.loading) -> LoadingState()
+            s.weeks.loading || (sub != SalesSub.All && s.history.loading) -> LoadingBlock()
             sub == SalesSub.Item && s.storeId.isNotEmpty() -> Scoped("item") {
                 SalesItemScreen(s.storeId, itemCode, onOrder = onOrder?.let { o -> { vendor, item -> o(OrderJump(s.storeId, vendor, item)) } }, onMessage = onMessage, vm = hiltViewModel())
             }
@@ -366,7 +370,8 @@ private fun MyStore(vm: SalesViewModel, storeId: String, weeks: List<WeekDates>,
                             ColumnSeries("This year", VizTone.Ty, WEEKDAYS.indices.map { i -> dayRows.firstOrNull { it.weekday == i + 1 }?.ty ?: 0.0 }),
                             ColumnSeries("Last year", VizTone.Ly, WEEKDAYS.indices.map { i -> dayRows.firstOrNull { it.weekday == i + 1 }?.ly ?: 0.0 }),
                         ),
-                        ::money2, "Daily sales, this year and last year", selected = dayIdx, onSelect = { i -> dayIdx = if (dayIdx == i) null else i }, height = 208.dp,
+                        // Week by week is the screen's main chart; this one is a step smaller.
+                        ::money2, "Daily sales, this year and last year", selected = dayIdx, onSelect = { i -> dayIdx = if (dayIdx == i) null else i }, height = 176.dp,
                     )
                     dayIdx?.let { i -> dayRows.firstOrNull { it.weekday == i + 1 }?.let { d -> VizPick { Text("${WEEKDAYS[i]}: ", style = MaterialTheme.typography.bodySmall); Delta(change(d.ty, d.ly), "on the same day last year") } } }
                 }
@@ -424,7 +429,7 @@ private fun MyStore(vm: SalesViewModel, storeId: String, weeks: List<WeekDates>,
 @Composable
 private fun VsBars(label: String, you: Double, avg: Double, fmt: (Double) -> String) {
     Column(verticalArrangement = Arrangement.spacedBy(HswSize.space2xs)) {
-        Text(label, color = HswColor.muted, style = MaterialTheme.typography.bodySmall)
+        Text(label, color = HswColor.ink2, style = MaterialTheme.typography.labelMedium)
         BarList(listOf(BarRow("you", "You", you, fmt(you)), BarRow("avg", "Average store", avg, fmt(avg), tone = VizTone.Ly)), tone = VizTone.Ty)
     }
 }
