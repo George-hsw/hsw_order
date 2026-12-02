@@ -3,7 +3,20 @@ package au.com.hsw.orders.ui.theme
 import android.provider.Settings
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Spring
+import androidx.compose.foundation.lazy.LazyItemScope
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.lazy.grid.LazyGridItemScope
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -137,6 +150,99 @@ fun Modifier.pressFeedback(
         scaleY = scale
     }
 }
+
+/**
+ * The shell's motion: one easing family (the web's --ease-* curves), durations from [HswDuration], nothing over 400 ms, transform and alpha only.
+ * Under Reduce Motion each of these becomes a plain [Motion.reducedFade].
+ */
+object ShellMotion {
+    /** The web's --ease-out (expo out), --ease-in and --ease-in-out. */
+    val EaseOut = CubicBezierEasing(0.16f, 1f, 0.3f, 1f)
+    val EaseIn = CubicBezierEasing(0.7f, 0f, 0.84f, 0f)
+    val EaseInOut = CubicBezierEasing(0.65f, 0f, 0.35f, 1f)
+
+    /** The longest motion allowed anywhere in the app. */
+    const val MAX_MS = 400
+
+    /** The tile growing into its area (the web's --dur-long, held to the 400 ms ceiling). */
+    val CONTAINER_MS = minOf(HswDuration.durLong, MAX_MS)
+
+    /** Something arriving: a fade and short rise, or the content of a growing tile. */
+    fun <T> enter(delay: Int = 0) = tween<T>(HswDuration.durShort, delay, EaseOut)
+    /** Something leaving: quicker than arriving, so the new thing is never waiting on the old. */
+    fun <T> exit() = tween<T>(HswDuration.durMicro, 0, EaseIn)
+    /** Something moving or changing size: a container, a list row taking its new place. */
+    fun <T> move(duration: Int = HswDuration.durShort) = tween<T>(duration, 0, EaseInOut)
+}
+
+/** The shared-element scope of the shell's navigation, when there is one (not in a screenshot test or a preview). */
+val LocalSharedScope = staticCompositionLocalOf<SharedTransitionScope?> { null }
+/** The navigation slot the content is in, which the shared element follows. */
+val LocalNavScope = staticCompositionLocalOf<AnimatedVisibilityScope?> { null }
+
+/**
+ * Marks the container that grows between a Home tile and its area: put it on the tile and on the area's screen with the same [key]. The content
+ * inside is drawn at its own size and scaled to the moving bounds, so the area grows out of the tile and shrinks back into it, and with predictive
+ * back the swipe drives it. Does nothing under Reduce Motion (the screens cross-fade) or outside the shell.
+ */
+@Composable
+fun Modifier.areaBounds(key: String, shape: Shape): Modifier {
+    val shared = LocalSharedScope.current ?: return this
+    val nav = LocalNavScope.current ?: return this
+    if (rememberReducedMotion()) return this
+    return with(shared) {
+        this@areaBounds.sharedBounds(
+            rememberSharedContentState("area-$key"), nav,
+            enter = fadeIn(ShellMotion.enter(HswDuration.durMicro)),
+            exit = fadeOut(ShellMotion.exit()),
+            boundsTransform = { _, _ -> ShellMotion.move(ShellMotion.CONTAINER_MS) },
+            resizeMode = SharedTransitionScope.ResizeMode.scaleToBounds(),
+            clipInOverlayDuringTransition = OverlayClip(shape),
+        )
+    }
+}
+
+/**
+ * A first-time entrance: a fade and an 8 dp rise, [index] steps of [Motion.STAGGER_MS] after the first, drawn as a layer so nothing reflows.
+ * Off when [enabled] is false (the screen has been seen) and a plain fade under Reduce Motion.
+ */
+@Composable
+fun Modifier.riseIn(index: Int, enabled: Boolean): Modifier {
+    if (!enabled) return this
+    val reduced = rememberReducedMotion()
+    val shown = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        delay(staggerDelay(index, reduced).toLong())
+        shown.animateTo(1f, if (reduced) Motion.reducedFade() else ShellMotion.enter())
+    }
+    return graphicsLayer {
+        alpha = shown.value
+        if (!reduced) translationY = (1f - shown.value) * 8.dp.toPx()
+    }
+}
+
+/** A list row finding its new place when rows come and go (placement and fade only), for rows with stable keys. Still under Reduce Motion. */
+@Composable
+fun LazyItemScope.listItem(): Modifier =
+    if (rememberReducedMotion()) Modifier
+    else Modifier.animateItem(fadeInSpec = ShellMotion.enter(), placementSpec = ShellMotion.move(), fadeOutSpec = ShellMotion.exit())
+
+/**
+ * `items` for rows with stable keys, each in a [listItem] so it fades in, takes its new place and fades out as rows come and go. The rows and
+ * their order are exactly the caller's.
+ */
+fun <T> LazyListScope.animatedItems(items: List<T>, key: (T) -> Any, content: @Composable LazyItemScope.(T) -> Unit) {
+    items(items, key = key) { item ->
+        val scope = this
+        Box(listItem()) { scope.content(item) }
+    }
+}
+
+/** The same for a grid cell. */
+@Composable
+fun LazyGridItemScope.gridItem(): Modifier =
+    if (rememberReducedMotion()) Modifier
+    else Modifier.animateItem(fadeInSpec = ShellMotion.enter(), placementSpec = ShellMotion.move(), fadeOutSpec = ShellMotion.exit())
 
 /** Per-item delay for a staggered entry. Zero when Reduce Motion is on. */
 fun staggerDelay(index: Int, reduced: Boolean): Int =

@@ -1,6 +1,7 @@
 package au.com.hsw.orders.ui.screens
 
 import au.com.hsw.orders.data.Usage
+import au.com.hsw.orders.ui.theme.animatedItems
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -151,7 +152,7 @@ fun HoldsScreen(onMessage: (String) -> Unit, vm: HoldsViewModel) {
             }
         }
         if (rows.isEmpty()) item(key = "none") { StateBlock("Nothing is held yet", "Add an item above to make sure stores always have it.") }
-        else items(rows, key = { it.storeId + "|" + it.itemCode }) { h ->
+        else animatedItems(rows, key = { it.storeId + "|" + it.itemCode }) { h ->
             OrderCard {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {

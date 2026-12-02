@@ -1,6 +1,7 @@
 package au.com.hsw.orders.ui.screens
 
 import au.com.hsw.orders.data.Usage
+import au.com.hsw.orders.ui.theme.animatedItems
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -144,7 +145,7 @@ fun DocumentsScreen(access: Access, refreshKey: Int, onOpen: (DocRow) -> Unit, o
                 if (docs.isEmpty()) StateBlock("No documents yet", "Quotes and invoices you save appear here. Start one from the New tab.")
                 else StateBlock("Nothing matches that search", "Try a different number, customer or type.")
             }
-            else -> items(shown, key = { it.id }) { d ->
+            else -> animatedItems(shown, key = { it.id }) { d ->
                 val f = docFacts(d)
                 Column(
                     Modifier.fillMaxWidth().background(HswColor.paper2, MaterialTheme.shapes.medium).border(1.dp, HswColor.rule, MaterialTheme.shapes.medium).padding(HswSize.spaceMd),

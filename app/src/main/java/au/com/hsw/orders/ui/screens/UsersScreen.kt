@@ -1,6 +1,7 @@
 package au.com.hsw.orders.ui.screens
 
 import androidx.compose.foundation.background
+import au.com.hsw.orders.ui.theme.animatedItems
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -110,7 +111,7 @@ fun UsersScreen(access: Access, vm: AdminViewModel) {
                 Text("All stores", style = MaterialTheme.typography.bodyMedium)
             }
         }
-        items(rows, key = { it.userId }) { p -> PersonRow(p, storesOf(p, d.members, d.stores)) { openId = p.userId } }
+        animatedItems(rows, key = { it.userId }) { p -> PersonRow(p, storesOf(p, d.members, d.stores)) { openId = p.userId } }
         if (rows.isEmpty()) item(key = "none") { StateBlock("No one matches", "Try another name, or choose Everyone.", compact = true) }
     }
 

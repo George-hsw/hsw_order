@@ -1,6 +1,7 @@
 package au.com.hsw.orders.ui.screens
 
 import au.com.hsw.orders.data.Usage
+import au.com.hsw.orders.ui.theme.animatedItems
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -181,7 +182,7 @@ fun TransfersScreen(access: Access, onMessage: (String) -> Unit, vm: TransfersVi
             s.data is Loaded.Failed -> item(key = "failed") { StateBlock("Your stock transfers did not load", "Check your connection and try again.", error = true, onRetry = vm::load) }
             data == null -> item(key = "loading") { Box(Modifier.fillMaxWidth().height(160.dp)) { LoadingState() } }
             shown.isEmpty() -> item(key = "empty") { StateBlock("No stock transfers", "When management sends stock to your store, it shows here, and in the bell, as soon as it is sent.") }
-            else -> items(shown, key = { it.id }) { r ->
+            else -> animatedItems(shown, key = { it.id }) { r ->
                 val (label, chip) = storeStatus(r.status, r.copiedAt)
                 val u = units(r.id)
                 OrderCard {

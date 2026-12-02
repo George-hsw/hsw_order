@@ -1,6 +1,7 @@
 package au.com.hsw.orders.ui.screens
 
 import androidx.compose.foundation.clickable
+import au.com.hsw.orders.ui.theme.animatedItems
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -193,7 +194,7 @@ private fun Planner(d: ClosureDetail, p: PlanState, stores: List<StoreRow>, stor
             }
             if (p.view == "store") {
                 if (storeRows.isEmpty()) item(key = "nothing") { StateBlock("Nothing suggested", "None of the chosen stores falls short of these items. Place items by hand under By item.", compact = true) }
-                else items(storeRows, key = { "s-" + it.store }) { r ->
+                else animatedItems(storeRows, key = { "s-" + it.store }) { r ->
                     OrderCard {
                         Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
                             Text(storeName(r.store), style = MaterialTheme.typography.titleLarge)
@@ -217,7 +218,7 @@ private fun Planner(d: ClosureDetail, p: PlanState, stores: List<StoreRow>, stor
                     }
                 }
             } else {
-                items(itemRows, key = { "i-" + it.code }) { r ->
+                animatedItems(itemRows, key = { "i-" + it.code }) { r ->
                     OrderCard(if (r.overAllocated) Modifier.alpha(0.6f) else Modifier) {
                         Text(boldCode(r.code, " ${info[r.code]?.description ?: ""}"), style = MaterialTheme.typography.bodyMedium, color = if (r.overAllocated) HswColor.muted else HswColor.ink)
                         val going = r.stores.filter { it.qty > 0 }
@@ -323,7 +324,7 @@ private fun Sent(d: ClosureDetail, offer: ReofferState?, stores: List<StoreRow>,
             }
         }
         item(key = "answershead") { SectionHead("How each store answered", "Stores are told the moment a request is sent. This list updates when you refresh.") }
-        items(requests, key = { it.id }) { r ->
+        animatedItems(requests, key = { it.id }) { r ->
             val lines = linesOf(r.id)
             OrderCard {
                 Row(verticalAlignment = Alignment.CenterVertically) {

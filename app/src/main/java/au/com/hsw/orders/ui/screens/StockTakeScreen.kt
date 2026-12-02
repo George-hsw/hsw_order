@@ -1,6 +1,7 @@
 package au.com.hsw.orders.ui.screens
 
 import au.com.hsw.orders.data.Usage
+import au.com.hsw.orders.ui.theme.animatedItems
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -226,7 +227,7 @@ fun StockTakeScreen(access: Access, onMessage: (String) -> Unit, vm: StockTakeVi
         }
         if (openCounts.isNotEmpty()) {
             item(key = "openhead") { Text("In progress", style = MaterialTheme.typography.titleLarge) }
-            items(openCounts, key = { "open-" + it.id }) { c ->
+            animatedItems(openCounts, key = { "open-" + it.id }) { c ->
                 OrderCard {
                     Text(scopeLabel(c), style = MaterialTheme.typography.titleMedium)
                     Muted("started ${countWhen(c.createdAt)}, ${c.lines} ${if (c.lines == 1) "item" else "items"} counted${if (c.differ > 0) ", ${c.differ} ${if (c.differ == 1) "differs" else "differ"}" else ""}")
@@ -267,7 +268,7 @@ fun StockTakeScreen(access: Access, onMessage: (String) -> Unit, vm: StockTakeVi
                     val noun = s.pick.key
                     item(key = "pickfind") { HswField("Find a $noun", s.filter, vm::setFilter, placeholder = "Find a $noun…", imeAction = ImeAction.Search) }
                     if (options.isEmpty()) item(key = "picknone") { StateBlock("No $noun matches", compact = true) }
-                    items(options, key = { "opt-$noun-" + it.value }) { o ->
+                    animatedItems(options, key = { "opt-$noun-" + it.value }) { o ->
                         val last = lastCounted(counts, noun, o.value)
                         OrderCard {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {

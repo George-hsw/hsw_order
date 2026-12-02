@@ -1,6 +1,7 @@
 package au.com.hsw.orders.ui.screens
 
 import au.com.hsw.orders.data.Usage
+import au.com.hsw.orders.ui.theme.animatedItems
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -125,7 +126,7 @@ fun ClosuresScreen(access: Access, onMessage: (String) -> Unit, vm: ClosuresView
                     HswButton("Send items to stores", { vm.go(ClosureScreen.Upload) }, primary = false)
                 }
             }
-            else -> items(data.first, key = { it.id }) { c ->
+            else -> animatedItems(data.first, key = { it.id }) { c ->
                 val p = closureProgress(data.second.filter { it.first == c.id }.map { it.second })
                 OrderCard {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {

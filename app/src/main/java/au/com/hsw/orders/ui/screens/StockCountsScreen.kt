@@ -1,6 +1,7 @@
 package au.com.hsw.orders.ui.screens
 
 import au.com.hsw.orders.data.Usage
+import au.com.hsw.orders.ui.theme.animatedItems
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -165,7 +166,7 @@ fun StockCountsScreen(access: Access, onMessage: (String) -> Unit, vm: StockCoun
                 val none = all.isEmpty()
                 StateBlock(if (none) "No stock takes yet" else "No counts match", if (none) "Start one on the Count tab." else "Try a different search or status.")
             }
-            else -> items(shown, key = { it.id }) { c ->
+            else -> animatedItems(shown, key = { it.id }) { c ->
                 OrderCard {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(scopeLabel(c), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)

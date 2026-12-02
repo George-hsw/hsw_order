@@ -1,6 +1,7 @@
 package au.com.hsw.orders.ui.screens
 
 import android.content.ClipData
+import au.com.hsw.orders.ui.theme.animatedItems
 import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.background
@@ -216,7 +217,7 @@ fun LabelsScreen(access: Access, onMessage: (String) -> Unit, vm: LabelsViewMode
                     if (v.onToSort) Note("Choose a type for each item under Move to.")
                     else SheetNote(v.sheet.sheets, v.sheet.onLast, v.per, v.sheet.spaceLeft, t, v.startAt)
                 }
-                items(queue, key = { "${v.category}-${it.code}" }) { i ->
+                animatedItems(queue, key = { "${v.category}-${it.code}" }) { i ->
                     QueueLine(i, t, v.split, v.category,
                         onQty = { vm.setQty(i.code, it) }, onDiscount = { vm.setDiscount(i.code, it) },
                         onMove = { to -> vm.move(i.code, to) }, onRemove = { vm.remove(i.code) })

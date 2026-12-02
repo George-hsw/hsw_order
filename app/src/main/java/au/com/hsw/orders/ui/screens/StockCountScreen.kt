@@ -1,6 +1,7 @@
 package au.com.hsw.orders.ui.screens
 
 import au.com.hsw.orders.data.Usage
+import au.com.hsw.orders.ui.theme.animatedItems
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -421,7 +422,7 @@ fun StockCountScreen(
             !s.loaded -> item(key = "countedload") { Box(Modifier.fillMaxWidth().height(96.dp)) { LoadingState() } }
             s.lines.isEmpty() -> item(key = "countednone") { StateBlock("Nothing counted yet", "Scan an item to start.", compact = true) }
             else -> {
-                items(d.recent, key = { "line-" + it.id }) { l -> CountLineCard(l, showValue = false) { HswButton("Recount", { vm.openByCode(l.itemCode) }, primary = false) } }
+                animatedItems(d.recent, key = { "line-" + it.id }) { l -> CountLineCard(l, showValue = false) { HswButton("Recount", { vm.openByCode(l.itemCode) }, primary = false) } }
                 if (s.lines.size > s.recentShown) item(key = "countedmore") { HswButton("Show more", vm::moreRecent, Modifier.fillMaxWidth(), primary = false) }
             }
         }

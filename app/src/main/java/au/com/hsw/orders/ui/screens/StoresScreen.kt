@@ -1,6 +1,7 @@
 package au.com.hsw.orders.ui.screens
 
 import androidx.compose.foundation.clickable
+import au.com.hsw.orders.ui.theme.animatedItems
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -94,7 +95,7 @@ fun StoresScreen(vm: AdminViewModel) {
                 chain?.let { c -> StatTile("Sales, ${c.label}", money2(c.ty), "${c.stores} stores trading", Modifier.weight(1f)) { Delta(change(c.ty, c.ly)) } }
             }
         }
-        items(d.stores, key = { it.id }) { st ->
+        animatedItems(d.stores, key = { it.id }) { st ->
             val mgrs = managersOf(st.id)
             OrderCard {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {

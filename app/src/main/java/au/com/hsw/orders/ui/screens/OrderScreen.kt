@@ -1,6 +1,7 @@
 package au.com.hsw.orders.ui.screens
 
 import android.content.Context
+import au.com.hsw.orders.ui.theme.animatedItems
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -193,7 +194,7 @@ private fun LazyListScope.noVendorItems(access: Access, s: OrderState, d: OrderD
         s.needList?.let { needList ->
             val list = needList.filter { n -> vendors.any { it.vendor == n.vendorNo } }.sortedByDescending { it.cost }
             if (list.isEmpty()) item(key = "needsnone") { Muted("Nothing needs ordering right now. Choose a vendor above to order anything yourself.") }
-            items(list, key = { "need-" + it.vendorNo }) { n ->
+            animatedItems(list, key = { "need-" + it.vendorNo }) { n ->
                 OrderCard {
                     Text(n.vendorNo, style = MaterialTheme.typography.titleMedium)
                     Muted("${n.items} ${if (n.items == 1) "item" else "items"}, ${units(n.units)} units, about ${money(n.cost)}")
@@ -218,7 +219,7 @@ private fun LazyListScope.noVendorItems(access: Access, s: OrderState, d: OrderD
     }
     if (s.needs.isNotEmpty()) {
         item(key = "custhead") { Text("Customer orders to order", style = MaterialTheme.typography.titleLarge) }
-        items(s.needs, key = { "cust-" + it.id }) { n ->
+        animatedItems(s.needs, key = { "cust-" + it.id }) { n ->
             OrderCard {
                 Text(n.docNumber, style = MaterialTheme.typography.titleMedium)
                 Muted("${n.customerName}: " + n.lines.joinToString(", ") { l -> "${l.qty} × ${if (l.code.isNotEmpty()) l.code + " " else ""}${l.description}" })
@@ -232,7 +233,7 @@ private fun LazyListScope.noVendorItems(access: Access, s: OrderState, d: OrderD
     val inProgress = s.drafts.filter { it.lines > 0 }
     if (inProgress.isNotEmpty()) {
         item(key = "draftshead") { Text("Orders in progress", style = MaterialTheme.typography.titleLarge) }
-        items(inProgress, key = { "draft-" + it.id }) { o ->
+        animatedItems(inProgress, key = { "draft-" + it.id }) { o ->
             OrderCard {
                 Row(verticalAlignment = Alignment.CenterVertically) { Text(o.vendorNo, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium); StatusChip(o.status) }
                 Muted("${o.lines} ${if (o.lines == 1) "line" else "lines"}, ${o.units} units, ${money(o.cost)}")
@@ -436,7 +437,7 @@ private fun LazyListScope.holdItems(vendor: String, lines: List<HoldLine>) {
         return
     }
     item(key = "holdintro") { Muted("Operations wants these always in stock. Anything below its minimum is in the Suggested order.") }
-    items(lines, key = { "hold-" + it.code }) { l ->
+    animatedItems(lines, key = { "hold-" + it.code }) { l ->
         OrderCard {
             Text(l.code, style = MaterialTheme.typography.labelLarge, color = HswColor.muted)
             Text(l.description, style = MaterialTheme.typography.titleMedium)

@@ -1,6 +1,7 @@
 package au.com.hsw.orders.ui.screens
 
 import au.com.hsw.orders.data.Usage
+import au.com.hsw.orders.ui.theme.animatedItems
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -157,7 +158,7 @@ fun OrdersScreen(access: Access, onMessage: (String) -> Unit, vm: OrdersViewMode
                 val none = s.orders!!.isEmpty()
                 StateBlock(if (none) "No orders yet" else "No orders match", if (none) "Orders appear here as soon as you save an item on the Order tab." else "Try a different search or status.")
             }
-            else -> items(shown, key = { it.id }) { o ->
+            else -> animatedItems(shown, key = { it.id }) { o ->
                 OrderCard {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(o.vendorNo, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)

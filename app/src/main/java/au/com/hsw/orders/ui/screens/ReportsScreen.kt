@@ -1,6 +1,7 @@
 package au.com.hsw.orders.ui.screens
 
 import androidx.compose.foundation.background
+import au.com.hsw.orders.ui.theme.animatedItems
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -89,7 +90,7 @@ fun ReportsScreen(access: Access, onMessage: (String) -> Unit, vm: ReportsViewMo
             docs == null -> item(key = "loading") { StateBlock("Loading the report…") }
             summary.rows.isEmpty() -> item(key = "empty") { StateBlock("Nothing in this period", "Try a longer period.") }
             else -> {
-                items(summary.rows, key = { it.key.ifEmpty { "unknown" } }) { r -> PersonCard(r, total = false) }
+                animatedItems(summary.rows, key = { it.key.ifEmpty { "unknown" } }) { r -> PersonCard(r, total = false) }
                 item(key = "total") { PersonCard(summary.total, total = true) }
             }
         }
