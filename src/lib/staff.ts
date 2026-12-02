@@ -29,4 +29,6 @@ export const STAFF_ERRORS = {
   HSW03: 'not_on_store_device', //    outside Customer order, Labels, Stock take and Price check
   HSW04: 'invalid_input', //          staff ID, name or passcode refused when adding or resetting (message says why)
   HSW05: 'staff_id_taken', //         that staff ID is already used in this store
+  HSW06: 'two_step_required', //      two-step is on and this token has not passed it: show the two-step screen
+  HSW07: 'store_login_is_manager', // the store login has the manager permission in this store: the admin must set it to Store (staff)
 } as const
