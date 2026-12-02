@@ -190,12 +190,13 @@ fun Picker(label: String, options: List<Pair<String, String>>, selected: String,
 fun QtyBox(
     value: String, onChange: (String) -> Unit, label: String, modifier: Modifier = Modifier, enabled: Boolean = true, placeholder: String = "0",
     highlight: Boolean = false, imeAction: ImeAction = ImeAction.Done, onIme: () -> Unit = {}, onBlur: () -> Unit = {},
+    keyboard: KeyboardType = KeyboardType.Number,
 ) {
     var focused by remember { mutableStateOf(false) }
     BasicTextField(
         value = value, onValueChange = onChange, enabled = enabled, singleLine = true,
         textStyle = MaterialTheme.typography.titleMedium.copy(color = if (enabled) HswColor.ink else HswColor.muted, textAlign = TextAlign.End, fontWeight = if (highlight) FontWeight.SemiBold else FontWeight.Normal),
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = imeAction),
+        keyboardOptions = KeyboardOptions(keyboardType = keyboard, imeAction = imeAction),
         keyboardActions = KeyboardActions(onDone = { onIme() }, onNext = { onIme() }),
         cursorBrush = SolidColor(HswColor.focus),
         modifier = modifier.width(84.dp).heightIn(min = HswSize.hit)

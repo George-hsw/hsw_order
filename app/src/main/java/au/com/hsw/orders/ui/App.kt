@@ -41,9 +41,11 @@ import au.com.hsw.orders.ui.components.MessageState
 import au.com.hsw.orders.ui.components.HswLogo
 import au.com.hsw.orders.ui.screens.ChangePasswordScreen
 import au.com.hsw.orders.ui.screens.HomeScreen
+import au.com.hsw.orders.ui.screens.LabelsScreen
 import au.com.hsw.orders.ui.screens.OrderArea
 import au.com.hsw.orders.ui.screens.OrderJump
 import au.com.hsw.orders.ui.screens.PriceCheckScreen
+import au.com.hsw.orders.ui.screens.Scoped
 import au.com.hsw.orders.ui.screens.StockTakeArea
 import androidx.activity.compose.BackHandler
 import au.com.hsw.orders.ui.screens.LoginScreen
@@ -132,6 +134,7 @@ private fun Shell(vm: AppViewModel, access: Access, onMessage: (String) -> Unit)
                 AreaId.Price -> PriceCheckScreen(access, onMessage, onOrder = { j -> jump = j; open = AreaId.Order })
                 AreaId.Order -> OrderArea(access, jump, onMessage)
                 AreaId.StockTake -> StockTakeArea(access, onMessage)
+                AreaId.Labels -> Scoped(AreaId.Labels) { LabelsScreen(access, onMessage, vm = hiltViewModel()) }
                 else -> open = null // an area that is not built is never offered, so this is not reached
             }
         }
