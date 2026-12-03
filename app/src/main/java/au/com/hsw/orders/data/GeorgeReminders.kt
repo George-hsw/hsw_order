@@ -96,6 +96,11 @@ class GeorgeReminders @Inject constructor(@ApplicationContext private val contex
             }
         }
 
+        /** The reminders this phone notifies itself (scheduled or already shown), so a pushed copy of one is not shown twice. */
+        fun localIds(context: Context): Set<String> = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).let {
+            it.getStringSet(SCHEDULED, emptySet()).orEmpty() + it.getStringSet(SHOWN, emptySet()).orEmpty()
+        }
+
         fun mayNotify(context: Context) = Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
     }
 }

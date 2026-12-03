@@ -79,7 +79,6 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import au.com.hsw.orders.data.ADMIN_EMAIL
 import au.com.hsw.orders.data.Access
 import au.com.hsw.orders.domain.AreaId
-import au.com.hsw.orders.ui.components.LoadingState
 import au.com.hsw.orders.ui.components.MessageState
 import au.com.hsw.orders.ui.screens.ChangePasswordScreen
 import au.com.hsw.orders.ui.screens.AdminArea
@@ -96,6 +95,7 @@ import au.com.hsw.orders.domain.QuoteLine
 import au.com.hsw.orders.ui.screens.StockTakeArea
 import au.com.hsw.orders.ui.screens.TransferArea
 import au.com.hsw.orders.ui.screens.LoginScreen
+import au.com.hsw.orders.ui.screens.StartingState
 import au.com.hsw.orders.ui.screens.MfaScreen
 import au.com.hsw.orders.ui.theme.HswColor
 import au.com.hsw.orders.ui.theme.HswSize
@@ -118,7 +118,7 @@ fun App(vm: AppViewModel = hiltViewModel()) {
             label = "gate",
         ) { shown ->
             when (val g = shown) { // the step this slot shows, so the step fading out never draws the next one (a second Shell)
-                Gate.Checking -> LoadingState()
+                Gate.Checking -> StartingState()
                 Gate.SignedOut -> LoginScreen(vm)
                 Gate.MustChangePassword -> ChangePasswordScreen(vm)
                 is Gate.Mfa -> MfaScreen(vm, g.need)
@@ -130,6 +130,7 @@ fun App(vm: AppViewModel = hiltViewModel()) {
                 is Gate.Ready -> if (g.access.noAccess) NoAccess(vm) else Shell(vm, g.access, onMessage = { m -> vm.say(m) })
             }
         }
+        LaunchOverlay() // the wordmark settling into place as the splash screen leaves (cold start only)
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).safeDrawingPadding()) { data ->
             Snackbar(data, containerColor = HswColor.ink, contentColor = HswColor.paper2, shape = androidx.compose.material3.MaterialTheme.shapes.small)
         }

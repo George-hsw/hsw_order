@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Android 12 and later: the "h" draws itself in, the stem first and then the arch and leg, as a pen would, in 550 ms (under the platform's
+  1000 ms). The same paths as drawable/splash_mark.xml. With animations off the phone shows the finished mark.
+-->
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt">
+    <aapt:attr name="android:drawable">
+        <vector
+            android:width="288dp"
+            android:height="288dp"
+            android:viewportWidth="288"
+            android:viewportHeight="288">
+            <group android:translateX="48" android:translateY="48">
+                <path
+                    android:name="stem"
+                    android:pathData="M68.5,55 L68.5,129.5"
+                    android:strokeColor="@color/hsw_accent"
+                    android:strokeWidth="8"
+                    android:strokeLineCap="round"
+                    android:trimPathEnd="0" />
+                <path
+                    android:name="arch"
+                    android:pathData="M68.5,104.5 A25,25 0 0,1 118.5,104.5 L118.5,129.5"
+                    android:strokeColor="@color/hsw_accent"
+                    android:strokeWidth="8"
+                    android:strokeLineCap="round"
+                    android:strokeLineJoin="round"
+                    android:trimPathEnd="0" />
+            </group>
+        </vector>
+    </aapt:attr>
+    <target android:name="stem">
+        <aapt:attr name="android:animation">
+            <objectAnimator
+                android:propertyName="trimPathEnd"
+                android:valueFrom="0"
+                android:valueTo="1"
+                android:valueType="floatType"
+                android:duration="280"
+                android:interpolator="@android:interpolator/fast_out_slow_in" />
+        </aapt:attr>
+    </target>
+    <target android:name="arch">
+        <aapt:attr name="android:animation">
+            <objectAnimator
+                android:propertyName="trimPathEnd"
+                android:valueFrom="0"
+                android:valueTo="1"
+                android:valueType="floatType"
+                android:startOffset="200"
+                android:duration="350"
+                android:interpolator="@android:interpolator/fast_out_slow_in" />
+        </aapt:attr>
+    </target>
+</animated-vector>

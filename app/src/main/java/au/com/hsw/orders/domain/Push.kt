@@ -1,14 +1,20 @@
 package au.com.hsw.orders.domain
 
 /**
- * A push notification as the server would send it (the proposal in PARITY.md, "Push notifications"). The web has no push, so nothing sends
- * one yet. FCM data fields are all strings: title, body, group (one of the bell's groups, which picks the phone's channel) and where a tap
- * goes: view (a web view name), storeId, vendor and show ("low" or "new"), as a bell notice's Open does.
+ * A push notification as the server sends it (PARITY.md, "Push notifications"). FCM data fields are all strings: title, body, group (one of
+ * the bell's groups, which picks the phone's channel) and where a tap goes: view (a web view name), storeId, vendor and show ("low" or "new"),
+ * as a bell notice's Open does. A George reminder (group "reminder" or "Reminders") carries its reminder's id as [ref].
  */
-data class PushMessage(val title: String, val body: String, val group: String, val go: Target?)
+data class PushMessage(val title: String, val body: String, val group: String, val go: Target?, val ref: String? = null)
 
 /** The bell's groups that may arrive as a push, each its own channel so people can turn one off in the phone's settings. */
-val PUSH_GROUPS = listOf("Customers", "Orders", "Stock", "Money", "Admin", "Security")
+val PUSH_GROUPS = listOf("Customers", "Orders", "Stock", "Money", "Admin", "Security", "Reminders")
+
+/** A push's group as sent: one of [PUSH_GROUPS] in any case, or "reminder" for a George reminder; null for anything else. */
+fun pushGroup(raw: String?): String? {
+    val g = raw?.trim() ?: return null
+    return PUSH_GROUPS.firstOrNull { it.equals(g, ignoreCase = true) } ?: "Reminders".takeIf { g.equals("reminder", ignoreCase = true) }
+}
 
 fun pushChannelId(group: String) = "notices-${group.lowercase()}"
 
@@ -18,10 +24,24 @@ private val VIEWS = setOf("new", "docs", "reports", "tansel", "order", "orders",
 /** Reads a push's fields; null when it has no title or names a group the bell does not have. */
 fun pushMessage(data: Map<String, String>): PushMessage? {
     val title = data["title"]?.trim().orEmpty().take(200)
-    val group = data["group"]?.takeIf { it in PUSH_GROUPS } ?: return null
+    val group = pushGroup(data["group"]) ?: return null
     if (title.isEmpty()) return null
-    return PushMessage(title, data["body"]?.trim().orEmpty().take(500), group, pushTarget(data::get))
+    return PushMessage(title, data["body"]?.trim().orEmpty().take(500), group, pushTarget(data::get), data["ref"]?.trim()?.ifEmpty { null })
 }
+
+/**
+ * Whether a push that arrived is shown: only while someone is signed in on this phone (signing out takes the phone off, but a push may already
+ * be on its way), and a George reminder this phone already notifies itself (it scheduled that reminder) is not shown twice. A reminder push with
+ * no [PushMessage.ref] cannot be matched, so it is shown.
+ */
+fun pushToShow(data: Map<String, String>, signedIn: Boolean, localReminders: Set<String>): PushMessage? {
+    if (!signedIn) return null
+    val m = pushMessage(data) ?: return null
+    return if (m.group == "Reminders" && m.ref != null && m.ref in localReminders) null else m
+}
+
+/** The database has no such function yet (not migrated): PostgREST answers 404 with PGRST202. */
+fun missingRpc(status: Int?, code: String?): Boolean = code == "PGRST202" || status == 404
 
 /** Where a tap goes, from a push's fields or a notification's extras: null when the view is not one the app knows. */
 fun pushTarget(field: (String) -> String?): Target? {

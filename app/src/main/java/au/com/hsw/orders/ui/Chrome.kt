@@ -134,7 +134,7 @@ fun HomeTopBar(title: String, folded: Boolean, scroll: TopAppBarScrollBehavior?,
         title = {
             Text(title, Modifier.graphicsLayer { alpha = shown; translationY = (1f - shown) * 6.dp.toPx() }, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
         },
-        navigationIcon = { HswLogo(width = 104.dp, modifier = Modifier.padding(start = HswSize.spaceSm, end = HswSize.spaceXs)) },
+        navigationIcon = { HswLogo(width = 104.dp, modifier = Modifier.padding(start = HswSize.spaceSm, end = HswSize.spaceXs).launchTarget()) },
         actions = actions,
         expandedHeight = HswNative.bar,
         colors = barColors(),

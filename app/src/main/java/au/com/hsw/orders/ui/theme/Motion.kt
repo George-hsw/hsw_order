@@ -1,5 +1,6 @@
 package au.com.hsw.orders.ui.theme
 
+import android.content.Context
 import android.provider.Settings
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.AnimatedVisibilityScope
@@ -17,6 +18,9 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import androidx.compose.runtime.snapshotFlow
+import au.com.hsw.orders.ui.Launch
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -88,16 +92,13 @@ object Motion {
 @Composable
 fun rememberReducedMotion(): Boolean {
     val context = LocalContext.current
-    return remember(context) {
-        runCatching {
-            Settings.Global.getFloat(
-                context.contentResolver,
-                Settings.Global.ANIMATOR_DURATION_SCALE,
-                1f
-            ) == 0f
-        }.getOrDefault(false)
-    }
+    return remember(context) { reducedMotion(context) }
 }
+
+/** The same, outside Compose (the splash screen's exit). */
+fun reducedMotion(context: Context): Boolean = runCatching {
+    Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+}.getOrDefault(false)
 
 /**
  * Entry animation for a block of content: a short rise plus a fade, or a plain
@@ -204,7 +205,7 @@ fun Modifier.areaBounds(key: String, shape: Shape): Modifier {
 
 /**
  * A first-time entrance: a fade and an 8 dp rise, [index] steps of [Motion.STAGGER_MS] after the first, drawn as a layer so nothing reflows.
- * Off when [enabled] is false (the screen has been seen) and a plain fade under Reduce Motion.
+ * Off when [enabled] is false (the screen has been seen) and a plain fade under Reduce Motion. On a cold start it waits for the splash to leave.
  */
 @Composable
 fun Modifier.riseIn(index: Int, enabled: Boolean): Modifier {
@@ -212,6 +213,10 @@ fun Modifier.riseIn(index: Int, enabled: Boolean): Modifier {
     val reduced = rememberReducedMotion()
     val shown = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
+        if (Launch.phase == Launch.Phase.Holding) { // the app is starting: rise in just after the wordmark starts to settle
+            snapshotFlow { Launch.phase }.first { it != Launch.Phase.Holding }
+            delay(LAUNCH_CONTENT_DELAY_MS)
+        }
         delay(staggerDelay(index, reduced).toLong())
         shown.animateTo(1f, if (reduced) Motion.reducedFade() else ShellMotion.enter())
     }
@@ -220,6 +225,9 @@ fun Modifier.riseIn(index: Int, enabled: Boolean): Modifier {
         if (!reduced) translationY = (1f - shown.value) * 8.dp.toPx()
     }
 }
+
+/** How long after the launch wordmark starts to settle the first screen's content begins to rise in. */
+private const val LAUNCH_CONTENT_DELAY_MS = 100L
 
 /** A list row finding its new place when rows come and go (placement and fade only), for rows with stable keys. Still under Reduce Motion. */
 @Composable

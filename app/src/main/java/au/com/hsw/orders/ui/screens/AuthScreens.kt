@@ -51,6 +51,21 @@ import au.com.hsw.orders.ui.components.Muted
 import au.com.hsw.orders.ui.theme.HswColor
 import au.com.hsw.orders.ui.theme.HswSize
 import au.com.hsw.orders.ui.theme.MotionEnter
+import au.com.hsw.orders.ui.theme.Motion
+import au.com.hsw.orders.ui.theme.ShellMotion
+import au.com.hsw.orders.ui.theme.riseIn
+import au.com.hsw.orders.ui.theme.rememberReducedMotion
+import au.com.hsw.orders.ui.launchTarget
+import au.com.hsw.orders.R
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import kotlinx.coroutines.delay
 
 private const val SUPPORT = "support@hsw.com.au"
 
@@ -59,7 +74,7 @@ private const val SUPPORT = "support@hsw.com.au"
  * left-aligned on paper. It scrolls and keeps clear of the keyboard and the system bars, so the focused field and the button stay in view.
  */
 @Composable
-private fun AuthPage(title: String, content: @Composable ColumnScope.() -> Unit) {
+private fun AuthPage(title: String, stagger: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
     var shown by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { shown = true }
     Column(
@@ -69,9 +84,15 @@ private fun AuthPage(title: String, content: @Composable ColumnScope.() -> Unit)
     ) {
         Column(Modifier.widthIn(max = 440.dp).fillMaxWidth()) {
             Spacer(Modifier.height(HswSize.space2xl))
-            HswLogo(width = 176.dp)
+            HswLogo(width = 176.dp, modifier = Modifier.launchTarget())
             Spacer(Modifier.height(HswSize.spaceXl))
-            MotionEnter(visible = shown) {
+            if (stagger) {
+                // Each part rises in on its own, a step after the one above (the content gives its parts riseIn(1), riseIn(2) ...).
+                Column(verticalArrangement = Arrangement.spacedBy(HswSize.spaceMd)) {
+                    Text(title, Modifier.semantics { heading() }.riseIn(0, true), style = MaterialTheme.typography.displaySmall)
+                    content()
+                }
+            } else MotionEnter(visible = shown) {
                 Column(verticalArrangement = Arrangement.spacedBy(HswSize.spaceMd)) {
                     Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.displaySmall)
                     content()
@@ -81,6 +102,37 @@ private fun AuthPage(title: String, content: @Composable ColumnScope.() -> Unit)
         }
     }
 }
+
+/**
+ * While the app checks who is signed in (after the splash screen, or on a slow network): the wordmark where sign-in shows it and a thin teal
+ * line under it, so the step into sign-in keeps the wordmark still. The line comes only if the wait goes on, and never pulses or glows.
+ */
+@Composable
+fun StartingState() {
+    val label = stringResource(R.string.state_loading)
+    var slow by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { delay(LINE_AFTER_MS); slow = true }
+    Column(
+        Modifier.fillMaxSize().background(HswColor.paper).safeDrawingPadding().padding(horizontal = HswSize.spaceLg)
+            .semantics(mergeDescendants = true) { contentDescription = label },
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Column(Modifier.widthIn(max = 440.dp).fillMaxWidth()) {
+            Spacer(Modifier.height(HswSize.space2xl))
+            HswLogo(width = 176.dp, modifier = Modifier.launchTarget())
+            Spacer(Modifier.height(HswSize.spaceLg))
+            AnimatedVisibility(slow, enter = fadeIn(if (rememberReducedMotion()) Motion.reducedFade() else ShellMotion.enter())) {
+                LinearProgressIndicator(
+                    Modifier.width(176.dp).height(2.dp).clearAndSetSemantics { },
+                    color = HswColor.accent, trackColor = HswColor.rule, strokeCap = StrokeCap.Butt, gapSize = 0.dp,
+                )
+            }
+        }
+    }
+}
+
+/** The loading line shows only once the wait is long enough to notice. */
+private const val LINE_AFTER_MS = 400L
 
 @Composable
 fun LoginScreen(vm: AppViewModel) {
@@ -95,22 +147,23 @@ fun LoginContent(busy: Boolean, idleOut: Boolean, onSignIn: (String, String) -> 
     var email by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
     val go = { if (!busy && email.isNotBlank() && password.isNotEmpty()) onSignIn(email, password) }
-    AuthPage("Sign in") {
-        if (idleOut) Note(IDLE_SIGNED_OUT, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-        HswField("Email", email, { email = it }, keyboard = KeyboardType.Email, placeholder = "name@hsw.com.au", contentType = ContentType.Username + ContentType.EmailAddress)
-        HswField("Password", password, { password = it }, password = true, imeAction = ImeAction.Done, onDone = go, contentType = ContentType.Password)
-        HswButton(if (busy) "Signing in…" else "Sign in", go, Modifier.fillMaxWidth().padding(top = HswSize.spaceXs), enabled = !busy)
-        SupportLine()
+    AuthPage("Sign in", stagger = true) {
+        val n = if (idleOut) 1 else 0
+        if (idleOut) Note(IDLE_SIGNED_OUT, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.riseIn(1, true))
+        HswField("Email", email, { email = it }, Modifier.riseIn(n + 1, true), keyboard = KeyboardType.Email, placeholder = "name@hsw.com.au", contentType = ContentType.Username + ContentType.EmailAddress)
+        HswField("Password", password, { password = it }, Modifier.riseIn(n + 2, true), password = true, imeAction = ImeAction.Done, onDone = go, contentType = ContentType.Password)
+        HswButton(if (busy) "Signing in…" else "Sign in", go, Modifier.fillMaxWidth().padding(top = HswSize.spaceXs).riseIn(n + 3, true), enabled = !busy)
+        SupportLine(Modifier.riseIn(n + 4, true))
     }
 }
 
 /** "Unable to log in? Reach out to support@hsw.com.au", the web's help line, with the address opening the email app. */
 @Composable
-private fun SupportLine() {
+private fun SupportLine(modifier: Modifier = Modifier) {
     val uris = LocalUriHandler.current
     TextButton(
         onClick = { runCatching { uris.openUri("mailto:$SUPPORT") } },
-        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+        modifier = modifier.fillMaxWidth().heightIn(min = 48.dp),
         contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
     ) {
         Text(
