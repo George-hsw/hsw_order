@@ -1,4 +1,4 @@
-// Staff logins on a shared store device: the client side of 095_staff_logins.sql (see docs/staff-logins.md).
+// Staff logins on a shared store device: the client side of 100_staff_logins.sql (see docs/staff-logins.md).
 // The database makes every decision; these mirror its rules so the app can say what is wrong before asking it.
 
 /** Sent on every request (database and edge functions) while a staff member has the device unlocked. */

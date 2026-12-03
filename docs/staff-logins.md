@@ -1,6 +1,6 @@
 # Staff logins on a shared store device
 
-Server side of staff logins for the Android app. Migration `supabase/migrations/095_staff_logins.sql`, edge-function changes in
+Server side of staff logins for the Android app. Migration `supabase/migrations/100_staff_logins.sql`, edge-function changes in
 `record-payment` and `send-document`, checks in `supabase/tests/staff_logins.sql`.
 
 This works the way shared retail tills do (Square, Lightspeed, Shopify POS staff PINs):
@@ -65,7 +65,7 @@ There are three layers, so no single check is the only one:
 | Layer | What it does | Covers |
 |---|---|---|
 | a. Request gate `staff_request_gate()` | PostgREST runs it before **every** API request (`pgrst.db_pre_request` on the `authenticator` role). For a store login it lets through only the tables of the four areas, a short list of RPCs that need no staff session (unlocking, sign-in checks), and the four areas' RPCs, and those only with a live staff session. Everything else gets `HSW03`. New RPCs are refused by default. | Every REST and RPC call, including SECURITY DEFINER RPCs, which bypass Row Level Security |
-| b. Restrictive RLS policy `staff_device_deny` | Added to every RLS table outside the four areas that existed when 095 ran: a store login reads and writes nothing there. | Tables by any path: REST, Realtime, embedded selects, invoker functions |
+| b. Restrictive RLS policy `staff_device_deny` | Added to every RLS table outside the four areas that existed when 100 ran: a store login reads and writes nothing there. | Tables by any path: REST, Realtime, embedded selects, invoker functions |
 | c. Trigger `zz_staff_stamp` | A store login's writes in the four areas need a live session for the row's store. Also sets `staff_id`. | Four-area writes by any path, including inside definer functions |
 
 The edge functions `record-payment` and `send-document` use the service role, so they check the session themselves (`_shared/staff.ts`,
@@ -78,29 +78,27 @@ store login, and `ai_ok()` now returns false for one. `manage-user` is admin-onl
 - **Attribution is only as good as the passcodes.** A staff member who knows a colleague's passcode can work as them. Passcodes are 6 digits, so if the database itself were stolen, an attacker could work out any one passcode from its bcrypt hash in hours. The online limits (5 per ID, 20 per store login, per 15 minutes) are the real protection.
 - **Reads in the four areas do not need a staff session.** As specified, only writes need one. A store login whose device is locked can still read its store's quotes and customers (names, emails, addresses), counts and labels through the API. The app's lock screen hides them, but the server does not. (Quote drafts are the exception: a store login can read only the unlocked staff member's own draft, and none while locked.) To tighten this, add the same session test to the read policies of `documents`, `payments` and `document_emails`. The cost is that Realtime on those tables stops for store logins, because Realtime sends no headers.
 - **Layer a is the only check on SECURITY DEFINER RPCs outside the four areas** (for example `order_needs`, `store_item_sales`, `respond_request` and the closure functions). They bypass RLS. If the pre-request setting were removed (by hand, by a Supabase platform change, or by PostgREST not setting `request.path`), a store login would get those RPCs back with its normal store rights. Layers b and c would still hold. If `request.path` is missing, the gate fails closed: store logins are refused everything, and personal logins are unaffected. **Check this on a branch (section 5).**
-- **New tables are not covered automatically.** Layer b only covers tables that existed when 095 ran. A later migration that adds a table outside the four areas must add the same `staff_device_deny` policy. New RPCs are safe: the gate refuses them by default.
+- **New tables are not covered automatically.** Layer b only covers tables that existed when 100 ran. A later migration that adds a table outside the four areas must add the same `staff_device_deny` policy. New RPCs are safe: the gate refuses them by default.
 - **Quote drafts are per staff member** on a store login (section 3.7). The database enforces this: rule `quote_drafts_this_staff` lets a store login read, change or delete only the unlocked staff member's own draft. When the draft is saved, the document records whoever saved it. Store logins get no Realtime events for drafts (see 3.7).
 - **Shared by all staff on a store login:** the hourly email limit in `send-document` (40) is per login.
 - **Passcodes in logs:** `staff_unlock` never logs the passcode. But Postgres statement logging set to `all` (or pgaudit) would record RPC arguments. Leave `log_statement` at its default.
 - **Two-step:** while two-step is on (`mfa_mode` `on` or `strict`), a store login must set it up (`mfa_needed` returns `enrol`, then `challenge`). Until its token is aal2, the gate allows only the sign-in RPCs (`HSW06` for everything else), and `staff_unlock` refuses it too. While two-step is `off`, store logins are not asked, the same as everyone. The check is in the gate (API) and in `staff_unlock`. Without an unlock no four-area write is possible. But Realtime reads are not checked for aal2, so on a password-only token Realtime could still stream the four areas' tables.
 - `staff_sessions` and `staff_events` are never pruned. They grow by about one row per unlock.
 
-### Push notifications (094)
+### Push notifications (099)
 
 Store devices receive push:
 
-- A store login may call `register_push_device` once it has passed two-step, and `unregister_push_device` at any time. Neither needs a staff session. It may also read and change only its own `push_devices` rows (094's own policy).
-- `push_log` and `push_settings` stay closed to store logins. If 094 ran first, 095 gives them `staff_device_deny`. If 094 runs after 095, they are still closed by their own admin-only rules, because a store login is never an admin.
-- This holds whichever of 094 and 095 runs first. The RPC names are on the gate's list even before 094 exists, and `push_devices` never gets `staff_device_deny`.
+- A store login may call `register_push_device` once it has passed two-step, and `unregister_push_device` at any time. Neither needs a staff session. It may also read and change only its own `push_devices` rows (099's own policy).
+- `push_log` and `push_settings` stay closed to store logins. If 099 ran first, 100 gives them `staff_device_deny`. If 099 runs after 100, they are still closed by their own admin-only rules, because a store login is never an admin.
+- This holds whichever of 099 and 100 runs first. The RPC names are on the gate's list even before 099 exists, and `push_devices` never gets `staff_device_deny`.
 
-**Who receives which push.** This is from reading `094_push_devices.sql` at commit dc5ce61. `push_store_people(store)` is every active member of the store, so a store login receives that store's transfer, customer-order, overdue-invoice and copied-order pushes.
+**Who receives which push** (099, `push_notify`; docs/push.md on the push branch has the table):
 
-**What the push branch should change:**
-
-1. **Tapping a push opens a screen the device cannot use.** Several pushes open screens that store devices cannot reach: `transfers` (stock transfer), `order` (copied order, and a customer order with a vendor). Those screens are refused with `HSW03`. Either the Android app opens an allowed screen on a store device (`docs` for a customer order, Home otherwise), or 094 sends store logins a store-device `view`.
-2. **A store login can never hide a push.** `push_claim` leaves out people who hid the bell notice (`notice_dismissals`). Store logins cannot write `notice_dismissals` (refused by 095), so they cannot hide one and will get every push.
-3. **The device that caused a push does not get it.** `push_claim` leaves out the person who caused the push (`auth.uid()`). When a staff member saves a customer order on a store device, the store login is that person. So the store login's devices, including any other phone signed in as the same store login, do not get that push. That is probably right for the device that saved it.
-4. **Overdue and copied orders.** These go to store logins, but the screens they open (Documents, Order) are partly or wholly outside the four areas. Documents is inside Customer order, so `docs` is fine. Copied orders (`order`) are not, so see item 1.
+1. A store login gets the customer-order push (it opens `docs`, never `order`) and the overdue-invoice push (`docs`).
+2. It does not get stock-transfer or copied-order pushes: those open screens a store device cannot reach. The store's own people still get them.
+3. **A store login can never hide a push.** `push_claim` leaves out people who hid the bell notice (`notice_dismissals`). Store logins cannot write `notice_dismissals` (refused by 100), so they get every push of the kinds above.
+4. **The device that caused a push gets it too.** For a store login, `push_claim` does not leave out the login that made the change, because other tills signed in as the same store login need to hear, and the database cannot tell the phones apart.
 
 ---
 
@@ -138,7 +136,7 @@ Realtime needs no header. The edge functions allow the header in CORS (`_shared/
 | `staff_unlock(p_store uuid, p_code text, p_passcode text)` | store login | jsonb, see below. Never raises for a wrong passcode. |
 | `staff_lock(p_session uuid)` | store login | boolean: a live session was ended |
 | `staff_session_touch(p_session uuid)` | store login | `{ok:true, staff_id, name, store_id, idle_expires_at, expires_at}` or `{ok:false, error:'expired'}` |
-| `register_push_device(p_token, p_platform, p_app_version)` / `unregister_push_device(p_token)` (094) | store login | Register once after sign-in and two-step. No staff session needed. |
+| `register_push_device(p_token, p_platform, p_app_version)` / `unregister_push_device(p_token)` (099) | store login | Register once after sign-in and two-step. No staff session needed. |
 | `staff_list(p_store uuid)` | admin, store manager | `id, code, name, active, locked_until, passcode_set_at, created_at, last_unlock_at`. Never the hash. |
 | `staff_add(p_store uuid, p_name text, p_code text, p_passcode text)` | admin, store manager | the new staff id |
 | `staff_reset_passcode(p_staff uuid, p_passcode text)` | admin, store manager | void. Also clears a lock-out and ends that staff member's sessions. |
@@ -195,7 +193,7 @@ login.
 | Stock take | `stock_counts`, `stock_count_lines`, `stock_count_summaries` | `open_count`, `save_count_line`, `count_uncounted`, `count_zero_uncounted`, `set_count_status`, `post_count_side`, `delete_count`, `store_categories`, `store_divisions`, `store_vendors` |
 | Price check | `items`, `store_stock`, `sync_runs` | `queue_label` (add to labels) |
 | Starting the app | `stores`, `stores_basic`, `app_users`, `store_members`, `app_events` | Before two-step: `mfa_needed`, `mfa_policy`, `password_changed`, `ai_ok` (false), `staff_lock`, `staff_session_touch`, `unregister_push_device`. After two-step, no staff session: `staff_unlock`, `register_push_device` |
-| Push (094) | `push_devices` (own rows only) | see above |
+| Push (099) | `push_devices` (own rows only) | see above |
 
 Everything else is refused: Order and Orders, Needs, Stock transfers and closures, holds, Sales and uploads, Analytics, Stores and Users,
 Order settings, notices, George and the AI tables, and staff management. Hide these on a store device. That includes Price check's
@@ -222,7 +220,7 @@ unchanged: one draft per login, synced live across their devices (`src/lib/draft
 
 Make the store login as today (Users, then Add, with the store's own email and the **Store** permission, `role = 'staff'`, never
 manager). Then mark it.
-**Not run by the migration. Run it by hand in the SQL editor after 095 is live:**
+**Not run by the migration. Run it by hand in the SQL editor after 100 is live:**
 
 ```sql
 -- Look first: logins that look like store logins (check each one by hand).
@@ -254,14 +252,14 @@ manager). Then mark it.
 
 **Locally (no real data):** `bash ai/tests/run-local.sh` needs Docker. It builds a throwaway Postgres on 127.0.0.1, applies every
 migration, and runs the RLS checks and then `supabase/tests/staff_logins.sql`, rolled back afterwards. It has about 120 checks; the
-push-table checks run only when 094 is present. The same script runs in
+push-table checks run only when 099 is present. The same script runs in
 the deploy workflow before anything is deployed. The local database has no PostgREST, so the gate is tested by calling it with the path and
 headers PostgREST would set.
 
 **On a Supabase branch database (before production):**
 
 1. Create a branch from the Supabase dashboard (Branching) on this git branch, or from the CLI. Never point any of this at the production project.
-2. Apply the migrations to the branch: `supabase db push --db-url "$BRANCH_DB_URL" --include-all`. This also applies 091 to 093 (and 094 if present).
+2. Apply the migrations to the branch: `supabase db push --db-url "$BRANCH_DB_URL" --include-all`. This applies whatever the branch lacks up to 100, including 099.
 3. Run the checks: `psql "$BRANCH_DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/staff_logins.sql`. The last line must be `ALL STAFF CHECKS PASSED`. The script rolls back, so it leaves nothing behind.
 4. Confirm the gate is switched on:
    `select setconfig from pg_db_role_setting s join pg_roles r on r.oid = s.setrole where r.rolname = 'authenticator';`
@@ -280,10 +278,10 @@ headers PostgREST would set.
 
 ## 6. Rollback
 
-- **Fastest, no data loss:** unmark the store logins with `update public.app_users set is_store_account = false where is_store_account;`. Everything then behaves exactly as before 095. The gate still runs but returns at once, and the extra columns stay null.
+- **Fastest, no data loss:** unmark the store logins with `update public.app_users set is_store_account = false where is_store_account;`. Everything then behaves exactly as before 100. The gate still runs but returns at once, and the extra columns stay null.
 - **Switch off the gate only:** `alter role authenticator reset pgrst.db_pre_request; notify pgrst, 'reload config';`.
   **Do this before dropping `staff_request_gate`**, or every API request will fail.
-- **Remove 095 completely** (deletes the staff, their sessions, the log and every `staff_id` value) by hand, in this order:
+- **Remove 100 completely** (deletes the staff, their sessions, the log and every `staff_id` value) by hand, in this order:
 
 ```sql
 -- alter role authenticator reset pgrst.db_pre_request; notify pgrst, 'reload config';
@@ -327,13 +325,59 @@ Then revert the commit, so that `record-payment` and `send-document` stop asking
 
 ---
 
-## 7. Deploying
+## 7. Applying to live
 
-This is on the `staff-logins` branch only. **Merging to `main` deploys it.** `.github/workflows/deploy-supabase.yml` runs on any push to
-`main` that touches `supabase/**`. It runs the tests, including the local database checks above, then
-`supabase db push --include-all`, which **also applies 091, 092 and 093** (not yet applied to the live database on purpose), plus 094 if it
-has been merged. It then redeploys `record-payment` and `send-document`. Apply 091 to 093 first, or decide to ship them together, before
-merging.
+The live database follows `main` and has every migration up to 098. This branch adds **100**. The `push-notifications` branch adds **099**.
+Each works without the other and in either order, but apply them in number order.
 
-After deploying, no behaviour changes until a store login is marked (section 4). The Android app has to send the header and handle the
-unlock flow first.
+**Order.** Merge `push-notifications` (099) first, then `staff-logins` (100). You can also merge both in one PR. `supabase db push` applies
+them in file order (099, then 100) in one run. Both branches merge into each other without conflicts.
+
+**What merging does.** `.github/workflows/deploy-supabase.yml` runs on a push to `main` that touches `supabase/**`:
+
+1. Tests: `npm test`, `scripts/ai-deno-check.sh` (type-checks and starts send-push and the AI functions), then `ai/tests/run-local.sh`. That
+   last script applies every migration to a throwaway Postgres and runs `rls.sql`, `push.sql` and `staff_logins.sql`. Nothing deploys if any fail.
+2. `supabase db push --remote --include-all --yes`: applies 099 and/or 100 to live.
+   - 100 sets `pgrst.db_pre_request = public.staff_request_gate` on the `authenticator` role and reloads PostgREST. It stops with an error
+     if another pre-request function is already set.
+   - 099 schedules the `push-reminders` and `push-daily` pg_cron jobs.
+3. Redeploys the functions: `record-payment` and `send-document` (with the staff checks), and `send-push` (with `--no-verify-jwt`).
+
+**Nothing changes for anyone straight after.** Push stays off (`push_settings.enabled = false`, and no Vault secrets). No login is a store
+login until you mark one. Personal logins pass the gate at once.
+
+**After 099, for push (by hand; docs/push.md on the push branch has the full steps):**
+
+1. Firebase: create the project and the Android app (`au.com.hsw.orders`), then download a service-account key.
+2. Edge Functions > Secrets: `FCM_SERVICE_ACCOUNT` (the whole key JSON) and `PUSH_SECRET` (a long random string).
+3. SQL editor, using Vault:
+   `select vault.create_secret('https://<project-ref>.supabase.co/functions/v1/send-push', 'push_url');`
+   `select vault.create_secret('<the same PUSH_SECRET>', 'push_secret');`
+4. Test with your own phone (`update push_settings set enabled = true, only_user = '<your id>';`), then set `only_user = null`.
+
+**After 100, for store devices (by hand, section 4):**
+
+1. Find the shared store logins. Mark each one by exact email with `update public.app_users set is_store_account = true where lower(email) in (...)`.
+   Only plain store logins qualify. The update fails for an admin, an area manager (`sees_all_sales`) or an operations login, by design.
+   Your personal logins and managers stay unmarked.
+2. Give each marked login the **Store** permission (`store_members.role = 'staff'`) in its store, never `manager`.
+3. If two-step is on, each store login enrols on the device (`mfa_needed` returns `enrol`).
+4. Add staff (`staff_add`, or the Android app's staff screen, as an admin or the store's manager).
+5. Delete old store-login drafts if needed (section 3.7).
+
+Check the gate is on: `select setconfig from pg_db_role_setting s join pg_roles r on r.oid = s.setrole where r.rolname = 'authenticator';`
+should list `pgrst.db_pre_request=public.staff_request_gate`.
+
+**Rollback.**
+
+- Store logins: unmark them (`update public.app_users set is_store_account = false where is_store_account;`). That is instant and loses no
+  data. To go further, switch off the gate, then remove 100 (section 6).
+- Push: `update push_settings set enabled = false;`. To remove it fully, delete the two Vault secrets and unschedule the two cron jobs
+  (docs/push.md, "Turning it off"). The tables can stay; they are unused while push is off.
+- Reverting the merge commit does not undo a migration that has already run. Use the SQL above.
+
+**Proven before live:** the migrations up to 100 were applied in both orders (099 then 100, and 100 then 099) to a local Postgres 16,
+and `rls.sql`, `push.sql` and `staff_logins.sql` all passed. The gate was then exercised over HTTP through a real PostgREST (v12.2.3),
+reading the `pgrst.db_pre_request` setting from the database, with test logins: personal, admin, store manager and store login. Not yet
+run on a Supabase branch: the Supabase connection used could not reach a branch database. Run section 5's branch steps once if you
+want Supabase's own PostgREST and Auth checked before live.

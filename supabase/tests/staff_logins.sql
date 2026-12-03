@@ -1,6 +1,6 @@
--- Checks for 095_staff_logins.sql. Makes its own throwaway stores, logins and staff, runs every check, then ROLLS BACK: nothing is kept.
+-- Checks for 100_staff_logins.sql. Makes its own throwaway stores, logins and staff, runs every check, then ROLLS BACK: nothing is kept.
 -- Run it on a LOCAL database (bash ai/tests/run-local.sh runs it) or on a Supabase BRANCH database. Never on production.
--- Push checks (094) run only when push_devices exists; the rest needs nothing from 094.
+-- Push checks (099) run only when push_devices exists; the rest needs nothing from 099.
 -- Each check runs as the "authenticated" role with that login's JWT claims, and the API headers / path PostgREST would set.
 -- A failed check raises 'FAILED: <name>' and stops; the last line is 'ALL STAFF CHECKS PASSED'.
 
@@ -206,6 +206,10 @@ begin
   perform pg_temp.path('/rpc/staff_add');      perform pg_temp.fails('the gate refuses staff management', 'select staff_request_gate()', 'HSW03');
   perform pg_temp.path('/orders');             perform pg_temp.fails('the gate refuses the orders table', 'select staff_request_gate()', 'HSW03');
   perform pg_temp.path('/sales_item_week');    perform pg_temp.fails('the gate refuses a sales table', 'select staff_request_gate()', 'HSW03');
+  -- 097 and 098 (Order's company rank and Needs list) are SECURITY DEFINER and open to any store member, so only the gate keeps them off a store device
+  perform pg_temp.path('/rpc/item_business_ranks'); perform pg_temp.fails('the gate refuses the company rank (097)', 'select staff_request_gate()', 'HSW03');
+  perform pg_temp.path('/rpc/order_needs');    perform pg_temp.fails('the gate refuses the Needs list (098)', 'select staff_request_gate()', 'HSW03');
+  perform pg_temp.path('/store_holds');        perform pg_temp.fails('the gate refuses held stock', 'select staff_request_gate()', 'HSW03');
   perform pg_temp.path('');                    perform pg_temp.fails('no path: the gate refuses (fails closed)', 'select staff_request_gate()', 'HSW03');
   perform pg_temp.path('/documents');          perform staff_request_gate(); perform pg_temp.expect('the gate lets the documents table through', true);
   perform pg_temp.header('');
@@ -217,7 +221,9 @@ begin
   -- ---- Personal logins are unchanged ----
   perform pg_temp.as_user(mgr, 'mgr1@staff.test');
   perform pg_temp.path('/rpc/open_order');     perform staff_request_gate(); perform pg_temp.expect('the gate passes a personal login', true);
-  select count(*) into n from orders where store_id = S1;                perform pg_temp.expect('a manager still sees the store''s orders', n = 1);
+  perform pg_temp.path('/rpc/item_business_ranks'); perform staff_request_gate(); perform pg_temp.expect('the gate passes a personal login to the company rank (097)', true);
+  perform pg_temp.expect('a personal login still gets the company rank answer (097)', item_business_ranks(array['STAFFX1']) is not null or not exists (select 1 from sales_item_week));
+  select count(*) into n from orders where store_id = S1;               perform pg_temp.expect('a manager still sees the store''s orders', n = 1);
   perform pg_temp.expect('ai_ok is unchanged for a personal login', ai_ok() = false); -- the fixtures did not switch the assistant on
   insert into documents (store_id, doc_type, doc_number, customer_name, total_cents, payload, created_by, staff_id)
     values (S1, 'Quote', 'Q-3', 'C', 100, '{}', 'mgr1@staff.test', ann) returning id, staff_id into doc, sid;
@@ -346,7 +352,7 @@ begin
   perform pg_temp.back();
   update auth_settings set value = 'off' where key = 'mfa_mode';
 
-  -- ---- Push (094): a store login registers its own phone, with no staff session; the push log and switch stay closed ----
+  -- ---- Push (099): a store login registers its own phone, with no staff session; the push log and switch stay closed ----
   perform pg_temp.as_user(sa, 'store1@staff.test');
   perform pg_temp.path('/rpc/register_push_device');   perform staff_request_gate(); perform pg_temp.expect('a store login may register its phone without a staff session', true);
   perform pg_temp.path('/rpc/unregister_push_device'); perform staff_request_gate(); perform pg_temp.expect('a store login may remove its phone', true);
@@ -356,20 +362,20 @@ begin
   perform pg_temp.path('/rpc/push_daily'); perform pg_temp.fails('push sending is closed to a store login', 'select staff_request_gate()', 'HSW03');
   if to_regclass('public.push_devices') is not null then
     perform register_push_device('staff-test-token-1');
-    select count(*) into n from push_devices where user_id = sa;          perform pg_temp.expect('094: a store login registers its phone', n = 1);
-    perform pg_temp.fails('094: a store login cannot register a phone for someone else',
+    select count(*) into n from push_devices where user_id = sa;          perform pg_temp.expect('099: a store login registers its phone', n = 1);
+    perform pg_temp.fails('099: a store login cannot register a phone for someone else',
       format($q$insert into push_devices (token, user_id) values ('staff-test-token-2', %L)$q$, per), '42501');
-    select count(*) into n from push_settings;                           perform pg_temp.expect('094: a store login cannot read the push switch', n = 0);
-    select count(*) into n from push_log;                                perform pg_temp.expect('094: a store login cannot read the push log', n = 0);
+    select count(*) into n from push_settings;                           perform pg_temp.expect('099: a store login cannot read the push switch', n = 0);
+    select count(*) into n from push_log;                                perform pg_temp.expect('099: a store login cannot read the push log', n = 0);
     perform unregister_push_device('staff-test-token-1');
-    select count(*) into n from push_devices where user_id = sa;          perform pg_temp.expect('094: a store login removes its phone', n = 0);
+    select count(*) into n from push_devices where user_id = sa;          perform pg_temp.expect('099: a store login removes its phone', n = 0);
     perform pg_temp.back();
     select count(*) into n from pg_policy p join pg_class c on c.oid = p.polrelid where c.relname = 'push_devices' and p.polname = 'staff_device_deny';
-    perform pg_temp.expect('094: push_devices is not blocked for store logins', n = 0);
-    perform pg_temp.expect('094: a store login is among the store''s push recipients', sa = any(push_store_people(S1)));
+    perform pg_temp.expect('099: push_devices is not blocked for store logins', n = 0);
+    perform pg_temp.expect('099: a store login is among the store''s push recipients', sa = any(push_store_people(S1)));
   else
     perform pg_temp.back();
-    raise notice 'ok  (094 is not installed: the push table checks were skipped)';
+    raise notice 'ok  (099 is not installed: the push table checks were skipped)';
   end if;
 
   -- ---- Quote drafts: each staff member on a store login has their own; a personal login keeps one ----

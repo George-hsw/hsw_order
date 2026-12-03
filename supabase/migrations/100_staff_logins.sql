@@ -16,7 +16,7 @@
 --      and the trigger sets staff_id from that session (never from the request body). It fires inside SECURITY DEFINER functions too.
 --
 -- Personal logins (is_store_account = false, every login today) are unaffected: the gate returns at once, the restrictive policies pass, and
--- the trigger only stops a personal login from writing staff_id itself. Does not depend on 091 to 094; a table that is missing is skipped.
+-- the trigger only stops a personal login from writing staff_id itself. Works with or without 099 (push), in either order; a table that is missing is skipped.
 -- Passcodes are kept only as bcrypt hashes (pgcrypto, cost 10), never returned and never written to staff_events.
 
 -- ---------- Which logins are store logins ----------
@@ -436,7 +436,7 @@ language sql immutable set search_path = public as $$
                'label_queue', 'label_jobs', 'label_prefs',                              -- Labels
                'items', 'store_stock', 'sync_runs',                                     -- Price check, and stock for the other three
                'stores', 'stores_basic', 'app_users', 'store_members', 'app_events',   -- starting the app, usage events
-               'push_devices']                                                          -- its own phones for push (094; own rows only, by 094's policy)
+               'push_devices']                                                          -- its own phones for push (099; own rows only, by 099's policy)
 $$;
 
 -- RPCs a store login may call before two-step and with no staff session: what the sign-in screens need, locking, and removing its phone.
@@ -445,8 +445,8 @@ language sql immutable set search_path = public as $$
   select array['mfa_needed', 'mfa_policy', 'password_changed', 'ai_ok', 'staff_lock', 'staff_session_touch', 'unregister_push_device']
 $$;
 
--- RPCs a store login may call after two-step with no staff session: unlocking, and registering the device for push (094). Named here
--- whether or not 094 has run, so the allowance holds once it does.
+-- RPCs a store login may call after two-step with no staff session: unlocking, and registering the device for push (099). Named here
+-- whether or not 099 has run, so the allowance holds once it does.
 create or replace function public.staff_free_rpcs() returns text[]
 language sql immutable set search_path = public as $$
   select array['staff_unlock', 'register_push_device']
@@ -490,8 +490,8 @@ begin
 end $$;
 
 -- b. Every other table: nothing for a store login, by any path (API, Realtime, embedded selects, invoker functions).
---    push_devices (094) is left out on purpose: a store login manages its own phones there. push_log and push_settings get the policy when
---    094 ran first; when 094 runs later they are still closed to store logins by their own admin-only rules (a store login is never an admin).
+--    push_devices (099) is left out on purpose: a store login manages its own phones there. push_log and push_settings get the policy when
+--    099 ran first; when 099 runs later they are still closed to store logins by their own admin-only rules (a store login is never an admin).
 do $$
 declare t text;
 begin

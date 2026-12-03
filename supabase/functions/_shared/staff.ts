@@ -1,4 +1,4 @@
-// Staff logins on a shared store device (095_staff_logins.sql). The functions that use the service role bypass the database's own check,
+// Staff logins on a shared store device (100_staff_logins.sql). The functions that use the service role bypass the database's own check,
 // so they ask the database here: is the caller a store login, and if so, which staff member has unlocked it (header x-staff-session)?
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2'
 
