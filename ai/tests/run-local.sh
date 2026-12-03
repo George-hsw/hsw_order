@@ -27,4 +27,5 @@ for f in $(ls supabase/migrations/*.sql | sort); do psql_ < "$f" || { echo "MIGR
 echo "migrations applied: $(ls supabase/migrations/*.sql | wc -l)"
 psql_ < ai/tests/seed.sql
 psql_ < ai/tests/rls.sql 2>&1 | grep -E "FAILED|ALL CHECKS PASSED|ERROR" || { echo "RLS tests did not finish"; exit 1; }
+psql_ < ai/tests/push.sql 2>&1 | grep -E "FAILED|PUSH CHECKS PASSED|ERROR" || { echo "push tests did not finish"; exit 1; }
 psql_ < ai/tests/tool_queries.sql > /dev/null && echo "tool queries run against the real schema"

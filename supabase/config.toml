@@ -18,3 +18,6 @@ verify_jwt = false             # checks the caller is an admin itself (getUser),
 
 [functions.ai-worker]
 verify_jwt = false             # called on a schedule with a shared secret (x-worker-secret), never by the app
+
+[functions.send-push]
+verify_jwt = false             # called by the database (pg_net) with a shared secret (x-push-secret), or with the service role key; never by the app
