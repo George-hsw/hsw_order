@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">HSW Orders</string>
+
+    <!-- Shared states -->
+    <string name="state_loading">Loading</string>
+    <string name="state_offline_title">You\'re offline</string>
+    <string name="state_offline_detail">Check your connection, then try again.</string>
+    <string name="state_error_title">Something went wrong</string>
+    <string name="state_empty_title">Nothing here yet</string>
+    <string name="state_empty_detail">Nothing to show.</string>
+    <string name="state_retry">Retry</string>
+</resources>

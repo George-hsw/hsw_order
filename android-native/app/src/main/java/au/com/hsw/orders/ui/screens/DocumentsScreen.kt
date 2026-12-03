@@ -1,0 +1,211 @@
+package au.com.hsw.orders.ui.screens
+
+import au.com.hsw.orders.data.Usage
+import au.com.hsw.orders.ui.theme.animatedItems
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import au.com.hsw.orders.data.Access
+import au.com.hsw.orders.data.PaymentResult
+import au.com.hsw.orders.data.QuoteRepository
+import au.com.hsw.orders.domain.ChipTone
+import au.com.hsw.orders.domain.DOC_TYPES
+import au.com.hsw.orders.domain.DocRow
+import au.com.hsw.orders.domain.DocType
+import au.com.hsw.orders.domain.NEXT_STEP
+import au.com.hsw.orders.domain.createdDay
+import au.com.hsw.orders.domain.dateAU
+import au.com.hsw.orders.domain.docFacts
+import au.com.hsw.orders.domain.docWord
+import au.com.hsw.orders.domain.filterDocs
+import au.com.hsw.orders.domain.fulfilmentTone
+import au.com.hsw.orders.domain.money
+import au.com.hsw.orders.domain.parseDate
+import au.com.hsw.orders.domain.storeNamesOf
+import au.com.hsw.orders.ui.components.HswButton
+import au.com.hsw.orders.ui.components.HswCard
+import au.com.hsw.orders.ui.components.FilterChips
+import au.com.hsw.orders.ui.components.LoadingBlock
+import au.com.hsw.orders.ui.components.ScreenLead
+import au.com.hsw.orders.ui.components.Stat
+import au.com.hsw.orders.ui.components.StatGrid
+import au.com.hsw.orders.ui.components.tabular
+import au.com.hsw.orders.ui.components.HswField
+import au.com.hsw.orders.ui.theme.HswColor
+import au.com.hsw.orders.ui.theme.HswSize
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+data class DocumentsState(val docs: List<DocRow>? = null, val failed: String = "", val stepping: String? = null, val deleting: String? = null)
+
+/** The saved documents (the web Documents.tsx): the latest 300, with their payments. */
+@HiltViewModel
+class DocumentsViewModel @Inject constructor(private val repo: QuoteRepository) : ViewModel() {
+    private val _state = MutableStateFlow(DocumentsState())
+    val state: StateFlow<DocumentsState> = _state.asStateFlow()
+    private val _messages = Channel<String>(Channel.UNLIMITED)
+    val messages = _messages.receiveAsFlow()
+
+    fun load() {
+        _state.update { it.copy(failed = "") }
+        viewModelScope.launch {
+            try { val d = repo.documents(); _state.update { it.copy(docs = d) } }
+            catch (e: Exception) { e.unlessCancelled(); val m = e.message ?: "Documents could not be loaded."; _state.update { it.copy(failed = m) }; _messages.send(m) }
+        }
+    }
+
+    /** A customer order moves on: ordered from the vendor, arrived in store, collected by the customer. */
+    fun step(d: DocRow) {
+        val next = d.fulfilment?.let { NEXT_STEP[it] } ?: return
+        _state.update { it.copy(stepping = d.id) }
+        viewModelScope.launch {
+            try {
+                repo.setFulfilment(d.id, next.first)
+                Usage.track("customer_order_step", mapOf("to" to next.first.key), d.storeId)
+                _messages.send("${d.docNumber}: ${next.first.label}.")
+                load()
+            } catch (e: Exception) { e.unlessCancelled(); _messages.send("Could not update the customer order. Try again.") }
+            _state.update { it.copy(stepping = null) }
+        }
+    }
+
+    /** Quotes only. A tax invoice is a tax record, so it is never deleted from here. */
+    fun delete(d: DocRow) {
+        _state.update { it.copy(deleting = d.id) }
+        viewModelScope.launch {
+            val ok = try { repo.delete(d.id) } catch (e: Exception) { e.unlessCancelled(); false }
+            _state.update { it.copy(deleting = null) }
+            if (!ok) { _messages.send("Could not delete that quote. You can only delete quotes you are allowed to see."); return@launch }
+            _messages.send("Quote ${d.docNumber} deleted.")
+            load()
+        }
+    }
+
+    suspend fun record(id: String, kind: String, cents: Long, paidOn: String, reference: String): PaymentResult = repo.recordPayment(id, kind, cents, paidOn, reference)
+}
+
+/** The web chip colours (styles.css .chip.quote, .paid, .part_paid, .overdue). */
+fun ChipTone.tone(): Tone = when (this) { ChipTone.Plain -> Tone.Plain; ChipTone.Warn -> Tone.Warn; ChipTone.Ok -> Tone.Ok; ChipTone.Bad -> Tone.Bad; ChipTone.Quote -> Tone.Promo }
+
+@Composable
+fun DocumentsScreen(access: Access, refreshKey: Int, onOpen: (DocRow) -> Unit, onMessage: (String) -> Unit, vm: DocumentsViewModel) {
+    val isAdmin = access.multi
+    val showBy = access.isAdmin || access.stores.isNotEmpty() // managers and the admin see who created each document
+    LaunchedEffect(refreshKey) { vm.load() }
+    LaunchedEffect(Unit) { vm.messages.collect(onMessage) }
+    val s by vm.state.collectAsState()
+    var filter by remember { mutableStateOf("") }
+    var type by remember { mutableStateOf("") }
+    var storeFilter by remember { mutableStateOf("") }
+    var paying by remember { mutableStateOf<DocRow?>(null) }
+    var deleting by remember { mutableStateOf<DocRow?>(null) }
+    val docs = s.docs
+    val shown = remember(docs, filter, type, storeFilter) { filterDocs(docs ?: emptyList(), filter, type, storeFilter) }
+    val storeNames = remember(docs) { storeNamesOf(docs ?: emptyList()) }
+
+    DocumentsBody(access, s, filter, { filter = it }, type, { type = it }, storeFilter, { storeFilter = it }, shown, storeNames, onOpen, vm, onPay = { paying = it }, onDelete = { deleting = it })
+
+    deleting?.let { d ->
+        val word = docWord(d.docType)
+        ConfirmDialog(
+            "Delete $word ${d.docNumber}?",
+            "The $word for ${d.customerName}${if (d.docType == DocType.MEASURE) "" else " (${money(d.totalCents)})"} is removed for good. This cannot be undone.",
+            "Delete $word", { vm.delete(d) }, { deleting = null }, danger = true,
+        )
+    }
+    paying?.let { d ->
+        PaymentDialog(
+            PayDoc(d.id, d.docType, d.docNumber, d.customerName, d.totalCents, d.payments),
+            { k, c, on, r -> vm.record(d.id, k, c, on, r) }, onMessage, { paying = null }, { paying = null; vm.load() },
+        )
+    }
+}
+
+/** The Documents list for a state: the search and filters, and a card per document. Separate so it can be drawn in a screenshot test. */
+@Composable
+internal fun DocumentsBody(
+    access: Access, s: DocumentsState, filter: String, onFilter: (String) -> Unit, type: String, onType: (String) -> Unit, storeFilter: String, onStore: (String) -> Unit,
+    shown: List<DocRow>, storeNames: List<String>, onOpen: (DocRow) -> Unit, vm: DocumentsViewModel, onPay: (DocRow) -> Unit, onDelete: (DocRow) -> Unit,
+) {
+    val isAdmin = access.multi
+    val showBy = access.isAdmin || access.stores.isNotEmpty() // managers and the admin see who created each document
+    val docs = s.docs
+    LazyColumn(Modifier.fillMaxSize().imePadding(), contentPadding = PaddingValues(HswSize.spaceMd), verticalArrangement = Arrangement.spacedBy(HswSize.spaceSm)) {
+        item(key = "head") {
+            Column(verticalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
+                docs?.let { ScreenLead("${it.size} saved ${if (it.size == 1) "document" else "documents"}") }
+                HswField("Search documents", filter, onFilter, Modifier.fillMaxWidth(), placeholder = "Search documents…")
+                if (isAdmin) Picker("Store", listOf("" to "All stores") + storeNames.map { it to it }, storeFilter, onStore, Modifier.fillMaxWidth())
+                FilterChips(DOC_TYPES, type, onType)
+            }
+        }
+        when {
+            s.failed.isNotEmpty() -> item(key = "failed") { StateBlock("Documents could not be loaded", s.failed, error = true, onRetry = vm::load) }
+            docs == null -> item(key = "loading") { LoadingBlock() }
+            shown.isEmpty() -> item(key = "empty") {
+                if (docs.isEmpty()) StateBlock("No documents yet", "Quotes and invoices you save appear here. Start one from the New tab.")
+                else StateBlock("Nothing matches that search", "Try a different number, customer or type.")
+            }
+            else -> animatedItems(shown, key = { it.id }) { d ->
+                val f = docFacts(d)
+                HswCard {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
+                        Text(d.docNumber, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium.tabular())
+                        Text(createdDay(d.createdAt)?.let(::dateAU) ?: "", style = MaterialTheme.typography.bodyMedium.tabular(), color = HswColor.muted)
+                    }
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(HswSize.space2xs), verticalArrangement = Arrangement.spacedBy(HswSize.space2xs)) {
+                        ToneChip(f.chip, f.tone.tone())
+                        if (d.docType == DocType.ORDER && d.fulfilment != null) ToneChip(d.fulfilment.label, fulfilmentTone(d.fulfilment).tone())
+                    }
+                    if (isAdmin) LedgerRow("Store", d.storeName ?: "")
+                    LedgerRow("Customer", d.customerName)
+                    if (showBy) LedgerRow("By", access.names[(d.createdBy ?: "").lowercase()] ?: d.createdBy ?: "–")
+                    LedgerRow("Due", if (f.invoice && !d.dueDate.isNullOrEmpty()) parseDate(d.dueDate)?.let(::dateAU) ?: "–" else "–")
+                    Rule()
+                    StatGrid(listOf(
+                        Stat("Total", money(d.totalCents)),
+                        Stat(if (f.invoice) "Paid" else "Deposit", if (f.hasMoney) money(f.paid) else "–"),
+                        Stat("Balance", if (f.hasMoney) money(f.balance) else "–"),
+                    ), columns = 3)
+                    FlowRow(Modifier.padding(top = HswSize.space2xs), horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs), verticalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
+                        HswButton(if (f.paid > 0) "View" else "Open", { onOpen(d) }, primary = false)
+                        val next = d.fulfilment?.let { NEXT_STEP[it] }
+                        if (d.docType == DocType.ORDER && next != null) HswButton(next.second, { vm.step(d) }, primary = false, enabled = s.stepping != d.id)
+                        if (f.balance > 0 && d.status != "void" && (access.isAdmin || access.stores.any { it.id == d.storeId }))
+                            HswButton(if (f.invoice) "Record payment" else "Record deposit", { onPay(d) }, primary = false)
+                        if (!f.invoice && f.paid == 0L) DangerButton(if (s.deleting == d.id) "Deleting…" else "Delete", { onDelete(d) }, enabled = s.deleting != d.id)
+                    }
+                }
+            }
+        }
+    }
+
+}

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12+ backup rules. Narrow this to the data you actually want backed up. -->
+<full-backup-content>
+    <include domain="sharedpref" path="." />
+    <!-- Push registration belongs to this phone's token, never to a restored one. -->
+    <exclude domain="sharedpref" path="hsw-push.xml" />
+</full-backup-content>

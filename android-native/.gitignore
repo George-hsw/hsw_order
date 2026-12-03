@@ -1,0 +1,13 @@
+.gradle/
+build/
+*.iml
+.idea/
+local.properties
+keystore.properties
+*.jks
+*.keystore
+.kotlin/
+captures/
+
+# Firebase config for push: kept out of git (each build machine adds its own copy)
+app/google-services.json
