@@ -45,6 +45,19 @@
             android:name=".data.ReminderDoneReceiver"
             android:exported="false" />
 
+        <!-- Push: Firebase delivers new tokens and data messages here (only once google-services.json is in the build). -->
+        <service
+            android:name=".data.PushService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
+        <!-- No token until someone signs in: the app asks for one then (PushRegistration). -->
+        <meta-data
+            android:name="firebase_messaging_auto_init_enabled"
+            android:value="false" />
+
         <!-- Reads item codes off a label photo on the phone, for George. -->
         <meta-data
             android:name="com.google.mlkit.vision.DEPENDENCIES"

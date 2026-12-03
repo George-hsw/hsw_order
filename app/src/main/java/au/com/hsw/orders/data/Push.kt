@@ -15,8 +15,10 @@ import au.com.hsw.orders.domain.Target
 import au.com.hsw.orders.domain.pushChannelId
 import au.com.hsw.orders.domain.pushExtras
 import au.com.hsw.orders.domain.pushTarget
-import dagger.Binds
 import dagger.Module
+import dagger.Provides
+import dagger.hilt.android.qualifiers.ApplicationContext
+import io.github.jan.supabase.SupabaseClient
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -26,9 +28,9 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Registers this phone for push notifications for the signed-in person, and takes it off again on sign-out. The web has no push and
- * there is no Firebase project yet, so the app uses [NoPush], which does nothing and says push is off; the app then never asks for
- * permission for it. PARITY.md ("Push notifications") lists what a real one needs.
+ * Registers this phone for push notifications for the signed-in person, and takes it off again on sign-out. With a Firebase project in the
+ * build (app/google-services.json) it is [FcmPush]; without one it is [NoPush], which does nothing and says push is off, and the app then
+ * never asks for permission for it. PARITY.md ("Push notifications").
  */
 interface PushRegistrar {
     /** True only when this phone can really receive a push; the permission is asked for only then. */
@@ -37,7 +39,7 @@ interface PushRegistrar {
     suspend fun unregister()
 }
 
-/** Push is off: no google-services.json, no Firebase library, nothing on the server to send one. */
+/** Push is off: this build has no google-services.json, so Firebase is not set up. */
 @Singleton
 class NoPush @Inject constructor() : PushRegistrar {
     override val enabled = false
@@ -47,8 +49,14 @@ class NoPush @Inject constructor() : PushRegistrar {
 
 @Module
 @InstallIn(SingletonComponent::class)
-abstract class PushModule {
-    @Binds abstract fun registrar(impl: NoPush): PushRegistrar
+object PushModule {
+    @Provides @Singleton
+    fun registration(@ApplicationContext context: Context, client: SupabaseClient): PushRegistration = pushRegistration(context, client)
+
+    /** FCM when this build has a Firebase project, else push is off. */
+    @Provides @Singleton
+    fun registrar(@ApplicationContext context: Context, registration: PushRegistration): PushRegistrar =
+        if (firebaseReady(context)) FcmPush(registration) else NoPush()
 }
 
 /** Shows a push on the phone, in its group's channel; a tap opens the app at the notice's screen. */
@@ -60,6 +68,7 @@ object PushNotices {
         "Money" to ("Invoices" to "Invoices past their due date."),
         "Admin" to ("Admin" to "Stores that have not refreshed from NAV, and sales weeks not loaded."),
         "Security" to ("Security" to "Things to review in Analytics."),
+        "Reminders" to ("Reminders" to "Reminders you saved with George, sent from the server when they fall due."),
     )
 
     /** Each channel is made when the first notification for it arrives, so the phone's settings never list one that has nothing in it. */

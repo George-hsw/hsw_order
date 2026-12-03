@@ -8,6 +8,10 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
+// Push (Firebase Cloud Messaging): the google-services plugin needs app/google-services.json, so it is applied only when that file is there.
+// Without it the app builds the same and push stays off (NoPush).
+if (file("google-services.json").exists()) apply(plugin = "com.google.gms.google-services")
+
 // The Supabase URL and public (anon) key come from local.properties or the environment, never from source.
 val localProps = Properties().apply { rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) } }
 fun setting(name: String) = localProps.getProperty(name) ?: System.getenv(name) ?: ""
@@ -118,6 +122,8 @@ dependencies {
     implementation(libs.play.services.code.scanner)
     implementation(libs.androidx.work.runtime.ktx) // George's reminders, shown as notifications when they fall due
     implementation(libs.play.services.mlkit.text.recognition) // reads item codes off a label photo on the phone (the web uses tesseract)
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.messaging) // push; inert until google-services.json is added
     implementation(libs.pdfbox.android) // reads the text of a PDF procedure on the phone (the web uses pdf.js)
 
 

@@ -116,16 +116,20 @@ class AppViewModel @Inject constructor(
      */
     fun signOutIdle() {
         _idleOut.value = true
-        viewModelScope.launch { runCatching { auth.signOut(everywhere = true) }.onFailure { runCatching { auth.signOut() } } } // offline: at least this phone
+        viewModelScope.launch {
+            runCatching { push.unregister() } // while the session still exists, so the server takes this phone off
+            runCatching { auth.signOut(everywhere = true) }.onFailure { runCatching { auth.signOut() } } // offline: at least this phone
+        }
     }
 
-    /** This phone can receive a push (never, until push is set up): only then is the person asked to allow notifications at start. */
+    /** This phone can receive a push (the build has a Firebase project): only then is the person asked to allow notifications at start. */
     val pushEnabled: Boolean get() = push.enabled
 
     val tourSeen: Boolean get() = auth.tourSeen
     fun markTourSeen() { viewModelScope.launch { auth.markTourSeen() } }
 
     fun signOut(everywhere: Boolean = false) = launchBusy {
+        runCatching { push.unregister() } // before the session ends: afterwards the server would refuse it
         try { auth.signOut(everywhere) } catch (e: Exception) { say(if (everywhere) "Could not sign you out of the other devices. Try again." else "Could not sign out. Try again.") }
     }
 
