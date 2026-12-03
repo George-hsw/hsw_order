@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import Modal from './Modal'
+import { saveOrShare } from './lib/native'
 
 interface Prepared { fileName: string; blob: Blob }
 
@@ -54,11 +55,7 @@ export default function EmailDialog({
 
   const downloadPdf = () => {
     if (!prepared) return
-    const a = document.createElement('a')
-    a.href = URL.createObjectURL(prepared.blob)
-    a.download = prepared.fileName
-    a.click()
-    setTimeout(() => URL.revokeObjectURL(a.href), 10_000)
+    void saveOrShare(prepared.blob, prepared.fileName)
     onDownloaded()
   }
   // The compose links open in the same click that downloads the PDF, so the file is ready to attach.

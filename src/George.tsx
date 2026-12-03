@@ -30,6 +30,7 @@ import type { DraftLine, DraftMeta } from './lib/ai/draft'
 import { useConfirm } from './Confirm'
 import { deleteChat, listChats, openChat, toShown } from './lib/ai/history'
 import type { ChatSummary } from './lib/ai/history'
+import { saveOrShare } from './lib/native'
 
 interface Turn { report?: { rows: Record<string, unknown>[]; comparable: boolean; follow: { label: string; question: string }[] }; options?: Option[]; card?: { quote: QuoteInput; computed: Computed }; noRetry?: boolean; chart?: ChartSpec; revealed?: boolean; at?: number; agent?: string; id: number; who: 'me' | 'george'; text: string; restored?: boolean; status?: string; note?: string; conf?: { level: 'high' | 'medium' | 'low'; reasons: string[] }; sources?: Source[]; draft?: { meta: DraftMeta; lines: DraftLine[] }; reminder?: ReminderDraft; failed?: boolean; trace?: string; question?: string; rated?: boolean; photo?: string }
 interface Attached { url: string; dataUrl: string; line: Promise<string> } // line: label codes read in the browser (the photo itself stays on the device for this)
@@ -44,10 +45,7 @@ const api = { url: URL_, token: async () => (await supabase?.auth.getSession())?
 
 /** The report as a spreadsheet file, made on the device from the rows already on screen. */
 function downloadReport(r: { rows: Record<string, unknown>[]; comparable: boolean }) {
-  const url = URL.createObjectURL(new Blob(['\uFEFF', reportCsv(r.rows, r.comparable)], { type: 'text/csv' }))
-  const a = document.createElement('a')
-  a.href = url; a.download = `sales-report-${new Date().toLocaleDateString('en-CA')}.csv`; a.click()
-  URL.revokeObjectURL(url)
+  void saveOrShare(new Blob(['\uFEFF', reportCsv(r.rows, r.comparable)], { type: 'text/csv' }), `sales-report-${new Date().toLocaleDateString('en-CA')}.csv`)
 }
 
 /** George, the assistant. The launcher only appears when the server says it is switched on for this person; the chips come from the server too. */

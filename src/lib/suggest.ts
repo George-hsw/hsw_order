@@ -127,6 +127,18 @@ export function holdQty(min: number, have: number, moq: number): number {
 }
 
 /**
+ * What a new order starts with: every held item below its minimum, at the smallest multiple of its MOQ that reaches it.
+ * `have` is stock on hand plus what is already coming in, so an item already on its way is not ordered twice.
+ */
+export function holdFills(items: { code: string; have: number; moq: number }[], minOf: Map<string, number>): { code: string; qty: number }[] {
+  return items.flatMap((i) => {
+    const min = minOf.get(i.code)
+    const qty = min ? holdQty(min, i.have, i.moq) : 0
+    return qty > 0 ? [{ code: i.code, qty }] : []
+  })
+}
+
+/**
  * A push asks the store to order `asked` of an item. What is already on a purchase order or coming in a transfer counts towards it
  * (stock on the shelf does not: the point is to order it), so a pushed item stops showing once it has been ordered.
  */

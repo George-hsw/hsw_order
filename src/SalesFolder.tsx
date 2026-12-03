@@ -6,6 +6,7 @@ import { importFolder, initialState, resultsCsv, type BulkFile, type Step, type 
 import { parseReference, type ReferenceExport } from './lib/sales/reference'
 import { planFolder } from './lib/sales/folder'
 import type { StoreRow } from './lib/supabase'
+import { saveOrShare } from './lib/native'
 
 const money = (n: number) => n.toLocaleString('en-AU', { style: 'currency', currency: 'AUD' })
 const int = (n: number) => n.toLocaleString('en-AU')
@@ -68,8 +69,7 @@ export default function SalesFolder({ email, stores, onLoaded }: { email: string
     await run(false)
   }
   const download = () => {
-    const url = URL.createObjectURL(new Blob([resultsCsv(weeks)], { type: 'text/csv' }))
-    const a = document.createElement('a'); a.href = url; a.download = 'folder-import-check.csv'; a.click(); URL.revokeObjectURL(url)
+    void saveOrShare(new Blob([resultsCsv(weeks)], { type: 'text/csv' }), 'folder-import-check.csv')
   }
 
   const cells = weeks.flatMap((w) => (['weekly', 'daily', 'detailed'] as Kind[]).map((k) => ({ w, k, s: w[k] })))

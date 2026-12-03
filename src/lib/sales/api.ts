@@ -8,6 +8,8 @@ import { supabaseSalesApi } from './supabaseSales'
 export interface UploadRecord { id: number; kind: ReportKind; fy: number; week: number; row_count: number; uploaded_by: string; uploaded_at: string }
 /** An item found by scanning or typing its code or barcode, with this store's stock. */
 export interface ItemInfo { code: string; description: string; vendor_no: string | null; division: string | null; barcode: string | null; inventory: number; moq: number }
+/** Item code -> its company rank; `of` is how many items are ranked. */
+export interface GroupRanks { of: number; rank: Map<string, number> }
 export interface ImportResult { rows: number; unmatched: string[]; note?: string }
 
 /** Everything the Sales tab reads and the admin's upload writes. Row Level Security decides what a store may see; the screens never filter for it. */
@@ -26,6 +28,8 @@ export interface SalesApi {
   itemHistory(storeId: string, itemCode: string): Promise<ItemWeek[]>
   /** Units a week for every item at one store, over the latest weeks of item sales loaded (up to 13). */
   itemRates(storeId: string): Promise<Rates>
+  /** Every item's company rank by sales revenue ($) across the whole group over the latest 13 weeks loaded, stocked here or not. Unranked items (no group sales) are left out. */
+  groupRanks(): Promise<GroupRanks>
   /** Finds an item by item number or barcode (leading zeros do not matter), with this store's stock. Null when there is no such item. */
   lookupItem(storeId: string, query: string): Promise<ItemInfo | null>
   /** Admin only: every store's week. */
@@ -45,7 +49,7 @@ export interface SavedTotals { week: number; source: SavedSource; rows: number; 
 const notConnected = (): never => { throw new Error('The back end is not connected yet.') }
 const offline: SalesApi = {
   weeks: async () => notConnected(), history: async () => notConnected(), days: async () => notConnected(), ranks: async () => notConnected(), chain: async () => notConnected(),
-  items: async () => notConnected(), itemHistory: async () => notConnected(), itemRates: async () => notConnected(), lookupItem: async () => notConnected(), league: async () => notConnected(), uploads: async () => notConnected(), importWeekly: async () => notConnected(),
+  items: async () => notConnected(), itemHistory: async () => notConnected(), itemRates: async () => notConnected(), groupRanks: async () => notConnected(), lookupItem: async () => notConnected(), league: async () => notConnected(), uploads: async () => notConnected(), importWeekly: async () => notConnected(),
   importDetailed: async () => notConnected(), importDaily: async () => notConnected(), yearTotals: async () => notConnected(),
 }
 

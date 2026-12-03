@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DEMAND, demandOf, holdQty, pushQty, suggestLine, type SuggestIn } from './suggest'
+import { DEMAND, demandOf, holdFills, holdQty, pushQty, suggestLine, type SuggestIn } from './suggest'
 
 const flat = (n: number, v: number) => Array(n).fill(v)
 const base = (over: Partial<SuggestIn> = {}): SuggestIn => ({ series: flat(13, 6), storeUnits: flat(13, 1000), inventory: 0, onOrder: 0, transferIn: 0, inOrder: 0, waiting: 0, moq: 1, weeks: 4, ...over })
@@ -85,6 +85,17 @@ describe('what operations asks for', () => {
     expect(holdQty(6, 6, 1)).toBe(0)
     expect(holdQty(6, 9, 1)).toBe(0)
     expect(holdQty(6, -3, 1)).toBe(6)
+  })
+  it('a new order starts with held items below their minimum, at the smallest MOQ multiple that reaches it', () => {
+    const minOf = new Map([['A', 3], ['B', 3], ['C', 10], ['D', 3], ['E', 3]])
+    expect(holdFills([
+      { code: 'A', have: 1, moq: 1 }, // hold 3, on hand 1, MOQ 1: 2
+      { code: 'B', have: 1, moq: 6 }, // hold 3, on hand 1, MOQ 6: 6
+      { code: 'C', have: 2, moq: 6 }, // hold 10, on hand 2, MOQ 6: 12, as 6 would only reach 8
+      { code: 'D', have: 3, moq: 1 }, // at the minimum: not added
+      { code: 'E', have: 5, moq: 1 }, // above it: not added
+      { code: 'F', have: 0, moq: 1 }, // not held: not added
+    ], minOf)).toEqual([{ code: 'A', qty: 2 }, { code: 'B', qty: 6 }, { code: 'C', qty: 12 }])
   })
   it('a push stops showing once it is ordered; stock on the shelf does not count', () => {
     expect(pushQty(10, 0)).toBe(10)

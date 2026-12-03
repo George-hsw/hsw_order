@@ -17,6 +17,7 @@ import { api } from './lib/api'
 import { trackError } from './lib/analytics/track'
 import { useLoad } from './lib/useLoad'
 import { useShareScreen } from './lib/ai/screen'
+import { saveOrShare } from './lib/native'
 
 const STORE_KEY = 'hsw-orders-store' // the same store Price check and the Order tab last used
 let moving = false // the old on-device queue is being moved: never twice at once
@@ -159,7 +160,7 @@ export default function Labels({ stores, names }: { stores: StoreRow[]; names: R
   }
   const reprintJob = (j: LabelJob) => {
     const doc = buildLabelsPdf(expand(j.lines), templateOf(j.template), { startAt: j.start_at, barcode: j.barcode, teal: j.teal })
-    window.open(URL.createObjectURL(doc.output('blob')), '_blank')
+    void saveOrShare(doc.output('blob'), 'labels.pdf', 'open')
   }
   const deleteJob = async (j: LabelJob) => {
     if (!(await ask({ title: 'Delete this past print?', body: <p>{j.label_count} {j.label_count === 1 ? 'label' : 'labels'} printed {when(j.printed_at)}. This cannot be undone.</p>, confirmLabel: 'Delete', danger: true }))) return
@@ -171,7 +172,7 @@ export default function Labels({ stores, names }: { stores: StoreRow[]; names: R
     if (problems.length) return toast.error(`Fix ${problems.length === 1 ? 'the item' : 'the items'} marked in the list first.`)
     if (!labels.length) return
     const doc = buildLabelsPdf(labels, t, { startAt, barcode: view.barcode, teal: view.teal })
-    window.open(URL.createObjectURL(doc.output('blob')), '_blank')
+    void saveOrShare(doc.output('blob'), 'labels.pdf', 'open')
     void keepPrint(labels)
     const end = (startAt - 1 + labels.length) % per
     const next = end === 0 ? 1 : end + 1

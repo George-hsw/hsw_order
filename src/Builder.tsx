@@ -18,6 +18,7 @@ import { loadLogo, type Logo } from './lib/logo'
 import { shrinkPhoto } from './lib/photos'
 import { documentRow } from './lib/quoteSave'
 import { DEMO, isoDate, supabase, type DocRow, type PaymentRow, type StoreRow } from './lib/supabase'
+import { saveOrShare } from './lib/native'
 
 interface Props {
   email: string
@@ -273,12 +274,12 @@ export default function Builder({ email, isAdmin, stores: storeRows, openDoc, ca
     setBusy(false)
     if (ok) {
       const f = finalCompute()
-      buildPdf(f.q, f.c, settings, logo).save(`${f.c.fileName || 'quote'}.pdf`)
+      await saveOrShare(buildPdf(f.q, f.c, settings, logo).output('blob'), `${f.c.fileName || 'quote'}.pdf`)
       setDownloadedStamp(JSON.stringify(f.q))
       setEmailOpen(true)
     }
   }
-  const preview = () => { if (!c.ready) return showProblems(); const f = finalCompute('DRAFT'); window.open(URL.createObjectURL(buildPdf(f.q, f.c, settings, logo).output('blob')), '_blank') }
+  const preview = () => { if (!c.ready) return showProblems(); const f = finalCompute('DRAFT'); void saveOrShare(buildPdf(f.q, f.c, settings, logo).output('blob'), 'quote-preview.pdf', 'open') }
   /** Saves, builds the PDF and sends it through the send-document function. */
   const sendEmail = async (to: 'customer' | 'store', toEmail: string, message: string): Promise<boolean> => {
     if (!c.ready) { showProblems(); return false }
@@ -319,11 +320,9 @@ export default function Builder({ email, isAdmin, stores: storeRows, openDoc, ca
       ? `If you have any questions, reply to this email or call us on ${selRow.phone}.`
       : 'If you have any questions, reply to this email.',
     '',
+    // The store's own email signature (name, role, phone, address) follows this in the mail app, so the text stops at the sign-off.
     'Kind regards,',
-    ...(quote.servedBy.trim() ? [quote.servedBy.trim()] : []),
-    `Howards Storage World${selRow ? ` ${selRow.name}` : ''}`,
-    ...(selRow?.phone ? [`Phone: ${selRow.phone}`] : []),
-    ...(selRow?.email ? [`Email: ${selRow.email}`] : []),
+    '',
   ].join('\n')
   /** Saves the document and builds the PDF for the email dialog. */
   const prepareEmail = async (): Promise<{ fileName: string; blob: Blob } | null> => {

@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">HSW Orders</string>
+    <string name="title_activity_main">HSW Orders</string>
+    <string name="package_name">au.com.hsw.orders</string>
+    <string name="custom_url_scheme">au.com.hsw.orders</string>
+</resources>

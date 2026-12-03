@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import CopyDialog from './CopyDialog'
 import ItemSheet from './ItemSheet'
 import Scanner from './Scanner'
@@ -7,7 +7,7 @@ import Loading from './Loading'
 import PreparedOrder, { type PrepLine } from './PreparedOrder'
 import { useToast } from './Toast'
 import { api, ConflictError } from './lib/api'
-import { holdQty, pushQty, suggestLine, type OrderNeed, type Suggestion } from './lib/suggest'
+import { holdFills, holdQty, pushQty, suggestLine, type OrderNeed, type Suggestion } from './lib/suggest'
 import { closuresApi, type HoldRow } from './lib/closures/api'
 import HoldPane, { type HoldLine } from './HoldPane'
 import { movCheck } from './lib/mov'
@@ -17,7 +17,8 @@ import StorePrefs from './StorePrefs'
 import Tag from './Tag'
 import { CHART_WEEKS, COVER_HELP, COVER_LABEL, COVER_WEEKS, coverStatus, gpPercent, noStock, shownStock, soldOver } from './lib/orderview'
 import { DEFAULT_COVER, MIN_WEEKS, coverChoices, coverFor, coverText, loadedWeeksOf, lowLabel, lowWhy, stockInsight, type Rates, type StockInsight } from './lib/insights'
-import { salesApi } from './lib/sales/api'
+import { salesApi, type GroupRanks } from './lib/sales/api'
+import { ordinal } from './lib/sales/model'
 import { persistGet, persistSet } from './lib/persist'
 import { needsByItem, type CustomerOrderNeed } from './lib/customerOrders'
 import { track, trackError } from './lib/analytics/track'
@@ -106,9 +107,11 @@ export default function Order({ email, isAdmin = false, multi, stores, names, on
   }, [storeId, attempt, email])
 
   // The chosen vendor's order if one was already started, and its items. Opening a vendor creates nothing: the order starts when the first quantity is saved.
+  const heldDue = useRef(false) // a vendor was just opened, so a new order still has to be checked for held items below their minimum
   useEffect(() => {
     if (!storeId || !vendor) return
     let live = true
+    heldDue.current = true
     setOrderLoad({ phase: 'loading' })
     Promise.all([api.findOrder(storeId, vendor), api.range(storeId, vendor)])
       .then(([od, products]) => { if (!live) return; setLines(od?.lines ?? []); setRangeList(products); setOrderLoad({ phase: 'ready', order: od?.order ?? null }) })
@@ -140,6 +143,14 @@ export default function Order({ email, isAdmin = false, multi, stores, names, on
     return () => { live = false }
   }, [storeId, vendor])
 
+  // Each item's company rank by sales revenue across the group. The same for every store; an extra: if it fails the column shows dashes.
+  const [ranks, setRanks] = useState<GroupRanks | null>(null)
+  useEffect(() => {
+    let live = true
+    salesApi.groupRanks().then((r) => live && setRanks(r)).catch((e) => trackError('company rank', e))
+    return () => { live = false }
+  }, [])
+
   // The store's blocked items. If this fails the list is simply empty: ordering still works.
   useEffect(() => { setBlocked(null); setBlockedFailed(false) }, [storeId]) // another store has another list; a refresh after a change keeps the current one on screen
   useEffect(() => {
@@ -158,12 +169,13 @@ export default function Order({ email, isAdmin = false, multi, stores, names, on
   }, [storeId, needsAttempt])
   // What operations asks of this store: items to always keep in stock (holds), and items pushed for the store to order. Extras: if they fail, ordering still works.
   const [holdRows, setHoldRows] = useState<HoldRow[]>([])
+  const [holdsFor, setHoldsFor] = useState('') // the store whose holds have loaded, so a new order is not checked against another store's
   const [pushed, setPushed] = useState<Map<string, number>>(new Map()) // item code -> units operations has asked this store to order
   useEffect(() => {
     if (!storeId) return
     let live = true
     const load = () => {
-      closuresApi.holds([storeId]).then((h) => live && setHoldRows(h)).catch((e) => { trackError('holds', e); if (live) setHoldRows([]) })
+      closuresApi.holds([storeId]).then((h) => { if (live) { setHoldRows(h); setHoldsFor(storeId) } }).catch((e) => { trackError('holds', e); if (live) setHoldRows([]) })
       closuresApi.incoming([storeId]).then((r) => {
         if (!live) return
         const open = new Map(r.requests.filter((x) => x.from_store_name === '' && (x.status === 'sent' || x.status === 'accepted')).map((x) => [x.id, x.status]))
@@ -299,6 +311,18 @@ export default function Order({ email, isAdmin = false, multi, stores, names, on
     const coming = Math.max(0, p.stock?.qty_on_po ?? 0) + Math.max(0, p.stock?.transfer_in ?? 0) + (lineOf.get(p.item.code)?.qty ?? 0)
     return [{ code: p.item.code, description: p.item.description, min, stock: p.stock?.inventory ?? 0, onOrder: coming, toOrder: holdQty(min, inventory + coming, p.stock?.moq ?? 1) }]
   }), [range, holdOf, lineOf])
+  // A new order (nothing on it yet) starts with every held item below its minimum, once the order, the items, the holds and the blocked list are in.
+  useEffect(() => {
+    if (!heldDue.current || orderLoad.phase !== 'ready' || !vendor || holdsFor !== storeId || blocked === null) return
+    heldDue.current = false
+    if (lines.length > 0 || (orderLoad.order && orderLoad.order.status !== 'open')) return
+    const add = holdFills(range.filter(orderable).map((p) => ({
+      code: p.item.code,
+      have: Math.max(0, p.stock?.inventory ?? 0) + Math.max(0, p.stock?.qty_on_po ?? 0) + Math.max(0, p.stock?.transfer_in ?? 0),
+      moq: p.stock?.moq ?? 1,
+    })), holdOf)
+    if (add.length) void fillSuggested(add, true)
+  }, [orderLoad, vendor, holdsFor, storeId, blocked, lines, range, holdOf]) // eslint-disable-line react-hooks/exhaustive-deps
   const hasOps = prepLines.some((l) => l.source) || holdLines.length > 0
   const showTabs = (enough || hasOps) && range.length > 0
   const activePane = !showTabs ? 'items' : (pane === 'hold' && holdLines.length === 0 ? null : pane) ?? (show !== 'all' || find.trim() ? 'items' : prepLines.length > 0 ? 'suggested' : 'items')
@@ -361,8 +385,11 @@ export default function Order({ email, isAdmin = false, multi, stores, names, on
     }
   }
 
-  /** Puts the suggested quantities into the order as ordinary lines. Only items with no quantity yet; every one can be changed afterwards. */
-  const fillSuggested = async (entries: { code: string; qty: number }[]) => {
+  /**
+   * Puts the suggested quantities into the order as ordinary lines. Only items with no quantity yet; every one can be changed afterwards.
+   * `held`: a new order's held items below their minimum, added without being asked, so there is nothing to undo.
+   */
+  const fillSuggested = async (entries: { code: string; qty: number }[], held = false) => {
     const want = new Map(entries.map((e) => [e.code, e.qty]))
     const todo = range.filter((p) => want.has(p.item.code) && !lineOf.has(p.item.code))
     if (!todo.length || !ready || filling) return
@@ -382,15 +409,18 @@ export default function Order({ email, isAdmin = false, multi, stores, names, on
         try { latest = await api.saveLine(od.id, email, { item: p.item, qty, unitCost: p.stock?.store_cost ?? 0, vendorNo: vendor }, 0); done.push({ code: p.item.code, qty }) } catch (e) { if (!(e instanceof ConflictError)) throw e }
       }
       if (latest) setLines(latest)
-      setFilled(done)
+      if (!held) setFilled(done)
       onSaved()
-      track('suggested_fill', { lines: done.length }, storeId)
-      toast.success(`Added ${done.length} ${done.length === 1 ? 'line' : 'lines'} to the order. Change any quantity in All items.`)
+      track(held ? 'hold_fill' : 'suggested_fill', { lines: done.length }, storeId)
+      if (held && !done.length) return
+      toast.success(held
+        ? `Added ${done.length} always-in-stock ${done.length === 1 ? 'item' : 'items'} that ${done.length === 1 ? 'is' : 'are'} below the minimum head office set. Change any quantity in On order.`
+        : `Added ${done.length} ${done.length === 1 ? 'line' : 'lines'} to the order. Change any quantity in All items.`)
       setPane('items'); setShow('ordered')
     } catch (e) {
       trackError('suggested fill', e)
       toast.error('Could not add all of the lines. Check your connection and try again.')
-      if (done.length) setFilled(done)
+      if (done.length && !held) setFilled(done)
       if (od) api.orderLines(od.id).then(setLines).catch(() => { /* live updates will catch up */ })
     } finally { setFilling(false) }
   }
@@ -718,7 +748,7 @@ export default function Order({ email, isAdmin = false, multi, stores, names, on
                   <div className="tablewrap">
                     <table className="book range">
                       <thead>
-                        <tr><th>Item</th><th>Description</th><th className="r">In stock</th><th className="r">On order</th>{SHOW_SALES && <th className="r">Sold last wk</th>}<th className="r">MOQ</th><th className="r">GP</th><th className="r">Sold {enough ? soldWeeks : target} wks</th><th className="r">Order qty</th><th className="r">Cost</th><th><span className="visually-hidden">Details</span></th></tr>
+                        <tr><th>Item</th><th>Description</th><th className="r">In stock</th><th className="r">On order</th>{SHOW_SALES && <th className="r">Sold last wk</th>}<th className="r">MOQ</th><th className="r">GP</th><th className="r">Company rank</th><th className="r">Sold {enough ? soldWeeks : target} wks</th><th className="r">Order qty</th><th className="r">Cost</th><th><span className="visually-hidden">Details</span></th></tr>
                       </thead>
                       <tbody>
                         {rows.slice(0, limit).map((p) => {
@@ -749,8 +779,9 @@ export default function Order({ email, isAdmin = false, multi, stores, names, on
                               {SHOW_SALES && <td data-label="Sold last week" className="r">{p.stock?.sales_qty ?? '–'}</td>}
                               <td data-label="MOQ" className="r">{p.stock?.moq ?? '–'}</td>
                               <td data-label="GP" className="r">{gp === null ? '–' : <span className={gp < 0 ? 'chk error' : undefined}>{gp.toFixed(1)}%</span>}</td>
+                              <td data-label="Company rank" className="r">{(() => { const rk = ranks?.rank.get(p.item.code); return !ranks ? '–' : <span className="soldtip" tabIndex={0} data-tip={rk ? `${ordinal(rk)} of ${ranks.of.toLocaleString('en-AU')} items by sales ($) across all stores over the last 13 weeks of sales loaded.` : 'No sales across the group in the last 13 weeks of sales loaded, so it is not ranked.'}>{rk ? rk.toLocaleString('en-AU') : 'Not ranked'}</span> })()}</td>
                               <td data-label={`Sold ${soldWeeks} wks`} className="r">{enough ? <span className="soldtip" tabIndex={0} data-tip={`Units sold in the last ${soldWeeks} weeks. Last week ${weekly.at(-1) ?? 0}, last 4 weeks ${soldOver(weekly, 4)}.${ins && ins.rate > 0 ? ` Stock lasts ${coverText(ins.cover).replace(' of stock', '')}${l ? ' with this order' : ''}.` : ''}`}>{soldOver(rates!.history?.get(p.item.code) ?? weekly, soldWeeks)}</span> : '–'}</td>
-                              <td data-label="Order qty" className="r"><QtyCell key={p.item.code + (l?.revision ?? 0)} item={p.item.description} qty={l?.qty} locked={noOrder(p) !== null && !l} onCommit={(text) => setQty(p, text)} /></td>
+                              <td data-label="Order qty" className="r"><QtyCell key={p.item.code + (l?.revision ?? 0)} item={p.item.description} qty={l?.qty} locked={noOrder(p) !== null && !l} onCommit={(text) => setQty(p, text)} onMore={rows.length > limit ? () => setLimit((n) => n + PAGE) : undefined} /></td>
                               <td data-label="Cost" className="r">{l ? money(lineCost(l.qty, l.unit_cost)) : ''}</td>
                               <td className="rowactions"><button type="button" className="btn" aria-label={`Details for ${p.item.description}`} onClick={() => open(p)}>Details</button></td>
                             </tr>
@@ -815,8 +846,15 @@ export default function Order({ email, isAdmin = false, multi, stores, names, on
   )
 }
 
-/** The quantity in a row. Saves when you leave the box or press Enter; a bad number goes back to what was saved. Empty = not ordered. */
-function QtyCell({ item, qty, locked = false, onCommit }: { item: string; qty: number | undefined; locked?: boolean; onCommit: (text: string) => void }) {
+const qtyBoxes = () => Array.from(document.querySelectorAll<HTMLInputElement>('table.book.range input.qty:not(:disabled)'))
+/** Puts the cursor in a row's quantity box, scrolled into view clear of the sticky bars (see scroll-margin on the rows). */
+const goToBox = (box: HTMLInputElement) => { box.focus({ preventScroll: true }); box.closest('tr')?.scrollIntoView({ block: 'nearest' }); box.select() }
+
+/**
+ * The quantity in a row. Saves when you leave the box or press Enter; a bad number goes back to what was saved. Empty = not ordered.
+ * Up and Down go to the box on the row above or below (saving this one), and never change the number. `onMore` shows the next page of rows.
+ */
+function QtyCell({ item, qty, locked = false, onCommit, onMore }: { item: string; qty: number | undefined; locked?: boolean; onCommit: (text: string) => void; onMore?: () => void }) {
   const saved = qty === undefined ? '' : String(qty)
   const [text, setText] = useState(saved)
   const commit = () => {
@@ -826,10 +864,22 @@ function QtyCell({ item, qty, locked = false, onCommit }: { item: string; qty: n
   return (
     <input className="qty" inputMode="numeric" autoComplete="off" placeholder={locked ? '' : '0'} disabled={locked} title={locked ? 'This item cannot be ordered from this vendor.' : undefined} aria-label={`Order quantity for ${item}`} value={text}
       onChange={(e) => setText(e.target.value)} onBlur={commit} onKeyDown={(e) => {
-        if (e.key !== 'Enter') return
         const here = e.currentTarget
-        const boxes = Array.from(document.querySelectorAll<HTMLInputElement>('table.book.range input.qty:not(:disabled)'))
-        const next = boxes[boxes.indexOf(here) + 1]
+        if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+          if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return
+          e.preventDefault()
+          const step = e.key === 'ArrowDown' ? 1 : -1
+          const boxes = qtyBoxes()
+          const next = boxes[boxes.indexOf(here) + step]
+          if (next) goToBox(next)
+          else if (step === 1 && onMore) {
+            onMore() // past the last row shown: show the next page, then carry on into it (leaving this box saves it)
+            setTimeout(() => { const boxes = qtyBoxes(); const after = boxes[boxes.indexOf(here) + 1]; if (after) goToBox(after) })
+          }
+          return
+        }
+        if (e.key !== 'Enter') return
+        const next = qtyBoxes()[qtyBoxes().indexOf(here) + 1]
         if (next) { next.focus(); next.select() } else here.blur()
       }} />
   )
