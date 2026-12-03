@@ -1,31 +1,41 @@
-name: Android build
+name: Android app (native)
 
-# Builds an installable APK of the app. Run it by hand from the Actions tab.
+# Builds and tests the native Android app in android-native/ whenever the app or the database changes, so a
+# migration or edge function change that would break the app fails here before it merges. Run it by hand from
+# the Actions tab for an installable debug APK.
 on:
+  pull_request:
+    paths: ['android-native/**', 'supabase/**', '.github/workflows/android-build.yml']
+  push:
+    branches: [main]
+    paths: ['android-native/**', 'supabase/**', '.github/workflows/android-build.yml']
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
-  apk:
+  test:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: android-native
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 20
-          cache: npm
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 21
-      - run: npm ci
-      - run: npm test
-      - run: npm run cap:sync
-        env:
-          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
-          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
-      - run: ./gradlew assembleDebug
-        working-directory: android
+      - uses: gradle/actions/setup-gradle@v4
+      # No Supabase keys, no google-services.json and no release key here: the tests use fakes and push stays off.
+      - run: ./gradlew --no-daemon :app:testDebugUnitTest :app:assembleDebug
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
-          name: hsw-orders-debug-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: android-test-results
+          path: android-native/app/build/reports/tests/
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch'
+        with:
+          name: hsw-orders-native-debug-apk
+          path: android-native/app/build/outputs/apk/debug/app-debug.apk
