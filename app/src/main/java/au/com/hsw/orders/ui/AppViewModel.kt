@@ -10,6 +10,7 @@ import au.com.hsw.orders.data.GeorgeReminders
 import au.com.hsw.orders.data.ProfileRepository
 import au.com.hsw.orders.data.PushRegistrar
 import au.com.hsw.orders.data.SignInResult
+import au.com.hsw.orders.data.StaffSession
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -37,6 +38,8 @@ class AppViewModel @Inject constructor(
     private val profiles: ProfileRepository,
     private val reminders: GeorgeReminders,
     private val push: PushRegistrar,
+    /** The staff session on a store device; dormant ([au.com.hsw.orders.data.StaffState.Off]) for every personal login. */
+    val staff: StaffSession,
 ) : ViewModel() {
     private val _gate = MutableStateFlow<Gate>(Gate.Checking)
     val gate: StateFlow<Gate> = _gate.asStateFlow()
@@ -58,7 +61,7 @@ class AppViewModel @Inject constructor(
             auth.signedIn.collect {
                 when (it) {
                     null -> _gate.value = Gate.Checking
-                    false -> { _gate.value = Gate.SignedOut; reminders.clear(); runCatching { push.unregister() } } // nothing of theirs is notified after they sign out
+                    false -> { _gate.value = Gate.SignedOut; staff.begin(storeDevice = false); reminders.clear(); runCatching { push.unregister() } } // nothing of theirs is notified after they sign out
                     true -> resolve()
                 }
             }
@@ -77,8 +80,11 @@ class AppViewModel @Inject constructor(
             if (auth.mustChangePassword(userId)) { _gate.value = Gate.MustChangePassword; return }
             val need = auth.mfaNeed()
             if (need != null) { _gate.value = Gate.Mfa(need); if (need == MfaNeed.Enrol) beginEnrolment(); return }
-            _gate.value = Gate.Ready(profiles.load(email, userId))
-            runCatching { push.register(userId) } // does nothing until push is set up (see PushRegistrar)
+            val access = profiles.load(email, userId)
+            staff.begin(access.isStoreAccount) // a store login starts at the keypad; anyone else is unaffected
+            _gate.value = Gate.Ready(access)
+            // Push registers here, after two-step and before a store device is unlocked (the contract's order). Does nothing until push is set up.
+            runCatching { push.register(userId) }
         } catch (e: Exception) {
             _gate.value = Gate.Failed(offline = e is IOException)
         }
@@ -117,6 +123,7 @@ class AppViewModel @Inject constructor(
     fun signOutIdle() {
         _idleOut.value = true
         viewModelScope.launch {
+            runCatching { staff.signOut() } // a store device ends its staff session first
             runCatching { push.unregister() } // while the session still exists, so the server takes this phone off
             runCatching { auth.signOut(everywhere = true) }.onFailure { runCatching { auth.signOut() } } // offline: at least this phone
         }
@@ -129,6 +136,7 @@ class AppViewModel @Inject constructor(
     fun markTourSeen() { viewModelScope.launch { auth.markTourSeen() } }
 
     fun signOut(everywhere: Boolean = false) = launchBusy {
+        runCatching { staff.signOut() } // a store device: staff_lock while the login can still say so
         runCatching { push.unregister() } // before the session ends: afterwards the server would refuse it
         try { auth.signOut(everywhere) } catch (e: Exception) { say(if (everywhere) "Could not sign you out of the other devices. Try again." else "Could not sign out. Try again.") }
     }

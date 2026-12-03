@@ -1,6 +1,8 @@
 package au.com.hsw.orders.ui.screens
 
 import au.com.hsw.orders.data.Usage
+import au.com.hsw.orders.data.StaffHeader
+import au.com.hsw.orders.domain.draftOwner
 import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -94,7 +96,7 @@ class TanselViewModel @Inject constructor(private val items: ItemsRepository, pr
     }
 
     /** There is an unfinished quote on this phone (a customer name or an item code). */
-    fun draftBusy(email: String) = local.busy(email)
+    fun draftBusy(email: String) = local.busy(draftOwner(email, StaffHeader.unlocked?.staffId)) // on a store device, the staff member's own
 }
 
 /**

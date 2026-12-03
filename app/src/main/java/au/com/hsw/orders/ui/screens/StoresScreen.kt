@@ -35,6 +35,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import au.com.hsw.orders.data.AdminStore
+import au.com.hsw.orders.data.StoreRow
 import au.com.hsw.orders.data.AppUser
 import au.com.hsw.orders.data.Member
 import au.com.hsw.orders.data.said
@@ -155,6 +156,7 @@ private fun StorePanel(store: AdminStore?, stores: List<AdminStore>, people: Lis
     var newRole by remember { mutableStateOf("staff") }
     var creating by remember { mutableStateOf<Triple<String, String, String>?>(null) } // email, name, role: goes to the password dialog
     var resetFor by remember { mutableStateOf<AppUser?>(null) }
+    var staffLogins by remember { mutableStateOf(false) }
     var details by remember { mutableStateOf(store == null) }
     var ask by remember { mutableStateOf<AdminAsk?>(null) }
     val cur = current
@@ -243,6 +245,12 @@ private fun StorePanel(store: AdminStore?, stores: List<AdminStore>, people: Lis
                 enabled = !busy && !alreadyHere && clean.isNotEmpty() && (known != null || newName.trim().isNotEmpty()))
         }
 
+        if (cur != null) {
+            PanelHead("Staff logins")
+            Muted("Staff IDs and passcodes for this store’s shared device: add staff, reset a passcode, turn someone off.")
+            HswButton("Manage staff logins", { staffLogins = true }, primary = false)
+        }
+
         Disclosure("Store details", details, { details = !details }, aside = false)
         if (details) {
             HswField("Store name", draft.name, { draft = draft.copy(name = it) })
@@ -277,5 +285,6 @@ private fun StorePanel(store: AdminStore?, stores: List<AdminStore>, people: Lis
         if (c != null) PasswordDialog(name, email, mapOf("action" to "add", "store_id" to c.id, "email" to email, "full_name" to name, "role" to role), vm,
             onClose = { creating = null }, onDone = { newEmail = ""; newName = ""; vm.load() })
     }
+    if (staffLogins && cur != null) StaffDialog(listOf(StoreRow(cur.id, cur.name, cur.code, cur.active)), onClose = { staffLogins = false }, onMessage = vm::say, initial = cur.id)
     resetFor?.let { p -> PasswordDialog(p.fullName, p.email, mapOf("action" to "reset_password", "user_id" to p.userId), vm, onClose = { resetFor = null }, onDone = vm::load) }
 }

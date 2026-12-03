@@ -141,7 +141,7 @@ fun HswField(
                 }
             } else null,
             visualTransformation = if (password && !shown) PasswordVisualTransformation() else VisualTransformation.None,
-            keyboardOptions = KeyboardOptions(keyboardType = if (password) KeyboardType.Password else keyboard, imeAction = imeAction),
+            keyboardOptions = KeyboardOptions(keyboardType = if (password && keyboard == KeyboardType.Text) KeyboardType.Password else keyboard, imeAction = imeAction), // a passcode keeps its number pad
             keyboardActions = KeyboardActions(onDone = { onDone?.invoke() }),
             colors = OutlinedTextFieldDefaults.colors(
                 focusedBorderColor = HswColor.focus, unfocusedBorderColor = HswColor.field,

@@ -5,6 +5,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import au.com.hsw.orders.data.Access
 import au.com.hsw.orders.data.DraftEvent
+import au.com.hsw.orders.data.StaffHeader
+import au.com.hsw.orders.domain.draftOwner
 import au.com.hsw.orders.data.PaymentResult
 import au.com.hsw.orders.data.QuoteError
 import au.com.hsw.orders.data.QuoteLocal
@@ -100,6 +102,8 @@ class BuilderViewModel @Inject constructor(
     val pdfs = _pdfs.receiveAsFlow()
 
     private var email = ""
+    private var owner = "" // whose draft the phone keeps: the person's, or the unlocked staff member's on a store device
+    private var storeDevice = false
     private var multi = false
     private var openDoc: DocRow? = null
     private var onSaved: () -> Unit = {}
@@ -116,8 +120,10 @@ class BuilderViewModel @Inject constructor(
     fun start(access: Access, doc: DocRow?, seed: List<QuoteLine>?, saved: () -> Unit) {
         if (s.started) return
         email = access.email; multi = access.multi; openDoc = doc; onSaved = saved
+        // On a store device the phone's copy is the unlocked staff member's own, and there is no live draft (see startSync).
+        owner = draftOwner(access.email, StaffHeader.unlocked?.staffId); storeDevice = access.isStoreAccount
         docIdRef = doc?.id
-        val kept = local.read(email)?.first
+        val kept = local.read(owner)?.first
         lastLocal = kept ?: emptyQuote()
         val q = when {
             doc != null -> normalise(doc.payload)
@@ -272,7 +278,7 @@ class BuilderViewModel @Inject constructor(
         if (draftEnabled) {
             // Kept on this phone, and stamped with the time, only when it really changes. (The web also stamps it as the form opens,
             // which makes an empty form on a new device look newer than the shared draft and replace it. See PARITY.md.)
-            if (s.quote != lastLocal) { local.write(email, s.quote); lastLocal = s.quote }
+            if (s.quote != lastLocal) { local.write(owner, s.quote); lastLocal = s.quote }
             if (syncJob == null) startSync()
             pushJob?.cancel()
             pushJob = viewModelScope.launch { delay(PUSH_DELAY); push() }
@@ -311,18 +317,21 @@ class BuilderViewModel @Inject constructor(
             syncReady = false
             try {
                 repo.readDraft()?.let { row ->
-                    val localAt = local.read(email)?.second ?: 0L
+                    val localAt = local.read(owner)?.second ?: 0L
                     if ((row.updatedAt?.toEpochMilli() ?: 0L) >= localAt) adopt(row.payload) // the shared one is newer
                     else base = row.payload // this phone is newer: it is sent below
                 }
             } catch (e: Exception) { e.unlessCancelled() }
             syncReady = true
             push() // the first send, if this phone has something the shared draft does not
+            // A store device does not watch the draft live: Realtime sends no x-staff-session, so the database gives a store login no draft
+            // events at all. The draft is read again after each unlock (this view model is new then) and on coming back to the app (onVisible).
+            if (storeDevice) return@launch
             repo.watchDraft().collect { ev ->
                 when (ev) {
                     DraftEvent.Removed -> { // finished or cleared on another device: start this one fresh too
                         base = null
-                        local.clear(email); lastLocal = null
+                        local.clear(owner); lastLocal = null
                         _state.update { it.copy(quote = normalise(null)) }
                         afterChange()
                     }
@@ -377,7 +386,7 @@ class BuilderViewModel @Inject constructor(
             convertFrom = null
             _state.update { it.copy(docId = id, savedType = quote.docType) }
             stopSync()
-            local.clear(email); lastLocal = null
+            local.clear(owner); lastLocal = null
             viewModelScope.launch { runCatching { repo.clearDraft() } }
             say("Saved ${fc.docNumber}.")
             onSaved()
@@ -464,7 +473,7 @@ class BuilderViewModel @Inject constructor(
 
     /** Clear form: forget this phone's draft and the shared one, and start again. */
     fun clearAll() {
-        local.clear(email); lastLocal = null
+        local.clear(owner); lastLocal = null
         stopSync()
         viewModelScope.launch { runCatching { repo.clearDraft() } }
     }

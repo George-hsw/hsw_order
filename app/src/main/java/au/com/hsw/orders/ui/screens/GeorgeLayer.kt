@@ -122,7 +122,7 @@ private class PeekState { var open = false; var dock: Rect? = null; var close: (
  */
 @Composable
 fun GeorgeLayer(access: Access, onMessage: (String) -> Unit, content: @Composable () -> Unit) {
-    if (!access.works) { content(); return }
+    if (!access.works || access.isStoreAccount) { content(); return } // not one of a store device's four areas (ai_ok is false for it)
     val peek = remember { PeekState() }
     Box(
         Modifier.fillMaxSize().pointerInput(Unit) {

@@ -71,7 +71,7 @@ private fun qty(n: Double): String = if (n == n.toLong().toDouble()) n.toLong().
  * An item can be added to the store's label print queue, which shows in Labels on every device straight away.
  */
 @Composable
-fun PriceCheckScreen(access: Access, onMessage: (String) -> Unit, onOrder: (OrderJump) -> Unit, onQuote: (List<QuoteLine>) -> Unit, onSales: (SalesStart) -> Unit, vm: PriceCheckViewModel = hiltViewModel()) {
+fun PriceCheckScreen(access: Access, onMessage: (String) -> Unit, onOrder: ((OrderJump) -> Unit)?, onQuote: (List<QuoteLine>) -> Unit, onSales: ((SalesStart) -> Unit)?, vm: PriceCheckViewModel = hiltViewModel()) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("hsw", Context.MODE_PRIVATE) }
     val stores = access.stores
@@ -99,9 +99,9 @@ fun PriceCheckScreen(access: Access, onMessage: (String) -> Unit, onOrder: (Orde
     PriceCheckBody(
         stores, storeId, multi, s, onStore = { storeId = it; prefs.edit().putString("hsw-orders-store", it).apply() },
         onText = vm::onText, onFind = vm::find, onScan = ::scan, onPick = vm::pick, onQueue = { vm.queueLabel(store?.name ?: "", multi) },
-        onOrder = { p, v -> onOrder(OrderJump(storeId, v, p.item.code)) },
+        onOrder = onOrder?.let { go -> { p: Product, v: String -> go(OrderJump(storeId, v, p.item.code)) } },
         onQuote = { p -> Usage.track("price_check_quote", storeId = storeId); onQuote(listOf(QuoteLine(code = p.item.code, qty = "1"))) },
-        onSales = { p -> onSales(SalesStart(storeId, p.item.code)) },
+        onSales = onSales?.let { go -> { p: Product -> go(SalesStart(storeId, p.item.code)) } },
     )
 }
 
@@ -109,7 +109,7 @@ fun PriceCheckScreen(access: Access, onMessage: (String) -> Unit, onOrder: (Orde
 @Composable
 internal fun PriceCheckBody(
     stores: List<StoreRow>, storeId: String, multi: Boolean, s: PriceCheckState, onStore: (String) -> Unit, onText: (String) -> Unit, onFind: () -> Unit, onScan: () -> Unit,
-    onPick: (Product?) -> Unit, onQueue: () -> Unit, onOrder: (Product, String) -> Unit, onQuote: (Product) -> Unit, onSales: (Product) -> Unit,
+    onPick: (Product?) -> Unit, onQueue: () -> Unit, onOrder: ((Product, String) -> Unit)?, onQuote: (Product) -> Unit, onSales: ((Product) -> Unit)?,
 ) {
     val store = stores.firstOrNull { it.id == storeId }
     Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(HswSize.spaceMd), verticalArrangement = Arrangement.spacedBy(HswSize.spaceSm)) {
@@ -140,7 +140,7 @@ internal fun PriceCheckBody(
             }
         }
 
-        s.picked?.let { p -> ItemCard(p, canBack = s.results.size > 1, onBack = { onPick(null) }, queuing = s.queuing, onQueue = onQueue, onOrder = { v -> onOrder(p, v) }, onQuote = { onQuote(p) }, onSales = { onSales(p) }) }
+        s.picked?.let { p -> ItemCard(p, canBack = s.results.size > 1, onBack = { onPick(null) }, queuing = s.queuing, onQueue = onQueue, onOrder = onOrder?.let { o -> { v: String -> o(p, v) } }, onQuote = { onQuote(p) }, onSales = onSales?.let { o -> { o(p) } }) }
         Box(Modifier.heightIn(min = HswSize.spaceLg))
     }
 }
@@ -162,7 +162,7 @@ private fun HitRow(p: Product, onClick: () -> Unit) {
 }
 
 @Composable
-private fun ItemCard(p: Product, canBack: Boolean, onBack: () -> Unit, queuing: Boolean, onQueue: () -> Unit, onOrder: (vendor: String) -> Unit, onQuote: () -> Unit, onSales: () -> Unit) {
+private fun ItemCard(p: Product, canBack: Boolean, onBack: () -> Unit, queuing: Boolean, onQueue: () -> Unit, onOrder: ((vendor: String) -> Unit)?, onQuote: () -> Unit, onSales: (() -> Unit)?) {
     val it = p.item
     val st = p.stock
     val price = it.price
@@ -188,11 +188,10 @@ private fun ItemCard(p: Product, canBack: Boolean, onBack: () -> Unit, queuing: 
         Fact("Vendor", (st?.vendorNo ?: it.vendorNo ?: "–") + (if (!it.vendorItemNo.isNullOrBlank()) " (${it.vendorItemNo})" else ""))
         Fact("Category", (it.division?.takeIf { d -> d.isNotBlank() }?.let(::divisionLabel) ?: "–") + (if (!it.category.isNullOrBlank()) ", ${it.category}" else ""))
         // One primary (Order this item), then the other next steps as one quiet list of rows.
-        (st?.vendorNo ?: it.vendorNo)?.takeIf { v -> v.isNotEmpty() }?.let { v -> HswButton("Order this item", { onOrder(v) }, Modifier.fillMaxWidth().padding(top = HswSize.spaceXs)) }
+        if (onOrder != null) (st?.vendorNo ?: it.vendorNo)?.takeIf { v -> v.isNotEmpty() }?.let { v -> HswButton("Order this item", { onOrder(v) }, Modifier.fillMaxWidth().padding(top = HswSize.spaceXs)) }
         Column(Modifier.padding(top = HswSize.space2xs)) {
             Rule()
-            ActionRow("How it has sold here", onSales, icon = ICON_CHART)
-            Rule()
+            if (onSales != null) { ActionRow("How it has sold here", onSales, icon = ICON_CHART); Rule() }
             ActionRow("Start a quote", onQuote, icon = ICON_DOC)
             if (price != null) { Rule(); ActionRow(if (queuing) "Adding…" else "Add to print queue", onQueue, icon = ICON_PRINT, enabled = !queuing) }
         }

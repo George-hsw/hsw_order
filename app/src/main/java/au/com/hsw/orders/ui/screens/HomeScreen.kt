@@ -57,14 +57,16 @@ fun HomeScreen(
     page: ScrollState = rememberScrollState(), title: @Composable () -> Unit = {},
 ) {
     // Only areas that exist in the app are offered.
-    val areas = visibleAreas(access.isAdmin, access.works, access.isOps).filter { it.id in BUILT_AREAS }
+    val areas = visibleAreas(access.isAdmin, access.works, access.isOps, access.isStoreAccount).filter { it.id in BUILT_AREAS } // a store device: the four areas
+        // A store device's Price check has no sales view, so its tile does not offer one.
+        .map { if (access.isStoreAccount && it.id == AreaId.Price) it.copy(blurb = "Scan an item for its price and stock.", opsBlurb = null) else it }
     val first = areas.firstOrNull { it.id == last }
     val rest = areas.filter { it != first }
     val animate = remember { stagger } // decided once, so the entrance never stops half way
 
     Column(
         Modifier.fillMaxSize().verticalScroll(page).padding(contentPadding)
-            .padding(start = HswSize.spaceMd, end = HswSize.spaceMd, top = HswSize.spaceXs, bottom = if (access.works) STAR_ROOM else HswSize.spaceLg),
+            .padding(start = HswSize.spaceMd, end = HswSize.spaceMd, top = HswSize.spaceXs, bottom = if (access.works && !access.isStoreAccount) STAR_ROOM else HswSize.spaceLg),
         verticalArrangement = Arrangement.spacedBy(HswSize.spaceSm),
     ) {
         Box(Modifier.padding(top = HswSize.spaceXs, bottom = HswSize.spaceSm)) { title() }

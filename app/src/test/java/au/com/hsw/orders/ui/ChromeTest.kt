@@ -41,4 +41,16 @@ class ChromeTest {
         assertEquals("Operations, Fyshwick", roleLine(access(ops = true, stores = listOf(a))))
         assertEquals("Fyshwick (manager), Belconnen", roleLine(access(stores = listOf(a, b), managerOf = setOf("a"))))
     }
+
+    // The avatar showed "A" (from the role "Admin"): it comes from the full name, else the email, else the staff member on a store device.
+    @Test fun avatarInitialsComeFromTheFullNameNotTheRole() {
+        val admin = Access("george.mridun@hsw.com.au", "Admin", isOwner = false, isAdmin = true, isArea = false, isOps = false, stores = emptyList(), fullName = "George Mridun")
+        assertEquals("GM", accountInitials(admin, null))
+        assertEquals("George Mridun", accountName(admin, null))
+        assertEquals("GM", accountInitials(admin.copy(fullName = ""), null))
+        val store = Access("store.fyshwick@hsw.com.au", "", isOwner = false, isAdmin = false, isArea = false, isOps = false, stores = listOf(a), isStoreAccount = true)
+        val sam = au.com.hsw.orders.data.StaffUnlocked("s1", "st1", "Sam Taylor", "a")
+        assertEquals("ST", accountInitials(store, sam))
+        assertEquals("Sam Taylor", accountName(store, sam))
+    }
 }
