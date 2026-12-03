@@ -1,4 +1,4 @@
--- Push notifications (migration 094). Run after seed.sql and rls.sql on the LOCAL scratch database. Everything here is rolled back at the end.
+-- Push notifications (migration 099). Run after seed.sql and rls.sql on the LOCAL scratch database. Everything here is rolled back at the end.
 -- The local database has no Vault and no pg_net, so this makes stand-ins: a Vault table with the two secrets, and a net.http_post that records
 -- each call instead of sending it. Each check names what it proves; a failed one raises and stops.
 
@@ -35,11 +35,11 @@ declare
   n int; c jsonb; cl uuid := gen_random_uuid(); rq uuid := gen_random_uuid(); co1 uuid := gen_random_uuid(); co2 uuid := gen_random_uuid(); calls0 int;
   st uuid := '57057057-0000-0000-0000-000000000057'; co3 uuid := gen_random_uuid(); rq2 uuid := gen_random_uuid();
 begin
-  -- Without migration 095 (this repo's run), nobody is a store login. With it (a database that has 095), the same holds for these people.
+  -- Without migration 100 (this repo's run), nobody is a store login. With it (a database that has 100), the same holds for these people.
   if not exists (select 1 from pg_attribute where attrelid = 'public.app_users'::regclass and attname = 'is_store_account' and not attisdropped) then
     perform pg_temp.expect('without the is_store_account column, nobody is a store login', push_store_logins(array[a1, a2]) = '{}');
   else
-    perform pg_temp.expect('with migration 095 present, personal logins are not store logins', push_store_logins(array[a1, a2]) = '{}');
+    perform pg_temp.expect('with migration 100 present, personal logins are not store logins', push_store_logins(array[a1, a2]) = '{}');
   end if;
   -- ---- Phones: a person registers, sees and removes only their own ----
   perform pg_temp.as_user(a1, 'a1@test.local');
@@ -181,7 +181,7 @@ begin
   select body into c from net.calls order by id desc limit 1;
   perform pg_temp.expect('a failed sync goes to the admins', c ->> 'kind' = 'sync_failed' and (c -> 'users') = jsonb_build_array(adm::text));
 
-  -- ---- Store logins (migration 095 adds app_users.is_store_account; added here as it does, to check 094 with it) ----
+  -- ---- Store logins (migration 100 adds app_users.is_store_account; added here as it does, to check 099 with it) ----
   alter table public.app_users add column if not exists is_store_account boolean not null default false;
   insert into auth.users (id, email) values (st, 'alpha.store@test.local');
   insert into app_users (user_id, email, full_name, is_store_account, ai_enabled) values (st, 'alpha.store@test.local', 'Alpha Store login', true, false);
@@ -197,7 +197,7 @@ begin
   perform set_config('request.jwt.claims', '', true);
 
   -- a customer order: store logins are sent to Documents, not Order (a separate call, so personal logins are unchanged).
-  -- Saved with no signed-in actor: with 095 present, a store login cannot write without a staff session.
+  -- Saved with no signed-in actor: with 100 present, a store login cannot write without a staff session.
   calls0 := (select count(*) from net.calls);
   insert into documents (id, store_id, doc_type, doc_number, customer_name, total_cents, payload, fulfilment)
   values (co3, A, 'Customer Order', 'CO-S', 'Someone', 0, '{"lines":[{"code":"X1"}]}', 'to_order');

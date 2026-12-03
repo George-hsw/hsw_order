@@ -3,7 +3,7 @@
 The server side of push notifications to the HSW Orders Android app, through Firebase Cloud Messaging (FCM HTTP v1).
 It is **off** until you switch it on, and it sends nothing until the secrets below exist.
 
-- `supabase/migrations/094_push_devices.sql`: the tables, the triggers, the scheduled jobs and the switch.
+- `supabase/migrations/099_push_devices.sql`: the tables, the triggers, the scheduled jobs and the switch.
 - `supabase/functions/send-push`: sends to FCM. Called by the database only, never by the app.
 - `supabase/functions/_shared/push.ts`: the payload check, the Google sign-in token and FCM error handling (tests in `push.test.ts`).
 - `ai/tests/push.sql`: database tests (who hears what, nobody hears twice, nobody reads another's token), run by `bash ai/tests/run-local.sh`.
@@ -26,7 +26,7 @@ The same rules as the notification bell. Nobody is sent a push about something t
 
 ### Store logins (shared store devices)
 
-These come from the `staff-logins` branch (migration 095, `app_users.is_store_account`). Migration 094 looks the column up each time it sends a push, so it works whether or not 095 exists, and in either order. Without the column, nobody is a store login.
+These come from the `staff-logins` branch (migration 100, `app_users.is_store_account`). Migration 099 looks the column up each time it sends a push, so it works whether or not 100 exists, and in either order. Without the column, nobody is a store login.
 
 A store device can open only Customer order, Labels, Stock take and Price check. So store logins are treated like this:
 
@@ -42,7 +42,7 @@ A store device can open only Customer order, Labels, Stock take and Price check.
 Store logins go in a separate send-push call with their own payload, so a personal login's push is unchanged.
 
 - **The device that made the change also gets the push.** Normally the person who caused a push is not sent it. For a store login that is not done, because other tills signed in as the same store login need to hear. The database only knows which login made the change, not which phone, so the phone that made it hears too. A personal login who causes a push is still left out.
-- **A store login cannot hide a push.** Store logins cannot write `notice_dismissals` (095 refuses it), so they get every push of the kinds above, even ones a person would have hidden in the bell. This is accepted.
+- **A store login cannot hide a push.** Store logins cannot write `notice_dismissals` (100 refuses it), so they get every push of the kinds above, even ones a person would have hidden in the bell. This is accepted.
 
 A push shows on the lock screen, so it never carries prices, amounts, customer names, a decline reason or a reminder's words. For example: "Stock transfer from Bravo to copy", "2 items, 5 units to receive at Alpha. Copy it into NAV, then mark it done." The send-push function refuses any push with a dollar amount in it.
 
@@ -91,9 +91,7 @@ select vault.create_secret('<the same PUSH_SECRET>', 'push_secret');
 
 Merging this branch into `main` runs `.github/workflows/deploy-supabase.yml`. It applies the migrations and deploys `send-push` (with `--no-verify-jwt`, because the function checks the secret itself).
 
-**Merging also applies migrations 091, 092 and 093.** They are in the repo but have not been applied to the live database yet. Make sure you want those live before you merge.
-
-Migration 094 is safe to apply on its own: push starts switched off, and with no Vault secrets nothing is ever sent. It also schedules two `pg_cron` jobs, `push-reminders` (every 5 minutes) and `push-daily` (23:00 UTC). These do nothing while push is off.
+Migration 099 is safe to apply on its own: push starts switched off, and with no Vault secrets nothing is ever sent. It also schedules two `pg_cron` jobs, `push-reminders` (every 5 minutes) and `push-daily` (23:00 UTC). These do nothing while push is off.
 
 ### 4. Testing safely with one phone
 

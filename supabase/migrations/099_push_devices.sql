@@ -151,8 +151,8 @@ returns jsonb language sql immutable set search_path = public as $$
                                               'view', p_view, 'storeId', p_store::text, 'vendor', p_vendor))
 $$;
 
--- ---------- Store logins (staff-logins branch, migration 095) ----------
--- Which of these people are a store's shared login (app_users.is_store_account). That column comes with migration 095, which may run before or
+-- ---------- Store logins (staff-logins branch, migration 100) ----------
+-- Which of these people are a store's shared login (app_users.is_store_account). That column comes with migration 100, which may run before or
 -- after this one, so it is looked up when a push is sent: with no such column, nobody is a store login and every push works as for personal logins.
 -- A store device can open only Customer order, Labels, Stock take and Price check, so each event decides what store logins get (push_notify).
 create or replace function public.push_store_logins(p_users uuid[]) returns uuid[]
