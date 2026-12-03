@@ -12,6 +12,9 @@ import java.time.ZoneId
 /** Sent on every request to Supabase (database and edge functions) while a staff member has the device unlocked. */
 const val STAFF_SESSION_HEADER = "x-staff-session"
 
+/** The two-hour sign-out is for personal logins only: a store device stays signed in, and its staff lock after 5 minutes instead. */
+fun twoHourSignOut(storeAccount: Boolean): Boolean = !storeAccount
+
 /** A staff session locks after this long without a touch, as the server ends it (staff_live_session: 5 minutes). */
 const val STAFF_IDLE_MS = 5 * 60 * 1000L
 

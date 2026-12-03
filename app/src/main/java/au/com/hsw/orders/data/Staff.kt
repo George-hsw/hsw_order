@@ -213,12 +213,18 @@ class StaffSession @Inject constructor(private val client: SupabaseClient) {
 /** A failure the staff screens show as it is: the database's own words (HSW04, HSW05, 42501) or a plain one. */
 class StaffProblem(message: String, val kind: StaffError) : Exception(message)
 
+/** Whether the server has staff logins (migration 095), asked once after sign-in. Until it says yes, the ways to manage staff stay hidden. */
+object StaffLogins { val available = MutableStateFlow(false) }
+
 /**
  * Managing a store's staff (an admin, or that store's manager): staff_list, staff_add, staff_reset_passcode, staff_rename, staff_set_active and
  * the store's log (staff_events). Until migration 095 is in the database every call fails with [StaffError.NotSwitchedOn].
  */
 @Singleton
 class StaffRepository @Inject constructor(private val client: SupabaseClient) {
+    /** True when staff_list answers for [storeId]. Not there yet (404/PGRST202), no connection or any other failure: false, quietly. */
+    suspend fun available(storeId: String): Boolean = try { list(storeId); true } catch (e: CancellationException) { throw e } catch (e: Exception) { false }
+
     suspend fun list(storeId: String): List<StaffMember> = call {
         (lenient.parseToJsonElement(client.postgrest.rpc("staff_list", buildJsonObject { put("p_store", storeId) }).data) as JsonArray).map { e ->
             val o = e.jsonObject

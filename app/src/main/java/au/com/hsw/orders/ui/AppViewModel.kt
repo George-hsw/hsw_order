@@ -11,6 +11,8 @@ import au.com.hsw.orders.data.ProfileRepository
 import au.com.hsw.orders.data.PushRegistrar
 import au.com.hsw.orders.data.SignInResult
 import au.com.hsw.orders.data.StaffSession
+import au.com.hsw.orders.data.StaffLogins
+import au.com.hsw.orders.data.StaffRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -40,7 +42,14 @@ class AppViewModel @Inject constructor(
     private val push: PushRegistrar,
     /** The staff session on a store device; dormant ([au.com.hsw.orders.data.StaffState.Off]) for every personal login. */
     val staff: StaffSession,
+    private val staffAdmin: StaffRepository,
 ) : ViewModel() {
+    /** Asks once whether the server has staff logins, for an admin or a store manager (see [StaffLogins]). */
+    fun probeStaffLogins(storeId: String) {
+        if (StaffLogins.available.value) return
+        viewModelScope.launch { StaffLogins.available.value = staffAdmin.available(storeId) }
+    }
+
     private val _gate = MutableStateFlow<Gate>(Gate.Checking)
     val gate: StateFlow<Gate> = _gate.asStateFlow()
 

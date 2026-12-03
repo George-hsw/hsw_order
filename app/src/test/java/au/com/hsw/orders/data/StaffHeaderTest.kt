@@ -31,6 +31,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
@@ -162,6 +163,14 @@ class StaffHeaderTest {
         assertEquals(UnlockOutcome.NeedsTwoStep, twoStep.unlock("s1", "1001", "482913"))
         val missing = session { respond("""{"code":"PGRST202","message":"Could not find the function public.staff_unlock"}""", HttpStatusCode.NotFound, json) }
         assertEquals(UnlockOutcome.Failed(STAFF_NOT_ON), missing.unlock("s1", "1001", "482913"))
+    }
+
+    @Test fun staffLoginsAreOfferedOnlyWhenTheServerHasThem() = runTest {
+        assertTrue(StaffRepository(supabase { ok("[]") }).available("s1"))
+        val missing = StaffRepository(supabase { respond("""{"code":"PGRST202","message":"Could not find the function public.staff_list"}""", HttpStatusCode.NotFound, json) })
+        assertFalse(missing.available("s1"))
+        assertFalse(StaffRepository(supabase { respond("""{"code":"XX000","message":"boom"}""", HttpStatusCode.InternalServerError, json) }).available("s1"))
+        assertTrue(seen.first().url.encodedPath.endsWith("/rpc/staff_list"))
     }
 
     @Test fun lockingStopsTheHeaderAtOnceAndSigningOutEndsTheSessionOnTheServer() = runTest {

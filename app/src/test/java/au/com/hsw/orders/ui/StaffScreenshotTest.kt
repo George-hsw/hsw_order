@@ -100,10 +100,4 @@ class StaffScreenshotTest {
             )
         }
     }
-
-    @Test fun staffNotSwitchedOn() = shot("staff_not_on") {
-        Box(Modifier.fillMaxSize().background(HswColor.paper2).padding(HswSize.spaceLg)) {
-            StaffBody(listOf(fyshwick), "s1", {}, StaffAdminState("s1", off = true), onRetry = {}, onAdd = { _, _, _, _ -> }, onReset = {}, onRename = {}, onActive = { _, _ -> }, zone = zone, now = now)
-        }
-    }
 }

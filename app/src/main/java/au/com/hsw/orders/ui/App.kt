@@ -54,6 +54,8 @@ import au.com.hsw.orders.data.GeorgeReminders
 import au.com.hsw.orders.domain.allowedTarget
 import au.com.hsw.orders.domain.openableAreas
 import au.com.hsw.orders.domain.storeDeviceTarget
+import au.com.hsw.orders.domain.twoHourSignOut
+import au.com.hsw.orders.data.StaffLogins
 import au.com.hsw.orders.data.StaffSession
 import au.com.hsw.orders.data.StaffState
 import au.com.hsw.orders.data.StaffUnlocked
@@ -164,10 +166,7 @@ private fun NoAccess(vm: AppViewModel) {
 @Composable
 private fun StoreDevice(vm: AppViewModel, access: Access, onMessage: (String) -> Unit) {
     val state by vm.staff.state.collectAsState()
-    val context = LocalContext.current
-    val prefs = remember { context.getSharedPreferences("hsw", Context.MODE_PRIVATE) }
-    // The two-hour sign-out applies to the store login as to anyone, locked or not.
-    IdleWatch(prefs, onWarn = { m -> onMessage(idleWarning(m)) }, onExpired = { vm.signOutIdle() })
+    // No two-hour sign-out here (twoHourSignOut): the store device stays signed in, and the staff on it lock after 5 minutes.
     StaffWatch(vm.staff)
     when (val s = state) {
         is StaffState.Unlocked -> key(s.staff.sessionId) { Shell(vm, access, onMessage, staff = s.staff) }
@@ -244,7 +243,7 @@ private fun Shell(vm: AppViewModel, access: Access, onMessage: (String) -> Unit,
     }
 
     // Signed out after two hours with no touch, warned five minutes before (the web's useIdleSignOut). Coming back to the app checks at once.
-    if (!storeDevice) IdleWatch(prefs, onWarn = { m -> onMessage(idleWarning(m)) }, onExpired = { vm.signOutIdle() }) // a store device runs its own (StoreDevice)
+    if (twoHourSignOut(storeDevice)) IdleWatch(prefs, onWarn = { m -> onMessage(idleWarning(m)) }, onExpired = { vm.signOutIdle() }) // never on a store device
 
     // The tour, once per account: the account remembers it, and this phone keeps its own copy.
     val tourKey = tourKey(access.email)
@@ -297,6 +296,11 @@ private fun Shell(vm: AppViewModel, access: Access, onMessage: (String) -> Unit,
     var everywhere by remember { mutableStateOf(false) }
     var staffLogins by remember { mutableStateOf(false) } // a store manager's staff logins for their store's shared device
     var signOutDevice by remember { mutableStateOf(false) } // a store device asks before signing its login out
+    // Managing staff logins is offered only once the server has them: asked once, for an admin or a store manager.
+    val staffOn by StaffLogins.available.collectAsState()
+    LaunchedEffect(access) {
+        if (!storeDevice && (access.isAdmin || access.managerOf.isNotEmpty())) (access.managerOf.firstOrNull() ?: access.stores.firstOrNull()?.id)?.let(vm::probeStaffLogins)
+    }
     val actions: @Composable RowScope.() -> Unit = {
         if (bell) NoticesBell(noticeState, onHide = notices::hide, onDone = notices::done, onGo = ::goTarget, onReload = notices::reload)
         AccountButton(access, staff) { account = true }
@@ -340,7 +344,7 @@ private fun Shell(vm: AppViewModel, access: Access, onMessage: (String) -> Unit,
         onSignOut = { if (storeDevice) signOutDevice = true else vm.signOut() },
         staff = staff,
         onSwitchStaff = if (storeDevice) ({ vm.staff.lock() }) else null,
-        onStaffLogins = if (!storeDevice && !access.isAdmin && access.managerOf.isNotEmpty()) ({ staffLogins = true }) else null,
+        onStaffLogins = if (staffOn && !storeDevice && !access.isAdmin && access.managerOf.isNotEmpty()) ({ staffLogins = true }) else null,
     )
     if (signOutDevice) ConfirmDialog(
         "Sign this device out?", "The store login will need its email, password and two-step code to sign in again.", "Sign out",

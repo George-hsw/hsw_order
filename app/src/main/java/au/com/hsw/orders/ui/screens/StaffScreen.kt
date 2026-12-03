@@ -63,9 +63,9 @@ import javax.inject.Inject
 // A store's staff logins (docs/staff-logins.md 3.3): who can unlock the store's shared device, with a 4-digit staff ID and their own 6-digit
 // passcode. For an admin (from Admin > Stores) and that store's manager (from the account sheet). The database decides who may (42501).
 
-/** What the staff screen shows for one store. [off]: the database has no staff logins yet (migration 095 not applied). */
+/** What the staff screen shows for one store. */
 data class StaffAdminState(
-    val storeId: String = "", val staff: List<StaffMember>? = null, val events: List<StaffEvent>? = null, val off: Boolean = false, val failed: String? = null,
+    val storeId: String = "", val staff: List<StaffMember>? = null, val events: List<StaffEvent>? = null, val failed: String? = null,
     val busy: Boolean = false,
 )
 
@@ -82,9 +82,9 @@ class StaffAdminViewModel @Inject constructor(private val repo: StaffRepository)
         viewModelScope.launch {
             try {
                 val list = repo.list(storeId)
-                _state.update { if (it.storeId == storeId) it.copy(staff = list, off = false, failed = null) else it }
+                _state.update { if (it.storeId == storeId) it.copy(staff = list, failed = null) else it }
             } catch (e: StaffProblem) {
-                _state.update { if (it.storeId == storeId) it.copy(off = e.kind == StaffError.NotSwitchedOn, failed = e.message.takeIf { _ -> e.kind != StaffError.NotSwitchedOn }) else it }
+                _state.update { if (it.storeId == storeId) it.copy(failed = if (e.kind == StaffError.NotSwitchedOn) "Staff logins are not available right now. Try again later." else e.message ?: "Try again.") else it }
                 return@launch
             }
             // The log is an extra: if it cannot be read, the list still shows.
@@ -157,7 +157,6 @@ internal fun StaffBody(
         Muted("Staff unlock ${stores.firstOrNull { it.id == storeId }?.name ?: "the store"}’s shared device with a 4-digit staff ID and their own 6-digit passcode. What they save is recorded against their name.")
         val list = s.staff
         when {
-            s.off -> StateBlock("Staff logins are not switched on yet", "Once they are, you can add this store’s staff here.")
             s.failed != null -> StateBlock("The staff did not load", s.failed, error = true, onRetry = onRetry)
             list == null -> LoadingBlock(120.dp)
             else -> {

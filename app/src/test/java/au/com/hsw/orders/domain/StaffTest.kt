@@ -149,4 +149,9 @@ class StaffTest {
         assertEquals("Locked for 15 minutes after 5 wrong passcodes", staffEventText(StaffEvent(null, "st1", "locked_out", null, null)))
         assertEquals("Turned back on", staffEventText(StaffEvent(null, "st1", "reactivated", null, null)))
     }
+
+    @Test fun aStoreDeviceStaysSignedInWhilePersonalLoginsKeepTheTwoHourSignOut() {
+        assertFalse(twoHourSignOut(storeAccount = true))
+        assertTrue(twoHourSignOut(storeAccount = false))
+    }
 }

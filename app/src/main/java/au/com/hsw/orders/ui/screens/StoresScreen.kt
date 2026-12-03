@@ -36,6 +36,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import au.com.hsw.orders.data.AdminStore
 import au.com.hsw.orders.data.StoreRow
+import au.com.hsw.orders.data.StaffLogins
 import au.com.hsw.orders.data.AppUser
 import au.com.hsw.orders.data.Member
 import au.com.hsw.orders.data.said
@@ -157,6 +158,7 @@ private fun StorePanel(store: AdminStore?, stores: List<AdminStore>, people: Lis
     var creating by remember { mutableStateOf<Triple<String, String, String>?>(null) } // email, name, role: goes to the password dialog
     var resetFor by remember { mutableStateOf<AppUser?>(null) }
     var staffLogins by remember { mutableStateOf(false) }
+    val staffOn by StaffLogins.available.collectAsState() // shown only once the server has staff logins
     var details by remember { mutableStateOf(store == null) }
     var ask by remember { mutableStateOf<AdminAsk?>(null) }
     val cur = current
@@ -245,7 +247,7 @@ private fun StorePanel(store: AdminStore?, stores: List<AdminStore>, people: Lis
                 enabled = !busy && !alreadyHere && clean.isNotEmpty() && (known != null || newName.trim().isNotEmpty()))
         }
 
-        if (cur != null) {
+        if (cur != null && staffOn) {
             PanelHead("Staff logins")
             Muted("Staff IDs and passcodes for this store’s shared device: add staff, reset a passcode, turn someone off.")
             HswButton("Manage staff logins", { staffLogins = true }, primary = false)
