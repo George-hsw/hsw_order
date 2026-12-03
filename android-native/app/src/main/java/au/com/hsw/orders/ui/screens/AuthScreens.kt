@@ -65,47 +65,56 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.text.style.TextAlign
 import kotlinx.coroutines.delay
 
 private const val SUPPORT = "support@hsw.com.au"
 
 /**
- * The page every pre-sign-in step sits on, full screen like any Android sign-in: the wordmark in the upper part, the step's title and form below,
- * left-aligned on paper. It scrolls and keeps clear of the keyboard and the system bars, so the focused field and the button stay in view.
+ * The page every pre-sign-in step sits on: the wordmark centred above a centred title and one line on what to do, then the form, the whole
+ * block in the middle of the screen where the loading screen's wordmark was. Fields keep their labels on the left, as forms read. It scrolls
+ * and keeps clear of the keyboard and the system bars, so the focused field and the button stay in view.
  */
 @Composable
-private fun AuthPage(title: String, stagger: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
+private fun AuthPage(title: String, lead: String? = null, stagger: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
     var shown by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { shown = true }
-    Column(
-        Modifier.fillMaxSize().background(HswColor.paper).safeDrawingPadding().verticalScroll(rememberScrollState())
-            .padding(horizontal = HswSize.spaceLg),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Column(Modifier.widthIn(max = 440.dp).fillMaxWidth()) {
-            Spacer(Modifier.height(HswSize.space2xl))
-            HswLogo(width = 176.dp, modifier = Modifier.launchTarget())
-            Spacer(Modifier.height(HswSize.spaceXl))
-            if (stagger) {
-                // Each part rises in on its own, a step after the one above (the content gives its parts riseIn(1), riseIn(2) ...).
-                Column(verticalArrangement = Arrangement.spacedBy(HswSize.spaceMd)) {
-                    Text(title, Modifier.semantics { heading() }.riseIn(0, true), style = MaterialTheme.typography.displaySmall)
-                    content()
+    BoxWithConstraints(Modifier.fillMaxSize().background(HswColor.paper).safeDrawingPadding()) {
+        Column(
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = maxHeight).padding(horizontal = HswSize.spaceLg, vertical = HswSize.spaceLg),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Column(Modifier.widthIn(max = 400.dp).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                HswLogo(width = 176.dp, modifier = Modifier.launchTarget())
+                Spacer(Modifier.height(HswSize.spaceXl))
+                val head: @Composable (Modifier) -> Unit = { m ->
+                    Column(m.fillMaxWidth().padding(bottom = HswSize.spaceXs), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
+                        Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.displaySmall, textAlign = TextAlign.Center)
+                        lead?.let { Text(it, style = MaterialTheme.typography.bodyLarge, color = HswColor.muted, textAlign = TextAlign.Center) }
+                    }
                 }
-            } else MotionEnter(visible = shown) {
-                Column(verticalArrangement = Arrangement.spacedBy(HswSize.spaceMd)) {
-                    Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.displaySmall)
-                    content()
+                if (stagger) {
+                    // Each part rises in on its own, a step after the one above (the content gives its parts riseIn(1), riseIn(2) ...).
+                    Column(verticalArrangement = Arrangement.spacedBy(HswSize.spaceMd)) {
+                        head(Modifier.riseIn(0, true))
+                        content()
+                    }
+                } else MotionEnter(visible = shown) {
+                    Column(verticalArrangement = Arrangement.spacedBy(HswSize.spaceMd)) {
+                        head(Modifier)
+                        content()
+                    }
                 }
             }
-            Spacer(Modifier.height(HswSize.spaceLg))
         }
     }
 }
 
 /**
- * While the app checks who is signed in (after the splash screen, or on a slow network): the wordmark where sign-in shows it and a thin teal
- * line under it, so the step into sign-in keeps the wordmark still. The line comes only if the wait goes on, and never pulses or glows.
+ * While the app checks who is signed in (after the splash screen, or on a slow network): the wordmark in the middle of the screen, where the
+ * splash's "h" was, and a thin teal line under it. The line comes only if the wait goes on, and never pulses or glows.
  */
 @Composable
 fun StartingState() {
@@ -116,9 +125,9 @@ fun StartingState() {
         Modifier.fillMaxSize().background(HswColor.paper).safeDrawingPadding().padding(horizontal = HswSize.spaceLg)
             .semantics(mergeDescendants = true) { contentDescription = label },
         horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
     ) {
-        Column(Modifier.widthIn(max = 440.dp).fillMaxWidth()) {
-            Spacer(Modifier.height(HswSize.space2xl))
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
             HswLogo(width = 176.dp, modifier = Modifier.launchTarget())
             Spacer(Modifier.height(HswSize.spaceLg))
             AnimatedVisibility(slow, enter = fadeIn(if (rememberReducedMotion()) Motion.reducedFade() else ShellMotion.enter())) {
@@ -147,7 +156,7 @@ fun LoginContent(busy: Boolean, idleOut: Boolean, onSignIn: (String, String) -> 
     var email by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
     val go = { if (!busy && email.isNotBlank() && password.isNotEmpty()) onSignIn(email, password) }
-    AuthPage("Sign in", stagger = true) {
+    AuthPage("Sign in", lead = "Use your Howards Storage World email.", stagger = true) {
         val n = if (idleOut) 1 else 0
         if (idleOut) Note(IDLE_SIGNED_OUT, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.riseIn(1, true))
         HswField("Email", email, { email = it }, Modifier.riseIn(n + 1, true), keyboard = KeyboardType.Email, placeholder = "name@hsw.com.au", contentType = ContentType.Username + ContentType.EmailAddress)
@@ -171,7 +180,7 @@ private fun SupportLine(modifier: Modifier = Modifier) {
                 append("Unable to log in? Reach out to ")
                 withStyle(SpanStyle(color = HswColor.link, fontWeight = FontWeight.SemiBold)) { append(SUPPORT) }
             },
-            Modifier.fillMaxWidth(), color = HswColor.muted, style = MaterialTheme.typography.bodyMedium,
+            Modifier.fillMaxWidth(), color = HswColor.muted, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center,
         )
     }
 }

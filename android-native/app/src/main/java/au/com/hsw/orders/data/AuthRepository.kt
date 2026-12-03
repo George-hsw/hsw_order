@@ -7,6 +7,7 @@ import io.github.jan.supabase.auth.mfa.FactorType
 import io.github.jan.supabase.auth.providers.builtin.Email
 import io.github.jan.supabase.auth.status.SessionStatus
 import io.github.jan.supabase.auth.user.UserSession
+import io.github.jan.supabase.exceptions.HttpRequestException
 import io.github.jan.supabase.exceptions.RestException
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.postgrest
@@ -14,6 +15,7 @@ import io.github.jan.supabase.postgrest.query.Columns
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.transform
+import java.io.IOException
 import java.time.LocalDate
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -27,6 +29,8 @@ sealed interface SignInResult {
     data object Ok : SignInResult
     data object TooManyAttempts : SignInResult
     data object Wrong : SignInResult
+    /** No internet, or the server could not be reached: nothing was checked, so the details may still be right. */
+    data object NoConnection : SignInResult
 }
 
 /**
@@ -57,6 +61,10 @@ class AuthRepository @Inject constructor(private val client: SupabaseClient) {
         SignInResult.Ok
     } catch (e: RestException) {
         if (e.statusCode == 429) SignInResult.TooManyAttempts else SignInResult.Wrong
+    } catch (e: HttpRequestException) {
+        SignInResult.NoConnection // no internet or a timeout: before, this was not caught and closed the app
+    } catch (e: IOException) {
+        SignInResult.NoConnection
     }
 
     suspend fun signOut(everywhere: Boolean = false) = auth.signOut(if (everywhere) SignOutScope.GLOBAL else SignOutScope.LOCAL)

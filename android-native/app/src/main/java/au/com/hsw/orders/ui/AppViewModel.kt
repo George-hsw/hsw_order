@@ -21,7 +21,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import io.github.jan.supabase.exceptions.HttpRequestException
 import java.io.IOException
+import kotlin.coroutines.cancellation.CancellationException
 import javax.inject.Inject
 
 /** Where the person is in signing in. The same order as the web app: password, then two-step, then the app. */
@@ -104,6 +106,7 @@ class AppViewModel @Inject constructor(
             SignInResult.Ok -> _idleOut.value = false
             SignInResult.TooManyAttempts -> say("Too many attempts. Wait a few minutes and try again.")
             SignInResult.Wrong -> say("That email or password is not right.")
+            SignInResult.NoConnection -> say("Could not connect. Check the internet and try again.")
         }
     }
 
@@ -173,7 +176,10 @@ class AppViewModel @Inject constructor(
         if (_busy.value) return
         viewModelScope.launch {
             _busy.value = true
-            try { block() } finally { _busy.value = false }
+            // A failure no step expected (a dropped connection mid-way) becomes a message, never a closed app.
+            try { block() } catch (e: CancellationException) { throw e } catch (e: Exception) {
+                say(if (e is IOException || e is HttpRequestException) "Could not connect. Check the internet and try again." else "Something went wrong. Try again.")
+            } finally { _busy.value = false }
         }
     }
 
