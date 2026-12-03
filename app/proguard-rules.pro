@@ -17,3 +17,6 @@
 
 # pdfbox-android can decode JPEG 2000 images with an optional library we do not ship; procedures read as text only.
 -dontwarn com.gemalto.jp2.**
+
+# WorkManager (George's reminders) creates its Room database by reflection through the no-argument constructor.
+-keep class * extends androidx.room.RoomDatabase { <init>(); }
