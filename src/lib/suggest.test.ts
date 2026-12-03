@@ -37,7 +37,25 @@ describe('a suggested line', () => {
   it('orders what brings stock up to the weeks it should hold, in multiples of the MOQ', () => {
     const s = suggestLine(base({ inventory: 5, onOrder: 3, moq: 6 })) // needs 24, has 8, short 16, so 18
     expect([s.need, s.qty, s.fill, s.hold]).toEqual([16, 18, true, null])
-    expect(s.why).toContain('Order 18 (MOQ 6)')
+    expect(s.why).toContain('Order 18 (nearest MOQ of 6)')
+  })
+  it('rounds to the nearest MOQ, halves up, but always at least one MOQ', () => {
+    // 6 a week for 4 weeks is 24; with 8 in hand it is short 16
+    expect(suggestLine(base({ inventory: 8, moq: 12 })).qty).toBe(12) // 16 is nearer 12 than 24
+    expect(suggestLine(base({ inventory: 6, moq: 12 })).qty).toBe(24) // 18 is half way, so up
+    expect(suggestLine(base({ inventory: 2, moq: 48 })).qty).toBe(48) // 22 rounds to none, but one MOQ is the least
+  })
+  it('waits while an item still has at least half its target, then tops it up in full', () => {
+    // target 24 (6 a week, 4 weeks)
+    const plenty = suggestLine(base({ inventory: 12 })) // exactly half: not yet
+    expect([plenty.qty, plenty.need]).toEqual([0, 12])
+    expect(plenty.why).toContain('waits for a later order')
+    expect(suggestLine(base({ inventory: 11 })).qty).toBe(13) // under half: back up to 24
+    expect(suggestLine(base({ inventory: 5, onOrder: 7 })).qty).toBe(0) // what is coming counts
+  })
+  it('sets customers aside first, and never rounds below what they are waiting for', () => {
+    expect(suggestLine(base({ inventory: 14, waiting: 4 })).qty).toBe(14) // 10 left for the shelf is under half of 24
+    expect(suggestLine(base({ series: flat(13, 0), waiting: 5, moq: 4 })).qty).toBe(8) // 5 for customers needs two packs of 4
   })
   it('counts what is already in this order, and what customers are waiting for', () => {
     expect(suggestLine(base({ inOrder: 24 })).qty).toBe(0)
@@ -139,9 +157,9 @@ describe('safety stock', () => {
     expect(suggestLine(inp([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3], { safetyZ: 1.64 })).buffer).toBe(0) // slow
     expect(suggestLine(inp([0, 9, 0, 9, 0, 9, 0], { safetyZ: 1.64 })).buffer).toBe(0) // 7 weeks
   })
-  it('gives the same quantities as the database (ai/tests/rls.sql): over 12 weeks, 53 with no buffer, 63 with z = 1.04, 65 with z = 3', () => {
+  it('gives the same quantities as the database (ai/tests/rls.sql): over 12 weeks, 51 with no buffer, 62 with z = 1.04, 63 with z = 3', () => {
     const lumpy = [0, 0, 8, 0, 0, 7, 0, 0, 9, 0, 0, 8, 0], tot = lumpy.map((x) => x + 2.5)
     const qty = (series: number[], z: number) => suggestLine(inp(series, { storeUnits: tot, safetyZ: z, weeks: 12 })).qty
-    for (const [z, want] of [[0, 53], [1.04, 63], [3, 65]] as const) expect(qty(lumpy, z) + qty(Array(13).fill(2.5), z)).toBe(want)
+    for (const [z, want] of [[0, 51], [1.04, 62], [3, 63]] as const) expect(qty(lumpy, z) + qty(Array(13).fill(2.5), z)).toBe(want)
   })
 })

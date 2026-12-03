@@ -2,7 +2,7 @@ import { supabase, type StoreRow } from '../supabase'
 import { HISTORY_WEEKS, ratesFrom, type Rates } from '../insights'
 import { persistGet, persistSet } from '../persist'
 import { countOpt, readAll } from '../readAll'
-import type { GroupRanks, ItemInfo, SalesApi, SavedSource, UploadRecord } from './api'
+import type { ItemInfo, SalesApi, SavedSource, UploadRecord } from './api'
 import { dailyRows, dedupeItems, detailedRows, indexStores, weeklyRows } from './import'
 import type { ChainWeek, ItemSale, ItemWeek, RankMetric, StoreDay, StoreWeek, WeekDates } from './model'
 
@@ -14,7 +14,6 @@ const PAGE = 1000
 /** Each store's weekly rates, kept for an hour in memory and for a day on the device, and only while the same weeks are loaded. A newer week makes them stale at once. */
 const ratesCache = new Map<string, { at: number; tag: string; rates: Rates }>()
 const RATES_TTL = 60 * 60 * 1000
-let ranksCache: { at: number; ranks: GroupRanks } | null = null
 const KEEP_WEEKS = 60 // item rows are kept for each week, for more than a year, so an item's sales build up week by week
 /** Throws the database's own error. A gateway or timeout error can come back with an empty message, so every part it gave is shown. */
 const fail = (e: { message: string; details?: string | null; hint?: string | null; code?: string | null } | null) => {
@@ -100,14 +99,11 @@ export const supabaseSalesApi: SalesApi = {
     fail(error)
     return ((data ?? []) as ItemWeek[]).map((r) => ({ ...r, qty: Number(r.qty), net_sales: Number(r.net_sales), group_qty: Number(r.group_qty), potential_loss: Number(r.potential_loss) }))
   },
-  // The same for every store, so it is read once and kept for an hour (the sales reports load once a week).
-  async groupRanks() {
-    if (ranksCache && Date.now() - ranksCache.at < RATES_TTL) return ranksCache.ranks
-    const rows = await readAll<{ item_code: string; rank: number; of_items: number }>((from, to, count) =>
-      db().rpc('item_group_ranks', {}, countOpt(count)).order('rank').order('item_code').range(from, to))
-    const ranks = { of: rows[0]?.of_items ?? 0, rank: new Map(rows.map((r) => [r.item_code, r.rank])) }
-    ranksCache = { at: Date.now(), ranks }
-    return ranks
+  async groupRanks(codes) {
+    const { data, error } = await db().rpc('item_business_ranks', { p_codes: codes })
+    fail(error)
+    const r = data as { fy: number; week: number; ranks: Record<string, number> } | null
+    return { week: r ? { fy: r.fy, week: r.week } : null, rank: new Map(Object.entries(r?.ranks ?? {})) }
   },
   async itemRates(storeId) {
     const weeks = (await supabaseSalesApi.weeks()).slice(0, HISTORY_WEEKS) // newest first; ratesFrom works the rate over the latest RATE_WEEKS of these

@@ -53,7 +53,8 @@ describe('local knowledge: store tags, item themes, seasons', () => {
   })
   it('does not count what is already in the order or on a purchase order', () => {
     expect(plan([cand({ inOrder: 10, onOrder: 6 })], [], []).lines).toHaveLength(0) // 16 already covers 4 weeks
-    expect(plan([cand({ inOrder: 10 })], [], []).lines[0].qty).toBe(6)
+    expect(plan([cand({ inOrder: 10 })], [], []).lines).toHaveLength(0) // 10 is still over half of 16, so it waits
+    expect(plan([cand({ inOrder: 6 })], [], []).lines[0].qty).toBe(10) // 6 is under half: back up to 16
   })
   it('lists the biggest spend first and stops at the cap, saying how many were left out', () => {
     const items = Array.from({ length: MAX_LINES + 5 }, (_, i) => cand({ item_code: `I${String(i).padStart(3, '0')}`, unitCost: i + 1 }))

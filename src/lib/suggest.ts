@@ -14,6 +14,8 @@ export const DEMAND = {
 }
 /** Below this many units a week an item is a slow seller (the same line the backtest used): it is suggested only when it is out of stock. */
 export const SLOW_RATE = 0.5
+/** An item is reordered only once its stock (less what customers are waiting for) is below this share of its target. */
+export const REORDER_AT = 0.5
 /** A suggestion whose minimum order lasts longer than this many weeks of sales is left for the person to decide. */
 export const MAX_MOQ_WEEKS = 26
 
@@ -90,9 +92,13 @@ export function suggestLine(i: SuggestIn): Suggestion {
   const slow = d.rate < SLOW_RATE
   // A slow seller is not stocked up: only when it is gone (counting what customers are waiting for) and it has really sold.
   const buffer = slow ? 0 : safetyOf(i.series, d.rate, i.weeks, i.safetyZ ?? 0)
-  const wanted = slow ? (have - i.waiting <= 0 && units >= 2 ? 1 : 0) + i.waiting : d.rate * i.weeks + buffer + i.waiting
+  const target = slow ? 0 : d.rate * i.weeks + buffer // the stock to hold, before customers
+  const wanted = slow ? (have - i.waiting <= 0 && units >= 2 ? 1 : 0) + i.waiting : target + i.waiting
   const need = wanted - have
-  const qty = need > 0 ? Math.ceil(need / step) * step : 0
+  // Not reordered yet while it still has at least half its target, after what customers are waiting for. When it is, to the nearest MOQ
+  // (halves round up), but always at least one MOQ and never fewer than customers are waiting for. The database (order_needs) does the same.
+  const notYet = !slow && need > 0 && have - i.waiting >= REORDER_AT * target
+  const qty = need <= 0 || notYet ? 0 : Math.max(step, Math.floor(need / step + 0.5) * step, Math.ceil(Math.max(0, i.waiting - have) / step) * step)
   const hold: Hold = qty > 0 && d.rate > 0 && qty / d.rate > MAX_MOQ_WEEKS ? 'moq' : null
   const inventory = Math.max(0, i.inventory)
   const onOrder = Math.max(0, i.onOrder) + Math.max(0, i.transferIn) + Math.max(0, i.inOrder)
@@ -108,7 +114,7 @@ export function suggestLine(i: SuggestIn): Suggestion {
     onOrder > 0 ? `On order is ${parts.join(' + ')}, so it is not ordered twice.` : '',
     i.waiting > 0 ? `${i.waiting} wanted by customers.` : '',
     slow ? 'A slow seller, so it is suggested only when it is out.' : `To hold ${i.weeks} ${i.weeks === 1 ? 'week' : 'weeks'} of sales${buffer > 0 ? `, plus ${Math.ceil(buffer)} spare because its sales are uneven,` : ''} it needs ${Math.ceil(wanted)}; it has ${have}.`,
-    qty > 0 ? `Order ${qty}${step > 1 ? ` (MOQ ${step})` : ''}.` : need > 0 ? '' : 'Nothing needed.',
+    notYet ? `It still has more than half of that, so it waits for a later order.` : qty > 0 ? `Order ${qty}${step > 1 ? ` (nearest MOQ of ${step})` : ''}.` : need > 0 ? '' : 'Nothing needed.',
     hold === 'moq' ? `One MOQ lasts about ${Math.round(qty / d.rate)} weeks of sales, so it is your call.` : '',
   ].filter(Boolean).join(' ')
   const brief = `${facts}${i.waiting > 0 ? `, ${i.waiting} for customers` : ''}`

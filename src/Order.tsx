@@ -18,7 +18,7 @@ import Tag from './Tag'
 import { CHART_WEEKS, COVER_HELP, COVER_LABEL, COVER_WEEKS, coverStatus, gpPercent, noStock, shownStock, soldOver } from './lib/orderview'
 import { DEFAULT_COVER, MIN_WEEKS, coverChoices, coverFor, coverText, loadedWeeksOf, lowLabel, lowWhy, stockInsight, type Rates, type StockInsight } from './lib/insights'
 import { salesApi, type GroupRanks } from './lib/sales/api'
-import { ordinal } from './lib/sales/model'
+import { ordinal, weekLabel } from './lib/sales/model'
 import { persistGet, persistSet } from './lib/persist'
 import { needsByItem, type CustomerOrderNeed } from './lib/customerOrders'
 import { track, trackError } from './lib/analytics/track'
@@ -143,13 +143,15 @@ export default function Order({ email, isAdmin = false, multi, stores, names, on
     return () => { live = false }
   }, [storeId, vendor])
 
-  // Each item's company rank by sales revenue across the group. The same for every store; an extra: if it fails the column shows dashes.
+  // Company rank: each of this vendor's items' Business Rank from the newest Detailed Sales report. An extra: if it fails the column shows dashes.
   const [ranks, setRanks] = useState<GroupRanks | null>(null)
   useEffect(() => {
+    setRanks(null)
+    if (!rangeList.length) return
     let live = true
-    salesApi.groupRanks().then((r) => live && setRanks(r)).catch((e) => trackError('company rank', e))
+    salesApi.groupRanks(rangeList.map((p) => p.item.code)).then((r) => live && setRanks(r)).catch((e) => trackError('company rank', e))
     return () => { live = false }
-  }, [])
+  }, [rangeList])
 
   // The store's blocked items. If this fails the list is simply empty: ordering still works.
   useEffect(() => { setBlocked(null); setBlockedFailed(false) }, [storeId]) // another store has another list; a refresh after a change keeps the current one on screen
@@ -779,7 +781,7 @@ export default function Order({ email, isAdmin = false, multi, stores, names, on
                               {SHOW_SALES && <td data-label="Sold last week" className="r">{p.stock?.sales_qty ?? '–'}</td>}
                               <td data-label="MOQ" className="r">{p.stock?.moq ?? '–'}</td>
                               <td data-label="GP" className="r">{gp === null ? '–' : <span className={gp < 0 ? 'chk error' : undefined}>{gp.toFixed(1)}%</span>}</td>
-                              <td data-label="Company rank" className="r">{(() => { const rk = ranks?.rank.get(p.item.code); return !ranks ? '–' : <span className="soldtip" tabIndex={0} data-tip={rk ? `${ordinal(rk)} of ${ranks.of.toLocaleString('en-AU')} items by sales ($) across all stores over the last 13 weeks of sales loaded.` : 'No sales across the group in the last 13 weeks of sales loaded, so it is not ranked.'}>{rk ? rk.toLocaleString('en-AU') : 'Not ranked'}</span> })()}</td>
+                              <td data-label="Company rank" className="r">{(() => { const rk = ranks?.rank.get(p.item.code); return !ranks ? '–' : <span className="soldtip" tabIndex={0} data-tip={rk ? `${ordinal(rk)} in the business: the Business Rank in the Detailed Sales report for ${ranks.week ? weekLabel(ranks.week) : 'the newest week'}.` : `Not in the Detailed Sales report for ${ranks.week ? weekLabel(ranks.week) : 'the newest week'}, so it has no Business Rank.`}>{rk ? rk.toLocaleString('en-AU') : 'Not ranked'}</span> })()}</td>
                               <td data-label={`Sold ${soldWeeks} wks`} className="r">{enough ? <span className="soldtip" tabIndex={0} data-tip={`Units sold in the last ${soldWeeks} weeks. Last week ${weekly.at(-1) ?? 0}, last 4 weeks ${soldOver(weekly, 4)}.${ins && ins.rate > 0 ? ` Stock lasts ${coverText(ins.cover).replace(' of stock', '')}${l ? ' with this order' : ''}.` : ''}`}>{soldOver(rates!.history?.get(p.item.code) ?? weekly, soldWeeks)}</span> : '–'}</td>
                               <td data-label="Order qty" className="r"><QtyCell key={p.item.code + (l?.revision ?? 0)} item={p.item.description} qty={l?.qty} locked={noOrder(p) !== null && !l} onCommit={(text) => setQty(p, text)} onMore={rows.length > limit ? () => setLimit((n) => n + PAGE) : undefined} /></td>
                               <td data-label="Cost" className="r">{l ? money(lineCost(l.qty, l.unit_cost)) : ''}</td>

@@ -126,8 +126,8 @@ export const demoSalesApi: SalesApi = {
     const storeUnits = Array.from({ length: WEEKS }, (_, w) => [...series.values()].reduce((a, s) => a + s[w], 0))
     return wait({ weeks: WEEKS, perWeek, series, storeUnits })
   },
-  // Every demo item ranked, in a made-up order, as if out of the whole group's range.
-  groupRanks: () => wait({ of: 2867, rank: new Map(demoItems().map((it, i) => [it.code, 1 + ((i * 37) % 900)] as [string, number])) }),
+  // Every demo item ranked, in a made-up order, as if out of the whole business's range.
+  groupRanks: (codes) => wait({ week: { fy: FY, week: WEEKS }, rank: new Map(demoItems().filter((it) => codes.includes(it.code)).map((it, i) => [it.code, 1 + ((i * 37) % 900)] as [string, number])) }),
   lookupItem: (storeId, query) => {
     const q = query.trim().toLowerCase()
     const it = items(storeId, { fy: FY, week: WEEKS }).find((x) => x.item_code.toLowerCase() === q || x.description.toLowerCase().includes(q))
