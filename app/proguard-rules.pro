@@ -14,3 +14,6 @@
     public static *** d(...);
     public static *** v(...);
 }
+
+# pdfbox-android can decode JPEG 2000 images with an optional library we do not ship; procedures read as text only.
+-dontwarn com.gemalto.jp2.**
