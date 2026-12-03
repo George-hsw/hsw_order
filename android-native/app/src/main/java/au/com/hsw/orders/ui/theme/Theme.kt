@@ -59,11 +59,11 @@ private val HswShapes = Shapes(
 
 /**
  * Native sizes the web tokens have no step for. Material's minimum touch target is 48 dp (the web's --hit is 44 px, for a browser), so the shell's
- * buttons and bar actions use [touch]; the app bar is Material's 64 dp.
+ * buttons and bar actions use [touch]; the app bar is 56 dp, the compact height, so the page starts closer to the status bar.
  */
 object HswNative {
     val touch = 48.dp
-    val bar = 64.dp
+    val bar = 56.dp
     /** The shelf strip: the thin teal band that marks the current thing (the last-used tile, the chosen tab), and nothing else. */
     val strip = 4.dp
     /** A Material text field's height: a button beside a field (Scan) is this tall so the two line up. */

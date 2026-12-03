@@ -69,7 +69,7 @@ fun HomeScreen(
             .padding(start = HswSize.spaceMd, end = HswSize.spaceMd, top = HswSize.spaceXs, bottom = if (access.works && !access.isStoreAccount) STAR_ROOM else HswSize.spaceLg),
         verticalArrangement = Arrangement.spacedBy(HswSize.spaceSm),
     ) {
-        Box(Modifier.padding(top = HswSize.spaceXs, bottom = HswSize.spaceSm)) { title() }
+        Box(Modifier.padding(bottom = HswSize.spaceSm)) { title() }
         if (areas.isEmpty()) Muted("The areas are being added to this app one at a time. Until yours is here, use the web app.")
         first?.let { a -> ContinueTile(a, access.isOps, Modifier.riseIn(0, animate)) { onPick(a.id) } }
         rest.chunked(2).forEachIndexed { row, pair ->
