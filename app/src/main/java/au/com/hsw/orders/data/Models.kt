@@ -38,6 +38,10 @@ data class Access(
     val names: Map<String, String> = emptyMap(),
     /** The stores this person manages (role manager), who may change a store's preferences. */
     val managerOf: Set<String> = emptySet(),
+    /** The person's own name (app_users.full_name), for their initials; empty when not set. [displayName] can be a role ("Admin"). */
+    val fullName: String = "",
+    /** A store's shared login on a store device (app_users.is_store_account, migration 095): staff unlock it with an ID and passcode. */
+    val isStoreAccount: Boolean = false,
 ) {
     /** Belongs to a store (or is an admin). */
     val works get() = isAdmin || stores.isNotEmpty()
@@ -50,13 +54,18 @@ data class Access(
     fun who(email: String?): String = if (email.isNullOrEmpty()) "" else names[email.lowercase()] ?: email
 }
 
-fun buildAccess(email: String, userId: String, people: List<AppUser>, stores: List<StoreRow>, members: List<Member> = emptyList()): Access {
+/**
+ * [storeAccount] is app_users.is_store_account, false when the database does not have it yet. A store login is never an admin, area manager or
+ * operations login (the server's check constraint), so those are off for it here too.
+ */
+fun buildAccess(email: String, userId: String, people: List<AppUser>, stores: List<StoreRow>, members: List<Member> = emptyList(), storeAccount: Boolean = false): Access {
     val e = email.lowercase()
     val me = people.firstOrNull { it.userId == userId }
     val isOwner = e == ADMIN_EMAIL
-    val isAdmin = isOwner || (me?.isAdmin == true && me.active)
-    val isArea = !isAdmin && me?.seesAllSales == true && me.active
-    val isOps = isAdmin || (me?.isOperations == true && me.active)
+    val isStore = storeAccount && !isOwner
+    val isAdmin = !isStore && (isOwner || (me?.isAdmin == true && me.active))
+    val isArea = !isStore && !isAdmin && me?.seesAllSales == true && me.active
+    val isOps = !isStore && (isAdmin || (me?.isOperations == true && me.active))
     val active = stores.filter { it.active }
     val name = when {
         isAdmin -> "Admin"
@@ -66,5 +75,5 @@ fun buildAccess(email: String, userId: String, people: List<AppUser>, stores: Li
     }
     val names = people.associate { it.email.lowercase() to it.fullName }
     val managerOf = members.filter { it.userId == userId && it.role == "manager" }.map { it.storeId }.toSet()
-    return Access(e, name, isOwner, isAdmin, isArea, isOps, active, names, managerOf)
+    return Access(e, name, isOwner, isAdmin, isArea, isOps, active, names, managerOf, me?.fullName?.trim().orEmpty(), isStore)
 }

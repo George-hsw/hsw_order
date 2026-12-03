@@ -40,7 +40,7 @@ private fun toJson(v: Any?): JsonElement = when (v) {
 /** Calls an edge function as the signed-in person, as the web's supabase.functions.invoke and fetch do. */
 @Singleton
 class Functions @Inject constructor(private val client: SupabaseClient) {
-    private val http by lazy { HttpClient(OkHttp) }
+    private val http by lazy { HttpClient(OkHttp) { sendStaffSession() } }
 
     /** The reply: whether the status was OK, and the JSON it sent (null when it sent none). A network failure throws `fallback`. */
     suspend fun raw(name: String, body: JsonObject, fallback: String): Pair<Boolean, JsonObject?> {

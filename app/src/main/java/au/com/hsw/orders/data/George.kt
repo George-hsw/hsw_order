@@ -178,7 +178,7 @@ data class OpenReminder(val id: String, val text: String, val dueAt: Instant)
 @Singleton
 class GeorgeRepository @Inject constructor(private val client: SupabaseClient, private val orders: OrdersRepository, private val quotes: QuoteRepository) {
     // An answer can take a while between steps (the model is thinking), so the read limit is long; the web's fetch has none.
-    private val http by lazy { HttpClient(OkHttp) { engine { config { readTimeout(120, TimeUnit.SECONDS); writeTimeout(60, TimeUnit.SECONDS) } } } }
+    private val http by lazy { HttpClient(OkHttp) { engine { config { readTimeout(120, TimeUnit.SECONDS); writeTimeout(60, TimeUnit.SECONDS) } }; sendStaffSession() } }
     val api by lazy { GeorgeApi(http, "${BuildConfig.SUPABASE_URL}/functions/v1/ai-chat", BuildConfig.SUPABASE_ANON_KEY) { client.auth.currentSessionOrNull()?.accessToken } }
 
     /** Asks the database first (a cheap call): only people the assistant is switched on for wake the assistant function at all. */

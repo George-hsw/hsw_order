@@ -94,7 +94,7 @@ data class RemoteDraft(val payload: QuoteInput, val updatedAt: Instant?, val sou
  */
 @Singleton
 class QuoteRepository @Inject constructor(private val client: SupabaseClient) {
-    private val http by lazy { HttpClient(OkHttp) }
+    private val http by lazy { HttpClient(OkHttp) { sendStaffSession() } } // the edge functions get x-staff-session; Photon never does
 
     /** The details of the stores this person works in, for the printed document. */
     suspend fun stores(ids: List<String>): List<StoreDetails> {

@@ -1,6 +1,7 @@
 package au.com.hsw.orders.di
 
 import au.com.hsw.orders.BuildConfig
+import au.com.hsw.orders.data.sendStaffSession
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -19,6 +20,7 @@ object SupabaseModule {
     @Provides
     @Singleton
     fun supabase(): SupabaseClient = createSupabaseClient(BuildConfig.SUPABASE_URL, BuildConfig.SUPABASE_ANON_KEY) {
+        sendStaffSession(BuildConfig.SUPABASE_URL) // x-staff-session while a staff member has a store device unlocked; nothing otherwise
         install(Auth)
         install(Postgrest)
         install(Realtime) // live order lines and transfer requests, as the web app
