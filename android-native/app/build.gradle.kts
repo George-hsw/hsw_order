@@ -17,9 +17,13 @@ val localProps = Properties().apply { rootProject.file("local.properties").takeI
 fun setting(name: String) = localProps.getProperty(name) ?: System.getenv(name) ?: ""
 
 // The release key lives outside the repo. keystore.properties is found through HSW_KEYSTORE_PROPERTIES (or local.properties' entry of
-// that name), else ../HSW_ORDERS_SIGNING/keystore.properties. Without it, a release build is left unsigned.
-val keystoreFile = file(setting("HSW_KEYSTORE_PROPERTIES").ifEmpty { "${rootDir}/../HSW_ORDERS_SIGNING/keystore.properties" })
-val keystoreProps = Properties().apply { keystoreFile.takeIf { it.exists() }?.inputStream()?.use { load(it) } }
+// that name), else HSW_ORDERS_SIGNING/keystore.properties beside the repo (one or two folders up, as the app sits in android-native/).
+// Without it, a release build is left unsigned.
+val keystoreFile = file(setting("HSW_KEYSTORE_PROPERTIES").ifEmpty {
+    listOf("${rootDir}/../HSW_ORDERS_SIGNING", "${rootDir}/../../HSW_ORDERS_SIGNING").map { "$it/keystore.properties" }
+        .firstOrNull { file(it).exists() } ?: ""
+})
+val keystoreProps = Properties().apply { keystoreFile.takeIf { it.isFile }?.inputStream()?.use { load(it) } }
 
 
 android {
