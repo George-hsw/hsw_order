@@ -33,7 +33,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.time.Instant
-import java.time.LocalDate
 import java.time.ZoneId
 
 /** Staff logins on a store device (migration 095) drawn at a 390 dp phone: the keypad, the store's Home, the staff account sheet and the staff list. */
@@ -69,7 +68,7 @@ class StaffScreenshotTest {
     }
 
     @Test fun homeStoreDevice() = shot("home_store_device") {
-        HomePage(store, last = AreaId.Quote, today = LocalDate.of(2026, 12, 3), stagger = false, actions = { AccountButton(store, sam) {} }) {}
+        HomePage(store, last = AreaId.Quote, stagger = false, actions = { AccountButton(store, sam) {} }) {}
     }
 
     @Test fun accountSheetStaff() = shot("account_sheet_staff") {

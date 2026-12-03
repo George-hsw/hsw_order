@@ -23,6 +23,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
@@ -34,7 +35,6 @@ import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.semantics.Role
@@ -54,7 +54,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.platform.LocalDensity
 import au.com.hsw.orders.ui.components.HswLogo
 import au.com.hsw.orders.ui.components.ICON_BACK
 import au.com.hsw.orders.ui.components.LineIcon
@@ -64,23 +63,9 @@ import au.com.hsw.orders.ui.theme.HswNative
 import au.com.hsw.orders.ui.theme.HswSize
 import au.com.hsw.orders.ui.theme.ShellMotion
 import au.com.hsw.orders.ui.theme.rememberReducedMotion
-import java.time.LocalDate
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 // ---------- Words the shell shows about the person (pure, tested in ChromeTest) ----------
 
-/** Home's title: the store's name for someone in one store, "All stores" for the admin, area managers and operations. */
-fun homeTitle(access: Access): String = when {
-    access.isAdmin || access.isArea || access.isOps -> "All stores"
-    access.stores.size == 1 -> access.stores.first().name
-    access.stores.size == 2 -> "${access.stores[0].name} and ${access.stores[1].name}"
-    access.stores.isEmpty() -> "Home"
-    else -> "${access.stores.size} stores"
-}
-
-/** Today, as the subtitle under Home's title: "Thursday 3 December". */
-fun homeDate(today: LocalDate): String = today.format(DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.forLanguageTag("en-AU")))
 
 /** Up to two initials for the account button, from the name, else from the email ("store.fyshwick@…" is "SF"). */
 fun initials(displayName: String, email: String): String {
@@ -123,34 +108,20 @@ private fun Modifier.underRule(on: Boolean): Modifier {
 }
 
 /**
- * Home's bar: the wordmark at the left, the bell and the account on the right. The large title (the store) and the date sit at the top of Home's
- * page; once they scroll under the bar, the title folds into it ([folded]) and the bar takes the paper-2 surface and its hairline.
+ * Home's bar: the wordmark in the middle, the bell and the account on the right. The tiles start right under it; once they scroll under the bar,
+ * it takes its hairline ([scrolled]).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HomeTopBar(title: String, folded: Boolean, scroll: TopAppBarScrollBehavior?, actions: @Composable RowScope.() -> Unit) {
-    val reduced = rememberReducedMotion()
-    val shown by animateFloatAsState(if (folded) 1f else 0f, if (reduced) androidx.compose.animation.core.snap() else ShellMotion.move(HswDuration.durShort), label = "fold")
-    TopAppBar(
-        title = {
-            Text(title, Modifier.graphicsLayer { alpha = shown; translationY = (1f - shown) * 6.dp.toPx() }, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        },
-        navigationIcon = { HswLogo(width = 104.dp, modifier = Modifier.padding(start = HswSize.spaceSm, end = HswSize.spaceXs).launchTarget()) },
+fun HomeTopBar(scrolled: Boolean, scroll: TopAppBarScrollBehavior?, actions: @Composable RowScope.() -> Unit) {
+    CenterAlignedTopAppBar(
+        title = { HswLogo(width = 112.dp, modifier = Modifier.launchTarget()) },
         actions = actions,
         expandedHeight = HswNative.bar,
         colors = barColors(),
         scrollBehavior = scroll,
-        modifier = Modifier.underRule(folded),
+        modifier = Modifier.underRule(scrolled),
     )
-}
-
-/** Home's large title, at the top of its page: the store in the page-title Light, and today's date under it. */
-@Composable
-fun HomeTitle(title: String, date: String, modifier: Modifier = Modifier) {
-    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(HswSize.space2xs)) {
-        Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.displaySmall)
-        Text(date, style = MaterialTheme.typography.bodyLarge, color = HswColor.muted)
-    }
 }
 
 /** An area's bar: back to Home, the area's name, then the bell and the account. Pinned; it takes the surface and hairline once content scrolls under. */
@@ -186,21 +157,19 @@ fun AccountButton(access: Access, staff: StaffUnlocked? = null, onClick: () -> U
 
 // ---------- The two kinds of page ----------
 
-/** Home under its bar: the large title and date at the top of the page, folding into the bar as the page scrolls. */
+/** Home under its bar: the tiles straight under the centred wordmark. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HomePage(access: Access, last: AreaId?, today: LocalDate, stagger: Boolean, actions: @Composable RowScope.() -> Unit, onPick: (AreaId) -> Unit) {
+fun HomePage(access: Access, last: AreaId?, stagger: Boolean, actions: @Composable RowScope.() -> Unit, onPick: (AreaId) -> Unit) {
     val scroll = TopAppBarDefaults.pinnedScrollBehavior()
     val page = rememberScrollState()
-    val title = homeTitle(access)
-    val foldAt = with(LocalDensity.current) { 56.dp.toPx() } // about the large title's height
-    val folded by remember { derivedStateOf { page.value > foldAt } }
+    val scrolled by remember { derivedStateOf { page.value > 0 } }
     Scaffold(
         Modifier.nestedScroll(scroll.nestedScrollConnection),
         containerColor = HswColor.paper,
-        topBar = { HomeTopBar(title, folded, scroll, actions) },
+        topBar = { HomeTopBar(scrolled, scroll, actions) },
     ) { padding ->
-        HomeScreen(access, last, onPick, contentPadding = padding, stagger = stagger, page = page, title = { HomeTitle(title, homeDate(today)) })
+        HomeScreen(access, last, onPick, contentPadding = padding, stagger = stagger, page = page)
     }
 }
 

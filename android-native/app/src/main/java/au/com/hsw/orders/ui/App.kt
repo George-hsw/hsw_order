@@ -23,7 +23,6 @@ import au.com.hsw.orders.domain.labelFor
 import au.com.hsw.orders.ui.theme.LocalNavScope
 import au.com.hsw.orders.ui.theme.LocalSharedScope
 import au.com.hsw.orders.ui.theme.ShellMotion
-import java.time.LocalDate
 import kotlinx.coroutines.launch
 import kotlin.coroutines.cancellation.CancellationException
 import androidx.compose.animation.fadeIn
@@ -335,7 +334,7 @@ private fun Shell(vm: AppViewModel, access: Access, onMessage: (String) -> Unit,
                     if (area == null) {
                         val stagger = remember { !homeSeen }
                         LaunchedEffect(Unit) { homeSeen = true }
-                        HomePage(access, last, LocalDate.now(), stagger, actions,
+                        HomePage(access, last, stagger, actions,
                             onPick = { id -> prefs.edit().putString(lastKey, id.key).apply(); last = id; jump = null; quoteSeed = null; salesStart = null; open = id })
                     } else {
                         AreaPage(area, AREAS.firstOrNull { it.id == area }?.labelFor(access.isOps).orEmpty(), onBack = ::goHome, actions = actions) {

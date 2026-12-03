@@ -47,14 +47,14 @@ import au.com.hsw.orders.ui.theme.pressFeedback
 import au.com.hsw.orders.ui.theme.riseIn
 
 /**
- * What opens after sign-in, under the bar's title (the store) and date. The area used last comes first, full width, marked with the shelf strip;
+ * What opens after sign-in, straight under the bar's centred wordmark. The area used last comes first, full width, marked with the shelf strip;
  * the rest follow two a row, each pair the same height and every word of their blurb shown. [stagger] lets the tiles rise in the first time Home
  * is shown in a session; coming back from an area they are simply there, so the area can shrink back into its tile.
  */
 @Composable
 fun HomeScreen(
     access: Access, last: AreaId?, onPick: (AreaId) -> Unit, contentPadding: PaddingValues = PaddingValues(), stagger: Boolean = false,
-    page: ScrollState = rememberScrollState(), title: @Composable () -> Unit = {},
+    page: ScrollState = rememberScrollState(),
 ) {
     // Only areas that exist in the app are offered.
     val areas = visibleAreas(access.isAdmin, access.works, access.isOps, access.isStoreAccount).filter { it.id in BUILT_AREAS } // a store device: the four areas
@@ -69,7 +69,6 @@ fun HomeScreen(
             .padding(start = HswSize.spaceMd, end = HswSize.spaceMd, top = HswSize.spaceXs, bottom = if (access.works && !access.isStoreAccount) STAR_ROOM else HswSize.spaceLg),
         verticalArrangement = Arrangement.spacedBy(HswSize.spaceSm),
     ) {
-        Box(Modifier.padding(bottom = HswSize.spaceSm)) { title() }
         if (areas.isEmpty()) Muted("The areas are being added to this app one at a time. Until yours is here, use the web app.")
         first?.let { a -> ContinueTile(a, access.isOps, Modifier.riseIn(0, animate)) { onPick(a.id) } }
         rest.chunked(2).forEachIndexed { row, pair ->

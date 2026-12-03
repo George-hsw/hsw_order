@@ -36,7 +36,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import java.time.LocalDate
 
 /**
  * The shell drawn on the JVM at a 390 dp phone, so its look can be checked without a signed-in session. Run with -Proborazzi.record=true to
@@ -52,7 +51,6 @@ class ShellScreenshotTest {
     private val fyshwick = StoreRow("s1", "Fyshwick", "FYS")
     private val admin = Access("george.mridun@hsw.com.au", "George Mridun", isOwner = true, isAdmin = true, isArea = false, isOps = true, stores = listOf(fyshwick, StoreRow("s2", "Belconnen", "BEL")))
     private val staff = Access("sam.lee@hsw.com.au", "Sam Lee", isOwner = false, isAdmin = false, isArea = false, isOps = false, stores = listOf(fyshwick), managerOf = setOf("s1"))
-    private val today = LocalDate.of(2026, 12, 3)
 
     private fun shot(name: String, content: @Composable () -> Unit) {
         compose.setContent { AppTheme { content() } }
@@ -72,12 +70,12 @@ class ShellScreenshotTest {
 
     @Test fun twoStepCode() = shot("two_step") { MfaContent(MfaNeed.Challenge, busy = false, uri = null, secret = null, failed = false, onVerify = {}, onSignOut = {}) }
 
-    @Test fun homeAdmin() = shot("home_admin") { HomePage(admin, last = AreaId.Order, today = today, stagger = false, actions = actions(admin)) {} }
+    @Test fun homeAdmin() = shot("home_admin") { HomePage(admin, last = AreaId.Order, stagger = false, actions = actions(admin)) {} }
 
-    @Test fun homeSingleStore() = shot("home_store") { HomePage(staff, last = AreaId.Price, today = today, stagger = false, actions = actions(staff, 0)) {} }
+    @Test fun homeSingleStore() = shot("home_store") { HomePage(staff, last = AreaId.Price, stagger = false, actions = actions(staff, 0)) {} }
 
     @Test fun homeFolded() {
-        compose.setContent { AppTheme { HomePage(admin, last = AreaId.Order, today = today, stagger = false, actions = actions(admin)) {} } }
+        compose.setContent { AppTheme { HomePage(admin, last = AreaId.Order, stagger = false, actions = actions(admin)) {} } }
         compose.onRoot().performTouchInput { swipeUp() }
         compose.waitForIdle()
         compose.onRoot().captureRoboImage("src/test/screenshots/home_scrolled.png")
@@ -89,7 +87,7 @@ class ShellScreenshotTest {
     @Test fun accountSheetOverHome() {
         compose.setContent {
             AppTheme {
-                HomePage(staff, last = AreaId.Price, today = today, stagger = false, actions = actions(staff, 0)) {}
+                HomePage(staff, last = AreaId.Price, stagger = false, actions = actions(staff, 0)) {}
                 AccountSheet(staff, onDismiss = {}, onTour = {}, onSignOutEverywhere = {}, onSignOut = {})
             }
         }
