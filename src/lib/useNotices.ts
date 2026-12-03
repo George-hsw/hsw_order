@@ -28,7 +28,7 @@ function waitingTransfers(r: { requests: RequestRow[]; lines: RequestLineRow[] }
   })
 }
 
-export function useNotices({ isAdmin, isOps = false, stores, refreshKey }: { isAdmin: boolean; isOps?: boolean; stores: StoreRow[]; refreshKey: number }) {
+export function useNotices({ isAdmin, isOps = false, stores, inbox = stores, refreshKey }: { isAdmin: boolean; isOps?: boolean; stores: StoreRow[]; inbox?: StoreRow[]; refreshKey: number }) { // inbox: the stores whose transfers this person receives
   const [all, setAll] = useState<Notice[]>([])
   const [hidden, setHidden] = useState<Map<string, string>>(new Map())
   const [loading, setLoading] = useState(true)
@@ -36,6 +36,7 @@ export function useNotices({ isAdmin, isOps = false, stores, refreshKey }: { isA
   const [tick, setTick] = useState(0)
   const ids = useMemo(() => stores.map((s) => s.id), [stores])
   const idKey = ids.join(',')
+  const inboxKey = inbox.map((s) => s.id).join(',')
   const alive = useRef(true)
   useEffect(() => { alive.current = true; return () => { alive.current = false } }, [])
 
@@ -61,7 +62,7 @@ export function useNotices({ isAdmin, isOps = false, stores, refreshKey }: { isA
       isAdmin ? within(salesApi.weeks()) : Promise.resolve([]),
       isAdmin ? within(loadEvents(since)) : Promise.resolve({ events: [] as AppEvent[], truncated: false }),
       few ? within(api.orderNeeds(ids)) : Promise.resolve(null),
-      within(closuresApi.incoming(ids)),
+      within(closuresApi.incoming(inboxKey ? inboxKey.split(',') : [])),
     ]).then((r) => {
       if (!live) return
       const val = <T,>(i: number, fallback: T): T => (r[i].status === 'fulfilled' ? (r[i] as PromiseFulfilledResult<T>).value : fallback)
@@ -83,7 +84,7 @@ export function useNotices({ isAdmin, isOps = false, stores, refreshKey }: { isA
     })
     return () => { live = false }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [idKey, isAdmin, isOps, refreshKey, tick])
+  }, [idKey, inboxKey, isAdmin, isOps, refreshKey, tick])
 
   // Reminders the person set with George that are now due. They load on their own (a store is not needed), and again when George saves one.
   const [reminders, setReminders] = useState<Notice[]>([])

@@ -11,7 +11,8 @@ describe('sections', () => {
     for (const [tab, area] of cases) expect(areaOf(tab).id).toBe(area)
   })
   it('only the admin sees the Admin area', () => {
-    expect(visibleAreas(false).map((a) => a.id)).toEqual(['quote', 'order', 'transfer', 'stocktake', 'price', 'labels', 'sales'])
+    expect(visibleAreas(false, true, false, true).map((a) => a.id)).toEqual(['quote', 'order', 'transfer', 'stocktake', 'price', 'labels', 'sales']) // a store manager
+    expect(visibleAreas(false).map((a) => a.id)).toEqual(['quote', 'order', 'stocktake', 'price', 'labels', 'sales']) // store staff: no Stock transfers
     expect(visibleAreas(true).map((a) => a.id)).toEqual(['quote', 'order', 'transfer', 'stocktake', 'price', 'labels', 'sales', 'admin'])
     expect(visibleAreas(false, false).map((a) => a.id)).toEqual(['sales']) // a manager with no store of their own
     expect(visibleAreas(false, false, true).map((a) => a.id)).toEqual(['transfer', 'sales']) // operations with no store of their own gets Transfer
@@ -21,10 +22,12 @@ describe('sections', () => {
     expect(visibleTabs(quote, true).map((t) => t.tab)).toEqual(['new', 'docs', 'reports', 'tansel'])
     expect(visibleTabs(quote, false).map((t) => t.tab)).toEqual(['new', 'docs', 'tansel'])
   })
-  it('Closures is for operations and admins, and Transfers is for people in a store', () => {
+  it('Closures is for operations and admins, and Transfers is for the store’s manager', () => {
     const transfer = AREAS.find((a) => a.id === 'transfer')!
-    expect(visibleTabs(transfer, true).map((t) => t.tab)).toEqual(['transfers'])
-    expect(visibleTabs(transfer, true, true).map((t) => t.tab)).toEqual(['transfers', 'closures', 'holds'])
+    expect(visibleTabs(transfer, true, false, true).map((t) => t.tab)).toEqual(['transfers'])
+    expect(visibleTabs(transfer, true).map((t) => t.tab)).toEqual([]) // store staff
+    expect(visibleTabs(transfer, true, true, true).map((t) => t.tab)).toEqual(['transfers', 'closures', 'holds'])
+    expect(visibleTabs(transfer, true, true).map((t) => t.tab)).toEqual(['closures', 'holds']) // operations who manages no store
     expect(visibleTabs(transfer, false, true).map((t) => t.tab)).toEqual(['closures', 'holds']) // operations with no store of their own
     expect(visibleTabs(transfer, false).map((t) => t.tab)).toEqual([])
     expect(visibleTabs(AREAS.find((a) => a.id === 'order')!, true, true).map((t) => t.tab)).toEqual(['order', 'orders'])

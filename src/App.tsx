@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 import Loading from './Loading'
 import type { Session } from '@supabase/supabase-js'
 import Analytics from './Analytics'
@@ -179,7 +179,10 @@ function Shell({ session }: { session: Session }) {
   const isOps = isAdmin || (!!me?.is_operations && me.active) // runs store closures (the database decides the same way)
   const noAccess = allStores && people && !isAdmin && !isArea && !isOps && active.length === 0
 
-  const notices = useNotices({ isAdmin, isOps, stores: active, refreshKey: refresh + docRefresh })
+  // Stock that operations sends to a store goes to that store's manager (an admin sees every store's).
+  const inbox = useMemo(() => active.filter((s) => isAdmin || (members ?? []).some((m) => m.user_id === session.user.id && m.store_id === s.id && m.role === 'manager')), [allStores, members, isAdmin, session.user.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  const manages = inbox.length > 0
+  const notices = useNotices({ isAdmin, isOps, stores: active, inbox, refreshKey: refresh + docRefresh })
   // A notice's button: straight to the screen, and for the Order tab to the vendor and filter.
   const goTarget = (t: Target) => {
     if (t.view === 'order' && t.vendor) setJump({ storeId: t.storeId ?? active[0]?.id ?? '', vendor: t.vendor, item: '', show: t.show })
@@ -195,7 +198,7 @@ function Shell({ session }: { session: Session }) {
     setJump(null)
     setSalesStart(null)
     const area = AREAS.find((a) => a.id === id)!
-    setView((visibleTabs(area, works, isOps)[0] ?? area.tabs[0]).tab) // the first tab this person can use (an operations person with no store opens Closures, not Order)
+    setView((visibleTabs(area, works, isOps, manages)[0] ?? area.tabs[0]).tab) // the first tab this person can use (an operations person with no store opens Closures, not Order)
   }
   const openDocument = (d: DocRow) => { setOpenDoc(d); setBuilderKey((k) => k + 1); setView('new') }
   const tabBtn = (t: Tab, label: string) => (
@@ -204,8 +207,8 @@ function Shell({ session }: { session: Session }) {
   const area = view === 'home' ? null : areaOf(view)
   const works = isAdmin || active.length > 0
 
-  // Transfers waiting for this person's stores to answer: the number on the Transfers tab, kept current as requests change.
-  const storeKey = active.map((s) => s.id).join(',')
+  // Transfers waiting for the stores this person manages to answer: the number on the Transfers tab, kept current as requests change.
+  const storeKey = inbox.map((s) => s.id).join(',')
   const [waiting, setWaiting] = useState(0)
   useEffect(() => {
     if (!storeKey) { setWaiting(0); return }
@@ -226,7 +229,7 @@ function Shell({ session }: { session: Session }) {
           {area && (
             <nav aria-label="Main">
               <button type="button" className="tab" data-tour="home" onClick={goHome}>Home</button>
-              {visibleTabs(area, works, isOps).map((t, _, all) => tabBtn(t.tab, t.tab === 'closures' && all.some((x) => x.tab === 'transfers') ? 'All transfers' : t.label))}
+              {visibleTabs(area, works, isOps, manages).map((t, _, all) => tabBtn(t.tab, t.tab === 'closures' && all.some((x) => x.tab === 'transfers') ? 'All transfers' : t.label))}
             </nav>
           )}
           <div className="who">
@@ -241,7 +244,7 @@ function Shell({ session }: { session: Session }) {
         <div className={view === 'home' ? undefined : 'screen'} key={view}>
         {!allStores || (!people && view !== 'order' && view !== 'home') ? <Loading />
           : noAccess ? <p className="note bad">This email is not linked to an active store. Ask the admin ({ADMIN_EMAIL}).</p>
-          : view === 'home' ? <Home isAdmin={isAdmin} works={works} isOps={isOps} last={lastArea} onPick={pickArea} />
+          : view === 'home' ? <Home isAdmin={isAdmin} works={works} isOps={isOps} manages={manages} last={lastArea} onPick={pickArea} />
           : view === 'new' ? <Suspense fallback={<Loading />}><Builder key={builderKey} seed={seed} email={email} isAdmin={multi} stores={active} openDoc={openDoc} canPay={canPay} onSaved={() => setDocRefresh((r) => r + 1)} onNew={() => goTab('new')} /></Suspense>
           : view === 'docs' ? <Suspense fallback={<Loading />}><Documents isAdmin={multi} showBy={sees} canPay={canPay} names={names} refreshKey={docRefresh} onOpen={openDocument} /></Suspense>
           : view === 'reports' && sees ? <Suspense fallback={<Loading />}><Reports isAdmin={multi} stores={active} names={names} /></Suspense>
@@ -253,7 +256,7 @@ function Shell({ session }: { session: Session }) {
           : view === 'price' ? <PriceCheck stores={active} multi={multi} onQuote={quoteFrom} onOrder={(j) => { setJump(j); setView('order') }} onSales={(storeId, code) => { setSalesStart({ storeId, code }); setView('sales') }} />
           : view === 'closures' && isOps ? <Suspense fallback={<Loading />}><Closures names={names} /></Suspense>
           : view === 'holds' && isOps ? <Suspense fallback={<Loading />}><Holds /></Suspense>
-          : view === 'transfers' && works ? <Suspense fallback={<Loading />}><Transfers stores={active} multi={multi} names={names} /></Suspense>
+          : view === 'transfers' && manages ? <Suspense fallback={<Loading />}><Transfers stores={inbox} multi={inbox.length > 1} names={names} /></Suspense>
           : view === 'tansel' ? <Suspense fallback={<Loading />}><Tansel stores={active} multi={multi} draftKey={`hsw-quote-draft:${email}`} onQuote={quoteFrom} /></Suspense>
           : view === 'sales' ? (salesStores === null ? <Loading /> : <Sales key={salesStart ? `${salesStart.storeId}:${salesStart.code}` : 'sales'} start={salesStart} email={email} isAdmin={isAdmin} seesAll={isAdmin || isArea} stores={salesStores} allStores={isAdmin ? allStores : salesStores} onOrder={works ? (j) => { setJump(j); setView('order') } : undefined} />)
           : view === 'analytics' && isAdmin ? <Analytics stores={allStores} people={people ?? []} />
