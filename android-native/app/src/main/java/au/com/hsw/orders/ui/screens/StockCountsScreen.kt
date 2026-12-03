@@ -1,5 +1,7 @@
 package au.com.hsw.orders.ui.screens
 
+import au.com.hsw.orders.ui.theme.rememberListEntrance
+import au.com.hsw.orders.ui.components.RefreshBox
 import au.com.hsw.orders.data.Usage
 import au.com.hsw.orders.ui.theme.animatedItems
 import androidx.compose.foundation.layout.Arrangement
@@ -147,7 +149,7 @@ fun StockCountsScreen(access: Access, onMessage: (String) -> Unit, vm: StockCoun
     val who = { e: String? -> access.who(e).ifEmpty { "–" } }
     val all = s.counts.data
 
-    StockCountsBody(access, s, vm, onDelete = { ask = it })
+    RefreshBox(loading = s.counts is Loaded.Loading, onRefresh = vm::load) { StockCountsBody(access, s, vm, onDelete = { ask = it }) }
 
     val current = s.current
     if (current != null && all?.any { it.id == s.openId } == true) CountDetail(current, who, s.lines, s.nav, vm, onMessage)
@@ -174,6 +176,7 @@ internal fun StockCountsBody(access: Access, s: CountsState, vm: StockCountsView
         }
     }
 
+    val entrance = rememberListEntrance() // the cards rise in one after another when the list first fills
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(HswSize.spaceMd), verticalArrangement = Arrangement.spacedBy(HswSize.spaceSm)) {
         item(key = "head") {
             Column(verticalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
@@ -190,7 +193,7 @@ internal fun StockCountsBody(access: Access, s: CountsState, vm: StockCountsView
                 val none = all.isEmpty()
                 StateBlock(if (none) "No stock takes yet" else "No counts match", if (none) "Start one on the Count tab." else "Try a different search or status.")
             }
-            else -> animatedItems(shown, key = { it.id }) { c ->
+            else -> animatedItems(shown, key = { it.id }, entrance = entrance) { c ->
                 HswCard {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
                         Text(scopeLabel(c), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)

@@ -277,7 +277,7 @@ private fun StorePanel(store: AdminStore?, stores: List<AdminStore>, people: Lis
                         }
                     }
                 }, danger = true)
-                HswButton(if (busy) "Saving…" else "Save store", ::saveStore, enabled = !busy)
+                HswButton(if (busy) "Saving…" else "Save store", ::saveStore, busy = busy)
             }
         }
     }

@@ -1,5 +1,6 @@
 package au.com.hsw.orders.ui.screens
 
+import au.com.hsw.orders.ui.components.RollingFigure
 import android.graphics.BitmapFactory
 import android.util.Base64
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -364,7 +365,7 @@ internal fun BuilderBody(
         BottomBar {
             Column(Modifier.weight(1f)) {
                 Text(if (isMeasure) "Measurements" else "Total (incl GST)", style = MaterialTheme.typography.bodySmall, color = HswColor.muted)
-                Text(if (isMeasure) c.docNumber.ifEmpty { "–" } else money(c.totalCents), style = MaterialTheme.typography.titleLarge.tabular(), maxLines = 1)
+                RollingFigure(if (isMeasure) c.docNumber.ifEmpty { "–" } else money(c.totalCents), style = MaterialTheme.typography.titleLarge)
             }
             HswButton(if (locked) "Download PDF" else "Save & download PDF", vm::download, enabled = !s.busy)
         }

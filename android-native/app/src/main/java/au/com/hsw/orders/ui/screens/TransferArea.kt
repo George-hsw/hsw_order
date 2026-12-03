@@ -1,5 +1,15 @@
 package au.com.hsw.orders.ui.screens
 
+import au.com.hsw.orders.ui.components.RollingFigure
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.boundsInParent
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.platform.LocalHapticFeedback
+import au.com.hsw.orders.ui.components.slidingSelection
+import au.com.hsw.orders.ui.components.TabContent
+import au.com.hsw.orders.ui.theme.popOnChange
 import au.com.hsw.orders.ui.components.tabular
 import androidx.compose.ui.semantics.heading
 import au.com.hsw.orders.data.GeorgeBridge
@@ -133,10 +143,12 @@ fun TransferArea(access: Access, onMessage: (String) -> Unit, start: String? = n
     Column(Modifier.fillMaxSize()) {
         AreaTabs(tabs, tab, { tab = it }, badgeOn = TransferTab.Transfers, badge = waiting, Modifier.padding(start = HswSize.spaceMd, end = HswSize.spaceMd, top = HswSize.spaceSm), shelf = true)
         Box(Modifier.weight(1f)) {
-            when (tab) {
-                TransferTab.Transfers -> Scoped(tab) { TransfersScreen(access, onMessage, vm = hiltViewModel()) }
-                TransferTab.Closures -> Scoped(tab) { ClosuresScreen(access, onMessage, vm = hiltViewModel()) }
-                TransferTab.Holds -> Scoped(tab) { HoldsScreen(onMessage, vm = hiltViewModel()) }
+            TabContent(tab, tabs.map { it.first }) { t ->
+                when (t) {
+                    TransferTab.Transfers -> Scoped(t) { TransfersScreen(access, onMessage, vm = hiltViewModel()) }
+                    TransferTab.Closures -> Scoped(t) { ClosuresScreen(access, onMessage, vm = hiltViewModel()) }
+                    TransferTab.Holds -> Scoped(t) { HoldsScreen(onMessage, vm = hiltViewModel()) }
+                }
             }
         }
     }
@@ -148,26 +160,27 @@ fun TransferArea(access: Access, onMessage: (String) -> Unit, start: String? = n
  */
 @Composable
 internal fun <T> AreaTabs(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit, badgeOn: T? = null, badge: Int = 0, modifier: Modifier = Modifier, shelf: Boolean = false) {
+    val bounds = remember { mutableStateMapOf<Int, Rect>() }
+    val chosen = options.indexOfFirst { it.first == selected }
+    val haptics = LocalHapticFeedback.current
     Row(
-        modifier.fillMaxWidth().border(1.dp, HswColor.field, MaterialTheme.shapes.small).background(HswColor.paper2, MaterialTheme.shapes.small).padding(HswSize.space3xs),
+        modifier.fillMaxWidth().border(1.dp, HswColor.field, MaterialTheme.shapes.small).background(HswColor.paper2, MaterialTheme.shapes.small).padding(HswSize.space3xs)
+            .slidingSelection(bounds[chosen], shelf), // the chosen tab's mark, sliding from tab to tab
         horizontalArrangement = Arrangement.spacedBy(HswSize.space3xs),
     ) {
-        options.forEach { (value, label) ->
-            val on = value == selected
+        options.forEachIndexed { i, (value, label) ->
+            val on = i == chosen
             val count = if (value == badgeOn && badge > 0) badge else 0
             Row(
-                Modifier.weight(1f).heightIn(min = HswSize.hit).clip(MaterialTheme.shapes.small)
-                    .background(if (on) HswColor.paper3 else HswColor.paper2)
-                    .then(if (on && shelf) Modifier.shelfStrip() else Modifier)
-                    .border(if (on) 1.dp else 0.dp, if (on) HswColor.ink else Color.Transparent, MaterialTheme.shapes.small)
-                    .clickable(role = Role.Tab) { onSelect(value) }
+                Modifier.weight(1f).heightIn(min = HswSize.hit).onPlaced { bounds[i] = it.boundsInParent() }.clip(MaterialTheme.shapes.small)
+                    .clickable(role = Role.Tab) { if (!on) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick); onSelect(value) }
                     .semantics { contentDescription = label + (if (count > 0) ", $count to copy into NAV" else "") + if (on) ", chosen" else "" }
                     .padding(horizontal = HswSize.spaceXs, vertical = HswSize.space2xs),
                 horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(label, style = MaterialTheme.typography.labelLarge, color = if (on) HswColor.ink else HswColor.ink2, maxLines = 2, textAlign = TextAlign.Center)
+                Text(label, style = MaterialTheme.typography.labelLarge, color = tabInk(on), maxLines = 2, textAlign = TextAlign.Center)
                 if (count > 0) Text(
-                    count.toString(), Modifier.padding(start = HswSize.spaceXs).background(HswColor.error, RoundedCornerShape(HswSize.radiusPill)).padding(horizontal = HswSize.space2xs),
+                    count.toString(), Modifier.padding(start = HswSize.spaceXs).popOnChange(count).background(HswColor.error, RoundedCornerShape(HswSize.radiusPill)).padding(horizontal = HswSize.space2xs),
                     color = HswColor.paper, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold,
                 )
             }
@@ -213,7 +226,7 @@ fun StatTile(label: String, value: String, ly: String? = null, modifier: Modifie
         verticalArrangement = Arrangement.spacedBy(HswSize.space3xs),
     ) {
         Text(label, color = HswColor.muted, style = MaterialTheme.typography.bodySmall, maxLines = 2)
-        Text(value, style = MaterialTheme.typography.headlineSmall.tabular(), fontWeight = FontWeight.SemiBold)
+        RollingFigure(value, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold, countUp = true) // a headline figure: counts up as it arrives
         delta?.invoke()
         ly?.let { Text(it, color = HswColor.muted, style = MaterialTheme.typography.bodySmall.tabular()) }
     }

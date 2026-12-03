@@ -1,5 +1,12 @@
 package au.com.hsw.orders.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import au.com.hsw.orders.ui.theme.ShellMotion
+import au.com.hsw.orders.ui.theme.popOnChange
 import au.com.hsw.orders.ui.components.tabular
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.Canvas
@@ -94,13 +101,21 @@ fun NoticesBell(state: NoticesState, onHide: (List<Notice>) -> Unit, onDone: (St
                 }
             }
         }
-        if (count > 0) Text(
-            if (count > 99) "99+" else "$count",
-            Modifier.align(Alignment.TopEnd).padding(top = 2.dp).heightIn(min = 20.dp).widthIn(min = 20.dp)
-                .background(if (urgent) HswColor.error else HswColor.ink, MaterialTheme.shapes.extraLarge).padding(horizontal = HswSize.space3xs),
-            color = HswColor.paper2, style = MaterialTheme.typography.labelMedium.tabular(), fontWeight = FontWeight.SemiBold,
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-        )
+        // The count arrives with a small grow and fade, and pops when it changes while shown (scale only; a plain fade under Reduce Motion).
+        val reduced = rememberReducedMotion()
+        AnimatedVisibility(
+            count > 0, Modifier.align(Alignment.TopEnd),
+            enter = if (reduced) fadeIn(Motion.reducedFade()) else fadeIn(ShellMotion.enter()) + scaleIn(Motion.pop(), initialScale = 0.6f),
+            exit = if (reduced) fadeOut(Motion.reducedFade()) else fadeOut(ShellMotion.exit()) + scaleOut(ShellMotion.exit(), targetScale = 0.6f),
+        ) {
+            Text(
+                if (count > 99) "99+" else "$count",
+                Modifier.popOnChange(count).padding(top = 2.dp).heightIn(min = 20.dp).widthIn(min = 20.dp)
+                    .background(if (urgent) HswColor.error else HswColor.ink, MaterialTheme.shapes.extraLarge).padding(horizontal = HswSize.space3xs),
+                color = HswColor.paper2, style = MaterialTheme.typography.labelMedium.tabular(), fontWeight = FontWeight.SemiBold,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            )
+        }
         if (open) NoticePanel(state, onClose = { open = false }, onHide = onHide, onDone = onDone, onGo = { t -> open = false; onGo(t) }, onReload = onReload)
     }
 }

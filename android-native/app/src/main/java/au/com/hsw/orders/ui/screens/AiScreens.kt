@@ -500,7 +500,7 @@ private fun ToneCard(vm: AdminViewModel, f: Drafts, say: (String) -> Unit) {
                     TONE_EXAMPLES.forEach { x -> Text(x.substringBefore('.'), Modifier.heightIn(min = HswSize.hit).clickable(role = Role.Button) { f.tone = x }.padding(horizontal = HswSize.spaceXs, vertical = HswSize.spaceSm), color = HswColor.link, style = MaterialTheme.typography.bodyMedium) }
                 }
                 Actions {
-                    HswButton(if (busy) "Saving…" else "Save", ::save, primary = false, enabled = !busy && verdict is ToneCheck.Ok && changed)
+                    HswButton(if (busy) "Saving…" else "Save", ::save, primary = false, enabled = verdict is ToneCheck.Ok && changed, busy = busy)
                     if (!saved.isNullOrEmpty()) HswButton("Clear", { f.tone = "" }, primary = false, enabled = !busy)
                 }
             }

@@ -1,5 +1,7 @@
 package au.com.hsw.orders.ui.screens
 
+import au.com.hsw.orders.ui.components.rememberDone
+import au.com.hsw.orders.ui.components.TabContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -106,10 +108,12 @@ fun AdminArea(access: Access, onMessage: (String) -> Unit, start: String? = null
     Column(Modifier.fillMaxSize()) {
         AreaTabs(AdminTab.entries.map { it to it.label }, tab, { tab = it }, modifier = Modifier.padding(start = HswSize.spaceMd, end = HswSize.spaceMd, top = HswSize.spaceSm), shelf = true)
         Box(Modifier.weight(1f)) {
-            when (tab) {
-                AdminTab.Analytics -> Scoped(tab) { AnalyticsScreen(vm, onMessage) }
-                AdminTab.Stores -> Scoped(tab) { StoresScreen(vm) }
-                AdminTab.Users -> Scoped(tab) { UsersScreen(access, vm) }
+            TabContent(tab, AdminTab.entries) { t ->
+                when (t) {
+                    AdminTab.Analytics -> Scoped(t) { AnalyticsScreen(vm, onMessage) }
+                    AdminTab.Stores -> Scoped(t) { StoresScreen(vm) }
+                    AdminTab.Users -> Scoped(t) { UsersScreen(access, vm) }
+                }
             }
         }
     }
@@ -172,7 +176,12 @@ fun PasswordDialog(name: String, email: String, body: Map<String, Any?>, vm: Adm
             }
             Muted("They sign in with $email and this password.")
             Actions {
-                HswButton("Copy password", { vm.say(if (copyText(context, "Password", s)) "Password copied." else "Could not copy. Select the password and copy it by hand.") }, primary = false)
+                val copiedCheck = rememberDone()
+                HswButton("Copy password", {
+                    val ok = copyText(context, "Password", s)
+                    if (ok) copiedCheck.flash()
+                    vm.say(if (ok) "Password copied." else "Could not copy. Select the password and copy it by hand.")
+                }, primary = false, done = copiedCheck.shown)
                 HswButton("I have saved it", { onDone(); onClose() })
             }
         } else {
@@ -182,7 +191,7 @@ fun PasswordDialog(name: String, email: String, body: Map<String, Any?>, vm: Adm
             if (!generate && own.isNotEmpty() && !ownOk) Text("Use 10 to 72 characters, with no spaces at the start or end.", color = HswColor.error, style = MaterialTheme.typography.bodyMedium)
             Actions {
                 HswButton("Cancel", onClose, primary = false, enabled = !busy)
-                HswButton(if (busy) "Setting…" else if (generate) "Generate and set" else "Set password", ::submit, enabled = !busy && (generate || ownOk))
+                HswButton(if (busy) "Setting…" else if (generate) "Generate and set" else "Set password", ::submit, enabled = (generate || ownOk), busy = busy)
             }
         }
     }

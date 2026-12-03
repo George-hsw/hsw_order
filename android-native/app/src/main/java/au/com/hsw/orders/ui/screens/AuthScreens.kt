@@ -1,5 +1,9 @@
 package au.com.hsw.orders.ui.screens
 
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import au.com.hsw.orders.ui.theme.shake
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -147,21 +151,26 @@ private const val LINE_AFTER_MS = 400L
 fun LoginScreen(vm: AppViewModel) {
     val busy by vm.busy.collectAsState()
     val idleOut by vm.idleOut.collectAsState() // signed out for being left alone
-    LoginContent(busy, idleOut, onSignIn = vm::signIn)
+    // While this screen shows, any message is a refused sign-in (a good one moves on without one): the fields shake once for each.
+    var refused by remember { mutableIntStateOf(0) }
+    LaunchedEffect(Unit) { vm.messages.collect { refused++ } }
+    LoginContent(busy, idleOut, onSignIn = vm::signIn, refused = refused)
 }
 
-/** Sign in: email and password (both offered to the phone's password manager), then the button. */
+/** Sign in: email and password (both offered to the phone's password manager), then the button. [refused] counts refusals: each shakes the fields. */
 @Composable
-fun LoginContent(busy: Boolean, idleOut: Boolean, onSignIn: (String, String) -> Unit) {
+fun LoginContent(busy: Boolean, idleOut: Boolean, onSignIn: (String, String) -> Unit, refused: Int = 0) {
     var email by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
+    val haptics = LocalHapticFeedback.current
+    LaunchedEffect(refused) { if (refused > 0) haptics.performHapticFeedback(HapticFeedbackType.Reject) }
     val go = { if (!busy && email.isNotBlank() && password.isNotEmpty()) onSignIn(email, password) }
     AuthPage("Sign in", lead = "Use your Howards Storage World email.", stagger = true) {
         val n = if (idleOut) 1 else 0
         if (idleOut) Note(IDLE_SIGNED_OUT, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.riseIn(1, true))
-        HswField("Email", email, { email = it }, Modifier.riseIn(n + 1, true), keyboard = KeyboardType.Email, placeholder = "name@hsw.com.au", contentType = ContentType.Username + ContentType.EmailAddress)
-        HswField("Password", password, { password = it }, Modifier.riseIn(n + 2, true), password = true, imeAction = ImeAction.Done, onDone = go, contentType = ContentType.Password)
-        HswButton(if (busy) "Signing in…" else "Sign in", go, Modifier.fillMaxWidth().padding(top = HswSize.spaceXs).riseIn(n + 3, true), enabled = !busy)
+        HswField("Email", email, { email = it }, Modifier.riseIn(n + 1, true).shake(refused), keyboard = KeyboardType.Email, placeholder = "name@hsw.com.au", contentType = ContentType.Username + ContentType.EmailAddress)
+        HswField("Password", password, { password = it }, Modifier.riseIn(n + 2, true).shake(refused), password = true, imeAction = ImeAction.Done, onDone = go, contentType = ContentType.Password)
+        HswButton(if (busy) "Signing in…" else "Sign in", go, Modifier.fillMaxWidth().padding(top = HswSize.spaceXs).riseIn(n + 3, true), busy = busy)
         SupportLine(Modifier.riseIn(n + 4, true))
     }
 }
@@ -199,7 +208,7 @@ fun ChangePasswordContent(busy: Boolean, onSave: (String, String) -> Unit, onSig
         Muted("You signed in with a temporary password. Choose your own to carry on. Use at least ${AppViewModel.MIN_PASSWORD} characters.")
         HswField("New password", password, { password = it }, password = true, contentType = ContentType.NewPassword)
         HswField("New password again", again, { again = it }, password = true, imeAction = ImeAction.Done, onDone = { onSave(password, again) }, contentType = ContentType.NewPassword)
-        HswButton(if (busy) "Saving…" else "Save and continue", { onSave(password, again) }, Modifier.fillMaxWidth().padding(top = HswSize.spaceXs), enabled = !busy)
+        HswButton(if (busy) "Saving…" else "Save and continue", { onSave(password, again) }, Modifier.fillMaxWidth().padding(top = HswSize.spaceXs), busy = busy)
         HswButton("Sign out", onSignOut, Modifier.fillMaxWidth(), primary = false)
     }
 }
@@ -236,7 +245,7 @@ fun MfaContent(need: MfaNeed, busy: Boolean, uri: String?, secret: String?, fail
         }
         if (need == MfaNeed.Challenge || ready) {
             HswField("Six-digit code", code, { code = it.filter(Char::isDigit).take(6) }, keyboard = KeyboardType.NumberPassword, placeholder = "123456", imeAction = ImeAction.Done, onDone = { if (six) onVerify(code) })
-            HswButton(if (busy) "Checking…" else if (need == MfaNeed.Enrol) "Turn on" else "Continue", { onVerify(code); code = "" }, Modifier.fillMaxWidth().padding(top = HswSize.spaceXs), enabled = !busy && six)
+            HswButton(if (busy) "Checking…" else if (need == MfaNeed.Enrol) "Turn on" else "Continue", { onVerify(code); code = "" }, Modifier.fillMaxWidth().padding(top = HswSize.spaceXs), enabled = six, busy = busy)
         }
         HswButton("Sign out", onSignOut, Modifier.fillMaxWidth(), primary = false)
     }

@@ -1,5 +1,6 @@
 package au.com.hsw.orders.ui.screens
 
+import au.com.hsw.orders.ui.components.TabContent
 import androidx.compose.runtime.LaunchedEffect
 import au.com.hsw.orders.data.GeorgeBridge
 import au.com.hsw.orders.data.Usage
@@ -44,9 +45,11 @@ fun OrderArea(access: Access, jump: OrderJump?, onMessage: (String) -> Unit, sta
     Column(Modifier.fillMaxSize()) {
         Segmented(OrderTab.entries.map { it to it.label }, tab, { tab = it }, Modifier.padding(start = HswSize.spaceMd, end = HswSize.spaceMd, top = HswSize.spaceSm), shelf = true)
         Box(Modifier.weight(1f)) {
-            when (tab) {
-                OrderTab.Order -> Scoped(tab, jump) { OrderScreen(access, jump, onMessage, onSaved = {}, vm = hiltViewModel()) }
-                OrderTab.Orders -> Scoped(tab, null) { OrdersScreen(access, onMessage, vm = hiltViewModel()) }
+            TabContent(tab, OrderTab.entries) { t ->
+                when (t) {
+                    OrderTab.Order -> Scoped(t, jump) { OrderScreen(access, jump, onMessage, onSaved = {}, vm = hiltViewModel()) }
+                    OrderTab.Orders -> Scoped(t, null) { OrdersScreen(access, onMessage, vm = hiltViewModel()) }
+                }
             }
         }
     }

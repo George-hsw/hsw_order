@@ -1,5 +1,7 @@
 package au.com.hsw.orders.ui.screens
 
+import au.com.hsw.orders.ui.theme.rememberListEntrance
+import au.com.hsw.orders.ui.components.RefreshBox
 import au.com.hsw.orders.ui.theme.HswColor
 import au.com.hsw.orders.ui.components.HswCard
 import au.com.hsw.orders.ui.components.LoadingBlock
@@ -168,7 +170,7 @@ fun TransfersScreen(access: Access, onMessage: (String) -> Unit, vm: TransfersVi
     val all = data?.requests ?: emptyList()
     val lines = data?.lines ?: emptyList()
     fun linesOf(id: String) = lines.filter { it.requestId == id }
-    TransfersBody(access, s, vm)
+    RefreshBox(loading = s.data is Loaded.Loading, onRefresh = vm::load) { TransfersBody(access, s, vm) }
 
     val open = s.openId?.let { id -> all.firstOrNull { it.id == id } }
     if (open != null) RequestDialog(open, linesOf(open.id), storeName(open.toStoreId), multi, access, s, vm, onMessage)
@@ -191,6 +193,7 @@ internal fun TransfersBody(access: Access, s: TransfersState, vm: TransfersViewM
     fun value(id: String) = linesOf(id).sumOf { (it.qtyAccepted ?: it.qtyRequested) * it.unitCost }
     val waiting = all.count { awaitingAnswer(it.status) }
 
+    val entrance = rememberListEntrance() // the cards rise in one after another when the list first fills
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(HswSize.spaceMd), verticalArrangement = Arrangement.spacedBy(HswSize.spaceSm)) {
         item(key = "head") {
             Column(verticalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
@@ -207,7 +210,7 @@ internal fun TransfersBody(access: Access, s: TransfersState, vm: TransfersViewM
             s.data is Loaded.Failed -> item(key = "failed") { StateBlock("Your stock transfers did not load", "Check your connection and try again.", error = true, onRetry = vm::load) }
             data == null -> item(key = "loading") { LoadingBlock(160.dp) }
             shown.isEmpty() -> item(key = "empty") { StateBlock("No stock transfers", "When management sends stock to your store, it shows here, and in the bell, as soon as it is sent.") }
-            else -> animatedItems(shown, key = { it.id }) { r ->
+            else -> animatedItems(shown, key = { it.id }, entrance = entrance) { r ->
                 val (label, chip) = storeStatus(r.status, r.copiedAt)
                 val u = units(r.id)
                 HswCard(selected = awaitingAnswer(r.status)) {

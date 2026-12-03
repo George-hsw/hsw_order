@@ -1,5 +1,6 @@
 package au.com.hsw.orders.ui.screens
 
+import au.com.hsw.orders.ui.components.TabContent
 import androidx.compose.runtime.LaunchedEffect
 import au.com.hsw.orders.data.GeorgeBridge
 import au.com.hsw.orders.data.Usage
@@ -48,15 +49,17 @@ fun QuoteArea(access: Access, seed: List<QuoteLine>?, onMessage: (String) -> Uni
     Column(Modifier.fillMaxSize()) {
         Segmented(tabs.map { it to it.label }, tab, ::goTab, Modifier.padding(start = HswSize.spaceMd, end = HswSize.spaceMd, top = HswSize.spaceSm), shelf = true)
         Box(Modifier.weight(1f)) {
-            when (tab) {
-                QuoteTab.New -> Scoped(tab, builderKey) {
-                    BuilderScreen(access, openDoc, lines, onSaved = { docRefresh++ }, onNew = { goTab(QuoteTab.New) }, onMessage = onMessage, vm = hiltViewModel())
+            TabContent(tab, tabs) { t ->
+                when (t) {
+                    QuoteTab.New -> Scoped(t, builderKey) {
+                        BuilderScreen(access, openDoc, lines, onSaved = { docRefresh++ }, onNew = { goTab(QuoteTab.New) }, onMessage = onMessage, vm = hiltViewModel())
+                    }
+                    QuoteTab.Docs -> Scoped(t) {
+                        DocumentsScreen(access, docRefresh, onOpen = { d -> openDoc = d; lines = null; builderKey++; tab = QuoteTab.New }, onMessage = onMessage, vm = hiltViewModel())
+                    }
+                    QuoteTab.Reports -> Scoped(t) { ReportsScreen(access, onMessage, vm = hiltViewModel()) }
+                    QuoteTab.Tansel -> Scoped(t) { TanselScreen(access, ::quoteFrom, onMessage, vm = hiltViewModel()) }
                 }
-                QuoteTab.Docs -> Scoped(tab) {
-                    DocumentsScreen(access, docRefresh, onOpen = { d -> openDoc = d; lines = null; builderKey++; tab = QuoteTab.New }, onMessage = onMessage, vm = hiltViewModel())
-                }
-                QuoteTab.Reports -> Scoped(tab) { ReportsScreen(access, onMessage, vm = hiltViewModel()) }
-                QuoteTab.Tansel -> Scoped(tab) { TanselScreen(access, ::quoteFrom, onMessage, vm = hiltViewModel()) }
             }
         }
     }

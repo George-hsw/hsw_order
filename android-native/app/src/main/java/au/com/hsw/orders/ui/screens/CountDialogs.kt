@@ -69,7 +69,7 @@ import au.com.hsw.orders.ui.components.ICON_MINUS
 import au.com.hsw.orders.ui.components.ICON_PLUS
 import au.com.hsw.orders.ui.components.tabular
 import au.com.hsw.orders.ui.components.HswField
-import au.com.hsw.orders.ui.components.LoadingState
+import au.com.hsw.orders.ui.components.LoadingBlock
 import au.com.hsw.orders.ui.components.Muted
 import au.com.hsw.orders.ui.theme.HswColor
 import au.com.hsw.orders.ui.theme.HswSize
@@ -147,7 +147,7 @@ fun CountSheet(sheet: CountSheetState, existing: CountLine?, busy: Boolean, onSa
             FlowRow(Modifier.fillMaxWidth().padding(top = HswSize.spaceXs), horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs, Alignment.End), verticalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
                 if (existing != null) DangerButton("Remove this count", onRemove, enabled = !busy)
                 HswButton("Cancel", onClose, primary = false)
-                HswButton(if (busy) "Saving…" else "Check against the system", ::submit, enabled = typed != null && !busy)
+                HswButton(if (busy) "Saving…" else "Check against the system", ::submit, enabled = typed != null, busy = busy)
             }
         } else {
             val diff = c - system
@@ -164,7 +164,7 @@ fun CountSheet(sheet: CountSheetState, existing: CountLine?, busy: Boolean, onSa
             Text("Keep this count?", style = MaterialTheme.typography.titleMedium)
             FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs, Alignment.End), verticalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
                 HswButton("No, recount", { checked = null; field = TextFieldValue("") }, primary = false, enabled = !busy)
-                HswButton(if (busy) "Saving…" else "Yes, keep it", { onSave(c) }, enabled = !busy)
+                HswButton(if (busy) "Saving…" else "Yes, keep it", { onSave(c) }, busy = busy)
             }
         }
     }
@@ -223,7 +223,7 @@ fun CountFinish(
         FlowRow(Modifier.fillMaxWidth().padding(top = HswSize.spaceXs), horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs, Alignment.End), verticalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
             HswButton("Back to counting", onBack, primary = false, enabled = !busy)
             if (step == FinishStep.Choose) HswButton("Review differences", { step = FinishStep.Review }, primary = false, enabled = !busy)
-            HswButton(if (busy) "Saving…" else "Save count", { if (left != null && n > 0) askSave = true else onSave() }, enabled = !busy && t.counted > 0)
+            HswButton(if (busy) "Saving…" else "Save count", { if (left != null && n > 0) askSave = true else onSave() }, enabled = t.counted > 0, busy = busy)
         }
     }
     if (askSave) ConfirmDialog(
@@ -313,7 +313,7 @@ fun CountNavDialog(
                 HswField("NAV journal batch or document number", ref, { ref = it }, placeholder = "STOCKTAKE-001", imeAction = ImeAction.Done, onDone = ::record)
                 FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs, Alignment.End), verticalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
                     HswButton("Not yet", onClose, primary = false)
-                    HswButton(if (busy) "Saving…" else "Mark as entered", ::record, primary = tab in copied, enabled = ref.trim().isNotEmpty() && !busy)
+                    HswButton(if (busy) "Saving…" else "Mark as entered", ::record, primary = tab in copied, enabled = ref.trim().isNotEmpty(), busy = busy)
                 }
             }
         }
@@ -323,4 +323,4 @@ fun CountNavDialog(
 
 /** The web Loaded spinner, sized for a popup. */
 @Composable
-internal fun PopupLoading() { Box(Modifier.fillMaxWidth().heightIn(min = 96.dp)) { LoadingState() } }
+internal fun PopupLoading() = LoadingBlock(96.dp)

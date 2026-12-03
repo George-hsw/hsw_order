@@ -1,5 +1,7 @@
 package au.com.hsw.orders.ui.screens
 
+import au.com.hsw.orders.ui.theme.rememberListEntrance
+import au.com.hsw.orders.ui.components.RefreshBox
 import au.com.hsw.orders.data.Usage
 import au.com.hsw.orders.ui.theme.animatedItems
 import androidx.compose.foundation.layout.Arrangement
@@ -130,7 +132,7 @@ fun OrdersScreen(access: Access, onMessage: (String) -> Unit, vm: OrdersViewMode
     var ask by remember { mutableStateOf<Ask?>(null) }
     val who = { e: String? -> access.who(e).ifEmpty { "–" } }
 
-    OrdersBody(access, s, vm, onReceive = { ask = Ask.Receive(it) }, onDelete = { ask = Ask.Delete(it) })
+    RefreshBox(loading = s.orders == null && !s.failed, onRefresh = vm::load) { OrdersBody(access, s, vm, onReceive = { ask = Ask.Receive(it) }, onDelete = { ask = Ask.Delete(it) }) }
 
     s.orders?.firstOrNull { it.id == s.openId }?.let { o -> OrderDetail(o, who, vm, onMessage, onMarkReceived = { ask = Ask.Receive(o) }) }
     when (val a = ask) {
@@ -166,6 +168,7 @@ internal fun OrdersBody(access: Access, s: OrdersState, vm: OrdersViewModel, onR
         }
     }
 
+    val entrance = rememberListEntrance() // the cards rise in one after another when the list first fills
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(HswSize.spaceMd), verticalArrangement = Arrangement.spacedBy(HswSize.spaceSm)) {
         item(key = "head") {
             Column(verticalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
@@ -181,7 +184,7 @@ internal fun OrdersBody(access: Access, s: OrdersState, vm: OrdersViewModel, onR
                 val none = s.orders!!.isEmpty()
                 StateBlock(if (none) "No orders yet" else "No orders match", if (none) "Orders appear here as soon as you save an item on the Order tab." else "Try a different search or status.")
             }
-            else -> animatedItems(shown, key = { it.id }) { o ->
+            else -> animatedItems(shown, key = { it.id }, entrance = entrance) { o ->
                 OrderCard {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
                         Text(o.vendorNo, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)

@@ -409,7 +409,7 @@ private fun Reoffer(d: ClosureDetail, o: ReofferState, left: Map<String, Int>, s
             if (unplaced > 0) Muted("$unplaced units would still be left over.")
         }
         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs, Alignment.End), verticalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
-            HswButton(if (o.busy) "Working…" else if (plan != null) "Work it out again" else "Work out the split", { vm.workOffer(left, codes) }, primary = false, enabled = !o.busy && o.picked.isNotEmpty())
+            HswButton(if (o.busy) "Working…" else if (plan != null) "Work it out again" else "Work out the split", { vm.workOffer(left, codes) }, primary = false, enabled = o.picked.isNotEmpty(), busy = o.busy)
             HswButton(if (perStore.isEmpty()) "Send to stores" else "Send to ${perStore.size} ${if (perStore.size == 1) "store" else "stores"}", vm::sendOffer, enabled = !o.busy && !plan.isNullOrEmpty())
         }
     }

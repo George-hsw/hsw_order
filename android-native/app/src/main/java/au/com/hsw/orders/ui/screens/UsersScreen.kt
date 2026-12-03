@@ -450,7 +450,7 @@ private fun EnrolStep(vm: AdminViewModel, onDone: () -> Unit) {
                 Muted("Or add it by hand with this key:")
                 SelectionContainer { Text(e.secret, style = MaterialTheme.typography.titleMedium) }
                 HswField("Six-digit code", code, { code = it.filter(Char::isDigit).take(6) }, keyboard = KeyboardType.NumberPassword, placeholder = "123456", imeAction = ImeAction.Done, onDone = ::verify)
-                HswButton(if (busy) "Checking…" else "Turn on", ::verify, Modifier.fillMaxWidth(), enabled = !busy && code.length == 6)
+                HswButton(if (busy) "Checking…" else "Turn on", ::verify, Modifier.fillMaxWidth(), enabled = code.length == 6, busy = busy)
             }
         }
     }

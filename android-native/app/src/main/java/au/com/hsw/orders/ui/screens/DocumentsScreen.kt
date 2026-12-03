@@ -1,5 +1,6 @@
 package au.com.hsw.orders.ui.screens
 
+import au.com.hsw.orders.ui.theme.rememberListEntrance
 import au.com.hsw.orders.data.Usage
 import au.com.hsw.orders.ui.theme.animatedItems
 import androidx.compose.foundation.layout.Arrangement
@@ -158,6 +159,7 @@ internal fun DocumentsBody(
     val isAdmin = access.multi
     val showBy = access.isAdmin || access.stores.isNotEmpty() // managers and the admin see who created each document
     val docs = s.docs
+    val entrance = rememberListEntrance() // the cards rise in one after another when the list first fills
     LazyColumn(Modifier.fillMaxSize().imePadding(), contentPadding = PaddingValues(HswSize.spaceMd), verticalArrangement = Arrangement.spacedBy(HswSize.spaceSm)) {
         item(key = "head") {
             Column(verticalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
@@ -174,7 +176,7 @@ internal fun DocumentsBody(
                 if (docs.isEmpty()) StateBlock("No documents yet", "Quotes and invoices you save appear here. Start one from the New tab.")
                 else StateBlock("Nothing matches that search", "Try a different number, customer or type.")
             }
-            else -> animatedItems(shown, key = { it.id }) { d ->
+            else -> animatedItems(shown, key = { it.id }, entrance = entrance) { d ->
                 val f = docFacts(d)
                 HswCard {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {

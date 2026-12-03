@@ -1,5 +1,7 @@
 package au.com.hsw.orders.ui.screens
 
+import au.com.hsw.orders.ui.components.Reveal
+import au.com.hsw.orders.ui.components.RollingFigure
 import android.content.Context
 import au.com.hsw.orders.ui.theme.animatedItems
 import androidx.compose.foundation.background
@@ -347,7 +349,7 @@ private fun OrderBar(s: OrderState, d: OrderDerived, vm: OrderViewModel, scan: (
             TextButton(onClick = vm::clearFilters) { Text("Clear filters", color = HswColor.link) }
         }
         Disclosure("How suggestions and scanning work", help, { help = !help })
-        if (help) Column(verticalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
+        Reveal(help) {
             val r = s.rates
             if (d.enough && d.range.isNotEmpty() && r != null) FlowRow(horizontalArrangement = Arrangement.spacedBy(HswSize.space2xs), verticalArrangement = Arrangement.spacedBy(HswSize.space2xs), itemVerticalAlignment = Alignment.CenterVertically) {
                 Muted("Stock + on order against the last ${minOf(r.weeks, COVER_WEEKS)} weeks sold:")
@@ -554,7 +556,7 @@ private fun StickyBar(d: OrderDerived, modifier: Modifier, onCopy: () -> Unit) {
     BottomBar(modifier) {
         Column(Modifier.weight(1f)) {
             Text("${d.s.vendor}: ${t.lines} ${if (t.lines == 1) "line" else "lines"}, ${t.units} units", style = MaterialTheme.typography.bodySmall.tabular(), color = HswColor.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(money(t.cost), style = MaterialTheme.typography.titleLarge.tabular())
+            RollingFigure(money(t.cost), style = MaterialTheme.typography.titleLarge)
             if (d.moqShort > 0) Text("MOQ not met on ${d.moqShort}", color = HswColor.error, style = MaterialTheme.typography.bodySmall)
             d.mov?.let { if (!it.met) MovFlag(it, t.cost, float = true) }
         }

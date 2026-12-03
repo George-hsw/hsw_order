@@ -1,5 +1,6 @@
 package au.com.hsw.orders.ui.screens
 
+import au.com.hsw.orders.ui.components.TabContent
 import androidx.compose.runtime.LaunchedEffect
 import au.com.hsw.orders.data.GeorgeBridge
 import au.com.hsw.orders.data.Usage
@@ -30,9 +31,11 @@ fun StockTakeArea(access: Access, onMessage: (String) -> Unit, start: String? = 
     Column(Modifier.fillMaxSize()) {
         Segmented(StockTakeTab.entries.map { it to it.label }, tab, { tab = it }, Modifier.padding(start = HswSize.spaceMd, end = HswSize.spaceMd, top = HswSize.spaceSm), shelf = true)
         Box(Modifier.weight(1f)) {
-            when (tab) {
-                StockTakeTab.Count -> Scoped(tab) { StockTakeScreen(access, onMessage, vm = hiltViewModel()) }
-                StockTakeTab.Counts -> Scoped(tab) { StockCountsScreen(access, onMessage, vm = hiltViewModel()) }
+            TabContent(tab, StockTakeTab.entries) { t ->
+                when (t) {
+                    StockTakeTab.Count -> Scoped(t) { StockTakeScreen(access, onMessage, vm = hiltViewModel()) }
+                    StockTakeTab.Counts -> Scoped(t) { StockCountsScreen(access, onMessage, vm = hiltViewModel()) }
+                }
             }
         }
     }

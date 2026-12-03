@@ -1,5 +1,7 @@
 package au.com.hsw.orders.ui.screens
 
+import au.com.hsw.orders.ui.components.Reveal
+import au.com.hsw.orders.ui.components.rememberDone
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -155,10 +157,12 @@ fun ItemSheet(sheet: Sheet, existing: OrderLine?, refused: String?, busy: Boolea
 
         var about by remember { mutableStateOf(false) }
         Disclosure("More about this item", about, { about = !about })
-        if (about) listOf(
-            "Barcode" to item.barcode, "Vendor item no." to item.vendorItemNo, "Division" to item.division, "Category" to item.category,
-            "Status" to item.status, "Unit of measure" to (item.salesUom ?: item.baseUom),
-        ).filter { !it.second.isNullOrEmpty() }.forEach { (k, v) -> FactRow(k, v!!) }
+        Reveal(about, spacing = HswSize.spaceSm) {
+            listOf(
+                "Barcode" to item.barcode, "Vendor item no." to item.vendorItemNo, "Division" to item.division, "Category" to item.category,
+                "Status" to item.status, "Unit of measure" to (item.salesUom ?: item.baseUom),
+            ).filter { !it.second.isNullOrEmpty() }.forEach { (k, v) -> FactRow(k, v!!) }
+        }
 
         if (conflict != null) Note(
             (conflict.line?.let { "${it.updatedBy ?: "Someone"} changed this line to ${it.qty} just now." } ?: "Someone removed this line just now.") +
@@ -194,7 +198,7 @@ fun ItemSheet(sheet: Sheet, existing: OrderLine?, refused: String?, busy: Boolea
         FlowRow(Modifier.fillMaxWidth().padding(top = HswSize.spaceXs), horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs, Alignment.End), verticalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
             if (existing != null) DangerButton("Remove from order", onRemove, enabled = !busy)
             HswButton("Cancel", onClose, primary = false)
-            if (refused == null) HswButton(if (busy) "Saving…" else if (existing != null) "Update order" else "Add to order", ::submit, enabled = canDone && !busy)
+            if (refused == null) HswButton(if (busy) "Saving…" else if (existing != null) "Update order" else "Add to order", ::submit, enabled = canDone, busy = busy)
         }
     }
 }
@@ -228,14 +232,15 @@ fun CopyDialog(lines: List<OrderLine>, wasCopied: Boolean, onMessage: (String) -
     var asked by remember { mutableStateOf(false) }
     var askDelete by remember { mutableStateOf(false) }
 
-    fun copy(vendor: String) {
+    fun copy(vendor: String): Boolean {
         val g = groups.first { it.vendor == vendor }
-        if (!copyText(context, "NAV lines", navText(g))) return onMessage("Could not copy. Select the lines and copy them by hand.")
+        if (!copyText(context, "NAV lines", navText(g))) { onMessage("Could not copy. Select the lines and copy them by hand."); return false }
         if (vendor !in copied) copied.add(vendor)
         if (!startedCopied && !asked) onCopied()
         onMessage("Copied ${g.lines.size} ${if (g.lines.size == 1) "line" else "lines"} for $vendor. Paste them into NAV.")
         // The first time an order is copied, offer to delete it: some stores only need the app to get the lines into NAV.
         if (!startedCopied && !asked) { asked = true; askDelete = true }
+        return true
     }
     val valid = ref.trim().isNotEmpty()
 
@@ -249,7 +254,8 @@ fun CopyDialog(lines: List<OrderLine>, wasCopied: Boolean, onMessage: (String) -
                 if (g.vendor in copied) ToneChip("Copied", Tone.Ok)
             }
             Text("${g.totals.lines} ${if (g.totals.lines == 1) "line" else "lines"}, ${g.totals.units} units, ${money(g.totals.cost)}", style = MaterialTheme.typography.bodyMedium.tabular(), color = HswColor.muted)
-            HswButton(if (g.vendor in copied) "Copy again" else "Copy", { copy(g.vendor) }, Modifier.fillMaxWidth(), primary = false)
+            val check = rememberDone() // a check on the button the moment the lines are on the clipboard
+            HswButton(if (g.vendor in copied) "Copy again" else "Copy", { if (copy(g.vendor)) check.flash() }, Modifier.fillMaxWidth(), primary = false, done = check.shown)
         }
         Rule()
         Text("Entered in NAV?", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = HswSize.space2xs))

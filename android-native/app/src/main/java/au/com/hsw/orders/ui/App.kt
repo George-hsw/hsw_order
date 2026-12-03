@@ -1,5 +1,8 @@
 package au.com.hsw.orders.ui
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.dp
 import android.Manifest
 import android.content.Context
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -145,7 +148,13 @@ fun App(vm: AppViewModel = hiltViewModel()) {
         }
         LaunchOverlay() // the wordmark settling into place as the splash screen leaves (cold start only)
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).safeDrawingPadding()) { data ->
-            Snackbar(data, containerColor = HswColor.ink, contentColor = HswColor.paper2, shape = androidx.compose.material3.MaterialTheme.shapes.small)
+            // Each message slides up a short way as it fades in (the host's own fade), with the glide spring; only the fade under Reduce Motion.
+            val rise = remember(data) { Animatable(if (reduced) 1f else 0f) }
+            LaunchedEffect(data) { rise.animateTo(1f, Motion.glide()) }
+            Snackbar(
+                data, Modifier.graphicsLayer { translationY = (1f - rise.value) * 24.dp.toPx() },
+                containerColor = HswColor.ink, contentColor = HswColor.paper2, shape = androidx.compose.material3.MaterialTheme.shapes.small,
+            )
         }
     }
 }

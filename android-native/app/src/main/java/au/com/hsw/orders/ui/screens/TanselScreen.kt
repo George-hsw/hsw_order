@@ -1,5 +1,6 @@
 package au.com.hsw.orders.ui.screens
 
+import au.com.hsw.orders.ui.components.Reveal
 import au.com.hsw.orders.data.Usage
 import au.com.hsw.orders.data.StaffHeader
 import au.com.hsw.orders.domain.draftOwner
@@ -317,10 +318,6 @@ private fun GoodToKnow() {
     var open by remember { mutableStateOf(false) }
     HswCard {
         Disclosure("Good to know", open, { open = !open }, aside = false)
-        MotionEnter(open) {
-            Column(verticalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
-                GOOD_TO_KNOW.forEach { Text("• $it", style = MaterialTheme.typography.bodyMedium) }
-            }
-        }
+        Reveal(open) { GOOD_TO_KNOW.forEach { Text("• $it", style = MaterialTheme.typography.bodyMedium) } }
     }
 }

@@ -247,7 +247,7 @@ private fun PasscodeDialog(m: StaffMember, busy: Boolean, onClose: () -> Unit, o
         if (tried && problem != null) Text(problem, color = HswColor.error, style = MaterialTheme.typography.bodyMedium)
         Actions {
             HswButton("Cancel", onClose, primary = false, enabled = !busy)
-            HswButton(if (busy) "Saving…" else "Reset passcode", { tried = true; if (problem == null) onSave(passcode) }, enabled = !busy)
+            HswButton(if (busy) "Saving…" else "Reset passcode", { tried = true; if (problem == null) onSave(passcode) }, busy = busy)
         }
     }
 }
@@ -261,7 +261,7 @@ private fun RenameDialog(m: StaffMember, busy: Boolean, onClose: () -> Unit, onS
         problem?.let { Text(it, color = HswColor.error, style = MaterialTheme.typography.bodyMedium) }
         Actions {
             HswButton("Cancel", onClose, primary = false, enabled = !busy)
-            HswButton(if (busy) "Saving…" else "Rename", { if (problem == null) onSave(name) }, enabled = !busy && problem == null && name.trim() != m.name)
+            HswButton(if (busy) "Saving…" else "Rename", { if (problem == null) onSave(name) }, enabled = problem == null && name.trim() != m.name, busy = busy)
         }
     }
 }

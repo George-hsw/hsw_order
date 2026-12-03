@@ -1,5 +1,6 @@
 package au.com.hsw.orders.ui.screens
 
+import au.com.hsw.orders.ui.components.Reveal
 import au.com.hsw.orders.ui.components.BackLink
 import au.com.hsw.orders.ui.components.Disclosure
 import au.com.hsw.orders.ui.components.HswIconButton
@@ -314,7 +315,7 @@ internal fun ClosureUploadBody(stores: List<StoreRow>, s: UploadState, vm: Closu
                 }
                 FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs, Alignment.End), verticalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
                     HswButton("Cancel", onCancel, primary = false, enabled = !busy)
-                    HswButton(if (busy) "Saving…" else "Next: choose stores", { vm.save(onDone) }, enabled = !stop && !needsStore && !busy)
+                    HswButton(if (busy) "Saving…" else "Next: choose stores", { vm.save(onDone) }, enabled = !stop && !needsStore, busy = busy)
                 }
                 if (needsStore && !stop) Muted("Choose the closing store above to continue.")
             }
@@ -338,10 +339,12 @@ internal fun Checks(checks: List<Check>, blockedLead: String = "Blocked") {
         )
         bad.forEach { c -> Text(boldCode("${c.label}.", " ${c.detail}"), style = MaterialTheme.typography.bodyMedium) }
         Disclosure("See every check", open, { open = !open })
-        if (open) checks.forEach { c ->
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
-                LineIcon(if (c.ok) ICON_CHECK else ICON_CLOSE, if (c.ok) HswColor.success else HswColor.error, size = 20.dp, description = if (c.ok) "Passed" else "Failed")
-                Text(c.label, color = if (c.ok) HswColor.success else HswColor.error, style = MaterialTheme.typography.bodyMedium)
+        Reveal(open) {
+            checks.forEach { c ->
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
+                    LineIcon(if (c.ok) ICON_CHECK else ICON_CLOSE, if (c.ok) HswColor.success else HswColor.error, size = 20.dp, description = if (c.ok) "Passed" else "Failed")
+                    Text(c.label, color = if (c.ok) HswColor.success else HswColor.error, style = MaterialTheme.typography.bodyMedium)
+                }
             }
         }
     }
