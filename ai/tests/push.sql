@@ -103,16 +103,43 @@ begin
   set constraints all immediate; -- runs the end-of-change trigger now
   select body into c from net.calls order by id desc limit 1;
   perform pg_temp.expect('a sent transfer asks for one push', (select count(*) from net.calls) = 1);
-  perform pg_temp.expect('to Alpha''s people with a phone (a1, a2, the user without the assistant)',
-    (select array_agg(x order by x) from jsonb_array_elements_text(c -> 'users') x) = array[a1::text, a2::text, noai::text]);
+  perform pg_temp.expect('to Alpha''s manager only, not its staff', c -> 'users' = jsonb_build_array(a1::text));
   perform pg_temp.expect('not Bravo, and not the admin', not (c -> 'users') ? b1::text and not (c -> 'users') ? adm::text);
   perform pg_temp.expect('it counts the lines and units, on the Stock channel, and opens Transfers at Alpha',
     c -> 'payload' ->> 'body' like '2 items, 5 units to receive at Alpha Store.%' and c -> 'payload' ->> 'group' = 'Stock'
     and c -> 'payload' ->> 'view' = 'transfers' and c -> 'payload' ->> 'storeId' = A::text);
   perform pg_temp.expect('the call carries the shared secret', (select headers ->> 'x-push-secret' from net.calls order by id desc limit 1) = 'shh');
-  perform pg_temp.expect('the same push is never sent twice', push_notify(array[a1, a2], 'transfer_sent', 'transfer:' || rq, null, '{}'::jsonb) = 0);
+  perform pg_temp.expect('the same push is never sent twice', push_notify(array[a1], 'transfer_sent', 'transfer:' || rq, null, '{}'::jsonb) = 0);
   perform pg_temp.expect('each person is in the log once, waiting for the outcome',
-    (select count(*) from push_log where kind = 'transfer_sent' and ref = 'transfer:' || rq and ok is null) = 3);
+    (select count(*) from push_log where kind = 'transfer_sent' and ref = 'transfer:' || rq and ok is null) = 1);
+
+  -- ---- Who may read and answer it (101): the receiving store's manager, not its staff, not another store ----
+  update transfer_requests set status = 'sent' where id = rq;
+  perform pg_temp.as_user(a2, 'a2@test.local');
+  select count(*) into n from transfer_requests;                          perform pg_temp.expect('store staff do not see the transfer', n = 0);
+  select count(*) into n from transfer_request_lines;                     perform pg_temp.expect('nor its lines', n = 0);
+  perform pg_temp.denied('store staff cannot accept it', format($q$select respond_request(%L, true)$q$, rq));
+  perform pg_temp.denied('nor decline it', format($q$select respond_request(%L, false, null, 'no')$q$, rq));
+  perform pg_temp.back();
+  perform pg_temp.as_user(b1, 'b1@test.local');
+  select count(*) into n from transfer_requests;                          perform pg_temp.expect('another store''s manager does not see it', n = 0);
+  perform pg_temp.denied('nor answer it', format($q$select respond_request(%L, true)$q$, rq));
+  perform pg_temp.back();
+  perform pg_temp.as_user(a1, 'a1@test.local');
+  select count(*) into n from transfer_requests;                          perform pg_temp.expect('the store''s manager sees it', n = 1);
+  select count(*) into n from transfer_request_lines;                     perform pg_temp.expect('with its lines', n = 2);
+  perform respond_request(rq, true);
+  perform mark_request_copied(rq);
+  perform pg_temp.back();
+  perform pg_temp.as_user(a2, 'a2@test.local');
+  perform pg_temp.denied('store staff cannot mark it copied', format($q$select mark_request_copied(%L)$q$, rq));
+  perform pg_temp.denied('nor received', format($q$select mark_request_received(%L)$q$, rq));
+  perform pg_temp.back();
+  perform pg_temp.as_user(a1, 'a1@test.local');
+  perform mark_request_received(rq);
+  perform pg_temp.back();
+  perform pg_temp.expect('the manager accepted, copied and received it', (select status = 'received' and copied_at is not null from transfer_requests where id = rq));
+  update transfer_requests set status = 'sent', responded_at = null, received_at = null, copied_at = null where id = rq;
 
   -- ---- Alpha's answer: operations (admins here), not the person who answered ----
   perform set_config('request.jwt.claims', json_build_object('sub', a1, 'email', 'a1@test.local')::text, true);
@@ -218,7 +245,7 @@ begin
   insert into transfer_request_lines (request_id, item_code, qty_requested) values (rq2, 'X1', 1);
   set constraints all immediate;
   select body into c from net.calls order by id desc limit 1;
-  perform pg_temp.expect('a transfer is pushed to the store''s people but not its store login', c ->> 'ref' = 'transfer:' || rq2 and (c -> 'users') ? a1::text and not (c -> 'users') ? st::text);
+  perform pg_temp.expect('a transfer is pushed to the store''s manager, not its staff or store login', c ->> 'ref' = 'transfer:' || rq2 and c -> 'users' = jsonb_build_array(a1::text) and not (c -> 'users') ? st::text);
   perform pg_temp.expect('and not claimed for it either', not exists (select 1 from push_log where user_id = st and kind = 'transfer_sent'));
 
   -- the daily run: the overdue invoice reaches the store login (Documents); the copied order (Order) does not
