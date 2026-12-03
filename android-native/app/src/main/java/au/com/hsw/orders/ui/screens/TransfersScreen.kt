@@ -162,10 +162,10 @@ private sealed interface TransferAsk { data class Decline(val req: RequestRow) :
 @Composable
 fun TransfersScreen(access: Access, onMessage: (String) -> Unit, vm: TransfersViewModel) {
     val s by vm.state.collectAsState()
-    LaunchedEffect(Unit) { vm.start(access.stores.map { it.id }) }
+    LaunchedEffect(Unit) { vm.start(access.inbox.map { it.id }) }
     LaunchedEffect(Unit) { vm.messages.collect(onMessage) }
-    val multi = access.multi
-    val storeName = { id: String -> access.stores.firstOrNull { it.id == id }?.name ?: "A store" }
+    val multi = access.inbox.size > 1
+    val storeName = { id: String -> access.inbox.firstOrNull { it.id == id }?.name ?: "A store" }
     val data = s.data.data
     val all = data?.requests ?: emptyList()
     val lines = data?.lines ?: emptyList()
@@ -179,8 +179,8 @@ fun TransfersScreen(access: Access, onMessage: (String) -> Unit, vm: TransfersVi
 /** A store's stock transfers for a state, waiting ones first. Drawn in screenshot tests. */
 @Composable
 internal fun TransfersBody(access: Access, s: TransfersState, vm: TransfersViewModel) {
-    val multi = access.multi
-    val storeName = { id: String -> access.stores.firstOrNull { it.id == id }?.name ?: "A store" }
+    val multi = access.inbox.size > 1
+    val storeName = { id: String -> access.inbox.firstOrNull { it.id == id }?.name ?: "A store" }
     val data = s.data.data
     val all = data?.requests ?: emptyList()
     val lines = data?.lines ?: emptyList()
@@ -203,7 +203,7 @@ internal fun TransfersBody(access: Access, s: TransfersState, vm: TransfersViewM
                     detail = (if (waiting > 0) "Stock sent to your store by management. " else "") +
                         "Open each one, copy the adjustment into NAV, then mark it done. If your store cannot take it, decline it and say why.",
                 )
-                if (multi) Picker("Store", listOf("" to "All my stores") + access.stores.map { it.id to it.name }, s.filter, vm::setFilter, Modifier.fillMaxWidth())
+                if (multi) Picker("Store", listOf("" to "All my stores") + access.inbox.map { it.id to it.name }, s.filter, vm::setFilter, Modifier.fillMaxWidth())
             }
         }
         when {

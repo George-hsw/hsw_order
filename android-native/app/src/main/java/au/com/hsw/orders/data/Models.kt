@@ -50,6 +50,9 @@ data class Access(
     val multi get() = isAdmin || stores.size > 1
     /** May change this store's preferences: its manager, or the admin. */
     fun canManage(storeId: String) = isAdmin || storeId in managerOf
+
+    /** The stores whose transfers this person receives: stock operations sends to a store goes to its manager (an admin sees every store's). */
+    val inbox: List<StoreRow> get() = stores.filter { canManage(it.id) }
     /** A person's name from their email, or the email itself; empty for none. */
     fun who(email: String?): String = if (email.isNullOrEmpty()) "" else names[email.lowercase()] ?: email
 }

@@ -57,7 +57,7 @@ fun HomeScreen(
     page: ScrollState = rememberScrollState(),
 ) {
     // Only areas that exist in the app are offered.
-    val areas = visibleAreas(access.isAdmin, access.works, access.isOps, access.isStoreAccount).filter { it.id in BUILT_AREAS } // a store device: the four areas
+    val areas = visibleAreas(access.isAdmin, access.works, access.isOps, access.isStoreAccount, access.inbox.isNotEmpty()).filter { it.id in BUILT_AREAS } // a store device: the four areas
         // A store device's Price check has no sales view, so its tile does not offer one.
         .map { if (access.isStoreAccount && it.id == AreaId.Price) it.copy(blurb = "Scan an item for its price and stock.", opsBlurb = null) else it }
     val first = areas.firstOrNull { it.id == last }

@@ -203,9 +203,9 @@ private fun StaffWatch(staff: StaffSession) {
 @Composable
 private fun Shell(vm: AppViewModel, access: Access, onMessage: (String) -> Unit, staff: StaffUnlocked? = null) {
     val storeDevice = access.isStoreAccount
-    val openable = remember(access) { openableAreas(access.isAdmin, access.works, access.isOps, storeDevice) }
+    val openable = remember(access) { openableAreas(access.isAdmin, access.works, access.isOps, storeDevice, access.inbox.isNotEmpty()) }
     /** A store device opens only its four areas; anyone else opens what they always could (unchanged). */
-    fun mayOpen(a: AreaId?) = !storeDevice || a == null || a in openable
+    fun mayOpen(a: AreaId?) = a == null || (if (storeDevice || a == AreaId.Transfer) a in openable else true)
     var open by rememberSaveable { mutableStateOf<AreaId?>(null) } // kept when the display size or the screen turns
     var jump by remember { mutableStateOf<OrderJump?>(null) } // set when another screen sends someone to order an item
     var quoteSeed by remember { mutableStateOf<List<QuoteLine>?>(null) } // lines Price check starts a quote with

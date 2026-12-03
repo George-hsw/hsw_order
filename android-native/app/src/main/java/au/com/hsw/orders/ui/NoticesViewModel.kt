@@ -120,7 +120,7 @@ class NoticesViewModel @Inject constructor(
                 val weeks = async { if (a.isAdmin) within { sales.weeks() } else Result.success(emptyList()) }
                 val events = async { if (a.isAdmin) within { admin.events(now.minusSeconds(EVENT_DAYS * 86_400)).first } else Result.success(emptyList()) }
                 val needs = async { if (few) within { orders.orderNeeds(ids) } else Result.success(null) }
-                val incoming = async { within { closures.incoming(ids) } }
+                val incoming = async { within { closures.incoming(a.inbox.map { it.id }) } }
                 val checks = listOf(customer, low, fresh, list, overdue, syncs, weeks, events, needs, incoming).map { it.await() }
                 val inc = incoming.await().getOrDefault(Incoming(emptyList(), emptyList()))
                 all = buildNotices(NoticeInput(

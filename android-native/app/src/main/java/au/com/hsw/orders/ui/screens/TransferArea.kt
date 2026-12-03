@@ -100,9 +100,9 @@ enum class TransferTab { Transfers, Closures, Holds }
 
 /** The tabs this person may open, in the web's order, with the web's labels ("All transfers" when the store's own tab is there too). */
 fun transferTabs(access: Access): List<Pair<TransferTab, String>> = buildList {
-    if (access.works) add(TransferTab.Transfers to "Stock transfers")
+    if (access.inbox.isNotEmpty()) add(TransferTab.Transfers to "Stock transfers")
     if (access.isOps) {
-        add(TransferTab.Closures to if (access.works) "All transfers" else "Send to stores")
+        add(TransferTab.Closures to if (access.inbox.isNotEmpty()) "All transfers" else "Send to stores")
         add(TransferTab.Holds to "Always in stock")
     }
 }
@@ -138,7 +138,7 @@ fun TransferArea(access: Access, onMessage: (String) -> Unit, start: String? = n
     // start: a web view name (transfers, closures, holds), from the bell; a tab this person cannot open falls back to their first
     var tab by rememberSaveable { mutableStateOf(tabs.firstOrNull { it.first.name.lowercase() == start }?.first ?: tabs.first().first) }
     val waiting by badge.waiting.collectAsState()
-    LaunchedEffect(Unit) { badge.start(access.stores.map { it.id }) }
+    LaunchedEffect(Unit) { badge.start(access.inbox.map { it.id }) }
     LaunchedEffect(tab) { Usage.track("tab_view", mapOf("tab" to tab.name.lowercase())); GeorgeBridge.setPage(tab.name.lowercase()) } // the usage log, as the web names its views (transfers, closures, holds)
     Column(Modifier.fillMaxSize()) {
         AreaTabs(tabs, tab, { tab = it }, badgeOn = TransferTab.Transfers, badge = waiting, Modifier.padding(start = HswSize.spaceMd, end = HswSize.spaceMd, top = HswSize.spaceSm), shelf = true)

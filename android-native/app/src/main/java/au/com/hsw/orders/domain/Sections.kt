@@ -30,13 +30,13 @@ val AREAS = listOf(
 )
 
 /** The areas this person may open. A manager with no store of their own sees Sales only. */
-fun visibleAreas(isAdmin: Boolean, works: Boolean, isOps: Boolean, storeDevice: Boolean = false): List<Area> =
+fun visibleAreas(isAdmin: Boolean, works: Boolean, isOps: Boolean, storeDevice: Boolean = false, manages: Boolean = false): List<Area> =
     if (storeDevice) AREAS.filter { it.id in STORE_DEVICE_AREAS } // a store's shared login: only the four areas the database lets it reach
-    else AREAS.filter { (!it.adminOnly || isAdmin) && (works || it.id == AreaId.Sales || (isOps && it.id == AreaId.Transfer)) }
+    else AREAS.filter { (!it.adminOnly || isAdmin) && (it.id != AreaId.Transfer || isAdmin || isOps || manages) && (works || it.id == AreaId.Sales || (isOps && it.id == AreaId.Transfer)) }
 
 /** The areas this person may open in this app (what Home offers, and the only ones the shell will open). */
-fun openableAreas(isAdmin: Boolean, works: Boolean, isOps: Boolean, storeDevice: Boolean): Set<AreaId> =
-    visibleAreas(isAdmin, works, isOps, storeDevice).map { it.id }.filter { it in BUILT_AREAS }.toSet()
+fun openableAreas(isAdmin: Boolean, works: Boolean, isOps: Boolean, storeDevice: Boolean, manages: Boolean = false): Set<AreaId> =
+    visibleAreas(isAdmin, works, isOps, storeDevice, manages).map { it.id }.filter { it in BUILT_AREAS }.toSet()
 
 fun Area.labelFor(isOps: Boolean) = if (isOps && opsLabel != null) opsLabel else label
 fun Area.blurbFor(isOps: Boolean) = if (isOps && opsBlurb != null) opsBlurb else blurb
