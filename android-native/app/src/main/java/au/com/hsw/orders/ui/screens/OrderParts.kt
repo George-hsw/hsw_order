@@ -79,6 +79,17 @@ import au.com.hsw.orders.ui.theme.HswSize
 import au.com.hsw.orders.ui.theme.HswNative
 import au.com.hsw.orders.ui.theme.Motion
 import au.com.hsw.orders.ui.theme.rememberReducedMotion
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.boundsInParent
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.platform.LocalHapticFeedback
+import au.com.hsw.orders.ui.components.slidingSelection
+import au.com.hsw.orders.ui.theme.HswDuration
+import au.com.hsw.orders.ui.theme.ShellMotion
+import au.com.hsw.orders.ui.theme.dialogEnter
 
 // The small pieces the Order and Orders screens share, each the Android form of a web class in styles.css (.segmented, .chip, .tag,
 // .cover, .note, .state, .movflag, .modalbox). Only the design tokens are used.
@@ -157,26 +168,32 @@ fun StateBlock(title: String, detail: String? = null, error: Boolean = false, on
  */
 @Composable
 fun <T> Segmented(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit, modifier: Modifier = Modifier, shelf: Boolean = false) {
+    val bounds = remember { mutableStateMapOf<Int, Rect>() }
+    val chosen = options.indexOfFirst { it.first == selected }
+    val haptics = LocalHapticFeedback.current
     FlowRow(
-        modifier.fillMaxWidth().border(1.dp, HswColor.field, MaterialTheme.shapes.small).background(HswColor.paper2, MaterialTheme.shapes.small).padding(HswSize.space3xs),
+        modifier.fillMaxWidth().border(1.dp, HswColor.field, MaterialTheme.shapes.small).background(HswColor.paper2, MaterialTheme.shapes.small).padding(HswSize.space3xs)
+            .slidingSelection(bounds[chosen], shelf), // the chosen tab's mark, sliding from tab to tab
         horizontalArrangement = Arrangement.spacedBy(HswSize.space3xs), verticalArrangement = Arrangement.spacedBy(HswSize.space3xs),
         maxItemsInEachRow = if (options.size > 3) 2 else options.size.coerceAtLeast(1), // more than three: two a row, so no label is cut short
     ) {
-        options.forEach { (value, label) ->
-            val on = value == selected
+        options.forEachIndexed { i, (value, label) ->
+            val on = i == chosen
             Box(
-                Modifier.weight(1f).heightIn(min = HswSize.hit).clip(MaterialTheme.shapes.small)
-                    .background(if (on) HswColor.paper3 else HswColor.paper2)
-                    .then(if (on && shelf) Modifier.shelfStrip() else Modifier)
-                    .border(if (on) 1.dp else 0.dp, if (on) HswColor.ink else Color.Transparent, MaterialTheme.shapes.small)
-                    .clickable(role = Role.Tab) { onSelect(value) }
+                Modifier.weight(1f).heightIn(min = HswSize.hit).onPlaced { bounds[i] = it.boundsInParent() }.clip(MaterialTheme.shapes.small)
+                    .clickable(role = Role.Tab) { if (!on) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick); onSelect(value) }
                     .semantics { contentDescription = label + if (on) ", chosen" else "" }
                     .padding(horizontal = HswSize.spaceSm),
                 contentAlignment = Alignment.Center,
-            ) { Text(label, style = MaterialTheme.typography.labelLarge, color = if (on) HswColor.ink else HswColor.ink2, maxLines = 1) }
+            ) { Text(label, style = MaterialTheme.typography.labelLarge, color = tabInk(on), maxLines = 1) }
         }
     }
 }
+
+/** A tab's words: ink when chosen, ink-2 otherwise, changing with the sliding mark. */
+@Composable
+internal fun tabInk(on: Boolean): Color =
+    animateColorAsState(if (on) HswColor.ink else HswColor.ink2, ShellMotion.move(HswDuration.durMicro), label = "tabInk").value
 
 /** A labelled drop-down: the web label.inline with a select in it. */
 @Composable
@@ -252,6 +269,7 @@ fun ConfirmDialog(title: String, body: String?, confirmLabel: String, onConfirm:
         confirmButton = { TextButton(onClick = { onDismiss(); onConfirm() }) { Text(confirmLabel, color = if (danger) HswColor.error else HswColor.link) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(cancelLabel, color = HswColor.ink) } },
         containerColor = HswColor.paper2,
+        modifier = Modifier.dialogEnter(),
     )
 }
 
@@ -260,7 +278,7 @@ fun ConfirmDialog(title: String, body: String?, confirmLabel: String, onConfirm:
 fun HswDialog(title: String, onClose: () -> Unit, content: @Composable () -> Unit) {
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
-            Modifier.fillMaxWidth().padding(HswSize.spaceSm).imePadding().clip(MaterialTheme.shapes.large).background(HswColor.paper2)
+            Modifier.fillMaxWidth().padding(HswSize.spaceSm).imePadding().dialogEnter().clip(MaterialTheme.shapes.large).background(HswColor.paper2)
                 .verticalScroll(rememberScrollState()).padding(start = HswSize.spaceLg, end = HswSize.spaceXs, top = HswSize.spaceXs, bottom = HswSize.spaceLg),
             verticalArrangement = Arrangement.spacedBy(HswSize.spaceSm),
         ) {

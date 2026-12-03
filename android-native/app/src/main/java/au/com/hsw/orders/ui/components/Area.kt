@@ -1,7 +1,42 @@
 package au.com.hsw.orders.ui.components
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.addOutline
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.res.stringResource
+import au.com.hsw.orders.R
+import au.com.hsw.orders.ui.theme.Motion
+import kotlinx.coroutines.delay
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -125,7 +160,7 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier, count: String? = n
 fun ValueRow(label: String, value: String, modifier: Modifier = Modifier, strong: Boolean = false, valueColor: Color = HswColor.ink) {
     Row(modifier.fillMaxWidth().heightIn(min = 28.dp), horizontalArrangement = Arrangement.spacedBy(HswSize.spaceSm), verticalAlignment = Alignment.CenterVertically) {
         Text(label, Modifier.weight(1f), color = if (strong) HswColor.ink else HswColor.muted, style = if (strong) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium)
-        Text(value, color = valueColor, style = (if (strong) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyLarge).tabular(), maxLines = 2, overflow = TextOverflow.Ellipsis)
+        RollingFigure(value, color = valueColor, style = if (strong) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -144,7 +179,7 @@ fun StatGrid(stats: List<Stat>, modifier: Modifier = Modifier, columns: Int = 4)
                 row.forEach { s ->
                     Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}) {
                         Text(s.label, style = MaterialTheme.typography.bodySmall, color = HswColor.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(s.value, style = MaterialTheme.typography.titleMedium.tabular(), color = s.color, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        RollingFigure(s.value, style = MaterialTheme.typography.titleMedium, color = s.color, overflow = TextOverflow.Ellipsis)
                     }
                 }
                 repeat(columns - row.size) { Box(Modifier.weight(1f)) }
@@ -181,6 +216,96 @@ fun Disclosure(title: String, open: Boolean, onToggle: () -> Unit, modifier: Mod
 }
 
 /**
+ * What a [Disclosure] shows and hides: it opens downward and fades in (the height grows with the [Motion.reflow] spring, the one place a
+ * height animates, as an accordion's does) and closes a little quicker. A plain fade under Reduce Motion. Its rows are [spacing] apart.
+ */
+@Composable
+fun Reveal(open: Boolean, modifier: Modifier = Modifier, spacing: Dp = HswSize.spaceXs, content: @Composable ColumnScope.() -> Unit) {
+    val reduced = rememberReducedMotion()
+    AnimatedVisibility(
+        open, modifier,
+        enter = if (reduced) fadeIn(Motion.reducedFade()) else expandVertically(Motion.reflow(), expandFrom = Alignment.Top) + fadeIn(ShellMotion.enter(HswDuration.durMicro)),
+        exit = if (reduced) fadeOut(Motion.reducedFade()) else shrinkVertically(ShellMotion.move(HswDuration.durShort), shrinkTowards = Alignment.Top) + fadeOut(ShellMotion.exit()),
+    ) { Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(spacing), content = content) }
+}
+
+/**
+ * The chosen tab's mark in a tab strip ([Segmented] and the areas' own tabs): paper-3, an ink edge and, for an area's tabs, the shelf strip,
+ * drawn behind the tabs as one piece that slides to the chosen tab with the [Motion.snap] spring (no bounce) instead of jumping. [target] is
+ * the chosen tab's bounds in the strip's content box; until the tabs are measured nothing is drawn. Jumps straight there under Reduce Motion.
+ * Put it after the strip's padding, so it draws in the same box the tabs are placed in.
+ */
+@Composable
+fun Modifier.slidingSelection(target: Rect?, shelf: Boolean): Modifier {
+    val reduced = rememberReducedMotion()
+    val shape = MaterialTheme.shapes.small
+    val at = remember { Animatable(Rect.Zero, Rect.VectorConverter) }
+    var placed by remember { mutableStateOf(false) }
+    LaunchedEffect(target) {
+        val t = target ?: return@LaunchedEffect
+        if (!placed || reduced) { at.snapTo(t); placed = true } else at.animateTo(t, Motion.snap())
+    }
+    return drawBehind {
+        if (!placed) return@drawBehind
+        val r = at.value
+        val edge = 1.dp.toPx()
+        val fill = shape.createOutline(r.size, layoutDirection, this)
+        val ring = shape.createOutline(Size(r.width - edge, r.height - edge), layoutDirection, this)
+        translate(r.left, r.top) {
+            drawOutline(fill, HswColor.paper3)
+            translate(edge / 2, edge / 2) { drawOutline(ring, HswColor.ink, style = Stroke(edge)) }
+            if (shelf) clipPath(Path().apply { addOutline(fill) }) {
+                val h = HswNative.strip.toPx()
+                drawRect(HswColor.accent, Offset(0f, r.height - h), Size(r.width, h))
+            }
+        }
+    }
+}
+
+/**
+ * An area's tab content, moving the way the tabs did: the new tab slides in a short way from the side of the tab that was chosen (from the
+ * right when moving right) and fades in, the old one fades out quicker. A plain cross-fade under Reduce Motion. [order] is the tabs' order.
+ */
+@Composable
+fun <T> TabContent(tab: T, order: List<T>, modifier: Modifier = Modifier, content: @Composable (T) -> Unit) {
+    val reduced = rememberReducedMotion()
+    AnimatedContent(
+        tab, modifier.fillMaxSize().clipToBounds(),
+        transitionSpec = {
+            if (reduced) fadeIn(Motion.reducedFade()) togetherWith fadeOut(Motion.reducedFade())
+            else {
+                val dir = if (order.indexOf(targetState) >= order.indexOf(initialState)) 1 else -1
+                (fadeIn(ShellMotion.enter()) + slideInHorizontally(ShellMotion.enter()) { w -> dir * w / TAB_SLIDE_PART }) togetherWith
+                    (fadeOut(ShellMotion.exit()) + slideOutHorizontally(ShellMotion.exit()) { w -> -dir * w / (2 * TAB_SLIDE_PART) })
+            }
+        },
+        label = "tab",
+    ) { t -> content(t) }
+}
+
+/**
+ * Pull to refresh for a list that can already load again: the HSW indicator, a paper-2 disc with the link-teal ring (the colour the loading
+ * ring always had), following the finger. [loading] is the list's own loading state ([onRefresh] must set it); the ring shows from a pull
+ * until that load ends, never for the first load.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun RefreshBox(loading: Boolean, onRefresh: () -> Unit, modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
+    val state = rememberPullToRefreshState()
+    var pulled by remember { mutableStateOf(false) }
+    LaunchedEffect(loading) { if (!loading) pulled = false }
+    val refreshing = pulled
+    PullToRefreshBox(
+        refreshing, { pulled = true; onRefresh() }, modifier.fillMaxSize(), state = state,
+        indicator = { PullToRefreshDefaults.Indicator(state = state, isRefreshing = refreshing, modifier = Modifier.align(Alignment.TopCenter), containerColor = HswColor.paper2, color = HswColor.link) },
+        content = content,
+    )
+}
+
+/** How far a tab's content slides in: a twelfth of the width, enough to say which way, not a page turn. */
+private const val TAB_SLIDE_PART = 12
+
+/**
  * The bar fixed to the bottom of a screen (Order's totals, the Builder's total): paper-2 one step up from the page, a hairline along its top,
  * the main action at the right in thumb reach. Its surface carries on down behind the system navigation bar, so the bar and the phone's own
  * bar read as one.
@@ -214,10 +339,12 @@ fun <T> FilterChips(options: List<Pair<T, String>>, selected: T, onSelect: (T) -
             val on = value == selected
             val source = remember { MutableInteractionSource() }
             val shape = MaterialTheme.shapes.small
+            val fill by animateColorAsState(if (on) HswColor.paper3 else HswColor.paper2, ShellMotion.move(HswDuration.durMicro), label = "chip")
+            val edge by animateColorAsState(if (on) HswColor.ink else HswColor.field, ShellMotion.move(HswDuration.durMicro), label = "chipEdge")
             Box(
-                Modifier.minimumInteractiveComponentSize().heightIn(min = HswSize.control).focusRing(source, shape).clip(shape)
-                    .background(if (on) HswColor.paper3 else HswColor.paper2)
-                    .border(1.dp, if (on) HswColor.ink else HswColor.field, shape)
+                Modifier.minimumInteractiveComponentSize().heightIn(min = HswSize.control).pressFeedback(source).focusRing(source, shape).clip(shape)
+                    .background(fill)
+                    .border(1.dp, edge, shape)
                     .selectable(on, interactionSource = source, indication = ripple(), role = Role.RadioButton) { onSelect(value) }
                     .padding(horizontal = HswSize.spaceSm),
                 contentAlignment = Alignment.Center,
@@ -255,11 +382,43 @@ fun BackLink(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     }
 }
 
-/** Loading inside a list or a card: the shared spinner in a block of [height]. */
+/** Loading inside a list or a card: calm placeholder lines in a block of [height], the size of what they stand for, so nothing jumps. */
 @Composable
 fun LoadingBlock(height: Dp = 160.dp) {
-    Box(Modifier.fillMaxWidth().height(height)) { LoadingState() }
+    Skeleton(Modifier.fillMaxWidth().height(height))
 }
+
+/**
+ * Placeholder lines where content is loading: groups of a heading bar over two shorter lines, in paper-3 with the pill radius, as many as fit.
+ * Still (no shimmer, no pulse); it fades in only after [SKELETON_DELAY_MS], so a quick load never flashes it, and the content that replaces it
+ * fades in as list rows do. Read out as "Loading".
+ */
+@Composable
+fun Skeleton(modifier: Modifier = Modifier, groups: Int = 4) {
+    val label = stringResource(R.string.state_loading)
+    val reduced = rememberReducedMotion()
+    val shown = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { delay(SKELETON_DELAY_MS); shown.animateTo(1f, if (reduced) Motion.reducedFade() else ShellMotion.enter()) }
+    val radius = HswSize.radiusPill
+    Canvas(modifier.graphicsLayer { alpha = shown.value }.semantics { contentDescription = label }) {
+        val r = CornerRadius(radius.toPx())
+        val title = 16.dp.toPx(); val line = 12.dp.toPx(); val gap = 8.dp.toPx(); val between = 24.dp.toPx()
+        val group = title + 2 * (gap + line)
+        var y = 0f
+        repeat(groups) { i ->
+            if (y + title > size.height) return@Canvas
+            drawRoundRect(HswColor.paper3, Offset(0f, y), Size(size.width * (if (i % 2 == 0) 0.45f else 0.38f), title), r)
+            listOf(0.86f, 0.62f).forEachIndexed { j, part ->
+                val top = y + title + gap + j * (line + gap)
+                if (top + line <= size.height) drawRoundRect(HswColor.paper3, Offset(0f, top), Size(size.width * part, line), r)
+            }
+            y += group + between
+        }
+    }
+}
+
+/** A load shorter than this shows no placeholder at all. */
+private const val SKELETON_DELAY_MS = 120L
 
 /** A square 48 dp button holding one line icon (a stepper's minus or plus, removing a line): paper with a hairline ink edge, like [HswButton]'s secondary. */
 @Composable

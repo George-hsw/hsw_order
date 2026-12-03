@@ -10,7 +10,9 @@ import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.animation.core.keyframes
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.lazy.grid.LazyGridItemScope
 import androidx.compose.runtime.LaunchedEffect
@@ -131,8 +133,8 @@ fun MotionEnter(
 }
 
 /**
- * Press feedback: the target scales down on touch-down, not on release.
- * Attach to the same [MutableInteractionSource] the clickable uses.
+ * Press feedback: the target scales down on touch-down, not on release: quickly in (100 ms, ease-out), and back with a spring that has no
+ * bounce, so a quick tap still shows. Attach to the same [MutableInteractionSource] the clickable uses.
  */
 @Composable
 fun Modifier.pressFeedback(
@@ -143,7 +145,7 @@ fun Modifier.pressFeedback(
     val pressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
         targetValue = if (pressed && !reduced) pressedScale else 1f,
-        animationSpec = if (reduced) Motion.reducedFade() else Motion.snap(),
+        animationSpec = if (reduced) Motion.reducedFade() else if (pressed) tween(PRESS_MS, 0, ShellMotion.EaseOut) else Motion.settle(),
         label = "pressFeedback"
     )
     return this.graphicsLayer {
@@ -239,10 +241,11 @@ fun LazyItemScope.listItem(): Modifier =
  * `items` for rows with stable keys, each in a [listItem] so it fades in, takes its new place and fades out as rows come and go. The rows and
  * their order are exactly the caller's.
  */
-fun <T> LazyListScope.animatedItems(items: List<T>, key: (T) -> Any, content: @Composable LazyItemScope.(T) -> Unit) {
-    items(items, key = key) { item ->
+fun <T> LazyListScope.animatedItems(items: List<T>, key: (T) -> Any, entrance: ListEntrance? = null, content: @Composable LazyItemScope.(T) -> Unit) {
+    itemsIndexed(items, key = { _, item -> key(item) }) { index, item ->
         val scope = this
-        Box(listItem()) { scope.content(item) }
+        val rise = remember { entrance?.claim(System.currentTimeMillis()) == true }
+        Box(listItem().riseIn(index, rise)) { scope.content(item) }
     }
 }
 
@@ -255,3 +258,75 @@ fun LazyGridItemScope.gridItem(): Modifier =
 /** Per-item delay for a staggered entry. Zero when Reduce Motion is on. */
 fun staggerDelay(index: Int, reduced: Boolean): Int =
     if (reduced) 0 else index.coerceAtMost(6) * Motion.STAGGER_MS
+
+/** How long a press takes to go down (the web's button press, 100–160 ms). */
+private const val PRESS_MS = 100
+
+/**
+ * A refusal: a few dp left and right, translation only, 320 ms, each time [trigger] goes up (a wrong password, a code that was not right).
+ * Nothing moves under Reduce Motion: the message says it. The same shake as the staff keypad's dots.
+ */
+@Composable
+fun Modifier.shake(trigger: Int): Modifier {
+    val reduced = rememberReducedMotion()
+    val x = remember { Animatable(0f) }
+    LaunchedEffect(trigger) {
+        if (trigger == 0 || reduced) return@LaunchedEffect
+        x.animateTo(0f, keyframes { durationMillis = SHAKE_MS; -8f at 40; 8f at 100; -5f at 160; 5f at 220; -2f at 280 })
+    }
+    return graphicsLayer { translationX = x.value.dp.toPx() }
+}
+
+private const val SHAKE_MS = 320
+
+/**
+ * A small pop when [value] changes after it is first shown (the bell's count going up): up to 1.15 and back with the [Motion.pop] spring,
+ * scale only. Never for a destructive action, and still under Reduce Motion.
+ */
+@Composable
+fun Modifier.popOnChange(value: Any): Modifier {
+    val reduced = rememberReducedMotion()
+    val scale = remember { Animatable(1f) }
+    val first = remember { mutableStateOf(true) }
+    LaunchedEffect(value) {
+        if (first.value) { first.value = false; return@LaunchedEffect }
+        if (reduced) return@LaunchedEffect
+        scale.animateTo(1.15f, tween(HswDuration.durMicro, 0, ShellMotion.EaseOut))
+        scale.animateTo(1f, Motion.pop())
+    }
+    return graphicsLayer { scaleX = scale.value; scaleY = scale.value }
+}
+
+/**
+ * A popup's content arriving: from 96% and transparent to full size with the [Motion.glide] spring, about its centre (Emil Kowalski: never from
+ * nothing; modals grow from the centre). A plain fade under Reduce Motion.
+ */
+@Composable
+fun Modifier.dialogEnter(): Modifier {
+    val reduced = rememberReducedMotion()
+    val shown = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { shown.animateTo(1f, if (reduced) Motion.reducedFade() else Motion.glide()) }
+    return graphicsLayer {
+        alpha = shown.value.coerceIn(0f, 1f)
+        if (!reduced) { val s = 0.96f + 0.04f * shown.value; scaleX = s; scaleY = s }
+    }
+}
+
+/**
+ * A list's first arrival: the rows on screen when the list first fills rise in one after another ([riseIn]); rows that come into view later
+ * by scrolling, or after the first fill, are simply there. Make one per list with [rememberListEntrance] and pass it to [animatedItems].
+ */
+class ListEntrance internal constructor() {
+    private var start = -1L
+    /** Whether the row at [index], being shown now, is part of the first arrival. */
+    fun claim(now: Long): Boolean {
+        if (start < 0) start = now
+        return now - start <= ENTRANCE_WINDOW_MS
+    }
+}
+
+/** The window after a list first fills in which its rows still take part in the entrance. */
+internal const val ENTRANCE_WINDOW_MS = 250L
+
+@Composable
+fun rememberListEntrance(): ListEntrance = remember { ListEntrance() }
