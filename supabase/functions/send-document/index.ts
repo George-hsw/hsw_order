@@ -4,6 +4,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { cors, json } from '../_shared/cors.ts'
 import { accessOf, canActOnDoc, managerEmails, aalOf } from '../_shared/access.ts'
+import { staffCheck } from '../_shared/staff.ts'
 
 const MAX_PDF_BYTES = 3_000_000 // decoded size
 const HOURLY_LIMIT = 40 // sends per signed-in user per hour: this is not a bulk mailer
@@ -47,6 +48,9 @@ Deno.serve(async (req) => {
     const store = doc.stores
     if (!canActOnDoc(await accessOf(admin, u.user?.id, callerEmail, aalOf(token)), doc, callerEmail))
       return json({ error: 'Not allowed for this document' }, 403)
+    // On a store device: only while a staff member has it unlocked, and the email log records who sent it.
+    const st = await staffCheck(admin, u.user!.id, req, doc.store_id)
+    if (!st.ok) return json({ error: st.error, code: st.code }, st.status)
 
     // Recipients
     const managers = await managerEmails(admin, doc.store_id)
@@ -108,6 +112,10 @@ Deno.serve(async (req) => {
     })
     if (slotErr) throw slotErr
     if (!slot) return json({ error: 'Too many emails sent this hour. Try again later.' }, 429)
+    if (st.staff) {
+      const { error: staffErr } = await admin.from('document_emails').update({ staff_id: st.staff.id }).eq('id', slot)
+      if (staffErr) throw staffErr
+    }
 
     let ok = false
     let err: string | null = null
