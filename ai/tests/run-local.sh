@@ -31,3 +31,5 @@ psql_ < ai/tests/push.sql 2>&1 | grep -E "FAILED|PUSH CHECKS PASSED|ERROR" || { 
 psql_ < ai/tests/tool_queries.sql > /dev/null && echo "tool queries run against the real schema"
 # Staff logins on a store device (100): unlock, lock-out, staff_id on every write, the four-area limit, personal logins unchanged. Rolls back.
 psql_ < supabase/tests/staff_logins.sql 2>&1 | grep -E "FAILED|ALL STAFF CHECKS PASSED|ERROR" || { echo "staff tests did not finish"; exit 1; }
+# Roles (102): no area managers; Order and Sales are the store manager's. Rolls back.
+psql_ < supabase/tests/roles.sql 2>&1 | grep -E "FAILED|ALL ROLE CHECKS PASSED|ERROR" || { echo "role tests did not finish"; exit 1; }

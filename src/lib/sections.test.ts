@@ -10,12 +10,13 @@ describe('sections', () => {
     const cases: [Tab, string][] = [['new', 'quote'], ['docs', 'quote'], ['order', 'order'], ['price', 'price'], ['labels', 'labels'], ['tansel', 'quote'], ['orders', 'order'], ['sales', 'sales'], ['analytics', 'admin'], ['stores', 'admin'], ['closures', 'transfer'], ['transfers', 'transfer']]
     for (const [tab, area] of cases) expect(areaOf(tab).id).toBe(area)
   })
-  it('only the admin sees the Admin area', () => {
-    expect(visibleAreas(false, true, false, true).map((a) => a.id)).toEqual(['quote', 'order', 'transfer', 'stocktake', 'price', 'labels', 'sales']) // a store manager
-    expect(visibleAreas(false).map((a) => a.id)).toEqual(['quote', 'order', 'stocktake', 'price', 'labels', 'sales']) // store staff: no Stock transfers
-    expect(visibleAreas(true).map((a) => a.id)).toEqual(['quote', 'order', 'transfer', 'stocktake', 'price', 'labels', 'sales', 'admin'])
-    expect(visibleAreas(false, false).map((a) => a.id)).toEqual(['sales']) // a manager with no store of their own
-    expect(visibleAreas(false, false, true).map((a) => a.id)).toEqual(['transfer', 'sales']) // operations with no store of their own gets Transfer
+  it('shows each role its own areas', () => {
+    const ids = (isAdmin: boolean, works: boolean, isOps: boolean, manages: boolean) => visibleAreas(isAdmin, works, isOps, manages).map((a) => a.id)
+    expect(ids(true, true, true, true)).toEqual(['quote', 'order', 'transfer', 'stocktake', 'price', 'labels', 'sales', 'admin'])
+    expect(ids(false, true, false, true)).toEqual(['quote', 'order', 'transfer', 'stocktake', 'price', 'labels', 'sales']) // a store manager
+    expect(ids(false, true, false, false)).toEqual(['quote', 'stocktake', 'price', 'labels']) // store staff: the four areas
+    expect(ids(false, false, true, false)).toEqual(['transfer']) // operations with no store of their own
+    expect(ids(false, false, false, false)).toEqual([]) // no store, no role
   })
   it('Reports needs someone who works in a store', () => {
     const quote = AREAS[0]

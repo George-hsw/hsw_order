@@ -196,7 +196,7 @@ begin
   values (A, 'Tax Invoice', 'INV-1', 'Pat Payer', 5000, '{}', (now() at time zone 'Australia/Sydney')::date - 1);
   insert into orders (store_id, vendor_no, status, copied_at) values (A, 'V100', 'copied', now() - interval '3 days');
   n := push_daily();
-  perform pg_temp.expect('the daily run pushes the new overdue invoice and the order copied three days ago', n = 6);
+  perform pg_temp.expect('the daily run pushes the new overdue invoice (3 people) and the copied order (the manager)', n = 4);
   select body into c from net.calls where body ->> 'kind' = 'overdue' order by id desc limit 1;
   perform pg_temp.expect('the overdue push has no amount or customer', c -> 'payload' ->> 'title' = '1 invoice overdue at Alpha Store' and position('Pat' in c::text) = 0 and position('5000' in c::text) = 0);
   select body into c from net.calls where body ->> 'kind' = 'copied_order' order by id desc limit 1;

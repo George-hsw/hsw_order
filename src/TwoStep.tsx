@@ -12,7 +12,7 @@ interface Row { email: string; role: string; enrolled: boolean }
 const MODE_LABEL: Record<Mode, string> = { off: 'Off', on: 'On', strict: 'On, including the main admin' }
 
 /**
- * Admin: two-step sign-in for the people who see everything (admins, operations, area managers). Anyone can set up their own authenticator here;
+ * Admin: two-step sign-in for the people who see everything (admins, operations). Anyone can set up their own authenticator here;
  * only the main admin turns the rule on or off, and only after passing the second step themselves, so they cannot lock themselves out.
  * Until it is on, nothing changes for anyone.
  */
@@ -33,7 +33,7 @@ export default function TwoStep({ isOwner }: { isOwner: boolean }) {
     if (!supabase || busy) return
     if (mode !== 'off' && !d?.rows.every((r) => r.enrolled)) {
       const missing = d?.rows.filter((r) => !r.enrolled).length ?? 0
-      const go = await ask({ title: 'Some people have not set it up yet', body: `${missing} of ${d?.rows.length ?? 0} have not set up their authenticator. Until they do, they lose the extra rights (admin, operations or area manager) and keep only their own store access. They are asked to set it up the next time they sign in.`, confirmLabel: 'Turn it on anyway' })
+      const go = await ask({ title: 'Some people have not set it up yet', body: `${missing} of ${d?.rows.length ?? 0} have not set up their authenticator. Until they do, they lose the extra rights (admin or operations) and keep only their own store access. They are asked to set it up the next time they sign in.`, confirmLabel: 'Turn it on anyway' })
       if (!go) return
     }
     setBusy(true)
@@ -46,7 +46,7 @@ export default function TwoStep({ isOwner }: { isOwner: boolean }) {
 
   return (
     <section className="sheet viz-card setup">
-      <div className="viz-head"><div><h2>Two-step sign-in</h2><p className="muted">A six-digit code from an authenticator app, on top of the password, for admins, operations and area managers. Nothing changes for anyone until it is turned on.</p></div></div>
+      <div className="viz-head"><div><h2>Two-step sign-in</h2><p className="muted">A six-digit code from an authenticator app, on top of the password, for admins and operations. Nothing changes for anyone until it is turned on.</p></div></div>
       {info.failed ? <p className="note bad" role="alert">Could not load this. Has migration 073 been applied?</p> : info.loading || !d ? <Loading /> : (
         <>
           <p>Right now: <b>{MODE_LABEL[d.mode]}</b>. Your own authenticator: <b>{d.mine ? 'set up' : 'not set up'}</b>.</p>

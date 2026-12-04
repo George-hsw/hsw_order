@@ -28,7 +28,7 @@ function waitingTransfers(r: { requests: RequestRow[]; lines: RequestLineRow[] }
   })
 }
 
-export function useNotices({ isAdmin, isOps = false, stores, inbox = stores, refreshKey }: { isAdmin: boolean; isOps?: boolean; stores: StoreRow[]; inbox?: StoreRow[]; refreshKey: number }) { // inbox: the stores whose transfers this person receives
+export function useNotices({ isAdmin, isOps = false, stores, inbox = stores, refreshKey }: { isAdmin: boolean; isOps?: boolean; stores: StoreRow[]; inbox?: StoreRow[]; refreshKey: number }) { // inbox (the managed stores) also limits the order notices; it is the stores whose transfers this person receives
   const [all, setAll] = useState<Notice[]>([])
   const [hidden, setHidden] = useState<Map<string, string>>(new Map())
   const [loading, setLoading] = useState(true)
@@ -48,21 +48,22 @@ export function useNotices({ isAdmin, isOps = false, stores, inbox = stores, ref
   useEffect(() => {
     if (!ids.length) { setAll([]); setLoading(false); return }
     let live = true
-    const few = ids.length <= FEW_STORES
+    const orderIds = inboxKey ? inboxKey.split(',') : [] // order notices: only for the stores this person orders for
+    const few = orderIds.length > 0 && orderIds.length <= FEW_STORES
     const since = new Date(Date.now() - EVENT_DAYS * 864e5)
     setLoading(true)
     Promise.allSettled([
       within(api.customerOrders(ids)),
-      few ? within(api.lowStock(ids)) : Promise.resolve([]),
-      few ? within(api.newItems(ids)) : Promise.resolve([]),
-      within(api.listOrders(ids)),
+      few ? within(api.lowStock(orderIds)) : Promise.resolve([]),
+      few ? within(api.newItems(orderIds)) : Promise.resolve([]),
+      orderIds.length ? within(api.listOrders(orderIds)) : Promise.resolve([]),
       within(api.overdueInvoices(ids)),
       within(api.syncRuns()),
       within(api.dismissals()),
       isAdmin ? within(salesApi.weeks()) : Promise.resolve([]),
       isAdmin ? within(loadEvents(since)) : Promise.resolve({ events: [] as AppEvent[], truncated: false }),
-      few ? within(api.orderNeeds(ids)) : Promise.resolve(null),
-      within(closuresApi.incoming(inboxKey ? inboxKey.split(',') : [])),
+      few ? within(api.orderNeeds(orderIds)) : Promise.resolve(null),
+      within(closuresApi.incoming(orderIds)),
     ]).then((r) => {
       if (!live) return
       const val = <T,>(i: number, fallback: T): T => (r[i].status === 'fulfilled' ? (r[i] as PromiseFulfilledResult<T>).value : fallback)

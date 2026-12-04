@@ -16,7 +16,7 @@ export const MAX_STORES = 25
 
 /** admin: every store, and people. manager and staff (shown as "Store"): the same access inside their own store, for quotes, invoices and orders. */
 export type Role = 'admin' | 'manager' | 'staff'
-export const ROLE_LABEL: Record<Role, string> = { admin: 'Admin', manager: 'Manager', staff: 'Store' }
+export const ROLE_LABEL: Record<Role, string> = { admin: 'Admin', manager: 'Store manager', staff: 'Store staff' }
 
 /** One person, one login. Which stores they are in, and as what, is in store_members. */
 export interface AppUser {

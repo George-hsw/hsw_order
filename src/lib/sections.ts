@@ -34,7 +34,12 @@ export const AREAS: Area[] = [
 export const areaOf = (tab: Tab): Area => AREAS.find((a) => a.tabs.some((t) => t.tab === tab)) ?? AREAS[0]
 
 /** The areas this person may open. */
-export const visibleAreas = (isAdmin: boolean, works = true, isOps = false, manages = false): Area[] => AREAS.filter((a) => (!a.adminOnly || isAdmin) && (a.id !== 'transfer' || isAdmin || isOps || manages) && (works || a.id === 'sales' || (isOps && a.id === 'transfer'))) // works: belongs to a store. A manager with no store of their own sees Sales only
+export const visibleAreas = (isAdmin: boolean, works = true, isOps = false, manages = false): Area[] => AREAS.filter((a) => {
+  if (a.adminOnly) return isAdmin
+  if (a.id === 'transfer') return isAdmin || isOps || manages
+  if (a.id === 'order' || a.id === 'sales') return isAdmin || manages // a store's manager; store staff do not order or see sales
+  return works // belongs to a store
+})
 
 /** An area's name and description for this person: operations see Transfer, everyone else Stock transfers. */
 export const areaText = (a: Area, isOps: boolean) => ({ label: isOps && a.opsLabel ? a.opsLabel : a.label, blurb: isOps && a.opsBlurb ? a.opsBlurb : a.blurb })

@@ -20,7 +20,7 @@ const LIVE_DELAY = 220 // ms after the last key
  * Scan a barcode or type an item number or name, and see the price, the stock at this store and how it has sold here.
  * An item can be added to the store's label print queue, which shows in Labels on every device straight away.
  */
-export default function PriceCheck({ stores, multi, onOrder, onQuote, onSales }: { stores: StoreRow[]; multi: boolean; onOrder: (j: OrderJump) => void; onQuote: (lines: Line[]) => void; onSales: (storeId: string, code: string) => void }) {
+export default function PriceCheck({ stores, multi, onOrder, onQuote, onSales }: { stores: StoreRow[]; multi: boolean; onOrder?: (j: OrderJump) => void; onQuote: (lines: Line[]) => void; onSales?: (storeId: string, code: string) => void }) {
   const toast = useToast()
   const [queuing, setQueuing] = useState(false)
   const [storeId, setStoreId] = useState(() => { try { const s = localStorage.getItem(STORE_KEY); if (s && stores.some((x) => x.id === s)) return s } catch { /* ignore */ } return stores[0]?.id ?? '' })
@@ -165,10 +165,10 @@ export default function PriceCheck({ stores, multi, onOrder, onQuote, onSales }:
           </dl>
 
           <div className="actions">
-            <button type="button" className="btn" onClick={() => onSales(storeId, it.code)}>How it has sold here</button>
+            {onSales && <button type="button" className="btn" onClick={() => onSales(storeId, it.code)}>How it has sold here</button>}
             <button type="button" className="btn" onClick={() => { track('price_check_quote', {}, storeId); onQuote([{ code: it.code, qty: '1', ownDescription: '', ownPrice: '', discPct: '' }]) }}>Start a quote</button>
             {price !== null && <button type="button" className="btn" onClick={() => void queueLabel()} disabled={queuing}>Add to print queue</button>}
-            {(st?.vendor_no ?? it.vendor_no) && <button type="button" className="btn primary" onClick={() => onOrder({ storeId, vendor: (st?.vendor_no ?? it.vendor_no)!, item: it.code })}>Order this item</button>}
+            {onOrder && (st?.vendor_no ?? it.vendor_no) && <button type="button" className="btn primary" onClick={() => onOrder({ storeId, vendor: (st?.vendor_no ?? it.vendor_no)!, item: it.code })}>Order this item</button>}
           </div>
         </section>
       )}
