@@ -1,5 +1,6 @@
 package au.com.hsw.orders.ui.screens
 
+import au.com.hsw.orders.ui.rememberBarcodeScanner
 import au.com.hsw.orders.ui.components.LoadingBlock
 import au.com.hsw.orders.ui.components.ICON_SCAN
 import au.com.hsw.orders.data.GeorgeBridge
@@ -43,9 +44,6 @@ import au.com.hsw.orders.domain.weekLabel
 import au.com.hsw.orders.ui.components.HswButton
 import au.com.hsw.orders.ui.components.HswField
 import au.com.hsw.orders.ui.components.Muted
-import com.google.mlkit.vision.barcode.common.Barcode
-import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
-import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import au.com.hsw.orders.ui.theme.HswSize
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
@@ -142,14 +140,10 @@ fun SalesItemScreen(storeId: String, initialCode: String?, onOrder: ((String, St
         ))
     }
 
-    // Google's scanner reads one code at a time. A hit beeps and shows the item; a miss beeps low and says the code was not found.
+    // A hit beeps and shows the item; a miss beeps low and says the code was not found.
+    val scanner = rememberBarcodeScanner(onMessage)
     fun scan() {
-        GmsBarcodeScanning.getClient(context, GmsBarcodeScannerOptions.Builder().enableAutoZoom().build()).startScan()
-            .addOnSuccessListener { b: Barcode ->
-                val v = b.rawValue ?: return@addOnSuccessListener
-                vm.find(v) { ok -> if (ok) Beep.ok() else { Beep.miss(); onMessage("$v is not an item we know") } }
-            }
-            .addOnFailureListener { onMessage("The scanner could not start. Type the item number instead.") }
+        scanner.read({}) { v -> vm.find(v) { ok -> if (ok) Beep.ok() else { Beep.miss(); onMessage("$v is not an item we know") } } }
     }
 
     val weeks = trend.weeks

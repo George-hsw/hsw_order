@@ -1,5 +1,6 @@
 package au.com.hsw.orders.ui.screens
 
+import au.com.hsw.orders.ui.rememberWithCamera
 import au.com.hsw.orders.ui.components.HswIconButton
 import au.com.hsw.orders.ui.components.ICON_CLOSE
 import android.Manifest
@@ -380,6 +381,7 @@ private fun MessageBox(vm: GeorgeViewModel) {
     var choosing by remember { mutableStateOf(false) }
     var pending by remember { mutableStateOf<(() -> Unit)?>(null) }
     var cameraUri by remember { mutableStateOf<Uri?>(null) }
+    val withCamera = rememberWithCamera {} // refused: nothing is taken
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok -> cameraUri?.let { if (ok) vm.attach(it) } }
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { it?.let(vm::attach) }
     val micAsk = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> if (ok) pending?.invoke() else vm.micRefused(); pending = null }
@@ -406,7 +408,7 @@ private fun MessageBox(vm: GeorgeViewModel) {
             Box {
                 IconBox(GeorgeIcons.attach, "Attach a photo", enabled = !vm.busy && !vm.preparing) { choosing = true }
                 DropdownMenu(choosing, { choosing = false }, containerColor = HswColor.paper2) {
-                    DropdownMenuItem(text = { Text("Take a photo") }, onClick = { choosing = false; vm.cameraFile().also { cameraUri = it; camera.launch(it) } })
+                    DropdownMenuItem(text = { Text("Take a photo") }, onClick = { choosing = false; withCamera { vm.cameraFile().also { cameraUri = it; camera.launch(it) } } })
                     DropdownMenuItem(text = { Text("Choose a photo") }, onClick = { choosing = false; pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) })
                 }
             }

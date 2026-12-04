@@ -109,9 +109,9 @@ class StaffTest {
     @Test fun aStoreDeviceOpensOnlyTheFourAreas() {
         assertEquals(listOf(AreaId.Quote, AreaId.StockTake, AreaId.Price, AreaId.Labels), visibleAreas(isAdmin = false, works = true, isOps = false, storeDevice = true).map { it.id })
         assertEquals(setOf(AreaId.Quote, AreaId.StockTake, AreaId.Price, AreaId.Labels), openableAreas(false, true, false, storeDevice = true))
-        // A personal login is unchanged.
-        assertEquals(visibleAreas(false, true, false), visibleAreas(false, true, false, storeDevice = false))
-        assertTrue(AreaId.Order in openableAreas(false, true, false, storeDevice = false))
+        // Personal logins: store staff get the same four; a store manager also gets Order, Stock transfers and Sales.
+        assertEquals(listOf(AreaId.Quote, AreaId.StockTake, AreaId.Price, AreaId.Labels), visibleAreas(false, true, false).map { it.id })
+        assertEquals(listOf(AreaId.Quote, AreaId.Order, AreaId.Transfer, AreaId.StockTake, AreaId.Price, AreaId.Labels, AreaId.Sales), visibleAreas(false, true, false, manages = true).map { it.id })
     }
 
     @Test fun aStoreDeviceFollowsATapOnlyIntoTheFourAreas() {
@@ -135,7 +135,7 @@ class StaffTest {
         val me = AppUser("u1", "fyshwick@hsw.com.au", "Fyshwick Store", isAdmin = true, seesAllSales = true, isOperations = true)
         val a = buildAccess("fyshwick@hsw.com.au", "u1", listOf(me), listOf(fys), storeAccount = true)
         assertTrue(a.isStoreAccount)
-        assertFalse(a.isAdmin); assertFalse(a.isArea); assertFalse(a.isOps)
+        assertFalse(a.isAdmin); assertFalse(a.isOps)
         assertEquals("Fyshwick Store", a.displayName)
         val personal = buildAccess("fyshwick@hsw.com.au", "u1", listOf(me), listOf(fys))
         assertFalse(personal.isStoreAccount); assertTrue(personal.isAdmin)

@@ -34,8 +34,8 @@ android {
         applicationId = "au.com.hsw.orders"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 4
-        versionName = "0.1.3"
+        versionCode = 5
+        versionName = "0.1.4"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables { useSupportLibrary = true }
@@ -123,7 +123,11 @@ dependencies {
     implementation(libs.supabase.realtime)
     implementation(libs.ktor.client.okhttp)
     implementation(libs.kotlinx.serialization.json)
-    implementation(libs.play.services.code.scanner)
+    // The in-app barcode scanner; the bundled model, so a first scan works without a download
+    implementation(libs.androidx.camera.camera2)
+    implementation(libs.androidx.camera.view)
+    implementation(libs.androidx.camera.mlkit)
+    implementation(libs.mlkit.barcode.scanning)
     implementation(libs.androidx.work.runtime.ktx) // George's reminders, shown as notifications when they fall due
     implementation(libs.play.services.mlkit.text.recognition) // reads item codes off a label photo on the phone (the web uses tesseract)
     implementation(platform(libs.firebase.bom))

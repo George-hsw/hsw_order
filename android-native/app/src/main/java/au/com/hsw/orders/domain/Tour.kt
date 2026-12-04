@@ -7,8 +7,13 @@ enum class Scene { Welcome, Build, Scan, Phone, Send, Docs, Sales, Pay, Stores, 
 /** tab: the web view the app moves to first. target: the control the web rings (vendor, scan, copy, bell); here only a name. */
 data class TourStep(val scene: Scene, val title: String, val body: String, val tab: String? = null, val target: String? = null)
 
-/** manager: a manager somewhere, or the admin: they also take payments and see reports. */
-fun tourSteps(isAdmin: Boolean, manager: Boolean): List<TourStep> = buildList {
+/** manager: a manager somewhere, or the admin: they also take payments and see reports. orders: may open Order and Sales (a store manager or the admin). */
+fun tourSteps(isAdmin: Boolean, manager: Boolean, orders: Boolean = true): List<TourStep> = everyStep(isAdmin, manager)
+    .filter { orders || !(it.tab == "order" || it.tab == "orders" || it.tab == "sales" || it.title in ORDER_ONLY) } // store staff do not order or see sales
+
+private val ORDER_ONLY = setOf("Type a quantity, or scan", "Hold it and start the next", "Copy into NAV") // Order steps that open no tab of their own
+
+private fun everyStep(isAdmin: Boolean, manager: Boolean): List<TourStep> = buildList {
     add(TourStep(Scene.Welcome, "Welcome to HSW", "Home lists what you can open: quotes, stock orders and sales. Press Home or the logo any time to come back. Use Next to move on, or Skip any time."))
     add(TourStep(Scene.Build, "Quotes and invoices", "Under Customer order, choose New, then the store and the customer, then add items by scanning or searching. The total, GST and due date are worked out for you.", tab = "new"))
     add(TourStep(Scene.Send, "Send it to the customer", "Download the PDF, or choose Open in email. A quote can be turned into an invoice, and Documents lists everything made so far."))
@@ -27,7 +32,7 @@ fun tourSteps(isAdmin: Boolean, manager: Boolean): List<TourStep> = buildList {
     add(TourStep(Scene.Sales, "Sales on every item", "Open Details on any item in the Order tab to see how it sold at your store in recent weeks, its rank, and the sales lost while it was out of stock. Item sales are before GST and leave out Elfa.", tab = "order"))
     if (isAdmin) add(TourStep(Scene.Send, "Load the weekly reports", "In Sales, open Upload and add the three Power BI files. Each is checked against its own totals before anything is saved, and a store sees only its own figures.", tab = "sales"))
     if (isAdmin) add(TourStep(Scene.Pay, "Analytics", "See who is using the app, what they do, any errors, and anything unusual such as a new device or overnight sign-ins.", tab = "analytics"))
-    if (isAdmin) add(TourStep(Scene.Stores, "Stores and users", "Stores lists each store and its last sync. Users is where you add people: store managers and staff, managers who read every store’s sales, and other admins.", tab = "stores"))
+    if (isAdmin) add(TourStep(Scene.Stores, "Stores and users", "Stores lists each store and its last sync. Users is where you add people: store managers and staff, and other admins.", tab = "stores"))
     add(TourStep(Scene.Done, "You are ready", "You can replay this tour from the question mark at the top. If you cannot sign in, contact support@hsw.com.au."))
 }
 

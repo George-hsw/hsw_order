@@ -27,4 +27,10 @@ class SignedInChangesTest {
         val seen = flowOf(session("a"), SessionStatus.NotAuthenticated(isSignOut = true), SessionStatus.NotAuthenticated(), session("b")).signedInChanges().toList()
         assertEquals(listOf(true, false, true), seen)
     }
+
+    @Test fun goingToTheBackgroundDoesNotStartOver() = runTest {
+        // supabase-kt: Initializing when the app stops, Authenticated again when it comes back (a photo picker, switching apps).
+        val seen = flowOf(SessionStatus.Initializing, session("a"), SessionStatus.Initializing, session("a")).signedInChanges().toList()
+        assertEquals(listOf(null, true), seen)
+    }
 }

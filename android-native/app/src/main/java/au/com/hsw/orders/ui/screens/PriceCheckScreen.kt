@@ -1,5 +1,6 @@
 package au.com.hsw.orders.ui.screens
 
+import au.com.hsw.orders.ui.rememberBarcodeScanner
 import au.com.hsw.orders.data.Usage
 import au.com.hsw.orders.domain.QuoteLine
 
@@ -53,9 +54,6 @@ import au.com.hsw.orders.ui.components.HswField
 import au.com.hsw.orders.ui.components.Muted
 import au.com.hsw.orders.ui.theme.HswColor
 import au.com.hsw.orders.ui.theme.HswSize
-import com.google.mlkit.vision.barcode.common.Barcode
-import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
-import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import java.text.NumberFormat
 import java.util.Locale
 
@@ -88,12 +86,10 @@ fun PriceCheckScreen(access: Access, onMessage: (String) -> Unit, onOrder: ((Ord
     LaunchedEffect(storeId) { vm.setStore(storeId) }
     LaunchedEffect(Unit) { vm.messages.collect(onMessage) }
 
+    val scanner = rememberBarcodeScanner(onMessage)
     fun scan() {
         scanMsg = ""
-        val options = GmsBarcodeScannerOptions.Builder().enableAutoZoom().build()
-        GmsBarcodeScanning.getClient(context, options).startScan()
-            .addOnSuccessListener { b: Barcode -> b.rawValue?.let { v -> vm.scanned(v) { ok -> if (!ok) onMessage("$v is not an item we know") } } }
-            .addOnFailureListener { onMessage("The scanner could not start. Type the item number instead.") }
+        scanner.read({}) { v -> vm.scanned(v) { ok -> if (!ok) onMessage("$v is not an item we know") } }
     }
 
     PriceCheckBody(

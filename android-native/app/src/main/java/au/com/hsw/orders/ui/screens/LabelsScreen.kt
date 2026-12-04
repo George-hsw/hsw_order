@@ -1,5 +1,6 @@
 package au.com.hsw.orders.ui.screens
 
+import au.com.hsw.orders.ui.rememberBarcodeScanner
 import android.content.ClipData
 import au.com.hsw.orders.ui.theme.animatedItems
 import android.content.Context
@@ -89,9 +90,6 @@ import au.com.hsw.orders.ui.components.Muted
 import au.com.hsw.orders.ui.theme.HswColor
 import au.com.hsw.orders.ui.theme.HswSize
 import au.com.hsw.orders.ui.theme.MotionEnter
-import com.google.mlkit.vision.barcode.common.Barcode
-import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
-import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import kotlinx.coroutines.launch
 import java.io.File
 
@@ -127,13 +125,12 @@ fun LabelsScreen(access: Access, onMessage: (String) -> Unit, vm: LabelsViewMode
     LaunchedEffect(s.draft?.job?.id) { if (s.draft != null) list.animateScrollToItem(0) }
     var ask by remember { mutableStateOf<LabelsAsk?>(null) }
 
-    // A scan session: Google's scanner reads one code at a time, so it opens again after each item until it is closed or a scan misses.
+    // A scan session: the scanner reads one code at a time, so it opens again after each item until it is closed or a scan misses.
     var scanning by remember { mutableStateOf(false) }
+    val scanner = rememberBarcodeScanner(onMessage)
     fun scan() {
         scanning = true
-        GmsBarcodeScanning.getClient(context, GmsBarcodeScannerOptions.Builder().enableAutoZoom().build()).startScan()
-            .addOnSuccessListener { b: Barcode ->
-                val value = b.rawValue ?: return@addOnSuccessListener
+        scanner.read({ scanning = false }) { value ->
                 scope.launch {
                     val st = vm.state.value
                     val now = LabelsView(st)
@@ -149,8 +146,6 @@ fun LabelsScreen(access: Access, onMessage: (String) -> Unit, vm: LabelsViewMode
                     }
                 }
             }
-            .addOnCanceledListener { scanning = false }
-            .addOnFailureListener { scanning = false; onMessage("The scanner could not start. Type the item number instead.") }
     }
     val afterCard = { if (scanning) scan() }
 

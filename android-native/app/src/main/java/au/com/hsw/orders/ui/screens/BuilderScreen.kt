@@ -1,5 +1,7 @@
 package au.com.hsw.orders.ui.screens
 
+import au.com.hsw.orders.ui.rememberBarcodeScanner
+import au.com.hsw.orders.ui.rememberWithCamera
 import au.com.hsw.orders.ui.components.RollingFigure
 import android.graphics.BitmapFactory
 import android.util.Base64
@@ -82,9 +84,6 @@ import au.com.hsw.orders.ui.openFile
 import au.com.hsw.orders.ui.shareFile
 import au.com.hsw.orders.ui.theme.HswColor
 import au.com.hsw.orders.ui.theme.HswSize
-import com.google.mlkit.vision.barcode.common.Barcode
-import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
-import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 
 /**
  * The New tab of Customer order (the web Builder): a quote, customer order, tax invoice or measurement record, its customer, items,
@@ -119,12 +118,12 @@ fun BuilderScreen(
     if (!s.started) return
     var asking by remember { mutableStateOf(false) }
 
-    // A scan session: Google's scanner reads one code at a time, so it opens again after each item until it is closed or a scan misses.
+    // A scan session: the scanner reads one code at a time, so it opens again after each item until it is closed or a scan misses.
+    val scanner = rememberBarcodeScanner(onMessage)
     fun scan() {
-        GmsBarcodeScanning.getClient(context, GmsBarcodeScannerOptions.Builder().enableAutoZoom().build()).startScan()
-            .addOnSuccessListener { b: Barcode -> val v = b.rawValue ?: return@addOnSuccessListener; if (vm.handleScan(v)) scan() }
-            .addOnFailureListener { onMessage("The scanner could not start. Type the item number instead.") }
+        scanner.read({}) { v -> if (vm.handleScan(v)) scan() }
     }
+    val withCamera = rememberWithCamera { onMessage("Allow the camera to take a photo, or add a photo instead.") }
     val photos = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia()) { vm.addPhotos(it) }
     var cameraUri by remember { mutableStateOf<android.net.Uri?>(null) }
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok -> cameraUri?.let { if (ok) vm.addPhotos(listOf(it)) } }
@@ -132,7 +131,7 @@ fun BuilderScreen(
     BuilderBody(
         access, doc, s, vm, scan = ::scan, askClear = { asking = true },
         pickPhotos = { photos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
-        takePhoto = { runCatching { vm.cameraUri().also { cameraUri = it; camera.launch(it) } }.onFailure { onMessage("The camera could not start. Add a photo instead.") } },
+        takePhoto = { withCamera { runCatching { vm.cameraUri().also { cameraUri = it; camera.launch(it) } }.onFailure { onMessage("The camera could not start. Add a photo instead.") } } },
     )
 
     val quote = s.quote

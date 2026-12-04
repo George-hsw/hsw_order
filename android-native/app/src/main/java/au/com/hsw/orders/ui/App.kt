@@ -304,6 +304,7 @@ private fun Shell(vm: AppViewModel, access: Access, onMessage: (String) -> Unit,
     var everywhere by remember { mutableStateOf(false) }
     var staffLogins by remember { mutableStateOf(false) } // a store manager's staff logins for their store's shared device
     var signOutDevice by remember { mutableStateOf(false) } // a store device asks before signing its login out
+    var signOutAsk by remember { mutableStateOf(false) } // so does everyone else
     // Managing staff logins is offered only once the server has them: asked once, for an admin or a store manager.
     val staffOn by StaffLogins.available.collectAsState()
     LaunchedEffect(access) {
@@ -335,6 +336,7 @@ private fun Shell(vm: AppViewModel, access: Access, onMessage: (String) -> Unit,
                         val stagger = remember { !homeSeen }
                         LaunchedEffect(Unit) { homeSeen = true }
                         HomePage(access, last, stagger, actions,
+                            leaveLabel = if (storeDevice) "Switch staff" else "Sign out", onLeave = { if (storeDevice) vm.staff.lock() else signOutAsk = true },
                             onPick = { id -> prefs.edit().putString(lastKey, id.key).apply(); last = id; jump = null; quoteSeed = null; salesStart = null; open = id })
                     } else {
                         AreaPage(area, AREAS.firstOrNull { it.id == area }?.labelFor(access.isOps).orEmpty(), onBack = ::goHome, actions = actions) {
@@ -349,10 +351,14 @@ private fun Shell(vm: AppViewModel, access: Access, onMessage: (String) -> Unit,
         access, onDismiss = { account = false },
         onTour = if (access.works && !storeDevice) ({ tour = true }) else null,
         onSignOutEverywhere = { everywhere = true },
-        onSignOut = { if (storeDevice) signOutDevice = true else vm.signOut() },
+        onSignOut = { if (storeDevice) signOutDevice = true else signOutAsk = true },
         staff = staff,
         onSwitchStaff = if (storeDevice) ({ vm.staff.lock() }) else null,
         onStaffLogins = if (staffOn && !storeDevice && !access.isAdmin && access.managerOf.isNotEmpty()) ({ staffLogins = true }) else null,
+    )
+    if (signOutAsk) ConfirmDialog(
+        "Sign out?", "You will need your email and password to sign in again.", "Sign out",
+        onConfirm = { vm.signOut() }, onDismiss = { signOutAsk = false },
     )
     if (signOutDevice) ConfirmDialog(
         "Sign this device out?", "The store login will need its email, password and two-step code to sign in again.", "Sign out",
@@ -361,7 +367,7 @@ private fun Shell(vm: AppViewModel, access: Access, onMessage: (String) -> Unit,
     if (staffLogins) StaffDialog(access.stores.filter { it.id in access.managerOf }, onClose = { staffLogins = false }, onMessage = onMessage)
     if (everywhere) SignOutEverywhereDialog(onConfirm = { everywhere = false; vm.signOut(everywhere = true) }, onDismiss = { everywhere = false })
     if (tour && access.works && !storeDevice) TourLayer(
-        isAdmin = access.isAdmin, manager = access.stores.isNotEmpty() || access.isAdmin,
+        isAdmin = access.isAdmin, manager = access.stores.isNotEmpty() || access.isAdmin, orders = access.inbox.isNotEmpty(),
         onShow = { v -> if (v == null) goHome() else if (!(open == areaOfView(v) && start == v)) goView(v) },
         onClose = { tour = false; if (!seenOnAccount) markSeen() },
     )
@@ -379,19 +385,20 @@ private fun AreaContent(
     s: Screen, area: AreaId, access: Access, onMessage: (String) -> Unit,
     go: (AreaId, OrderJump?, List<QuoteLine>?, SalesStart?) -> Unit,
 ) {
+    val ordering = !access.isStoreAccount && access.inbox.isNotEmpty() // Order and Sales: a store's manager or the admin, never a store device
     when (area) {
         // On a store device Price check has no Order this item or How it has sold here: both lead outside the four areas.
         AreaId.Price -> PriceCheckScreen(
             access, onMessage, onQuote = { l -> go(AreaId.Quote, null, l, null) },
-            onOrder = if (access.isStoreAccount) null else ({ j -> go(AreaId.Order, j, null, null) }),
-            onSales = if (access.isStoreAccount) null else ({ st -> go(AreaId.Sales, null, null, st) }),
+            onOrder = if (ordering) ({ j -> go(AreaId.Order, j, null, null) }) else null,
+            onSales = if (ordering) ({ st -> go(AreaId.Sales, null, null, st) }) else null,
         )
         AreaId.Quote -> QuoteArea(access, s.quoteSeed, onMessage, s.start)
-        AreaId.Order -> OrderArea(access, s.jump, onMessage, s.start)
+        AreaId.Order -> OrderArea(access.copy(stores = access.inbox), s.jump, onMessage, s.start) // the stores this person orders for
         AreaId.StockTake -> StockTakeArea(access, onMessage, s.start)
         AreaId.Labels -> Scoped(AreaId.Labels) { LabelsScreen(access, onMessage, vm = hiltViewModel()) }
         AreaId.Transfer -> Scoped(AreaId.Transfer) { TransferArea(access, onMessage, s.start) }
-        AreaId.Sales -> Scoped(AreaId.Sales, s.salesStart) { SalesArea(access, s.salesStart, onOrder = if (access.works) ({ j -> go(AreaId.Order, j, null, null) }) else null, onMessage = onMessage) }
+        AreaId.Sales -> Scoped(AreaId.Sales, s.salesStart) { SalesArea(access.copy(stores = access.inbox), s.salesStart, onOrder = if (ordering) ({ j -> go(AreaId.Order, j, null, null) }) else null, onMessage = onMessage) }
         AreaId.Admin -> Scoped(AreaId.Admin) { AdminArea(access, onMessage, s.start) }
     }
 }

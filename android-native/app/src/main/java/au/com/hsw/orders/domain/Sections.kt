@@ -32,7 +32,14 @@ val AREAS = listOf(
 /** The areas this person may open. A manager with no store of their own sees Sales only. */
 fun visibleAreas(isAdmin: Boolean, works: Boolean, isOps: Boolean, storeDevice: Boolean = false, manages: Boolean = false): List<Area> =
     if (storeDevice) AREAS.filter { it.id in STORE_DEVICE_AREAS } // a store's shared login: only the four areas the database lets it reach
-    else AREAS.filter { (!it.adminOnly || isAdmin) && (it.id != AreaId.Transfer || isAdmin || isOps || manages) && (works || it.id == AreaId.Sales || (isOps && it.id == AreaId.Transfer)) }
+    else AREAS.filter {
+        when {
+            it.adminOnly -> isAdmin
+            it.id == AreaId.Transfer -> isAdmin || isOps || manages
+            it.id == AreaId.Order || it.id == AreaId.Sales -> isAdmin || manages // a store's manager; store staff do not order or see sales
+            else -> works // belongs to a store
+        }
+    }
 
 /** The areas this person may open in this app (what Home offers, and the only ones the shell will open). */
 fun openableAreas(isAdmin: Boolean, works: Boolean, isOps: Boolean, storeDevice: Boolean, manages: Boolean = false): Set<AreaId> =

@@ -49,8 +49,8 @@ class ShellScreenshotTest {
     @get:Rule val compose = createComposeRule()
 
     private val fyshwick = StoreRow("s1", "Fyshwick", "FYS")
-    private val admin = Access("george.mridun@hsw.com.au", "George Mridun", isOwner = true, isAdmin = true, isArea = false, isOps = true, stores = listOf(fyshwick, StoreRow("s2", "Belconnen", "BEL")))
-    private val staff = Access("sam.lee@hsw.com.au", "Sam Lee", isOwner = false, isAdmin = false, isArea = false, isOps = false, stores = listOf(fyshwick), managerOf = setOf("s1"))
+    private val admin = Access("george.mridun@hsw.com.au", "George Mridun", isOwner = true, isAdmin = true, isOps = true, stores = listOf(fyshwick, StoreRow("s2", "Belconnen", "BEL")))
+    private val staff = Access("sam.lee@hsw.com.au", "Sam Lee", isOwner = false, isAdmin = false, isOps = false, stores = listOf(fyshwick), managerOf = setOf("s1"))
 
     private fun shot(name: String, content: @Composable () -> Unit) {
         compose.setContent { AppTheme { content() } }

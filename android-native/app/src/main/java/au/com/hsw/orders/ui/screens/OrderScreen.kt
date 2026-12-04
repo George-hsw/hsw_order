@@ -1,5 +1,6 @@
 package au.com.hsw.orders.ui.screens
 
+import au.com.hsw.orders.ui.rememberBarcodeScanner
 import au.com.hsw.orders.ui.components.Reveal
 import au.com.hsw.orders.ui.components.RollingFigure
 import android.content.Context
@@ -85,9 +86,6 @@ import au.com.hsw.orders.ui.components.HswField
 import au.com.hsw.orders.ui.components.Muted
 import au.com.hsw.orders.ui.theme.HswColor
 import au.com.hsw.orders.ui.theme.HswSize
-import com.google.mlkit.vision.barcode.common.Barcode
-import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
-import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import java.time.format.DateTimeFormatter
 
 /**
@@ -108,13 +106,10 @@ fun OrderScreen(access: Access, jump: OrderJump?, onMessage: (String) -> Unit, o
     if (access.stores.isEmpty()) { StateBlock("No stores yet", "Add a store on the Stores tab first."); return }
 
     var scanning by remember { mutableStateOf(false) } // a scan session: after each item the scanner opens again, as the web scanner stays open
+    val scanner = rememberBarcodeScanner(onMessage)
     fun scan() {
         scanning = true
-        val options = GmsBarcodeScannerOptions.Builder().enableAutoZoom().build()
-        GmsBarcodeScanning.getClient(context, options).startScan()
-            .addOnSuccessListener { b: Barcode -> b.rawValue?.let { v -> if (vm.handleScan(v)) Beep.ok() else { Beep.miss(); scanning = false } } }
-            .addOnCanceledListener { scanning = false }
-            .addOnFailureListener { scanning = false; onMessage("The scanner could not start. Type the item number instead.") }
+        scanner.read({ scanning = false }) { v -> if (vm.handleScan(v)) Beep.ok() else { Beep.miss(); scanning = false } }
     }
     val afterSheet = { fromScan: Boolean -> if (fromScan && scanning) scan() }
 

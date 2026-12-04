@@ -1,5 +1,6 @@
 package au.com.hsw.orders.ui.screens
 
+import au.com.hsw.orders.ui.rememberWithCamera
 import au.com.hsw.orders.ui.components.tabular
 import androidx.compose.material3.LocalTextStyle
 import android.Manifest
@@ -442,7 +443,8 @@ fun SpaceMeasureDialog(vm: GeorgeViewModel, onUse: (String) -> Unit, onClose: ()
     var cameraUri by remember { mutableStateOf<Uri?>(null) }
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok -> cameraUri?.let { if (ok) measure(it) } }
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { it?.let(::measure) }
-    fun openCamera() { error = ""; vm.cameraFile().also { cameraUri = it; runCatching { camera.launch(it) }.onFailure { error = "The camera could not open. Choose a photo instead." } } }
+    val withCamera = rememberWithCamera { error = "Allow the camera to take a photo." }
+    fun openCamera() = withCamera { error = ""; vm.cameraFile().also { cameraUri = it; runCatching { camera.launch(it) }.onFailure { error = "The camera could not open. Choose a photo instead." } } }
     LaunchedEffect(Unit) { openCamera() } // the camera opens as soon as this screen does
 
     val wn = jsNumber(w); val hn = jsNumber(h); val dn = jsNumber(d)

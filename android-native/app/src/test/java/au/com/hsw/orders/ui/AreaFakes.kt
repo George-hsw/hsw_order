@@ -32,8 +32,8 @@ object AreaFakes {
     val fyshwick = StoreRow("s1", "Fyshwick", "FYS")
     val belconnen = StoreRow("s2", "Belconnen", "BEL")
     private val names = mapOf("sam.lee@hsw.com.au" to "Sam Lee", "priya.nair@hsw.com.au" to "Priya Nair", "tom.walsh@hsw.com.au" to "Tom Walsh")
-    val staff = Access("sam.lee@hsw.com.au", "Sam Lee", isOwner = false, isAdmin = false, isArea = false, isOps = false, stores = listOf(fyshwick), names = names, managerOf = setOf("s1"))
-    val admin = Access("george.mridun@hsw.com.au", "George Mridun", isOwner = true, isAdmin = true, isArea = false, isOps = true, stores = listOf(fyshwick, belconnen), names = names)
+    val staff = Access("sam.lee@hsw.com.au", "Sam Lee", isOwner = false, isAdmin = false, isOps = false, stores = listOf(fyshwick), names = names, managerOf = setOf("s1"))
+    val admin = Access("george.mridun@hsw.com.au", "George Mridun", isOwner = true, isAdmin = true, isOps = true, stores = listOf(fyshwick, belconnen), names = names)
 
     /** Today at a time in Canberra, as an ISO instant (stock synced this morning, an order started an hour ago). */
     fun todayAt(hour: Int, minute: Int = 0): String = LocalDate.now(zone).atTime(hour, minute).atZone(zone).toInstant().toString()

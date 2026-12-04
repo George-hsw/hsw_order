@@ -81,7 +81,6 @@ fun initials(displayName: String, email: String): String {
 /** What this person is, for the account sheet: Admin, Manager (every store's sales), Operations, and the stores they belong to. */
 fun roleLine(access: Access): String = buildList {
     if (access.isAdmin) add("Admin")
-    if (access.isArea) add("Manager")
     if (access.isOps && !access.isAdmin) add("Operations")
     if (!access.isAdmin) access.stores.forEach { s -> add(if (s.id in access.managerOf) "${s.name} (manager)" else s.name) }
 }.joinToString(", ")
@@ -160,7 +159,7 @@ fun AccountButton(access: Access, staff: StaffUnlocked? = null, onClick: () -> U
 /** Home under its bar: the tiles straight under the centred wordmark. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HomePage(access: Access, last: AreaId?, stagger: Boolean, actions: @Composable RowScope.() -> Unit, onPick: (AreaId) -> Unit) {
+fun HomePage(access: Access, last: AreaId?, stagger: Boolean, actions: @Composable RowScope.() -> Unit, leaveLabel: String = "Sign out", onLeave: (() -> Unit)? = null, onPick: (AreaId) -> Unit) {
     val scroll = TopAppBarDefaults.pinnedScrollBehavior()
     val page = rememberScrollState()
     val scrolled by remember { derivedStateOf { page.value > 0 } }
@@ -169,7 +168,7 @@ fun HomePage(access: Access, last: AreaId?, stagger: Boolean, actions: @Composab
         containerColor = HswColor.paper,
         topBar = { HomeTopBar(scrolled, scroll, actions) },
     ) { padding ->
-        HomeScreen(access, last, onPick, contentPadding = padding, stagger = stagger, page = page)
+        HomeScreen(access, last, onPick, contentPadding = padding, stagger = stagger, page = page, leaveLabel = leaveLabel, onLeave = onLeave)
     }
 }
 

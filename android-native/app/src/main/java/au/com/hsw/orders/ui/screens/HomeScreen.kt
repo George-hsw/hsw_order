@@ -36,6 +36,7 @@ import au.com.hsw.orders.domain.BUILT_AREAS
 import au.com.hsw.orders.domain.blurbFor
 import au.com.hsw.orders.domain.labelFor
 import au.com.hsw.orders.domain.visibleAreas
+import au.com.hsw.orders.ui.components.HswButton
 import au.com.hsw.orders.ui.components.LineIcon
 import au.com.hsw.orders.ui.components.shelfStrip
 import au.com.hsw.orders.ui.components.Muted
@@ -54,7 +55,7 @@ import au.com.hsw.orders.ui.theme.riseIn
 @Composable
 fun HomeScreen(
     access: Access, last: AreaId?, onPick: (AreaId) -> Unit, contentPadding: PaddingValues = PaddingValues(), stagger: Boolean = false,
-    page: ScrollState = rememberScrollState(),
+    page: ScrollState = rememberScrollState(), leaveLabel: String = "Sign out", onLeave: (() -> Unit)? = null,
 ) {
     // Only areas that exist in the app are offered.
     val areas = visibleAreas(access.isAdmin, access.works, access.isOps, access.isStoreAccount, access.inbox.isNotEmpty()).filter { it.id in BUILT_AREAS } // a store device: the four areas
@@ -79,6 +80,7 @@ fun HomeScreen(
                 if (pair.size == 1) Spacer(Modifier.weight(1f))
             }
         }
+        onLeave?.let { HswButton(leaveLabel, it, Modifier.fillMaxWidth().padding(top = HswSize.spaceMd), primary = false) }
     }
 }
 

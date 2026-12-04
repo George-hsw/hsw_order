@@ -107,19 +107,20 @@ class NoticesViewModel @Inject constructor(
         if (ids.isEmpty()) { all = emptyList(); _state.update { it.copy(loading = false) }; publish(); return }
         _state.update { it.copy(loading = true) }
         mainJob = viewModelScope.launch {
-            val few = ids.size <= FEW_STORES
+            val orderIds = a.inbox.map { it.id } // order notices: only for the stores this person orders for
+            val few = orderIds.isNotEmpty() && orderIds.size <= FEW_STORES
             val now = Instant.now()
             coroutineScope {
                 val customer = async { within { context.customerOrders(ids) } }
-                val low = async { if (few) within { repo.lowStock(ids) } else Result.success(emptyList()) }
-                val fresh = async { if (few) within { repo.newItems(ids) } else Result.success(emptyList()) }
-                val list = async { within { orders.listOrders(ids) } }
+                val low = async { if (few) within { repo.lowStock(orderIds) } else Result.success(emptyList()) }
+                val fresh = async { if (few) within { repo.newItems(orderIds) } else Result.success(emptyList()) }
+                val list = async { if (orderIds.isNotEmpty()) within { orders.listOrders(orderIds) } else Result.success(emptyList()) }
                 val overdue = async { within { repo.overdueInvoices(ids) } }
                 val syncs = async { within { admin.syncRuns() } }
                 val dismissed = async { within { repo.dismissals() } }
                 val weeks = async { if (a.isAdmin) within { sales.weeks() } else Result.success(emptyList()) }
                 val events = async { if (a.isAdmin) within { admin.events(now.minusSeconds(EVENT_DAYS * 86_400)).first } else Result.success(emptyList()) }
-                val needs = async { if (few) within { orders.orderNeeds(ids) } else Result.success(null) }
+                val needs = async { if (few) within { orders.orderNeeds(orderIds) } else Result.success(null) }
                 val incoming = async { within { closures.incoming(a.inbox.map { it.id }) } }
                 val checks = listOf(customer, low, fresh, list, overdue, syncs, weeks, events, needs, incoming).map { it.await() }
                 val inc = incoming.await().getOrDefault(Incoming(emptyList(), emptyList()))

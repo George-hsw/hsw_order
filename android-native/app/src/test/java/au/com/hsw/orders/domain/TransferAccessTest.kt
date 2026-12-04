@@ -11,7 +11,7 @@ import org.junit.Test
 class TransferAccessTest {
     private val stores = listOf(StoreRow("s1", "Artarmon"), StoreRow("s2", "Brookvale"))
     private fun person(managerOf: Set<String> = emptySet(), ops: Boolean = false) =
-        Access("x@hsw.com.au", "X", isOwner = false, isAdmin = false, isArea = false, isOps = ops, stores = stores, managerOf = managerOf)
+        Access("x@hsw.com.au", "X", isOwner = false, isAdmin = false, isOps = ops, stores = stores, managerOf = managerOf)
 
     private fun has(a: Access) = AreaId.Transfer in openableAreas(a.isAdmin, a.works, a.isOps, storeDevice = false, manages = a.inbox.isNotEmpty())
 

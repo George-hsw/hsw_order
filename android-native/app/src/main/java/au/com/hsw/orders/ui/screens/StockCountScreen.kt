@@ -1,5 +1,6 @@
 package au.com.hsw.orders.ui.screens
 
+import au.com.hsw.orders.ui.rememberBarcodeScanner
 import au.com.hsw.orders.data.Usage
 import au.com.hsw.orders.ui.theme.animatedItems
 import androidx.compose.foundation.background
@@ -69,9 +70,6 @@ import au.com.hsw.orders.ui.components.HswField
 import au.com.hsw.orders.ui.components.Muted
 import au.com.hsw.orders.ui.theme.HswColor
 import au.com.hsw.orders.ui.theme.HswSize
-import com.google.mlkit.vision.barcode.common.Barcode
-import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
-import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -361,19 +359,14 @@ fun StockCountScreen(
     val d = remember(s) { CountDerived(s) }
 
     var scanning by remember { mutableStateOf(false) } // a scan session: after each item the scanner opens again, as the web scanner stays open
+    val scanner = rememberBarcodeScanner(onMessage)
     fun scan() {
         scanning = true
-        val options = GmsBarcodeScannerOptions.Builder().enableAutoZoom().build()
-        GmsBarcodeScanning.getClient(context, options).startScan()
-            .addOnSuccessListener { b: Barcode ->
-                val v = b.rawValue ?: return@addOnSuccessListener
-                if (s.sheet != null) return@addOnSuccessListener // one item at a time
-                vm.viewModelScope.launch {
-                    if (vm.find(v, fromScan = true)) Beep.ok() else { Beep.miss(); scanning = false; onMessage("$v is not an item we know") }
-                }
+        scanner.read({ scanning = false }) { v ->
+            if (s.sheet == null) vm.viewModelScope.launch { // one item at a time
+                if (vm.find(v, fromScan = true)) Beep.ok() else { Beep.miss(); scanning = false; onMessage("$v is not an item we know") }
             }
-            .addOnCanceledListener { scanning = false }
-            .addOnFailureListener { scanning = false; onMessage("The scanner could not start. Type the item number instead.") }
+        }
     }
     val afterSheet = { fromScan: Boolean -> if (fromScan && scanning) scan() }
 

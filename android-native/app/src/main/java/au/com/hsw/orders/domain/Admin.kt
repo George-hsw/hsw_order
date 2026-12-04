@@ -12,21 +12,20 @@ import java.time.ZoneId
 const val MAX_STORES = 25
 
 /** A store permission as people read it: manager, or staff shown as "Store". */
-val ROLE_LABEL = mapOf("admin" to "Admin", "manager" to "Manager", "staff" to "Store")
+val ROLE_LABEL = mapOf("admin" to "Admin", "manager" to "Store manager", "staff" to "Store staff")
 
 /** The longer permission words in a store's "Add a person" form. */
-val PERMISSION = mapOf("manager" to "Manager: whole store, and gets its payment emails", "staff" to "Store: whole store (quotes, orders, payments, reports)")
+val PERMISSION = mapOf("manager" to "Store manager: everything for the store, and gets its payment emails", "staff" to "Store staff: quotes, payments, stock take, price check and labels")
 
 enum class UserLevel(val key: String, val label: String, val help: String) {
-    Store("store", "Store user", "Works in the stores they are added to, as a manager or as store staff."),
-    Area("area", "Manager", "Reads every store’s sales and nothing else. Cannot order, quote, count stock or change anything."),
+    Store("store", "Store user", "Works in the stores they are added to, as store manager or store staff."),
     Admin("admin", "Admin", "Sees and changes everything in every store: stores, people, sales and analytics."),
 }
 
-fun levelOf(p: AppUser): UserLevel = if (p.isAdmin) UserLevel.Admin else if (p.seesAllSales) UserLevel.Area else UserLevel.Store
+fun levelOf(p: AppUser): UserLevel = if (p.isAdmin) UserLevel.Admin else UserLevel.Store
 
 /** Who the Users list shows: everyone, or one kind of access. */
-enum class UserFilter(val label: String, val level: UserLevel?) { All("Everyone", null), Admins("Admins", UserLevel.Admin), Managers("Managers", UserLevel.Area), StoreUsers("Store users", UserLevel.Store) }
+enum class UserFilter(val label: String, val level: UserLevel?) { All("Everyone", null), Admins("Admins", UserLevel.Admin), StoreUsers("Store users", UserLevel.Store) }
 
 /** Everyone but the main admin (shown on its own row), matching the filter and the search, by name. */
 fun userList(people: List<AppUser>, filter: UserFilter, query: String): List<AppUser> {
@@ -48,27 +47,44 @@ fun noStoreText(p: AppUser): String = when {
     else -> "No store yet"
 }
 
+/** What a person is added as: one choice. More stores, or operations on top, are given afterwards. */
+enum class AddRole(val key: String, val label: String, val help: String) {
+    Staff("staff", "Store staff", "Quotes, payments, stock take, price check and labels for the store."),
+    Manager("manager", "Store manager", "Everything for the store: also orders, sales and stock transfers sent to it."),
+    Operations("ops", "Operations", "Sends stock transfers to stores. No store of their own."),
+    Admin("admin", "Admin", UserLevel.Admin.help);
+
+    val inStore get() = this == Staff || this == Manager
+}
+
+fun roleHelp(role: AddRole, canAdmin: Boolean) = role.help + if (!canAdmin) " Only the main admin can make someone an admin." else ""
+
 /**
  * What the Add user form asks the manage-user function to do. A known person gets the access with no new password; someone new goes to the
  * password dialog with their name added.
  */
-fun addUserBody(level: UserLevel, email: String, storeId: String, role: String): Map<String, Any> = when (level) {
-    UserLevel.Store -> mapOf("action" to "add", "store_id" to storeId, "email" to email, "role" to role)
-    UserLevel.Area -> mapOf("action" to "set_area", "email" to email, "enabled" to true)
-    UserLevel.Admin -> mapOf("action" to "set_admin", "email" to email, "admin" to true)
+fun addUserBody(role: AddRole, email: String, storeId: String): Map<String, Any> = when (role) {
+    AddRole.Staff, AddRole.Manager -> mapOf("action" to "add", "store_id" to storeId, "email" to email, "role" to role.key)
+    AddRole.Operations -> mapOf("action" to "set_operations", "email" to email, "enabled" to true)
+    AddRole.Admin -> mapOf("action" to "set_admin", "email" to email, "admin" to true)
 }
+
+/** The call for a person who already has a login: operations is given by their id. */
+fun knownUserBody(role: AddRole, p: AppUser, email: String, storeId: String): Map<String, Any> =
+    if (role == AddRole.Operations) mapOf("action" to "set_operations", "user_id" to p.userId, "enabled" to true) else addUserBody(role, email, storeId)
 
 /** The Add user form's state for an email: whether it is the main admin, already has this access, or already has a login. */
 data class AddUserCheck(val clean: String, val known: AppUser?, val isMain: Boolean, val same: Boolean)
 
-fun checkAddUser(email: String, level: UserLevel, people: List<AppUser>): AddUserCheck {
+fun checkAddUser(email: String, role: AddRole, people: List<AppUser>): AddUserCheck {
     val clean = email.trim().lowercase()
     val known = people.firstOrNull { it.email.lowercase() == clean }
-    return AddUserCheck(clean, known, clean == ADMIN_EMAIL, known != null && levelOf(known) == level && level != UserLevel.Store)
+    val same = known != null && ((role == AddRole.Admin && known.isAdmin) || (role == AddRole.Operations && known.isOperations))
+    return AddUserCheck(clean, known, clean == ADMIN_EMAIL, same)
 }
 
 /** The toast after a known person is given access. */
-fun addedText(name: String, level: UserLevel) = "$name is now ${when (level) { UserLevel.Admin -> "an admin"; UserLevel.Area -> "a manager"; UserLevel.Store -> "in this store" }}."
+fun addedText(name: String, role: AddRole) = "$name is now ${when (role) { AddRole.Admin -> "an admin"; AddRole.Operations -> "in operations"; else -> "in this store" }}."
 
 /**
  * The calls that move a person from one kind of access to another, in order (the web's pickLevel): first take away what they had, then give the
@@ -77,10 +93,8 @@ fun addedText(name: String, level: UserLevel) = "$name is now ${when (level) { U
 fun levelChange(p: AppUser, next: UserLevel): List<Map<String, Any>> = buildList {
     val now = levelOf(p)
     if (now == UserLevel.Admin) add(mapOf("action" to "set_admin", "user_id" to p.userId, "admin" to false))
-    if (now == UserLevel.Area) add(mapOf("action" to "set_area", "user_id" to p.userId, "enabled" to false))
     when (next) {
         UserLevel.Admin -> add(mapOf("action" to "set_admin", "email" to p.email, "admin" to true))
-        UserLevel.Area -> add(mapOf("action" to "set_area", "email" to p.email, "enabled" to true))
         UserLevel.Store -> Unit
     }
 }

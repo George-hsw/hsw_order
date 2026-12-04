@@ -9,6 +9,9 @@
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <!-- Asking George by voice: asked for the first time the microphone is tapped. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- The barcode scanner inside the app, and photos: asked for the first time it is used. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
 
     <!-- The phone's own voice, to read George's answers aloud. -->
     <queries>

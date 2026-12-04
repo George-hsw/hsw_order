@@ -14,7 +14,7 @@ import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Columns
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.transform
+import kotlinx.coroutines.flow.flow
 import java.io.IOException
 import java.time.LocalDate
 import javax.inject.Inject
@@ -38,14 +38,20 @@ sealed interface SignInResult {
  * Authenticated status, and a failed refresh is reported too; neither may rebuild the app and send
  * the person back to Home, so a refresh failure is skipped and repeats are dropped.
  */
-internal fun Flow<SessionStatus>.signedInChanges(): Flow<Boolean?> = transform {
-    when (it) {
-        is SessionStatus.Authenticated -> emit(true)
-        is SessionStatus.NotAuthenticated -> emit(false)
-        is SessionStatus.Initializing -> emit(null)
-        is SessionStatus.RefreshFailure -> Unit
-    }
-}.distinctUntilChanged()
+internal fun Flow<SessionStatus>.signedInChanges(): Flow<Boolean?> {
+    val statuses = this
+    return flow {
+        var known = false // supabase-kt says Initializing again every time the app goes to the background; only the first one means "checking"
+        statuses.collect {
+            when (it) {
+                is SessionStatus.Authenticated -> { known = true; emit(true) }
+                is SessionStatus.NotAuthenticated -> { known = true; emit(false) }
+                is SessionStatus.Initializing -> if (!known) emit(null)
+                is SessionStatus.RefreshFailure -> Unit
+            }
+        }
+    }.distinctUntilChanged()
+}
 
 @Singleton
 class AuthRepository @Inject constructor(private val client: SupabaseClient) {

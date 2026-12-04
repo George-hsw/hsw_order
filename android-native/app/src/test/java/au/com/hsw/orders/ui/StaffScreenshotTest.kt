@@ -45,7 +45,7 @@ class StaffScreenshotTest {
     private val zone = ZoneId.of("Australia/Sydney")
     private val now = Instant.parse("2026-12-03T03:30:00Z") // 2:30 pm in Sydney
     private val fyshwick = StoreRow("s1", "Fyshwick", "FYS")
-    private val store = Access("store.fyshwick@hsw.com.au", "", isOwner = false, isAdmin = false, isArea = false, isOps = false, stores = listOf(fyshwick), isStoreAccount = true)
+    private val store = Access("store.fyshwick@hsw.com.au", "", isOwner = false, isAdmin = false, isOps = false, stores = listOf(fyshwick), isStoreAccount = true)
     private val sam = StaffUnlocked("sess", "st1", "Sam Taylor", "s1")
 
     private fun shot(name: String, content: @Composable () -> Unit) {

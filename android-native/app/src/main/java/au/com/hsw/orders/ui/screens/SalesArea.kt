@@ -126,8 +126,8 @@ class SalesViewModel @Inject constructor(private val repo: SalesRepository) : Vi
         this.access = access
         viewModelScope.launch {
             try {
-                // An area manager reads every store's sales (stores_basic); everyone else, their own stores. The admin's league and upload use every store, closed ones too.
-                val stores = if (access.isArea) repo.areaStores() else access.stores
+                // The stores this person manages (the shell passes only those; an admin has them all). The admin's league and upload use every store, closed ones too.
+                val stores = access.stores
                 val all = if (access.isAdmin) repo.allStores() else stores
                 val id = start?.storeId?.takeIf { s -> stores.any { it.id == s } } ?: saved?.takeIf { s -> stores.any { it.id == s } } ?: stores.firstOrNull()?.id ?: ""
                 _state.update { it.copy(stores = Async(stores, false), allStores = all, storeId = id) }
@@ -205,7 +205,7 @@ fun SalesArea(access: Access, start: SalesStart?, onOrder: ((OrderJump) -> Unit)
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("hsw", Context.MODE_PRIVATE) }
     val isAdmin = access.isAdmin
-    val seesAll = access.isAdmin || access.isArea
+    val seesAll = access.isAdmin
     LaunchedEffect(Unit) { vm.start(access, prefs.getString(STORE_KEY, null), start) }
     val s by vm.state.collectAsState()
     var sub by rememberSaveable { mutableStateOf(if (start != null) SalesSub.Item else SalesSub.Store) }

@@ -81,10 +81,6 @@ class SalesRepository @Inject constructor(private val client: SupabaseClient, pr
 
     // ----- what a store sees -----
 
-    /** The stores an area manager may read sales for: every trading store by name and code (the stores_basic view). */
-    suspend fun areaStores(): List<StoreRow> = db {
-        client.from("stores_basic").select(Columns.raw("id,name,code,active")) { order("name", Order.ASCENDING) }.rows<StoreRow>().filter { it.active }
-    }
     /** The admin's full store list, including stores that have closed (the uploads match report rows to them). */
     suspend fun allStores(): List<StoreRow> = db {
         client.from("stores").select(Columns.raw("id,name,code,active")) { order("name", Order.ASCENDING) }.rows<StoreRow>()

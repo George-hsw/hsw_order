@@ -51,7 +51,10 @@ import au.com.hsw.orders.domain.MFA_MODE_LABEL
 import au.com.hsw.orders.domain.ROLE_LABEL
 import au.com.hsw.orders.domain.UserFilter
 import au.com.hsw.orders.domain.UserLevel
+import au.com.hsw.orders.domain.AddRole
 import au.com.hsw.orders.domain.addUserBody
+import au.com.hsw.orders.domain.knownUserBody
+import au.com.hsw.orders.domain.roleHelp
 import au.com.hsw.orders.domain.addedText
 import au.com.hsw.orders.domain.canChangePerson
 import au.com.hsw.orders.domain.checkAddUser
@@ -75,9 +78,9 @@ private val ROLE_OPTIONS = listOf("staff" to ROLE_LABEL.getValue("staff"), "mana
 private fun storesOf(p: AppUser, members: List<Member>, stores: List<AdminStore>): List<Pair<Member, AdminStore>> =
     members.filter { it.userId == p.userId }.mapNotNull { m -> stores.firstOrNull { it.id == m.storeId }?.let { m to it } }
 
-private fun levelTone(l: UserLevel) = when (l) { UserLevel.Admin -> Tone.Promo; UserLevel.Area -> Tone.Warn; UserLevel.Store -> Tone.Plain }
+private fun levelTone(l: UserLevel) = when (l) { UserLevel.Admin -> Tone.Promo; UserLevel.Store -> Tone.Plain }
 
-/** Admin only (web Users.tsx). Everyone who can sign in, what each can do, and where. Admins change everything; managers only read sales. */
+/** Admin only (web Users.tsx). Everyone who can sign in, what each can do, and where. Admins change everything. */
 @Composable
 fun UsersScreen(access: Access, vm: AdminViewModel) {
     val s by vm.state.collectAsState()
@@ -93,7 +96,7 @@ fun UsersScreen(access: Access, vm: AdminViewModel) {
     LazyColumn(Modifier.fillMaxSize().imePadding(), contentPadding = PaddingValues(HswSize.spaceMd), verticalArrangement = Arrangement.spacedBy(HswSize.spaceSm)) {
         item(key = "head") {
             Column(verticalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
-                ScreenLead("Everyone who can sign in.", detail = "Admins change everything. Managers read every store’s sales and nothing else. Store users work in their own stores.")
+                ScreenLead("Everyone who can sign in.", detail = "Admins change everything. Store users work in their own stores, as store manager or store staff.")
                 HswButton("Add user", { adding = true }, Modifier.fillMaxWidth(), icon = ICON_PLUS)
             }
         }
@@ -127,7 +130,7 @@ private fun PersonRow(p: AppUser, mine: List<Pair<Member, AdminStore>>, onOpen: 
         Text(p.fullName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = if (p.active) HswColor.ink else HswColor.muted)
         Muted(p.email)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(HswSize.space2xs), verticalArrangement = Arrangement.spacedBy(HswSize.space2xs)) {
-            ToneChip(level.label, levelTone(level))
+            if (level == UserLevel.Admin || mine.isNotEmpty() || !p.isOperations) ToneChip(level.label, levelTone(level))
             if (p.isOperations) ToneChip("Operations")
             if (p.aiEnabled || level == UserLevel.Admin) ToneChip("George")
             if (p.active) ToneChip("Active", Tone.Ok) else ToneChip("Cannot sign in", Tone.Warn)
@@ -142,11 +145,11 @@ private fun PersonRow(p: AppUser, mine: List<Pair<Member, AdminStore>>, onOpen: 
     }
 }
 
-/** The three kinds of access, the chosen one pressed, and a line saying what it means. Admin is only for the main admin to give. */
+/** The two kinds of access, the chosen one pressed, and a line saying what it means. Admin is only for the main admin to give. */
 @Composable
 private fun LevelPick(value: UserLevel, onPick: (UserLevel) -> Unit, canAdmin: Boolean, disabled: Boolean = false) {
     Row(Modifier.fillMaxWidth().border(1.dp, HswColor.field, MaterialTheme.shapes.small).background(HswColor.paper2, MaterialTheme.shapes.small).padding(HswSize.space3xs), horizontalArrangement = Arrangement.spacedBy(HswSize.space3xs)) {
-        listOf(UserLevel.Store, UserLevel.Area, UserLevel.Admin).forEach { l ->
+        listOf(UserLevel.Store, UserLevel.Admin).forEach { l ->
             val on = l == value
             val enabled = !disabled && !(l == UserLevel.Admin && !canAdmin)
             Text(
@@ -168,33 +171,32 @@ private fun AddUserDialog(stores: List<AdminStore>, people: List<AppUser>, isOwn
     val scope = rememberCoroutineScope()
     var email by remember { mutableStateOf("") }
     var name by remember { mutableStateOf("") }
-    var level by remember { mutableStateOf(UserLevel.Store) }
+    var role by remember { mutableStateOf(AddRole.Staff) }
     var storeId by remember { mutableStateOf(stores.firstOrNull()?.id.orEmpty()) }
-    var role by remember { mutableStateOf("staff") }
     var busy by remember { mutableStateOf(false) }
     var creating by remember { mutableStateOf<Map<String, Any?>?>(null) }
     var ask by remember { mutableStateOf<AdminAsk?>(null) }
-    val c = checkAddUser(email, level, people)
+    val c = checkAddUser(email, role, people)
     val known = c.known
     val suggestions = remember(email, people) {
         val t = email.trim().lowercase()
         if (t.isEmpty() || known != null) emptyList() else people.filter { it.email.lowercase().contains(t) || it.fullName.lowercase().contains(t) }.take(5)
     }
-    val canSubmit = !busy && !c.isMain && !c.same && !(level == UserLevel.Store && storeId.isEmpty()) && c.clean.isNotEmpty() && (known != null || name.trim().isNotEmpty())
+    val canSubmit = !busy && !c.isMain && !c.same && !(role.inStore && storeId.isEmpty()) && c.clean.isNotEmpty() && (known != null || name.trim().isNotEmpty())
 
     fun give(body: Map<String, Any?>, who: AppUser) {
         busy = true
         scope.launch {
             val ok = vm.call(body)
             busy = false
-            if (ok) { vm.say(addedText(who.fullName, level)); vm.load(); onClose() }
+            if (ok) { vm.say(addedText(who.fullName, role)); vm.load(); onClose() }
         }
     }
     fun submit() {
         if (!canSubmit) return
-        val body = addUserBody(level, c.clean, storeId, role)
-        if (known == null) { creating = body + ("full_name" to name.trim()); return }
-        if (level == UserLevel.Admin) ask = AdminAsk("Make ${known.fullName} an admin?", "They will see and change everything in every store. They keep their password.", "Make admin") { give(body, known) }
+        if (known == null) { creating = addUserBody(role, c.clean, storeId) + ("full_name" to name.trim()); return }
+        val body = knownUserBody(role, known, c.clean, storeId)
+        if (role == AddRole.Admin) ask = AdminAsk("Make ${known.fullName} an admin?", "They will see and change everything in every store. They keep their password.", "Make admin") { give(body, known) }
         else give(body, known)
     }
 
@@ -209,13 +211,11 @@ private fun AddUserDialog(stores: List<AdminStore>, people: List<AppUser>, isOwn
             }
         }
         if (known != null) FactRow("Name", known.fullName) else HswField("Name", name, { name = it })
-        LevelPick(level, { level = it }, isOwner)
-        if (level == UserLevel.Store) {
-            Picker("Store", stores.map { it.id to it.name }, storeId, { storeId = it })
-            Picker("Permission", ROLE_OPTIONS, role, { role = it })
-        }
+        Picker("Role", AddRole.entries.filter { it != AddRole.Admin || isOwner }.map { it.key to it.label }, role.key, { key -> role = AddRole.entries.first { it.key == key } })
+        Muted(roleHelp(role, isOwner))
+        if (role.inStore) Picker("Store", stores.map { it.id to it.name }, storeId, { storeId = it })
         if (c.isMain) Text("That is the main admin address.", color = HswColor.error, style = MaterialTheme.typography.bodyMedium)
-        if (c.same && known != null) Text("${known.fullName} is already ${if (level == UserLevel.Admin) "an admin" else "a manager"}.", color = HswColor.error, style = MaterialTheme.typography.bodyMedium)
+        if (c.same && known != null) Text("${known.fullName} is already ${if (role == AddRole.Admin) "an admin" else "in operations"}.", color = HswColor.error, style = MaterialTheme.typography.bodyMedium)
         if (known != null && !c.same && !c.isMain) Muted("${known.fullName} already has a login, so no new password is needed.")
         Actions {
             HswButton("Cancel", onClose, primary = false, enabled = !busy)
@@ -260,7 +260,7 @@ private fun PersonDialog(p: AppUser, stores: List<AdminStore>, members: List<Mem
         when {
             next == UserLevel.Admin -> ask = AdminAsk("Make ${p.fullName} an admin?", "They will see and change everything in every store, including people, stores, sales and analytics.", "Make admin") { apply() }
             level == UserLevel.Admin -> ask = AdminAsk("Remove ${p.fullName} as an admin?",
-                "They keep their login. They go back to ${if (next == UserLevel.Area) "reading every store’s sales" else "only the stores they belong to"}.", "Remove admin") { apply() }
+                "They keep their login. They go back to only the stores they belong to.", "Remove admin") { apply() }
             else -> apply()
         }
     }
@@ -274,7 +274,6 @@ private fun PersonDialog(p: AppUser, stores: List<AdminStore>, members: List<Mem
 
         if (level != UserLevel.Admin) {
             PanelHead("Stores")
-            if (level == UserLevel.Area) Muted("A manager reads every store’s sales. A store added here also lets them work in it.")
             if (mine.isEmpty()) Muted(if (level == UserLevel.Store && !p.isOperations) "Not in any store yet, so they cannot use the app until you add one." else "Not in a store of their own.")
             mine.forEach { (m, st) ->
                 OrderCard {
