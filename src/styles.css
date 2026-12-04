@@ -116,7 +116,7 @@ fieldset.plain { border: 0; padding: 0; margin: 0; min-width: 0; }
 .finder { position: relative; margin-bottom: var(--space-md); }
 .findrow { display: flex; gap: var(--space-xs); }
 .findrow input { flex: 1; }
-.results { position: absolute; z-index: var(--z-dropdown); inset-inline: 0; margin: var(--space-2xs) 0 0; padding: var(--space-2xs); list-style: none; background: var(--color-paper-2); border-radius: var(--radius-card); box-shadow: var(--shadow-lift); max-height: 320px; overflow: auto; }
+.results { position: absolute; z-index: var(--z-dropdown); inset-inline: 0; margin: var(--space-2xs) 0 0; padding: var(--space-2xs); list-style: none; background: var(--color-paper-2); border-radius: var(--radius-card); box-shadow: var(--shadow-lift); max-height: 320px; overflow: auto; border-block: var(--radius-card) solid transparent; padding-block: 0; }
 .results li { padding: var(--space-xs) var(--space-sm); cursor: pointer; display: flex; gap: var(--space-sm); border-radius: var(--radius-pill); }
 .results li:hover { background: var(--color-paper-3); }
 .results li span { margin-left: auto; white-space: nowrap; color: var(--color-muted); font-family: var(--font-outlier); font-size: var(--text-sm); }
@@ -186,8 +186,10 @@ tr.inactive { opacity: 0.6; }
 .login .otp { font-family: var(--font-outlier); font-size: var(--text-2xl); letter-spacing: 0.4em; text-align: center; padding-left: 0.4em; }
 .modal { position: fixed; inset: 0; background: var(--color-scrim); z-index: var(--z-modal); display: flex; align-items: center; justify-content: center; padding: var(--space-md); }
 .modalbox { background: var(--color-paper-2); width: 100%; max-width: 480px; max-height: 92svh; overflow: auto; padding: var(--space-lg); border-radius: var(--radius-entry); box-shadow: 0 0 0 1px var(--color-ink), var(--shadow-lift); }
+/* Scrolling popups: a clear border the size of the corner keeps the scrollbar off the rounded corners */
+.modalbox { border-block: var(--radius-entry) solid transparent; padding-block: calc(var(--space-lg) - var(--radius-entry)); }
 .modalbox { position: relative; }
-.modal-x { position: absolute; top: var(--space-sm); right: var(--space-sm); width: 40px; height: 40px; display: grid; place-items: center; padding: 0; border: 0; background: none; border-radius: var(--radius-pill); color: var(--color-ink-2); }
+.modal-x { position: absolute; top: calc(var(--space-sm) - var(--radius-entry)); right: var(--space-sm); width: 40px; height: 40px; display: grid; place-items: center; padding: 0; border: 0; background: none; border-radius: var(--radius-pill); color: var(--color-ink-2); }
 .modal-x:hover { background: var(--color-paper-3); color: var(--color-ink); }
 .modalbox h2 { margin-bottom: var(--space-sm); max-width: none; padding-right: var(--space-xl); }
 .modalbox.wide { max-width: 560px; }
@@ -806,7 +808,7 @@ button, a, select, summary, label { touch-action: manipulation; }
 .bellcount { position: absolute; top: 2px; right: 0; min-width: 1.25rem; height: 1.25rem; padding: 0 var(--space-3xs); border-radius: var(--radius-pill); background: var(--color-ink); color: var(--color-paper-2); font-size: var(--text-sm); font-weight: 700; line-height: 1.25rem; text-align: center; font-variant-numeric: tabular-nums; }
 .bellcount.urgent { background: var(--color-error); }
 .noticescrim { position: fixed; inset: 0; background: transparent; }
-.noticepanel { position: absolute; top: calc(100% + var(--space-xs)); right: 0; width: 26rem; max-height: min(34rem, calc(100dvh - 9rem - var(--tabbar))); overflow-y: auto; text-align: left; padding: var(--space-md); background: var(--color-paper-2); border-radius: var(--radius-card); box-shadow: 0 0 0 1px var(--color-ink), var(--shadow-lift); }
+.noticepanel { position: absolute; top: calc(100% + var(--space-xs)); right: 0; width: 26rem; max-height: min(34rem, calc(100dvh - 9rem - var(--tabbar))); overflow-y: auto; text-align: left; padding: var(--space-md); padding-block: calc(var(--space-md) - var(--radius-card)); border-block: var(--radius-card) solid transparent; background: var(--color-paper-2); border-radius: var(--radius-card); box-shadow: 0 0 0 1px var(--color-ink), var(--shadow-lift); }
 .noticepanel:focus { outline: none; } /* the panel only takes focus so a screen reader starts reading it; its buttons keep their rings */
 .noticehead { display: flex; align-items: center; justify-content: space-between; gap: var(--space-sm); margin-bottom: var(--space-sm); }
 .noticehead h2 { margin: 0; font-size: var(--text-md); }
