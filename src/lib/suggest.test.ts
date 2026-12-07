@@ -1,35 +1,28 @@
 import { describe, expect, it } from 'vitest'
-import { DEMAND, demandOf, holdFills, holdQty, pushQty, suggestLine, type SuggestIn } from './suggest'
+import { holdFills, holdQty, isNoSuggest, pushQty, suggestLine, type SuggestIn } from './suggest'
 
 const flat = (n: number, v: number) => Array(n).fill(v)
-const base = (over: Partial<SuggestIn> = {}): SuggestIn => ({ series: flat(13, 6), storeUnits: flat(13, 1000), inventory: 0, onOrder: 0, transferIn: 0, inOrder: 0, waiting: 0, moq: 1, weeks: 4, ...over })
+const base = (over: Partial<SuggestIn> = {}): SuggestIn => ({ series: flat(13, 6), inventory: 0, onOrder: 0, transferIn: 0, inOrder: 0, waiting: 0, moq: 1, weeks: 4, ...over })
 
-describe('demand', () => {
-  it('a steady seller is its own rate', () => {
-    const d = demandOf(flat(13, 6), flat(13, 1000))
-    expect(d.rate).toBeCloseTo(6)
-    expect(d.trend).toBe(1)
+describe('the target is what it sold over the Hold weeks', () => {
+  it('hold 12 weeks: the target is the units sold in the last 12 weeks (the Sold column)', () => {
+    const history = [...flat(14, 50), ...flat(12, 3)] // 26 weeks loaded: 50 a week long ago, 3 a week for the last 12
+    const s = suggestLine(base({ series: history.slice(-13), history, weeks: 12 }))
+    expect([s.sold, s.soldWeeks, s.rate, s.qty]).toEqual([36, 12, 3, 36])
+    expect(s.why).toContain('what it sold in 12 weeks')
   })
-  it('lately counts more than the long view (60 / 40)', () => {
-    const series = [...flat(8, 2), ...flat(5, 10)] // 13 weeks: 2 a week, then 10 a week for the last 5
-    const d = demandOf(series, flat(13, 1000))
-    expect(d.recent).toBe(10)
-    expect(d.long).toBeCloseTo((8 * 2 + 5 * 10) / 13, 5)
-    expect(d.rate).toBeCloseTo(0.6 * 10 + 0.4 * d.long, 5)
+  it('hold 26 weeks reads the whole history, not only the last 13', () => {
+    const history = [...flat(13, 1), ...flat(13, 2)]
+    expect(suggestLine(base({ series: history.slice(-13), history, weeks: 26 })).qty).toBe(39)
   })
-  it('one big week cannot drive the order', () => {
-    const spiky = [...flat(12, 1), 60]
-    const capped = demandOf(spiky, flat(13, 1000)).rate
-    const mean = spiky.reduce((a, b) => a + b, 0) / 13
-    expect(capped).toBeLessThan(mean) // 60 is held to 2.5 times the item's average week (13.8), not left at 60
-    const ceiling = Math.max(DEMAND.capK * mean, DEMAND.capFloor)
-    expect(capped).toBeCloseTo(0.6 * ((4 * 1 + ceiling) / 5) + 0.4 * ((12 + ceiling) / 13), 5)
+  it('no recent-week weighting, spike cap or store trend: a big week counts as sold', () => {
+    expect(suggestLine(base({ series: [...flat(12, 1), 60], weeks: 13 })).qty).toBe(72)
   })
-  it('a store that is slowing down lowers every item, within limits', () => {
-    const store = [...flat(9, 1000), ...flat(4, 700)]
-    expect(demandOf(flat(13, 6), store).trend).toBeLessThan(1)
-    expect(demandOf(flat(13, 6), [...flat(9, 1000), ...flat(4, 10)]).trend).toBe(DEMAND.trendMin)
-    expect(demandOf(flat(13, 6), [...flat(9, 100), ...flat(4, 5000)]).trend).toBe(DEMAND.trendMax)
+  it('weeks stretched past what is loaded (Order supporter rules) carry the weekly rate on', () => {
+    expect(suggestLine(base({ series: flat(13, 2), weeks: 19.5 })).qty).toBe(39)
+  })
+  it('never suggests a Systems item', () => {
+    expect([isNoSuggest('Systems'), isNoSuggest(' SYSTEMS '), isNoSuggest('Storage'), isNoSuggest(null)]).toEqual([true, true, false, false])
   })
 })
 
@@ -74,10 +67,10 @@ describe('a suggested line', () => {
   })
   it('a slow seller is suggested only when it is out of stock and has really sold', () => {
     const slow = [...flat(11, 0), 1, 1]
-    expect(suggestLine(base({ series: slow, inventory: 0 })).qty).toBe(1)
-    expect(suggestLine(base({ series: slow, inventory: 2 })).qty).toBe(0)
-    expect(suggestLine(base({ series: flat(13, 0), inventory: 0 })).qty).toBe(0) // never sold
-    expect(suggestLine(base({ series: [...flat(12, 0), 1], inventory: 0 })).qty).toBe(0) // once is not a pattern
+    expect(suggestLine(base({ series: slow, inventory: 0, weeks: 12 })).qty).toBe(1) // 2 in 12 weeks is under 0.5 a week
+    expect(suggestLine(base({ series: slow, inventory: 2, weeks: 12 })).qty).toBe(0)
+    expect(suggestLine(base({ series: flat(13, 0), inventory: 0, weeks: 12 })).qty).toBe(0) // never sold
+    expect(suggestLine(base({ series: [...flat(12, 0), 1], inventory: 0, weeks: 12 })).qty).toBe(0) // once is not a pattern
   })
   it('says plainly what is in stock, sold and on order, and a covered item needs nothing', () => {
     const s = suggestLine(base({ inventory: 3, onOrder: 40 }))
@@ -92,7 +85,7 @@ describe('a suggested line', () => {
   it('never suggests a negative quantity, and shows its working', () => {
     const s = suggestLine(base({ inventory: -4 }))
     expect(s.qty).toBeGreaterThanOrEqual(0)
-    expect(s.why).toMatch(/^In stock 0, sold \d+ in the last 13 weeks, on order 0/)
+    expect(s.why).toMatch(/^In stock 0, sold 24 in the last 4 weeks, on order 0/)
   })
 })
 
@@ -126,7 +119,7 @@ describe('the working shows whole numbers only', () => {
   it('has no decimals in the brief or the why, whatever the sales', () => {
     for (const series of [flat(13, 1), [...flat(12, 0), 5], flat(13, 6), [...flat(8, 2), ...flat(5, 0)]]) {
       for (const weeks of [1, 4, 6]) {
-        const s = suggestLine(base({ series, weeks, inventory: 1, moq: 3, storeUnits: [...flat(9, 1000), ...flat(4, 500)] }))
+        const s = suggestLine(base({ series, weeks, inventory: 1, moq: 3 }))
         expect(s.brief).not.toMatch(/\d\.\d/)
         expect(s.why).not.toMatch(/\d\.\d/)
       }
@@ -137,7 +130,7 @@ describe('the working shows whole numbers only', () => {
 describe('safety stock', () => {
   const uneven = [0, 0, 8, 0, 0, 7, 0, 0, 9, 0, 0, 8, 0] // sells about 2.5 a week, in lumps
   const steady = Array(13).fill(2.5)
-  const inp = (series: number[], over: Partial<SuggestIn> = {}): SuggestIn => ({ series, storeUnits: Array(13).fill(1000), inventory: 0, onOrder: 0, transferIn: 0, inOrder: 0, waiting: 0, moq: 1, weeks: 4, ...over })
+  const inp = (series: number[], over: Partial<SuggestIn> = {}): SuggestIn => ({ series, inventory: 0, onOrder: 0, transferIn: 0, inOrder: 0, waiting: 0, moq: 1, weeks: 4, ...over })
   it('z = 0, or not given, changes nothing', () => {
     expect(suggestLine(inp(uneven)).buffer).toBe(0)
     expect(suggestLine(inp(uneven, { safetyZ: 0 })).qty).toBe(suggestLine(inp(uneven)).qty)
@@ -154,12 +147,12 @@ describe('safety stock', () => {
     expect(huge.buffer).toBeLessThanOrEqual(0.5 * huge.rate * 4 + 1e-9)
   })
   it('no buffer for a slow seller or with under 8 weeks of sales', () => {
-    expect(suggestLine(inp([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3], { safetyZ: 1.64 })).buffer).toBe(0) // slow
+    expect(suggestLine(inp([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3], { safetyZ: 1.64, weeks: 12 })).buffer).toBe(0) // slow: 3 in 12 weeks
     expect(suggestLine(inp([0, 9, 0, 9, 0, 9, 0], { safetyZ: 1.64 })).buffer).toBe(0) // 7 weeks
   })
-  it('gives the same quantities as the database (ai/tests/rls.sql): over 12 weeks, 51 with no buffer, 62 with z = 1.04, 63 with z = 3', () => {
-    const lumpy = [0, 0, 8, 0, 0, 7, 0, 0, 9, 0, 0, 8, 0], tot = lumpy.map((x) => x + 2.5)
-    const qty = (series: number[], z: number) => suggestLine(inp(series, { storeUnits: tot, safetyZ: z, weeks: 12 })).qty
-    for (const [z, want] of [[0, 51], [1.04, 62], [3, 63]] as const) expect(qty(lumpy, z) + qty(Array(13).fill(2.5), z)).toBe(want)
+  it('gives the same quantities as the database (ai/tests/rls.sql): over 12 weeks, 62 with no buffer, 73 with z = 1.04, 78 with z = 3', () => {
+    const lumpy = [0, 0, 8, 0, 0, 7, 0, 0, 9, 0, 0, 8, 0]
+    const qty = (series: number[], z: number) => suggestLine(inp(series, { safetyZ: z, weeks: 12 })).qty
+    for (const [z, want] of [[0, 62], [1.04, 73], [3, 78]] as const) expect(qty(lumpy, z) + qty(Array(13).fill(2.5), z)).toBe(want)
   })
 })

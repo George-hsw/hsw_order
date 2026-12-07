@@ -588,6 +588,10 @@ begin
     select coalesce(sum(items), 0) into lo from low_stock_by_vendor(st) where vendor_no = 'MYHZ1';
     select string_agg(item_code, ' ' order by item_code) into ai from ai_order_inputs(st[1], 'MYHZ1');
     perform pg_temp.expect('My Home Storage is suggested only its ACTIVE and NEW items', nd = 2 and lo = 2 and ai = 'ZST-MYHZ1-ACTIVE ZST-MYHZ1-NEW');
+    update items set category = 'Systems' where code = 'ZST-VZST-NEW';
+    select coalesce(sum(items), 0) into nd from order_needs(st) where vendor_no = 'VZST';
+    select string_agg(item_code, ' ' order by item_code) into ai from ai_order_inputs(st[1], 'VZST');
+    perform pg_temp.expect('a Systems item is never suggested, on the Needs list or to the Order supporter (migration 103)', nd = 2 and ai = 'ZST-VZST-ACTIVE ZST-VZST-TOS');
     delete from sales_item_week where item_code like 'ZST-%'; delete from sales_weeks where fy = 2099;
     delete from store_stock where item_code like 'ZST-%'; delete from items where code like 'ZST-%';
   end;
@@ -668,13 +672,13 @@ begin
     insert into sales_item_week (fy, week, store_id, item_code, qty) select 2099, g, st[1], 'ZL1', (array[0,0,8,0,0,7,0,0,9,0,0,8,0])[g] from generate_series(1, 13) g;
     insert into sales_item_week (fy, week, store_id, item_code, qty) select 2099, g, st[1], 'ZS1', 2.5 from generate_series(1, 13) g;
     select coalesce(sum(units), 0) into u from order_needs(st) where vendor_no = 'VZ9';
-    perform pg_temp.expect('the setting starts at 0 and the quantities are the plain ones (51)', safety_z() = 0 and u = 51);
+    perform pg_temp.expect('the setting starts at 0 and the quantities are what sold in the last 12 weeks (32 + 30 = 62, migration 103)', safety_z() = 0 and u = 62);
     update order_settings set value = 1.04 where key = 'safety_z';
     select coalesce(sum(units), 0) into u from order_needs(st) where vendor_no = 'VZ9';
-    perform pg_temp.expect('z = 1.04: the lumpy item is ordered more, the steady one is not (51 becomes 62)', u = 62);
+    perform pg_temp.expect('z = 1.04: the lumpy item is ordered more, the steady one is not (62 becomes 73)', u = 73);
     update order_settings set value = 3 where key = 'safety_z';
     select coalesce(sum(units), 0) into u from order_needs(st) where vendor_no = 'VZ9';
-    perform pg_temp.expect('a very high z cannot add more than half again (the cap): 63', u = 63);
+    perform pg_temp.expect('a very high z cannot add more than half again (the cap): 78', u = 78);
     update order_settings set value = 0 where key = 'safety_z';
     perform pg_temp.as_user(a1, 'a1@test.local');
     select value into z0 from order_settings where key = 'safety_z';
