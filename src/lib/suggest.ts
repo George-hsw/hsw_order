@@ -3,9 +3,9 @@
 
 /** How the spread of weekly sales is measured for safety stock: the last 13 weeks, a single week counted at most 2.5 x the average week or 3 units. */
 const SPREAD = { weeks: 13, capK: 2.5, capFloor: 3 }
-/** Items in this category are never suggested (they can still be ordered by hand). The database (order_needs, ai_order_inputs) skips them too. */
-export const NO_SUGGEST_CATEGORY = 'SYSTEMS'
-export const isNoSuggest = (category: string | null | undefined) => (category ?? '').trim().toUpperCase() === NO_SUGGEST_CATEGORY
+/** Items in this division are never suggested (they can still be ordered by hand). The database (order_needs, ai_order_inputs) skips them too. */
+export const NO_SUGGEST_DIVISION = 'SYSTEMS'
+export const isNoSuggest = (division: string | null | undefined) => (division ?? '').trim().toUpperCase() === NO_SUGGEST_DIVISION
 /** Below this many units a week an item is a slow seller (the same line the backtest used): it is suggested only when it is out of stock. */
 export const SLOW_RATE = 0.5
 /** An item is reordered only once its stock (less what customers are waiting for) is below this share of its target. */

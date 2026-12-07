@@ -157,7 +157,7 @@ export const demoApi: OrdersApi = {
       for (const s of demoStock(store_id)) {
         const it = items.find((i) => i.code === s.item_code)
         const series = rates.series?.get(s.item_code); const wait = waiting.get(s.item_code) ?? 0
-        if (!it || it.blocked || blocked.get(store_id)?.has(s.item_code) || it.exclude_from_replen || s.po_blocked || !s.vendor_no || noOrderReason(s.vendor_no, it.status) || isNoSuggest(it.category) || (!series && !wait)) continue
+        if (!it || it.blocked || blocked.get(store_id)?.has(s.item_code) || it.exclude_from_replen || s.po_blocked || !s.vendor_no || noOrderReason(s.vendor_no, it.status) || isNoSuggest(it.division) || (!series && !wait)) continue
         const g = suggestLine({ series: series ?? Array(rates.weeks).fill(0), history: rates.history?.get(s.item_code), inventory: s.inventory, onOrder: s.qty_on_po, transferIn: s.transfer_in ?? 0, inOrder: 0, waiting: wait, moq: s.moq, weeks: coverFor(covers.get(store_id) ?? DEFAULT_COVER, loadedWeeksOf(rates)) })
         if (g.qty <= 0) continue
         const n = per.get(s.vendor_no) ?? { store_id, vendor_no: s.vendor_no, items: 0, units: 0, cost: 0, held: 0, customers: 0 }

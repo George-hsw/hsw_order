@@ -272,7 +272,7 @@ export default function Order({ email, isAdmin = false, multi, stores, names, on
     if (!enough || !rates?.series || !rates.storeUnits) return m
     const none: number[] = Array(rates.weeks).fill(0)
     for (const p of range) {
-      if (!orderable(p) || isNoSuggest(p.item.category)) continue
+      if (!orderable(p) || isNoSuggest(p.item.division)) continue
       const code = p.item.code
       m.set(code, suggestLine({
         series: rates.series.get(code) ?? none, history: rates.history?.get(code), inventory: p.stock?.inventory ?? 0, onOrder: p.stock?.qty_on_po ?? 0, transferIn: p.stock?.transfer_in ?? 0,

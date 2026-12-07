@@ -21,7 +21,7 @@ describe('the target is what it sold over the Hold weeks', () => {
   it('weeks stretched past what is loaded (Order supporter rules) carry the weekly rate on', () => {
     expect(suggestLine(base({ series: flat(13, 2), weeks: 19.5 })).qty).toBe(39)
   })
-  it('never suggests a Systems item', () => {
+  it('never suggests an item in the SYSTEMS division', () => {
     expect([isNoSuggest('Systems'), isNoSuggest(' SYSTEMS '), isNoSuggest('Storage'), isNoSuggest(null)]).toEqual([true, true, false, false])
   })
 })
