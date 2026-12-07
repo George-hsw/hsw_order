@@ -7,7 +7,7 @@ import Loading from './Loading'
 import PreparedOrder, { type PrepLine } from './PreparedOrder'
 import { useToast } from './Toast'
 import { api, ConflictError } from './lib/api'
-import { holdFills, holdQty, pushQty, suggestLine, type OrderNeed, type Suggestion } from './lib/suggest'
+import { holdFills, holdQty, isNoSuggest, pushQty, suggestLine, type OrderNeed, type Suggestion } from './lib/suggest'
 import { closuresApi, type HoldRow } from './lib/closures/api'
 import HoldPane, { type HoldLine } from './HoldPane'
 import { movCheck } from './lib/mov'
@@ -272,10 +272,10 @@ export default function Order({ email, isAdmin = false, multi, stores, names, on
     if (!enough || !rates?.series || !rates.storeUnits) return m
     const none: number[] = Array(rates.weeks).fill(0)
     for (const p of range) {
-      if (!orderable(p)) continue
+      if (!orderable(p) || isNoSuggest(p.item.category)) continue
       const code = p.item.code
       m.set(code, suggestLine({
-        series: rates.series.get(code) ?? none, storeUnits: rates.storeUnits, inventory: p.stock?.inventory ?? 0, onOrder: p.stock?.qty_on_po ?? 0, transferIn: p.stock?.transfer_in ?? 0,
+        series: rates.series.get(code) ?? none, history: rates.history?.get(code), inventory: p.stock?.inventory ?? 0, onOrder: p.stock?.qty_on_po ?? 0, transferIn: p.stock?.transfer_in ?? 0,
         inOrder: lineOf.get(code)?.qty ?? 0, waiting: (waiting.get(code) ?? []).reduce((a, w) => a + w.qty, 0), moq: p.stock?.moq ?? 1, weeks: target, safetyZ,
       }))
     }
