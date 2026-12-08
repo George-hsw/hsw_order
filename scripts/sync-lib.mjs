@@ -152,6 +152,7 @@ export const locationFilter = (field, codes) => (codes.length ? codes.map((c) =>
 // The names are the services' field names; override with DYN_OFFERS_FIELD_MAP / DYN_OFFER_LINES_FIELD_MAP (JSON). Check them with --discover.
 export const OFFER_FIELDS = {
   no: 'No', description: 'Description', status: 'Status', price_group: 'Price_Group', priority: 'Priority',
+  type: 'Type', // Disc. Offer, Multibuy or Mix&Match: only a Disc. Offer sets an item's price
   starts: 'Starting_Date', ends: 'Ending_Date', // blank on HSW's offers: their dates are in the Validation Period
   period: 'Validation_Period_ID',
   member: null, // the service has no members-only field, so the name decides (memberByName). Name a field here if one is published
@@ -182,6 +183,7 @@ export function toOffer(row, F, periods = new Map()) {
     no: String(row[F.no] ?? '').trim(),
     description,
     enabled: /^enabled$/i.test(String(row[F.status] ?? '').trim()),
+    discount: F.type ? /^disc\.? ?offer$/i.test(String(row[F.type] ?? '').trim()) : true,
     price_group: str(row[F.price_group]),
     priority: num(row[F.priority]),
     starts: navDate(row[F.starts]) ?? period?.starts ?? null,
@@ -193,9 +195,12 @@ export function toOffer(row, F, periods = new Map()) {
 /** Validation Period rows -> Map(ID -> { starts, ends }). */
 export const toPeriods = (rows, F) => new Map(rows.map((r) => [str(r[F.id]) ?? '', { starts: navDate(r[F.starts]), ends: navDate(r[F.ends]) }]))
 
-/** Offers that can set a price today or later: enabled, priced from RRP, and not already over. `today` is YYYY-MM-DD. */
+/**
+ * Offers that can set a price today or later: Disc. Offers that are enabled, priced from RRP, and not already over. `today` is YYYY-MM-DD.
+ * A Multibuy or Mix&Match never does: its lines carry deal prices (e.g. "buy one, get one free"), not the item's price.
+ */
 export const liveOffers = (offers, today) =>
-  offers.filter((o) => o.no && o.enabled && (!o.price_group || o.price_group.toUpperCase() === 'RRP') && (!o.ends || o.ends >= today))
+  offers.filter((o) => o.no && o.enabled && o.discount && (!o.price_group || o.price_group.toUpperCase() === 'RRP') && (!o.ends || o.ends >= today))
 
 /** One OData row -> an offer line, or null when it does not give one item a price (a product group, an excluded or variant line, no price). */
 export function toOfferLine(row, F) {

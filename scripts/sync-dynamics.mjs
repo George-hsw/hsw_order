@@ -210,7 +210,7 @@ async function fetchOffers(auth) {
     lines.push(...raw.map((r) => toOfferLine(r, OFFER_LINES)).filter(Boolean))
   }
   console.log(`  ${lines.length} item lines`)
-  return { offers: offers.map(({ enabled, price_group, ...o }) => o), lines }
+  return { offers: offers.map(({ enabled, price_group, discount, ...o }) => o), lines }
 }
 
 /** Replaces the offers in Supabase. If NAV cannot be read, the offers from the last good run stay. */

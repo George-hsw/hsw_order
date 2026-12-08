@@ -95,9 +95,9 @@ describe('planChanges', () => {
 })
 
 describe('offers', () => {
-  const row = { No: 'BF2026', Description: ' Black Friday ', Status: 'Enabled', Price_Group: 'RRP', Priority: '130', Validation_Period_ID: '0101', Starting_Date: '2026-11-24', Ending_Date: '2026-12-01' }
+  const row = { No: 'BF2026', Description: ' Black Friday ', Type: 'Disc. Offer', Status: 'Enabled', Price_Group: 'RRP', Priority: '130', Validation_Period_ID: '0101', Starting_Date: '2026-11-24', Ending_Date: '2026-12-01' }
   it('reads an offer, with blank NAV dates as none', () => {
-    expect(toOffer(row, OFFER_FIELDS)).toEqual({ no: 'BF2026', description: 'Black Friday', enabled: true, price_group: 'RRP', priority: 130, starts: '2026-11-24', ends: '2026-12-01', member: false })
+    expect(toOffer(row, OFFER_FIELDS)).toEqual({ no: 'BF2026', description: 'Black Friday', enabled: true, discount: true, price_group: 'RRP', priority: 130, starts: '2026-11-24', ends: '2026-12-01', member: false })
     expect(toOffer({ ...row, Ending_Date: '0001-01-01' }, OFFER_FIELDS)).toMatchObject({ ends: null })
   })
   it('takes the dates from the Validation Period when the offer has none', () => {
@@ -113,8 +113,8 @@ describe('offers', () => {
   })
   it('keeps enabled RRP offers that have not ended', () => {
     const o = (p) => toOffer({ ...row, ...p }, OFFER_FIELDS)
-    const kept = liveOffers([o({}), o({ No: 'OFF', Status: 'Disabled' }), o({ No: 'OLD', Ending_Date: '2026-11-30' }), o({ No: 'MEM', Price_Group: 'MEMBER' }), o({ No: 'OPEN', Ending_Date: '0001-01-01' })], '2026-12-01')
-    expect(kept.map((x) => x.no)).toEqual(['BF2026', 'OPEN'])
+    const kept = liveOffers([o({}), o({ No: 'OFF', Status: 'Disabled' }), o({ No: 'OLD', Ending_Date: '2026-11-30' }), o({ No: 'MEM', Price_Group: 'MEMBER' }), o({ No: 'OPEN', Ending_Date: '0001-01-01' }), o({ No: 'MIX', Type: 'Mix&Match' }), o({ No: 'MULTI', Type: 'Multibuy' })], '2026-12-01')
+    expect(kept.map((x) => x.no)).toEqual(['BF2026', 'OPEN']) // a Multibuy or Mix&Match never sets a price
   })
   it('keeps only item lines with a price', () => {
     const l = { Offer_No: 'BF2026', Line_No: 10000, Type: 'Item', No: 'PLF013', Variant_Code: '', Exclude: false, Offer_Price_Including_VAT: 16.949 }
