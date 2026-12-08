@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ITEM_FIELDS, OFFER_FIELDS, OFFER_LINE_FIELDS, PERIOD_FIELDS, liveOffers, memberByName, toPeriods, offerFilter, toOffer, toOfferLine, STOCK_FIELDS, bool, groupStock, itemFingerprint, locationFilter, num, planChanges, removalLooksWrong, stockFingerprint, storeProblem, toItem, toStock } from './sync-lib.mjs'
+import { ITEM_FIELDS, PRICE_FIELDS, costOn, priceLines, OFFER_FIELDS, OFFER_LINE_FIELDS, PERIOD_FIELDS, liveOffers, memberByName, toPeriods, offerFilter, toOffer, toOfferLine, STOCK_FIELDS, bool, groupStock, itemFingerprint, locationFilter, num, planChanges, removalLooksWrong, stockFingerprint, storeProblem, toItem, toStock } from './sync-lib.mjs'
 
 describe('values', () => {
   it('reads NAV numbers and Yes/No', () => {
@@ -126,5 +126,58 @@ describe('offers', () => {
   })
   it('filters lines to the offers asked for', () => {
     expect(offerFilter('Offer_No', ['A', "B'1"])).toBe("Offer_No eq 'A' or Offer_No eq 'B''1'")
+  })
+})
+
+describe('purchase prices', () => {
+  // JOS1000011 from JOSE001, as in NAV
+  const rows = [
+    [null, '2026-08-30', 22.06], ['2025-02-03', '2025-03-14', 19.85], ['2026-06-15', '2026-07-31', 19.85],
+    ['2026-08-31', null, 25.74], ['2026-10-19', '2026-11-30', 21.88],
+  ].map(([s, e, c]) => ({ Vendor_No: 'JOSE001', Item_No: 'JOS1000011', Starting_Date: s ?? '0001-01-01', Ending_Date: e ?? '0001-01-01', Direct_Unit_Cost: c, Currency_Code: '', Variant_Code: '', Unit_of_Measure_Code: 'EA', Minimum_Quantity: 0 }))
+  const lines = priceLines(rows, PRICE_FIELDS).get('JOSE001|JOS1000011')
+  it('picks the promotion, else the newest normal cost, else the base cost', () => {
+    expect(costOn(lines, '2026-12-08')).toEqual({ cost: 25.74, promoUntil: null }) // normal from 31 Aug; the promotion ended 30 Nov
+    expect(costOn(lines, '2026-11-20')).toEqual({ cost: 21.88, promoUntil: '2026-11-30' }) // promotion
+    expect(costOn(lines, '2026-07-01')).toEqual({ cost: 19.85, promoUntil: '2026-07-31' })
+    expect(costOn(lines, '2026-08-15')).toEqual({ cost: 22.06, promoUntil: null }) // base, until its end date
+    expect(costOn(lines, '2026-08-31')).toEqual({ cost: 25.74, promoUntil: null })
+  })
+  it('a newer normal cost replaces an older one, and a start still to come never counts', () => {
+    const l = [{ starts: '2025-01-01', ends: null, cost: 10 }, { starts: '2026-01-01', ends: null, cost: 12 }, { starts: '2027-01-01', ends: null, cost: 15 }]
+    expect(costOn(l, '2026-12-08')).toEqual({ cost: 12, promoUntil: null })
+  })
+  it('no line that applies means no cost', () => {
+    expect(costOn([{ starts: '2025-01-01', ends: '2025-02-01', cost: 9 }], '2026-12-08')).toBeNull()
+    expect(costOn(undefined, '2026-12-08')).toBeNull()
+  })
+  it('keeps only AUD, single-unit EA lines for one item, per vendor', () => {
+    const base = { Item_No: 'CLO1000', Starting_Date: '0001-01-01', Ending_Date: '0001-01-01', Currency_Code: '', Variant_Code: '', Unit_of_Measure_Code: 'EA', Minimum_Quantity: 0 }
+    const m = priceLines([
+      { ...base, Vendor_No: 'MYHO001', Direct_Unit_Cost: 30 }, { ...base, Vendor_No: 'CLOU001', Direct_Unit_Cost: 12 },
+      { ...base, Vendor_No: 'CLOU001', Direct_Unit_Cost: 5, Currency_Code: 'USD' }, { ...base, Vendor_No: 'CLOU001', Direct_Unit_Cost: 4, Minimum_Quantity: 6 },
+      { ...base, Vendor_No: 'CLOU001', Direct_Unit_Cost: 3, Unit_of_Measure_Code: 'CTN' },
+    ], PRICE_FIELDS)
+    expect(m.get('MYHO001|CLO1000')).toEqual([{ starts: null, ends: null, cost: 30 }])
+    expect(m.get('CLOU001|CLO1000')).toEqual([{ starts: null, ends: null, cost: 12 }])
+  })
+})
+
+describe('store cost from purchase prices', () => {
+  const items = new Map([['CLO1000', { vendor_no: 'CLOU001', _store_cost: 9.5 }]])
+  const lines = new Map([['MYHO001|CLO1000', [{ starts: null, ends: null, cost: 30 }]], ['CLOU001|CLO1000', [{ starts: '2026-12-01', ends: '2026-12-31', cost: 12 }]]])
+  const row = (vendor) => ({ Item_No: 'CLO1000', Location_Code: '13931', Vendor_No: vendor, Inventory: 1 })
+  it('uses only the vendor the store orders from: a MYHO001 store never gets the outside supplier cost', () => {
+    expect(toStock(row('MYHO001'), STOCK_FIELDS, items, { lines, today: '2026-12-08' })).toMatchObject({ store_cost: 30, cost_promo_until: null })
+    expect(toStock(row('CLOU001'), STOCK_FIELDS, items, { lines, today: '2026-12-08' })).toMatchObject({ store_cost: 12, cost_promo_until: '2026-12-31' })
+  })
+  it('falls back to the item vendor, and gives no cost when that vendor has no line', () => {
+    expect(toStock(row(''), STOCK_FIELDS, items, { lines, today: '2026-12-08' })).toMatchObject({ store_cost: 12 })
+    expect(toStock(row('OTHER01'), STOCK_FIELDS, items, { lines, today: '2026-12-08' })).toMatchObject({ store_cost: 0, cost_promo_until: null })
+  })
+  it('without purchase prices keeps the Retail Items cost, and sends no promotion field', () => {
+    const s = toStock(row('MYHO001'), STOCK_FIELDS, items)
+    expect(s.store_cost).toBe(9.5)
+    expect('cost_promo_until' in s).toBe(false)
   })
 })

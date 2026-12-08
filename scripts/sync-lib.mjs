@@ -60,8 +60,12 @@ export function toItem(row, F) {
 export const itemFingerprint = (i) =>
   hash([i.code, i.description, i.vendor_no, i.vendor_item_no, i.barcode, i.division, i.category, i.status, i.price, i.sales_uom, i.base_uom, i.blocked, i.exclude_from_replen, ...(i.promotion ? [i.promotion] : [])]) // a promotion only changes the hash when there is one, so naming the field does not rewrite every item
 
-/** One OData row -> a stock row for a store (the store is worked out from the location code by the caller). */
-export function toStock(row, F, itemsByCode) {
+/**
+ * One OData row -> a stock row for a store (the store is worked out from the location code by the caller).
+ * prices ({ lines: priceLines(...), today }), when given, sets the cost from the purchase price of the vendor this store orders
+ * the item from (its own vendor, else the item's): no line for that vendor means no cost (0), never another vendor's.
+ */
+export function toStock(row, F, itemsByCode, prices) {
   const item_code = String(row[F.item_code] ?? '').trim()
   const item = itemsByCode.get(item_code)
   const moq = F.moq ? num(row[F.moq], null) : null
@@ -76,7 +80,7 @@ export function toStock(row, F, itemsByCode) {
     unavailable: F.unavailable ? num(row[F.unavailable]) : 0,
     qty_sold_not_posted: F.sold_not_posted ? num(row[F.sold_not_posted]) : 0,
     moq: moq ?? item?._moq ?? 1,
-    store_cost: cost ?? item?._store_cost ?? 0,
+    ...(prices ? costFields(prices, str(row[F.vendor_no]) ?? item?.vendor_no, item_code) : { store_cost: cost ?? item?._store_cost ?? 0 }),
     // Left out unless NAV provides it, so the nightly sync never overwrites sales that were uploaded.
     ...(F.sales_qty ? { sales_qty: num(row[F.sales_qty]) } : {}),
     vendor_no: str(row[F.vendor_no]),
@@ -84,7 +88,12 @@ export function toStock(row, F, itemsByCode) {
   }
 }
 
-export const stockFingerprint = (s) => hash([s.item_code, s.inventory, s.qty_on_po, s.transfer_in, s.unavailable, ...(s.qty_sold_not_posted ? [s.qty_sold_not_posted] : []), s.moq, s.store_cost, s.sales_qty ?? null, s.vendor_no, s.po_blocked])
+export const stockFingerprint = (s) => hash([s.item_code, s.inventory, s.qty_on_po, s.transfer_in, s.unavailable, ...(s.qty_sold_not_posted ? [s.qty_sold_not_posted] : []), s.moq, s.store_cost, s.sales_qty ?? null, s.vendor_no, s.po_blocked, ...(s.cost_promo_until ? [s.cost_promo_until] : [])])
+
+function costFields(prices, vendor, item_code) {
+  const c = vendor ? costOn(prices.lines.get(`${vendor}|${item_code}`), prices.today) : null
+  return { store_cost: c?.cost ?? 0, cost_promo_until: c?.promoUntil ?? null }
+}
 
 /**
  * Group raw stock rows by store. Rows are kept out (and counted) when:
@@ -216,3 +225,46 @@ export function toOfferLine(row, F) {
 
 /** OData filter for the lines of these offers only. */
 export const offerFilter = (field, nos) => nos.map((n) => `${field} eq '${String(n).replace(/'/g, "''")}'`).join(' or ')
+
+// ---------- Purchase prices (what a store pays its vendor) ----------
+// HSWorderApp_PurchasePrice: one row per vendor, item and date range. The sync picks ONE cost per store and item, for the vendor
+// that store orders it from, and only that cost is written to Supabase. The price list itself never leaves the sync, so another
+// vendor's cost (above all an outside supplier's cost for an item the stores order from MYHO001) can never reach the app.
+export const PRICE_FIELDS = {
+  vendor_no: 'Vendor_No', item_code: 'Item_No', starts: 'Starting_Date', ends: 'Ending_Date', cost: 'Direct_Unit_Cost',
+  currency: 'Currency_Code', variant: 'Variant_Code', uom: 'Unit_of_Measure_Code', min_qty: 'Minimum_Quantity',
+}
+
+/**
+ * Price rows -> Map("vendor|item" -> [{ starts, ends, cost }]). Kept out: foreign-currency lines (import costs), variant lines,
+ * units other than EA, and quantity breaks (Minimum Quantity above 1: ordering has its own MOQ).
+ */
+export function priceLines(rows, F) {
+  const byKey = new Map()
+  for (const r of rows) {
+    if (str(r[F.currency]) || str(r[F.variant]) || !/^(ea)?$/i.test(String(r[F.uom] ?? '').trim()) || num(r[F.min_qty]) > 1) continue
+    const vendor = str(r[F.vendor_no]), item = str(r[F.item_code])
+    if (!vendor || !item) continue
+    const key = `${vendor}|${item}`
+    byKey.set(key, [...(byKey.get(key) ?? []), { starts: navDate(r[F.starts]), ends: navDate(r[F.ends]), cost: Math.round(num(r[F.cost]) * 10000) / 10000 }])
+  }
+  return byKey
+}
+
+/**
+ * The cost on `today` (YYYY-MM-DD) from one vendor's lines for one item, or null when none applies:
+ *   1. a promotion: a start and an end date, today between them (the lowest if two overlap);
+ *   2. else the normal cost: a start date and no end, the latest start that has begun;
+ *   3. else the base cost: no start date (with no end, or an end still to come), the lowest.
+ * A line whose end date has passed, or whose start is still to come, never counts.
+ * Returns { cost, promoUntil } (promoUntil is the promotion's end date, else null).
+ */
+export function costOn(lines, today) {
+  const on = (lines ?? []).filter((l) => (!l.starts || l.starts <= today) && (!l.ends || l.ends >= today))
+  const promo = on.filter((l) => l.starts && l.ends).sort((a, b) => a.cost - b.cost)[0]
+  if (promo) return { cost: promo.cost, promoUntil: promo.ends }
+  const normal = on.filter((l) => l.starts && !l.ends).sort((a, b) => b.starts.localeCompare(a.starts))[0]
+  if (normal) return { cost: normal.cost, promoUntil: null }
+  const base = on.filter((l) => !l.starts).sort((a, b) => a.cost - b.cost)[0]
+  return base ? { cost: base.cost, promoUntil: null } : null
+}

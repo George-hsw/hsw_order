@@ -11,6 +11,8 @@ name: Sync Dynamics → Supabase
 on:
   schedule:
     - cron: '0 23,3,7,11 * * *'
+    # And just after midnight Melbourne (00:30 in winter, 01:30 in summer), so a promotional cost starts and ends on its own day.
+    - cron: '30 14 * * *'
   workflow_dispatch:
     inputs:
       discover:
@@ -43,6 +45,8 @@ jobs:
           DYN_OFFERS_URL: ${{ secrets.DYN_OFFERS_URL }}
           DYN_OFFER_LINES_URL: ${{ secrets.DYN_OFFER_LINES_URL }}
           DYN_VALIDATION_URL: ${{ secrets.DYN_VALIDATION_URL }}
+          # Purchase prices: the cost each store pays its vendor (left out until set; the cost then comes from Retail Items)
+          DYN_PRICES_URL: ${{ secrets.DYN_PRICES_URL }}
           # NAV web service access key (use these two)...
           DYN_USER: ${{ secrets.DYN_USER }}
           DYN_ACCESS_KEY: ${{ secrets.DYN_ACCESS_KEY }}
@@ -55,5 +59,6 @@ jobs:
           DYN_OFFERS_FIELD_MAP: ${{ vars.DYN_OFFERS_FIELD_MAP }}
           DYN_OFFER_LINES_FIELD_MAP: ${{ vars.DYN_OFFER_LINES_FIELD_MAP }}
           DYN_VALIDATION_FIELD_MAP: ${{ vars.DYN_VALIDATION_FIELD_MAP }}
+          DYN_PRICES_FIELD_MAP: ${{ vars.DYN_PRICES_FIELD_MAP }}
           DYN_ITEMS_FILTER: ${{ vars.DYN_ITEMS_FILTER }}
           DYN_STOCK_FILTER: ${{ vars.DYN_STOCK_FILTER }}

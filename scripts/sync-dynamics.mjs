@@ -6,7 +6,10 @@
 // And, when set, the LS Retail Discount Offers (left out of the run until both are set):
 //   DYN_OFFERS_URL       Discount Offer List   (one row per offer: status, priority, starting and ending date)
 //   DYN_OFFER_LINES_URL  Discount Offer Lines  (page 99001595: the items in each offer and their offer price)
-//   DYN_VALIDATION_URL   Validation Periods    (optional: the dates each offer runs; without it an Enabled offer counts as on)
+//   DYN_VALIDATION_URL   Validation Periods    (optional: only if the offer list's own dates come back blank)
+// And, when set, what each store pays (left out until set; the cost then comes from Retail Items as before):
+//   DYN_PRICES_URL       Purchase Prices (HSWorderApp_PurchasePrice): the cost per vendor and item, with start and end dates.
+//                        Only the one cost for the vendor each store orders from is written to Supabase; the list never is.
 // NAV is only ever read: every request to it is a GET.
 // Sign-in, either:
 //   DYN_USER + DYN_ACCESS_KEY                          NAV "Web Service Access Key" (HTTP Basic)
@@ -14,6 +17,7 @@
 // Always: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY
 // Optional:
 //   DYN_ITEMS_FIELD_MAP / DYN_STOCK_FIELD_MAP   JSON: our field -> the service's field name (see sync-lib.mjs and --discover)
+//   DYN_PRICES_FIELD_MAP                        JSON field map for the purchase prices
 //   DYN_ITEMS_FILTER / DYN_STOCK_FILTER         extra OData $filter
 //   DYN_OFFERS_FIELD_MAP / DYN_OFFER_LINES_FIELD_MAP / DYN_VALIDATION_FIELD_MAP   JSON field maps for the offer services
 //   FORCE_REMOVE=1                              accept a mass removal of items
@@ -26,7 +30,7 @@
 // First run on a new setup:  node scripts/sync-dynamics.mjs --discover   prints the real field names for both services.
 import { createClient } from '@supabase/supabase-js'
 import { readFileSync } from 'node:fs'
-import { ITEM_FIELDS, OFFER_FIELDS, OFFER_LINE_FIELDS, PERIOD_FIELDS, STOCK_FIELDS, toPeriods, groupStock, liveOffers, offerFilter, toOffer, toOfferLine, itemFingerprint, locationFilter, planChanges, removalLooksWrong, stockFingerprint, storeProblem, toItem, toStock } from './sync-lib.mjs'
+import { ITEM_FIELDS, OFFER_FIELDS, OFFER_LINE_FIELDS, PERIOD_FIELDS, PRICE_FIELDS, STOCK_FIELDS, priceLines, toPeriods, groupStock, liveOffers, offerFilter, toOffer, toOfferLine, itemFingerprint, locationFilter, planChanges, removalLooksWrong, stockFingerprint, storeProblem, toItem, toStock } from './sync-lib.mjs'
 
 const env = (k, req = true) => {
   const v = process.env[k]
@@ -38,6 +42,7 @@ const STOCK = { ...STOCK_FIELDS, ...JSON.parse(process.env.DYN_STOCK_FIELD_MAP |
 const OFFERS = { ...OFFER_FIELDS, ...JSON.parse(process.env.DYN_OFFERS_FIELD_MAP || '{}') }
 const OFFER_LINES = { ...OFFER_LINE_FIELDS, ...JSON.parse(process.env.DYN_OFFER_LINES_FIELD_MAP || '{}') }
 const PERIODS = { ...PERIOD_FIELDS, ...JSON.parse(process.env.DYN_VALIDATION_FIELD_MAP || '{}') }
+const PRICES = { ...PRICE_FIELDS, ...JSON.parse(process.env.DYN_PRICES_FIELD_MAP || '{}') }
 const offersOn = () => !!(process.env.DYN_OFFERS_URL && process.env.DYN_OFFER_LINES_URL)
 const selectOf = (F) => Object.values(F).filter(Boolean).join(',')
 
@@ -88,6 +93,7 @@ async function discover() {
   const services = [['Retail Items', 'DYN_ITEMS_URL', ITEMS], ['Replen. Qty.', 'DYN_STOCK_URL', STOCK]]
   if (offersOn()) services.push(['Discount Offer List', 'DYN_OFFERS_URL', OFFERS], ['Discount Offer Lines', 'DYN_OFFER_LINES_URL', OFFER_LINES])
   if (process.env.DYN_VALIDATION_URL) services.push(['Validation Periods', 'DYN_VALIDATION_URL', PERIODS])
+  if (process.env.DYN_PRICES_URL) services.push(['Purchase Prices', 'DYN_PRICES_URL', PRICES])
   for (const [name, urlKey, F] of services) {
     const url = new URL(env(urlKey))
     url.searchParams.set('$top', '3')
@@ -126,13 +132,25 @@ async function fetchItems(auth) {
 }
 
 /** Reads every store's stock from NAV and groups it by store. Only our stores' locations are requested. */
+/** The purchase price lines, or null when DYN_PRICES_URL is not set (the cost then comes from Retail Items). */
+async function fetchPrices(auth) {
+  if (!process.env.DYN_PRICES_URL) return null
+  console.log('Costs (Purchase Prices)')
+  const raw = await fetchAll(env('DYN_PRICES_URL'), PRICES, null, auth)
+  if (raw.length < 1000) throw new Error(`Only ${raw.length} purchase price lines returned, refusing to set costs from them`)
+  const lines = priceLines(raw, PRICES)
+  console.log(`  ${raw.length} lines, ${lines.size} vendor and item pairs, costs as at ${melbourneToday()}`)
+  return { lines, today: melbourneToday() }
+}
+
 async function fetchStock(sb, auth, itemsByCode) {
   console.log('Stock (Replen. Qty.)')
   const { data: stores, error } = await sb.from('stores').select('id,name,code').eq('active', true)
   if (error) throw error
   const filter = process.env.DYN_STOCK_FILTER ?? locationFilter(STOCK.location, stores.map((s) => s.code))
   const raw = await fetchAll(env('DYN_STOCK_URL'), STOCK, filter, auth)
-  const { byStore, skipped } = groupStock(raw.map((r) => toStock(r, STOCK, itemsByCode)), stores, new Set(itemsByCode.keys()))
+  const prices = await fetchPrices(auth)
+  const { byStore, skipped } = groupStock(raw.map((r) => toStock(r, STOCK, itemsByCode, prices)), stores, new Set(itemsByCode.keys()))
   console.log(`  ${raw.length} rows. Left out: ${skipped.unknownLocation} for other locations, ${skipped.variant} variant rows, ${skipped.unknownItem} items not in the item list`)
   return { stores, byStore }
 }
@@ -244,7 +262,8 @@ async function dryRun() {
   console.log('Stock (Replen. Qty.)')
   const filter = process.env.DYN_STOCK_FILTER ?? locationFilter(STOCK.location, stores.map((s) => s.code))
   const raw = await fetchAll(env('DYN_STOCK_URL'), STOCK, filter, auth)
-  const { byStore, skipped } = groupStock(raw.map((r) => toStock(r, STOCK, byCode)), stores, new Set(byCode.keys()))
+  const prices = await fetchPrices(auth)
+  const { byStore, skipped } = groupStock(raw.map((r) => toStock(r, STOCK, byCode, prices)), stores, new Set(byCode.keys()))
   console.log(`  ${raw.length} rows. Left out: ${skipped.unknownLocation} other locations, ${skipped.variant} variant rows, ${skipped.unknownItem} items not in the item list`)
   for (const s of stores) {
     const e = byStore.get(s.id)
