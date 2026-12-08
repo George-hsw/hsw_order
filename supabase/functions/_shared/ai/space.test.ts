@@ -87,18 +87,30 @@ describe('check_space tool', () => {
 })
 
 describe('find_items', () => {
-  it('searches only on cleaned words (no filter syntax gets through) and returns only code, description and price', async () => {
+  it('searches only on cleaned words (no filter syntax gets through) and returns only code, description and the shelf price (an LS offer when on)', async () => {
     let filter = ''
-    const b: Record<string, unknown> = {}
-    for (const k of ['select', 'eq', 'limit']) b[k] = () => b
-    b.or = (f: string) => { filter += f; return b }
-    b.then = (res: (v: unknown) => unknown) => Promise.resolve({ data: [{ code: 'ANA0001', description: 'Towel', price: 59.95, barcode: '8595734100000' }], error: null }).then(res)
-    const db = { from: () => b, rpc: () => Promise.resolve({ data: null, error: null }) } as unknown as Db
+    let offers: unknown[] = []
+    const table = (rows: () => unknown[]) => {
+      const b: Record<string, unknown> = {}
+      for (const k of ['select', 'eq', 'limit', 'in']) b[k] = () => b
+      b.or = (f: string) => { filter += f; return b }
+      b.then = (res: (v: unknown) => unknown) => Promise.resolve({ data: rows(), error: null }).then(res)
+      return b
+    }
+    const items = table(() => [{ code: 'ANA0001', description: 'Towel', price: 59.95, barcode: '8595734100000' }])
+    const lines = table(() => offers)
+    const db = { from: (t: string) => (t === 'offer_lines' ? lines : items), rpc: () => Promise.resolve({ data: null, error: null }) } as unknown as Db
     const t = buildTools(db).find_items
     const r = await t.run({ query: 'towel),store_id.eq.x;drop', store_id: 'A', limit: 10 }, S)
     expect(filter).not.toMatch(/[;)(]/.source.length ? /[;]/ : /./) // no semicolons
     expect(filter).not.toContain(')store_id'); expect(r.rows[0]).toEqual({ code: 'ANA0001', description: 'Towel', price: 59.95 })
     expect((await t.run({ query: '!!', store_id: 'A', limit: 10 }, S)).rows).toEqual([])
+    // On an open-ended LS offer: the offer price is the price, with the RRP and offer named; a member offer is apart, never the price.
+    offers = [
+      { item_code: 'ANA0001', price: 49.95, offers: { no: 'X', description: 'Towel sale', priority: 100, starts: null, ends: null, member: false } },
+      { item_code: 'ANA0001', price: 45, offers: { no: 'M', description: 'Members', priority: 100, starts: null, ends: null, member: true } },
+    ]
+    expect((await t.run({ query: 'towel', store_id: 'A', limit: 10 }, S)).rows[0]).toEqual({ code: 'ANA0001', description: 'Towel', price: 49.95, rrp: 59.95, offer: 'Towel sale', offer_until: null, member_price: 45, member_offer: 'Members' })
   })
 })
 

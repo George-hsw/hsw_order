@@ -1,6 +1,7 @@
 // The real read-only tools. Each runs against a database client made from the CALLER's JWT, so Row Level Security limits every query to
 // the stores that person may see, the same as the app itself. store_id arrives from the signed session (checkToolArgs forces it).
 // Each tool lists the only fields the cloud model may see (modelFields); the screen gets the full rows.
+import { OFFER_SELECT, shelfPrice, type OfferRow } from './offers.ts'
 import type { Tool } from './orchestrator.ts'
 import type { Session, ToolResult } from './types.ts'
 import { MAX_LINES, planOrder } from './order/context.ts'
@@ -11,7 +12,7 @@ import { DEFAULT_COVER, coverFor, itemOutlook, storeOutlook } from './outlook.ts
 import { QUOTE_TYPES, STATUSES, enrich, lineCodes, stockCheck, summariseDocs } from './quotes.ts'
 import type { DocRow } from './quotes.ts'
 import { briefText, buildBrief } from './planner.ts'
-import { labelFor, parseWhen, zonedToUtc } from './when.ts'
+import { TZ, labelFor, parseWhen, zonedToUtc } from './when.ts'
 import { MAX_AGE_MS } from './policy.ts'
 import { MONTHS, monthOfWeek } from './period.ts'
 import { buildReport, parseReport, reportText } from './report.ts'
@@ -351,14 +352,14 @@ export function buildTools(db: Db, analytics?: AnalyticsFns): Record<string, Too
   }
 
   const get_stock: Tool = {
-    def: { name: 'get_stock', params: { item_code: { type: 'string' } }, rowCap: 20, costFields: ['store_cost'], modelFields: ['item_code', 'actual_stock', 'qty_on_po', 'moq', 'ask'], modelRows: 20 },
-    spec: { name: 'get_stock', description: 'Current stock for the store: one item by item_code, or the 20 lowest-stock items. actual_stock is inventory less units sold but not yet posted.', parameters: { type: 'object', properties: { item_code: { type: 'string' } } } },
+    def: { name: 'get_stock', params: { item_code: { type: 'string' } }, rowCap: 20, costFields: ['store_cost', 'normal_cost'], modelFields: ['item_code', 'actual_stock', 'qty_on_po', 'moq', 'cost_promo_until', 'ask'], modelRows: 20 },
+    spec: { name: 'get_stock', description: "Current stock for the store: one item by item_code, or the 20 lowest-stock items. actual_stock is inventory less units sold but not yet posted. store_cost is what this store pays the vendor it orders from, ex GST (0 = no cost in NAV for that vendor). cost_promo_until, when set, means that cost is a purchasing promotion ending that day, and normal_cost is the cost after it.", parameters: { type: 'object', properties: { item_code: { type: 'string' } } } },
     freshness: 'stock',
     whole: 'all',
     needsStore: (a) => typeof a.item_code !== 'string', // one item can be added up across stores; a lowest-stock list is one store's
     run: async (a): Promise<ToolResult> => {
       const raw = await allRows<Row>(() => {
-        const q = inStore(db.from('store_stock').select('store_id,item_code,inventory,qty_sold_not_posted,qty_on_po,moq,store_cost'), a.store_id)
+        const q = inStore(db.from('store_stock').select('store_id,item_code,inventory,qty_sold_not_posted,qty_on_po,moq,store_cost,cost_promo_until,normal_cost'), a.store_id)
         return typeof a.item_code === 'string' ? q.eq('item_code', a.item_code).order('store_id', { ascending: true }) : q.order('item_code', { ascending: true })
       })
       if (!a.store_id) {
@@ -371,7 +372,8 @@ export function buildTools(db: Db, analytics?: AnalyticsFns): Record<string, Too
       }
       if (!raw.length && typeof a.item_code === 'string') { const ask = await didYouMean(a.item_code).catch(() => ''); if (ask) return { rows: [{ ask }], as_of: nowIso(), row_count: 1 } }
       // actual stock = inventory minus the size of Qty. Sold not Posted (migration 044): worked out here by code, never by the model
-      const rows = raw.map((r) => ({ item_code: r.item_code, actual_stock: num(r.inventory) - Math.abs(num(r.qty_sold_not_posted)), qty_on_po: r.qty_on_po, moq: r.moq, store_cost: r.store_cost }))
+      const rows = raw.map((r) => ({ item_code: r.item_code, actual_stock: num(r.inventory) - Math.abs(num(r.qty_sold_not_posted)), qty_on_po: r.qty_on_po, moq: r.moq, store_cost: r.store_cost,
+        ...(r.cost_promo_until ? { cost_promo_until: r.cost_promo_until, normal_cost: r.normal_cost } : {}) })) // a purchasing promotion (migration 106)
         .sort((x, y) => x.actual_stock - y.actual_stock).slice(0, a.item_code ? 1 : 20)
       const sync = await ok<Row[]>(db.from('sync_runs').select('finished_at').eq('store_id', a.store_id).eq('ok', true).order('finished_at', { ascending: false }).limit(1))
       return { rows, as_of: (sync[0]?.finished_at as string) ?? null, row_count: rows.length }
@@ -429,8 +431,8 @@ export function buildTools(db: Db, analytics?: AnalyticsFns): Record<string, Too
   // ---------- Catalogue search (used to match a described photo or a half-remembered name to item codes) ----------
   const find_items: Tool = {
     whole: 'none',
-    def: { name: 'find_items', params: { query: { type: 'string', required: true } }, rowCap: 10, modelFields: ['code', 'description', 'price'], modelRows: 10 },
-    spec: { name: 'find_items', description: 'Search the item catalogue by words from the name, an item code or a barcode. Returns up to 10 active items with code, description and RRP.', parameters: { type: 'object', properties: { query: { type: 'string' } }, required: ['query'] } },
+    def: { name: 'find_items', params: { query: { type: 'string', required: true } }, rowCap: 10, modelFields: ['code', 'description', 'price', 'rrp', 'offer', 'offer_until', 'member_price', 'member_offer'], modelRows: 10 },
+    spec: { name: 'find_items', description: "Search the item catalogue by words from the name, an item code or a barcode. Returns up to 10 active items with code, description and price: today's shelf price including GST. When an LS offer is on, price is the offer price and rrp, offer and offer_until are given. member_price is for members only, never the shelf price: say the member must be added on the POS.", parameters: { type: 'object', properties: { query: { type: 'string' } }, required: ['query'] } },
     freshness: 'default',
     run: async (a): Promise<ToolResult> => {
       // Only letters, digits, spaces and dashes reach the filter, so a question cannot inject filter syntax.
@@ -438,7 +440,11 @@ export function buildTools(db: Db, analytics?: AnalyticsFns): Record<string, Too
       if (!words.length) return { rows: [], as_of: nowIso(), row_count: 0 }
       let q = db.from('items').select('code,description,price,barcode').eq('blocked', false)
       for (const w of words) q = q.or(`description.ilike.%${w}%,code.ilike.%${w}%,barcode.eq.${w}`)
-      const rows = (await ok<Row[]>(q.limit(10))).map((r) => ({ code: r.code, description: r.description, price: r.price }))
+      const found = await ok<Row[]>(q.limit(10))
+      // Today's LS offers for these items (as the caller, so the same rows the app shows). If they cannot be read, the RRP is the price.
+      const offers = found.length ? await ok<OfferRow[]>(db.from('offer_lines').select(OFFER_SELECT).in('item_code', found.map((r) => String(r.code)))).catch(() => [] as OfferRow[]) : []
+      const day = new Date().toLocaleDateString('en-CA', { timeZone: TZ })
+      const rows = found.map((r) => ({ code: r.code, description: r.description, ...shelfPrice(r.price == null ? null : num(r.price), offers.filter((o) => o.item_code === r.code), day) }))
       return { rows, as_of: nowIso(), row_count: rows.length }
     },
   }
