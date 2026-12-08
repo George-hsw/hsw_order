@@ -4,6 +4,7 @@ import { type Tab } from './lib/sections'
 interface Props {
   isAdmin: boolean
   manager: boolean // a manager somewhere, or the admin: they also take payments and see reports
+  orders?: boolean // may open Order and Sales (a store manager or the admin)
   onShow: (tab: Tab | 'home') => void // move the app to this tab (or Home) so the control being pointed at is on screen
   onClose: () => void
 }
@@ -12,8 +13,10 @@ type Scene = 'welcome' | 'build' | 'scan' | 'phone' | 'send' | 'docs' | 'sales' 
 // tab: move the app there first and point at its tab. target: point at this control (data-tourtarget) instead.
 interface Step { title: string; body: string; scene: Scene; tab?: Tab; target?: string }
 
+const ORDER_ONLY = ['Type a quantity, or scan', 'Hold it and start the next', 'Copy into NAV'] // Order steps that open no tab of their own
+
 /** What each person is shown, in order. The steps they cannot use are left out. */
-function stepsFor({ isAdmin, manager }: Pick<Props, 'isAdmin' | 'manager'>): Step[] {
+function stepsFor({ isAdmin, manager, orders = true }: Pick<Props, 'isAdmin' | 'manager' | 'orders'>): Step[] {
   const steps: Step[] = [
     { scene: 'welcome', title: 'Welcome to HSW', body: 'Home lists what you can open: quotes, stock orders and sales. Press Home or the logo any time to come back. Use Next to move on, or Skip any time.' },
     { scene: 'build', tab: 'new', title: 'Quotes and invoices', body: 'Under Customer order, choose New, then the store and the customer, then add items by scanning or searching. The total, GST and due date are worked out for you.' },
@@ -34,9 +37,10 @@ function stepsFor({ isAdmin, manager }: Pick<Props, 'isAdmin' | 'manager'>): Ste
   steps.push({ scene: 'sales', tab: 'order', title: 'Sales on every item', body: 'Open Details on any item in the Order tab to see how it sold at your store in recent weeks, its rank, and the sales lost while it was out of stock. Item sales are before GST and leave out Elfa.' })
   if (isAdmin) steps.push({ scene: 'send', tab: 'sales', title: 'Load the weekly reports', body: 'In Sales, open Upload and add the three Power BI files. Each is checked against its own totals before anything is saved, and a store sees only its own figures.' })
   if (isAdmin) steps.push({ scene: 'pay', tab: 'analytics', title: 'Analytics', body: 'See who is using the app, what they do, any errors, and anything unusual such as a new device or overnight sign-ins.' })
-  if (isAdmin) steps.push({ scene: 'stores', tab: 'stores', title: 'Stores and users', body: 'Stores lists each store and its last sync. Users is where you add people: store managers and staff, managers who read every store’s sales, and other admins.' })
-  steps.push({ scene: 'done', title: 'You are ready', body: 'You can replay this tour from the question mark at the top. If you cannot sign in, contact support@hsw.com.au.' })
-  return steps
+  if (isAdmin) steps.push({ scene: 'stores', tab: 'stores', title: 'Stores and users', body: 'Stores lists each store and its last sync. Users is where you add people: store managers and staff, and other admins.' })
+  const shown = orders ? steps : steps.filter((s) => !(s.tab === 'order' || s.tab === 'orders' || s.tab === 'sales' || ORDER_ONLY.includes(s.title))) // store staff do not order or see sales
+  shown.push({ scene: 'done', title: 'You are ready', body: 'You can replay this tour from the question mark at the top. If you cannot sign in, contact support@hsw.com.au.' })
+  return shown
 }
 
 const ink = 'var(--color-ink)'
@@ -163,8 +167,8 @@ function findTarget(selector: string): HTMLElement | null {
 
 /** A guided walkthrough: each step moves the app to its tab, rings the real control and puts a caption beside it.
  *  When the control is not on screen the caption is a card at the bottom, as before. */
-export default function Tour({ isAdmin, manager, onShow, onClose }: Props) {
-  const steps = useMemo(() => stepsFor({ isAdmin, manager }), [isAdmin, manager])
+export default function Tour({ isAdmin, manager, orders, onShow, onClose }: Props) {
+  const steps = useMemo(() => stepsFor({ isAdmin, manager, orders }), [isAdmin, manager, orders])
   const [i, setI] = useState(0)
   const step = steps[i]
   const last = i === steps.length - 1

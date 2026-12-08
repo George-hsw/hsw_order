@@ -22,8 +22,8 @@ const blank = (): Draft => ({
 
 type Pick = 'manager' | 'staff'
 const PERMISSION: Record<Pick, string> = {
-  manager: 'Manager: whole store, and gets its payment emails',
-  staff: 'Store: whole store (quotes, orders, payments, reports)',
+  manager: 'Store manager: everything for the store, and gets its payment emails',
+  staff: 'Store staff: quotes, payments, stock take, price check and labels',
 }
 
 /** One store, in a popup: who is in it and with what permission, and the store's details. Admin only. */

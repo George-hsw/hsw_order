@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 import Loading from './Loading'
 import type { Session } from '@supabase/supabase-js'
 import Analytics from './Analytics'
@@ -60,7 +60,7 @@ export default function App() {
       .then(({ data }) => setMustChange(data?.must_change_password === true))
   }, [userId])
 
-  // Two-step sign-in: once the owner turns it on, admins, operations and area managers are asked for the code from their authenticator app (or to set one up). Nothing is asked while it is off.
+  // Two-step sign-in: once the owner turns it on, admins and operations are asked for the code from their authenticator app (or to set one up). Nothing is asked while it is off.
   const [mfaNeed, setMfaNeed] = useState<'none' | MfaNeed | undefined>(undefined) // undefined = still checking
   const [mfaTick, setMfaTick] = useState(0)
   const token = session?.access_token
@@ -161,27 +161,22 @@ function Shell({ session }: { session: Session }) {
 
   const me = (people ?? []).find((p) => p.user_id === session.user.id || (DEMO && p.email.toLowerCase() === email)) // the demo has no real user id
   const isAdmin = isOwner || (!!me?.is_admin && me.active) // the database decides the same way (is_admin())
-  const isArea = !isAdmin && !!me?.sees_all_sales && me.active // a manager reads every store's sales and nothing else (the database decides the same way)
-  const [areaStores, setAreaStores] = useState<StoreRow[] | null>(null) // every active store, names only, for a manager's Sales
-  useEffect(() => {
-    if (!isArea) { setAreaStores(null); return }
-    if (DEMO) { setAreaStores(demoStores().filter((s) => s.active)); return }
-    let live = true
-    void supabase!.from('stores_basic').select('id,name,code,active').order('name').then(({ data }) => { if (live) setAreaStores(((data ?? []) as { id: string; name: string; code: string; active: boolean }[]).filter((s) => s.active).map(basicStore)) })
-    return () => { live = false }
-  }, [isArea])
   const active = (allStores ?? []).filter((s) => s.active) // Row Level Security already limits this to the person's own stores
-  const salesStores = isArea ? areaStores : active // a manager reads every store's sales (null while they load); everyone else, their own stores
   const multi = isAdmin || active.length > 1 // may pick the store
   const names = Object.fromEntries((people ?? []).map((p) => [p.email.toLowerCase(), p.full_name]))
   const sees = isAdmin || active.length > 0 // quote reports, and who created what: everyone works with their whole store
   const canPay = (storeId: string) => isAdmin || active.some((s) => s.id === storeId) // anyone in the store can take a deposit or payment
   const isOps = isAdmin || (!!me?.is_operations && me.active) // runs store closures (the database decides the same way)
-  const noAccess = allStores && people && !isAdmin && !isArea && !isOps && active.length === 0
+  const noAccess = allStores && people && !isAdmin && !isOps && active.length === 0
 
-  const notices = useNotices({ isAdmin, isOps, stores: active, refreshKey: refresh + docRefresh })
+  // Stock that operations sends to a store goes to that store's manager (an admin sees every store's).
+  const inbox = useMemo(() => active.filter((s) => isAdmin || (members ?? []).some((m) => m.user_id === session.user.id && m.store_id === s.id && m.role === 'manager')), [allStores, members, isAdmin, session.user.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  const manages = inbox.length > 0
+  const notices = useNotices({ isAdmin, isOps, stores: active, inbox, refreshKey: refresh + docRefresh })
   // A notice's button: straight to the screen, and for the Order tab to the vendor and filter.
-  const goTarget = (t: Target) => {
+  const goTarget = (to: Target) => {
+    // Order and Sales are for a store's manager: a notice that points there takes store staff to Documents instead
+    const t: Target = !manages && (to.view === 'order' || to.view === 'orders' || to.view === 'sales') ? { view: 'docs' } : to
     if (t.view === 'order' && t.vendor) setJump({ storeId: t.storeId ?? active[0]?.id ?? '', vendor: t.vendor, item: '', show: t.show })
     else setJump(null)
     setView(t.view)
@@ -195,7 +190,7 @@ function Shell({ session }: { session: Session }) {
     setJump(null)
     setSalesStart(null)
     const area = AREAS.find((a) => a.id === id)!
-    setView((visibleTabs(area, works, isOps)[0] ?? area.tabs[0]).tab) // the first tab this person can use (an operations person with no store opens Closures, not Order)
+    setView((visibleTabs(area, works, isOps, manages)[0] ?? area.tabs[0]).tab) // the first tab this person can use (an operations person with no store opens Closures, not Order)
   }
   const openDocument = (d: DocRow) => { setOpenDoc(d); setBuilderKey((k) => k + 1); setView('new') }
   const tabBtn = (t: Tab, label: string) => (
@@ -204,8 +199,8 @@ function Shell({ session }: { session: Session }) {
   const area = view === 'home' ? null : areaOf(view)
   const works = isAdmin || active.length > 0
 
-  // Transfers waiting for this person's stores to answer: the number on the Transfers tab, kept current as requests change.
-  const storeKey = active.map((s) => s.id).join(',')
+  // Transfers waiting for the stores this person manages to answer: the number on the Transfers tab, kept current as requests change.
+  const storeKey = inbox.map((s) => s.id).join(',')
   const [waiting, setWaiting] = useState(0)
   useEffect(() => {
     if (!storeKey) { setWaiting(0); return }
@@ -226,11 +221,11 @@ function Shell({ session }: { session: Session }) {
           {area && (
             <nav aria-label="Main">
               <button type="button" className="tab" data-tour="home" onClick={goHome}>Home</button>
-              {visibleTabs(area, works, isOps).map((t, _, all) => tabBtn(t.tab, t.tab === 'closures' && all.some((x) => x.tab === 'transfers') ? 'All transfers' : t.label))}
+              {visibleTabs(area, works, isOps, manages).map((t, _, all) => tabBtn(t.tab, t.tab === 'closures' && all.some((x) => x.tab === 'transfers') ? 'All transfers' : t.label))}
             </nav>
           )}
           <div className="who">
-            <span><span className="who-name">{isAdmin ? 'Admin' : isArea && !active.length ? 'Manager' : isOps && !active.length ? 'Operations' : me?.full_name ?? active[0]?.name ?? ''}</span><small>{email}</small></span>
+            <span><span className="who-name">{isAdmin ? 'Admin' : isOps && !active.length ? 'Operations' : me?.full_name ?? active[0]?.name ?? ''}</span><small>{email}</small></span>
             {(active.length > 0 || isOps) && <Notifications shown={notices.shown} count={notices.count} urgent={notices.urgent} loading={notices.loading} partial={notices.partial} onHide={notices.hide} onDone={notices.done} onGo={goTarget} onReload={notices.reload} />}
             {works && <button type="button" className="quiet help" aria-label="Take the tour" title="Take the tour" onClick={() => setTour(true)}>?</button>}
             <button type="button" className="quiet" onClick={() => (DEMO ? toast.info('Demo mode: there is no sign-in.') : supabase!.auth.signOut())}>Sign out</button>
@@ -241,21 +236,21 @@ function Shell({ session }: { session: Session }) {
         <div className={view === 'home' ? undefined : 'screen'} key={view}>
         {!allStores || (!people && view !== 'order' && view !== 'home') ? <Loading />
           : noAccess ? <p className="note bad">This email is not linked to an active store. Ask the admin ({ADMIN_EMAIL}).</p>
-          : view === 'home' ? <Home isAdmin={isAdmin} works={works} isOps={isOps} last={lastArea} onPick={pickArea} />
+          : view === 'home' ? <Home isAdmin={isAdmin} works={works} isOps={isOps} manages={manages} last={lastArea} onPick={pickArea} />
           : view === 'new' ? <Suspense fallback={<Loading />}><Builder key={builderKey} seed={seed} email={email} isAdmin={multi} stores={active} openDoc={openDoc} canPay={canPay} onSaved={() => setDocRefresh((r) => r + 1)} onNew={() => goTab('new')} /></Suspense>
           : view === 'docs' ? <Suspense fallback={<Loading />}><Documents isAdmin={multi} showBy={sees} canPay={canPay} names={names} refreshKey={docRefresh} onOpen={openDocument} /></Suspense>
           : view === 'reports' && sees ? <Suspense fallback={<Loading />}><Reports isAdmin={multi} stores={active} names={names} /></Suspense>
-          : view === 'order' ? <Order key={jump ? jump.vendor + jump.item + (jump.show ?? '') : 'order'} email={email} isAdmin={isAdmin} multi={multi} stores={active} names={names} jump={jump} canManage={(storeId) => isAdmin || (members ?? []).some((m) => m.user_id === session.user.id && m.store_id === storeId && m.role === 'manager')} onSaved={() => setRefresh((r) => r + 1)} />
-          : view === 'orders' ? <Orders multi={multi} stores={active} names={names} refreshKey={refresh} />
+          : view === 'order' && manages ? <Order key={jump ? jump.vendor + jump.item + (jump.show ?? '') : 'order'} email={email} isAdmin={isAdmin} multi={inbox.length > 1} stores={inbox} names={names} jump={jump} canManage={(storeId) => isAdmin || (members ?? []).some((m) => m.user_id === session.user.id && m.store_id === storeId && m.role === 'manager')} onSaved={() => setRefresh((r) => r + 1)} />
+          : view === 'orders' && manages ? <Orders multi={inbox.length > 1} stores={inbox} names={names} refreshKey={refresh} />
           : view === 'count' ? <StockTake multi={multi} stores={active} canManage={(storeId) => isAdmin || (members ?? []).some((m) => m.user_id === session.user.id && m.store_id === storeId && m.role === 'manager')} />
           : view === 'counts' ? <StockCounts multi={multi} stores={active} names={names} />
           : view === 'labels' ? <Labels stores={active} names={names} />
-          : view === 'price' ? <PriceCheck stores={active} multi={multi} onQuote={quoteFrom} onOrder={(j) => { setJump(j); setView('order') }} onSales={(storeId, code) => { setSalesStart({ storeId, code }); setView('sales') }} />
+          : view === 'price' ? <PriceCheck stores={active} multi={multi} onQuote={quoteFrom} onOrder={manages ? (j) => { setJump(j); setView('order') } : undefined} onSales={manages ? (storeId, code) => { setSalesStart({ storeId, code }); setView('sales') } : undefined} />
           : view === 'closures' && isOps ? <Suspense fallback={<Loading />}><Closures names={names} /></Suspense>
           : view === 'holds' && isOps ? <Suspense fallback={<Loading />}><Holds /></Suspense>
-          : view === 'transfers' && works ? <Suspense fallback={<Loading />}><Transfers stores={active} multi={multi} names={names} /></Suspense>
+          : view === 'transfers' && manages ? <Suspense fallback={<Loading />}><Transfers stores={inbox} multi={inbox.length > 1} names={names} /></Suspense>
           : view === 'tansel' ? <Suspense fallback={<Loading />}><Tansel stores={active} multi={multi} draftKey={`hsw-quote-draft:${email}`} onQuote={quoteFrom} /></Suspense>
-          : view === 'sales' ? (salesStores === null ? <Loading /> : <Sales key={salesStart ? `${salesStart.storeId}:${salesStart.code}` : 'sales'} start={salesStart} email={email} isAdmin={isAdmin} seesAll={isAdmin || isArea} stores={salesStores} allStores={isAdmin ? allStores : salesStores} onOrder={works ? (j) => { setJump(j); setView('order') } : undefined} />)
+          : view === 'sales' && manages ? <Sales key={salesStart ? `${salesStart.storeId}:${salesStart.code}` : 'sales'} start={salesStart} email={email} isAdmin={isAdmin} seesAll={isAdmin} stores={inbox} allStores={isAdmin ? allStores : inbox} onOrder={manages ? (j) => { setJump(j); setView('order') } : undefined} />
           : view === 'analytics' && isAdmin ? <Analytics stores={allStores} people={people ?? []} />
           : view === 'stores' && isAdmin ? <Stores stores={allStores} people={people ?? []} members={members} onChanged={() => { loadStores(); loadPeople() }} />
           : view === 'users' && isAdmin ? <Users stores={allStores} people={people ?? []} members={members} isOwner={isOwner} onChanged={() => { loadStores(); loadPeople() }} />
@@ -264,7 +259,7 @@ function Shell({ session }: { session: Session }) {
       </main>
       {placeDialog}
       {works && <Suspense fallback={null}><George page={view} /></Suspense>}
-      {tour && works && allStores && people && <Tour isAdmin={isAdmin} manager={active.length > 0 || isAdmin} onShow={(t) => { if (t === 'home') { if (view !== 'home') goHome() } else if (view !== t) goTab(t) }} onClose={closeTour} />}
+      {tour && works && allStores && people && <Tour isAdmin={isAdmin} manager={active.length > 0 || isAdmin} orders={manages} onShow={(t) => { if (t === 'home') { if (view !== 'home') goHome() } else if (view !== t) goTab(t) }} onClose={closeTour} />}
     </>
   )
 }

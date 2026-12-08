@@ -57,3 +57,5 @@ jobs:
           supabase functions deploy ai-chat --no-verify-jwt --yes
           supabase functions deploy ai-ingest --no-verify-jwt --yes
           supabase functions deploy ai-worker --no-verify-jwt --yes
+          # Push notifications. Checks the shared secret itself; FCM_SERVICE_ACCOUNT and PUSH_SECRET are set by hand (docs/push.md).
+          supabase functions deploy send-push --no-verify-jwt --yes

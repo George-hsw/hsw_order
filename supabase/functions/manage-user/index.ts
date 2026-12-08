@@ -8,7 +8,6 @@
 //   reset_password  { user_id, password? }
 //   reset_mfa       { user_id }                                      remove their authenticator app (a lost phone); they set it up again at their next sign-in. Another admin's is the main admin's to reset.
 //   set_admin       see below; the main admin only
-//   set_area        see below; any admin
 //   set_operations  see below; any admin
 //   set_ai          see below; any admin
 // With no password in an `add` of a new person, or in reset_password, a strong random one is generated and returned
@@ -64,8 +63,8 @@ Deno.serve(async (req) => {
       if (error) throw error
     }
 
-    // A new login for a person (b.full_name, b.password), with their app_users row. role: made an admin, or a manager, straight away.
-    const newLogin = async (email: string, role: { admin?: boolean; area?: boolean }): Promise<{ userId: string; pw: { password: string; generated: boolean } } | { error: string }> => {
+    // A new login for a person (b.full_name, b.password), with their app_users row. role: made an admin, or operations, straight away.
+    const newLogin = async (email: string, role: { admin?: boolean; ops?: boolean }): Promise<{ userId: string; pw: { password: string; generated: boolean } } | { error: string }> => {
       const fullName = String(b.full_name ?? '').trim().slice(0, 80)
       if (!fullName) return { error: 'Enter the person’s name.' }
       // A login may use a store's own email: that is how a store gets its shared login.
@@ -85,7 +84,7 @@ Deno.serve(async (req) => {
       } else userId = created.data.user.id
 
       const { error } = await admin.from('app_users').insert({
-        user_id: userId, email, full_name: fullName, active: true, is_admin: !!role.admin, sees_all_sales: !!role.area, password_set_at: new Date().toISOString(),
+        user_id: userId, email, full_name: fullName, active: true, is_admin: !!role.admin, is_operations: !!role.ops, password_set_at: new Date().toISOString(),
       })
       if (error) throw error
       await tempPassword(userId!)
@@ -95,8 +94,23 @@ Deno.serve(async (req) => {
     //   set_admin { email, full_name?, password?, admin: true }  make someone an admin (a new login is made if they have none)
     //   set_admin { user_id, admin: false }                       an admin goes back to their stores only
     //   set_operations { user_id, enabled }  give or take away the Operations permission (closing stores). Additive: it sits on top of whatever else
-    //                                        the person is. Existing logins only, so someone is added as a person first. Any admin may do this.
+    //                                        the person is. Any admin may do this.
+    //   set_operations { email, full_name?, password?, enabled: true }  by email: a new login is made if they have none
     if (b.action === 'set_operations') {
+      if (!b.user_id && b.enabled !== false) {
+        const email = String(b.email ?? '').trim().toLowerCase()
+        if (!EMAIL.test(email)) return json({ error: 'Enter a valid email address.' }, 400)
+        if (email === ADMIN_EMAIL) return json({ error: 'That is the main admin, who already has operations.' }, 400)
+        const { data: existing } = await admin.from('app_users').select('user_id,full_name').eq('email', email).maybeSingle()
+        if (existing) {
+          const { error } = await admin.from('app_users').update({ is_operations: true }).eq('user_id', existing.user_id)
+          if (error) throw error
+          return json({ ok: true, existing: true, name: existing.full_name })
+        }
+        const made = await newLogin(email, { ops: true })
+        if ('error' in made) return json({ error: made.error }, 400)
+        return json({ ok: true, generated: made.pw.generated, password: made.pw.generated ? made.pw.password : undefined })
+      }
       const { data, error } = await admin.from('app_users').update({ is_operations: b.enabled !== false }).eq('user_id', b.user_id).select('user_id')
       if (error) throw error
       if (!data?.length) return json({ error: 'User not found' }, 404)
@@ -110,31 +124,6 @@ Deno.serve(async (req) => {
       if (error) throw error
       if (!data?.length) return json({ error: 'User not found' }, 404)
       return json({ ok: true })
-    }
-
-    //   set_area  { email, full_name?, password?, enabled: true }  make someone a manager: reads every store's sales, nothing else
-    //   set_area  { user_id, enabled: false }                       back to their own stores only. Any admin may do this.
-    if (b.action === 'set_area') {
-      if (b.enabled === false) {
-        const { data, error } = await admin.from('app_users').update({ sees_all_sales: false }).eq('user_id', b.user_id).select('user_id')
-        if (error) throw error
-        if (!data?.length) return json({ error: 'User not found' }, 404)
-        return json({ ok: true })
-      }
-      const email = String(b.email ?? '').trim().toLowerCase()
-      if (!EMAIL.test(email)) return json({ error: 'Enter a valid email address.' }, 400)
-      if (email === ADMIN_EMAIL) return json({ error: 'That is the main admin, who already sees everything.' }, 400)
-      const { data: existing } = await admin.from('app_users').select('user_id,full_name,active,is_admin').eq('email', email).maybeSingle()
-      if (existing) {
-        if (!existing.active) return json({ error: 'That person’s login is turned off. Turn it on first.' }, 400)
-        if (existing.is_admin) return json({ error: 'That person is an admin, who already sees everything.' }, 400)
-        const { error } = await admin.from('app_users').update({ sees_all_sales: true }).eq('user_id', existing.user_id)
-        if (error) throw error
-        return json({ ok: true, existing: true, name: existing.full_name })
-      }
-      const made = await newLogin(email, { area: true })
-      if ('error' in made) return json({ error: made.error }, 400)
-      return json({ ok: true, generated: made.pw.generated, password: made.pw.generated ? made.pw.password : undefined })
     }
 
     if (b.action === 'set_admin') {
