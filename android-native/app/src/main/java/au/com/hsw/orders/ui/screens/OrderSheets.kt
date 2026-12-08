@@ -117,7 +117,8 @@ fun ItemSheet(sheet: Sheet, existing: OrderLine?, refused: String?, busy: Boolea
         if ((stock?.unavailable ?: 0.0) > 0) FactRow("Unavailable", num(stock?.unavailable))
         if (SHOW_SALES) FactRow("Sold last week", num(stock?.salesQty))
         FactRow("MOQ", num(stock?.moq))
-        FactRow("Cost ex GST", stock?.let { money(it.storeCost) } ?: "–")
+        FactRow("Cost ex GST", stock?.let { if (it.storeCost > 0) money(it.storeCost) else "No cost" } ?: "–")
+        stock?.costPromoUntil?.takeIf { stock.storeCost > 0 }?.let { u -> Muted(au.com.hsw.orders.domain.promoCostTip(u, stock.normalCost)) }
         FactRow("Price inc GST", item.price?.let(::money) ?: "–")
         Muted(syncedLabel(stock?.syncedAt))
 

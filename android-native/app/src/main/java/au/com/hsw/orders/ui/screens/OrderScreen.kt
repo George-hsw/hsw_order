@@ -55,7 +55,9 @@ import au.com.hsw.orders.domain.coverText
 import au.com.hsw.orders.domain.gpPercent
 import au.com.hsw.orders.domain.itemWarnings
 import au.com.hsw.orders.domain.jsNum
-import au.com.hsw.orders.domain.lineCost
+import au.com.hsw.orders.domain.costShown
+import au.com.hsw.orders.domain.shortDay
+import au.com.hsw.orders.domain.promoCostTip
 import au.com.hsw.orders.domain.lowLabel
 import au.com.hsw.orders.domain.lowWhy
 import au.com.hsw.orders.domain.movCheck
@@ -380,7 +382,10 @@ private fun ItemRowCard(p: Product, s: OrderState, d: OrderDerived, vm: OrderVie
             if (d.isTos(p) && noOrder == null) Tag("TOS", "NAV status TOS.", Tone.Warn)
             if (d.isNew(p)) Tag("New", "NAV marks this as a new item. See whether the store wants it.", Tone.Ok)
             if (code in d.blockedCodes) Tag("Blocked here", "Blocked at this store (see Store preferences).${if (l != null) " Set the quantity to 0 to take it off the order." else ""}", Tone.Bad)
-            if (!p.item.promotion.isNullOrEmpty()) Tag("Promotion", "The supplier has this item on promotion, so it may be cheaper to buy now.", Tone.Promo)
+            // A promotional cost (NAV purchase prices) replaces the supplier Promotion tag; tapping it gives the normal cost.
+            val promoUntil = st?.costPromoUntil
+            if (promoUntil != null && (st.storeCost) > 0) Tag("Promo cost until ${shortDay(promoUntil)}", promoCostTip(promoUntil, st.normalCost), Tone.Promo)
+            else if (!p.item.promotion.isNullOrEmpty()) Tag("Promotion", "The supplier has this item on promotion, so it may be cheaper to buy now.", Tone.Promo)
             (d.waiting[code] ?: emptyList()).forEach { w -> Tag("Customer: ${w.qty}", "Customer order ${w.docNumber}: ${w.qty} for ${w.customerName}. Add it to this order, then mark the customer order as ordered.", Tone.Bad) }
             val sg = d.suggestions[code]
             if (sg != null && sg.qty > 0) Tag(if (sg.hold) "Your call: ${jsNum(sg.qty)}" else "${if (ins?.low == true) "Low, " else ""}suggest ${jsNum(sg.qty)}", sg.why, Tone.Warn)
@@ -397,6 +402,10 @@ private fun ItemRowCard(p: Product, s: OrderState, d: OrderDerived, vm: OrderVie
             if (SHOW_SALES) add(Stat("Sold last week", n(st?.salesQty)))
             add(Stat("MOQ", n(st?.moq)))
             add(Stat("GP", gp?.let { String.format(java.util.Locale.US, "%.1f%%", it) } ?: "–", if (gp != null && gp < 0) HswColor.error else HswColor.ink))
+            // The unit cost on every row; under On order, the line cost. A promo cost is in the link blue, as on the web.
+            val onOrderView = s.show == Show.Ordered && l != null
+            val cost = costShown(l?.unitCost ?: st?.storeCost ?: 0.0, l?.qty, onOrderView)
+            add(Stat(if (onOrderView) "Line cost" else "Cost", cost?.let(::money) ?: "No cost", if (cost != null && st?.costPromoUntil != null) HswColor.link else if (cost == null) HswColor.muted else HswColor.ink))
         })
         FlowRow(horizontalArrangement = Arrangement.spacedBy(HswSize.space2xs), verticalArrangement = Arrangement.spacedBy(HswSize.space2xs), itemVerticalAlignment = Alignment.CenterVertically) {
             if (noStock(st?.inventory, st?.qtySoldNotPosted)) Tag("No stock", "Nothing in stock, and nothing sold that is waiting to be posted.", Tone.Purple)
@@ -412,7 +421,6 @@ private fun ItemRowCard(p: Product, s: OrderState, d: OrderDerived, vm: OrderVie
             Text("Order qty", style = MaterialTheme.typography.bodyMedium, color = HswColor.muted)
             QtyCell(p, l?.qty, l?.revision ?: 0, locked = noOrder != null && l == null) { vm.setQty(p, it) }
             Spacer(Modifier.weight(1f))
-            if (l != null) Text(money(lineCost(l.qty, l.unitCost)), style = MaterialTheme.typography.titleMedium.tabular())
         }
     }
 }

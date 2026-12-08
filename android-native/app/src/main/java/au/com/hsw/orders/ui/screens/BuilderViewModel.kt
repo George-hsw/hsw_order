@@ -93,6 +93,7 @@ data class BuilderState(
 class BuilderViewModel @Inject constructor(
     private val repo: QuoteRepository,
     private val local: QuoteLocal,
+    private val itemsRepo: au.com.hsw.orders.data.ItemsRepository,
 ) : ViewModel() {
     private val _state = MutableStateFlow(BuilderState())
     val state: StateFlow<BuilderState> = _state.asStateFlow()
@@ -141,7 +142,9 @@ class BuilderViewModel @Inject constructor(
         }
         viewModelScope.launch {
             try {
-                val items = withContext(Dispatchers.IO) { au.com.hsw.orders.domain.QUOTE_PRICE_LIST }
+                // The bundled price list, with today's live LS offers added (none if they cannot be read: then the RRP prices it).
+                val offers = itemsRepo.liveOffers()
+                val items = withContext(Dispatchers.IO) { au.com.hsw.orders.domain.QUOTE_PRICE_LIST }.map { p -> offers[p.code]?.let { p.copy(offers = it) } ?: p }
                 index = PriceIndex(items)
                 _state.update { it.copy(items = items) }
             } catch (e: Exception) { e.unlessCancelled(); say("Could not load the price list. ${e.message ?: e}") }

@@ -98,7 +98,7 @@ class PriceLabelsScreenshotTest {
         val state = LabelsState(
             storeId = "s1", live = "s1" to queue, sep = "s1" to false, jobs = Loaded.Ready(jobs), items = QUOTE_PRICE_LIST, itemsLoaded = true,
         )
-        val vm = LabelsViewModel(blank<LabelsRepository>(), ApplicationProvider.getApplicationContext()).apply { seed(state) }
+        val vm = LabelsViewModel(blank<LabelsRepository>(), blank<au.com.hsw.orders.data.ItemsRepository>(), ApplicationProvider.getApplicationContext()).apply { seed(state) }
         compose.setContent {
             AppTheme {
                 Area(AreaId.Labels, "Labels", admin) {

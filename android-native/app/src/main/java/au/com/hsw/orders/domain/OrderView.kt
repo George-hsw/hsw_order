@@ -86,3 +86,16 @@ fun movCheck(vendorNo: String?, cost: Double): MovCheck? {
     val short = maxOf(0L, Math.round(m.mov * 100) - Math.round(cost * 100)) / 100.0
     return MovCheck(m.mov, short, short == 0.0, m.note)
 }
+
+/**
+ * The Cost figure on an Order row (the web's Cost column): the unit cost, or under On order the line cost (cost x order qty).
+ * Null when there is no cost (shown as "No cost"). [unitCost] is the line's saved cost once ordered, else the store's cost.
+ */
+fun costShown(unitCost: Double, qty: Int?, onOrderView: Boolean): Double? {
+    if (unitCost <= 0) return null
+    return if (onOrderView && qty != null) lineCost(qty, unitCost) else unitCost
+}
+
+/** What a promotional cost says when tapped: when it ends and the normal cost, each, ex GST (the web's hover text). */
+fun promoCostTip(until: String, normalCost: Double?): String =
+    "Promo cost until ${shortDay(until)}." + (normalCost?.takeIf { it > 0 }?.let { " Normal cost ${money(Math.round(it * 100))} each, ex GST." } ?: "")

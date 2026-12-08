@@ -34,6 +34,14 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import au.com.hsw.orders.data.Access
 import au.com.hsw.orders.data.ItemRow
+import au.com.hsw.orders.domain.dayOf
+import au.com.hsw.orders.domain.offerOn
+import au.com.hsw.orders.domain.priceOn
+import au.com.hsw.orders.domain.untilText
+import androidx.compose.foundation.background
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextDecoration
 import au.com.hsw.orders.data.Product
 import au.com.hsw.orders.ui.components.HswButton
 import au.com.hsw.orders.ui.components.HswCard
@@ -151,9 +159,10 @@ private fun HitRow(p: Product, onClick: () -> Unit) {
     ) {
         Column(Modifier.weight(1f)) {
             Text(it.description.ifBlank { it.code }, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(it.code + if (!it.promotion.isNullOrBlank()) ", on promotion" else "", style = MaterialTheme.typography.bodySmall.tabular(), color = HswColor.muted)
+            val today = dayOf()
+            Text(it.code + (if (offerOn(it.offers, today) != null) ", on offer" else "") + (if (!it.promotion.isNullOrBlank()) ", on promotion" else ""), style = MaterialTheme.typography.bodySmall.tabular(), color = HswColor.muted)
         }
-        it.price?.let { pr -> Text(money(pr), style = MaterialTheme.typography.bodyLarge.tabular()) }
+        priceOn(it.price, it.offers, dayOf())?.let { pr -> Text(money(pr), style = MaterialTheme.typography.bodyLarge.tabular()) }
     }
 }
 
@@ -161,20 +170,43 @@ private fun HitRow(p: Product, onClick: () -> Unit) {
 private fun ItemCard(p: Product, canBack: Boolean, onBack: () -> Unit, queuing: Boolean, onQueue: () -> Unit, onOrder: ((vendor: String) -> Unit)?, onQuote: () -> Unit, onSales: (() -> Unit)?) {
     val it = p.item
     val st = p.stock
-    val price = it.price
+    val today = dayOf()
+    val rrp = it.price
+    val offer = offerOn(it.offers, today) // sets the price
+    val memberOffer = offerOn(it.offers, today, member = true) // shown under it, for members only
+    val price = offer?.price ?: rrp
     val status = it.status.trim().uppercase()
     HswCard {
         // Back to the matches is a quiet link above the item, not another button.
         if (canBack) BackLink("Back to the list", onBack, Modifier.padding(bottom = HswSize.space2xs))
         Text(it.description.ifBlank { it.code }, style = MaterialTheme.typography.titleLarge)
         Text(it.code + (if (!it.barcode.isNullOrBlank()) ", barcode ${it.barcode}" else ""), style = MaterialTheme.typography.bodyMedium.tabular(), color = HswColor.muted)
-        // The moment of this screen: the price, large.
-        Text(if (price != null) money(price) else "No price", Modifier.padding(top = HswSize.spaceXs), style = MaterialTheme.typography.displaySmall.tabular())
-        Muted(if (price != null) "Price including GST, from NAV" else "This item has no price in NAV")
-        Row(horizontalArrangement = Arrangement.spacedBy(HswSize.space2xs)) {
-            if (status.isNotEmpty() && status != "ACTIVE") ToneChip(if (status == "NEW") "New item" else status, Tone.Plain)
-            if (it.blocked) ToneChip("Blocked in NAV", Tone.Warn)
-            if (!it.promotion.isNullOrBlank()) ToneChip("On promotion", Tone.Ok)
+        // The tags sit above the price, as on the web.
+        if (offer != null || !it.promotion.isNullOrBlank() || (status.isNotEmpty() && status != "ACTIVE") || it.blocked) {
+            Row(Modifier.padding(top = HswSize.spaceXs), horizontalArrangement = Arrangement.spacedBy(HswSize.space2xs)) {
+                if (offer != null) ToneChip("On offer", Tone.Ok)
+                if (!it.promotion.isNullOrBlank()) ToneChip("On promotion", Tone.Ok)
+                if (status.isNotEmpty() && status != "ACTIVE") ToneChip(if (status == "NEW") "New item" else status, Tone.Plain)
+                if (it.blocked) ToneChip("Blocked in NAV", Tone.Warn)
+            }
+        }
+        // The moment of this screen: the price, large; on offer, the regular price struck out beside it.
+        Row(Modifier.padding(top = HswSize.spaceXs), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(HswSize.spaceSm)) {
+            Text(if (price != null) money(price) else "No price", style = MaterialTheme.typography.displaySmall.tabular())
+            if (offer != null && rrp != null && rrp > offer.price) Text(money(rrp), Modifier.semantics { contentDescription = "Regular price ${money(rrp)}" }, style = MaterialTheme.typography.titleLarge.tabular().copy(textDecoration = TextDecoration.LineThrough), color = HswColor.muted)
+        }
+        Muted(when {
+            offer != null -> offer.name + (if (rrp != null && rrp > offer.price) ", save ${money(Math.round((rrp - offer.price) * 100) / 100.0)}" else "") + untilText(offer).let { u -> if (u.isNotEmpty()) ", $u" else "" }
+            price != null -> "Regular price including GST"
+            else -> "This item has no price in NAV"
+        })
+        // Members only: never the shelf price, so it sits apart in the link colour (the web's member panel).
+        memberOffer?.let { m ->
+            Column(Modifier.fillMaxWidth().padding(top = HswSize.spaceSm).background(HswColor.link, MaterialTheme.shapes.medium).padding(HswSize.spaceSm)) {
+                Text("Member price", color = HswColor.paper, style = MaterialTheme.typography.labelLarge)
+                Text(money(m.price), color = HswColor.paper, style = MaterialTheme.typography.headlineSmall.tabular())
+                Text(m.name + untilText(m).let { u -> if (u.isNotEmpty()) ", $u" else "" } + ". Add the member on the POS.", color = HswColor.paper, style = MaterialTheme.typography.bodyMedium)
+            }
         }
         Rule()
         Fact("In stock here", st?.let { qty(it.inventory) } ?: "No stock record")

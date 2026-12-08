@@ -86,7 +86,7 @@ class CustomerOrderScreenshotTest {
 
     private fun builderOf(): Pair<BuilderState, BuilderViewModel> {
         val state = BuilderState(started = true, quote = quote, stores = listOf(fyshwick), items = QUOTE_PRICE_LIST)
-        val vm = BuilderViewModel(blank<QuoteRepository>(), blank<QuoteLocal>()).apply { seed(state); poke("index", PriceIndex(QUOTE_PRICE_LIST)) }
+        val vm = BuilderViewModel(blank<QuoteRepository>(), blank<QuoteLocal>(), blank<ItemsRepository>()).apply { seed(state); poke("index", PriceIndex(QUOTE_PRICE_LIST)) }
         return state to vm
     }
 

@@ -176,7 +176,7 @@ data class OpenReminder(val id: String, val text: String, val dueAt: Instant)
  * screen's open_order and save_line and the Quote screen's next_doc_number and documents. Row Level Security limits each to the person's own.
  */
 @Singleton
-class GeorgeRepository @Inject constructor(private val client: SupabaseClient, private val orders: OrdersRepository, private val quotes: QuoteRepository) {
+class GeorgeRepository @Inject constructor(private val client: SupabaseClient, private val orders: OrdersRepository, private val quotes: QuoteRepository, private val items: ItemsRepository) {
     // An answer can take a while between steps (the model is thinking), so the read limit is long; the web's fetch has none.
     private val http by lazy { HttpClient(OkHttp) { engine { config { readTimeout(120, TimeUnit.SECONDS); writeTimeout(60, TimeUnit.SECONDS) } }; sendStaffSession() } }
     val api by lazy { GeorgeApi(http, "${BuildConfig.SUPABASE_URL}/functions/v1/ai-chat", BuildConfig.SUPABASE_ANON_KEY) { client.auth.currentSessionOrNull()?.accessToken } }
@@ -277,7 +277,8 @@ class GeorgeRepository @Inject constructor(private val client: SupabaseClient, p
     /** The stores this person may use (Row Level Security decides) and the published price list, as the Quote screen gets them. */
     suspend fun quoteContext(): Pair<QuoteContext, Map<String, String>> {
         val rows = client.from("stores").select { filter { eq("active", true) }; order("name", Order.ASCENDING) }.rows<StoreDetails>()
-        val ctx = QuoteContext(QUOTE_PRICE_LIST, rows.map { QuoteStore(it.name, it.address, it.suburb, it.phone, it.code, it.email ?: "") }) { name ->
+        val offers = items.liveOffers() // today's LS offers, as the Quote screen prices with
+        val ctx = QuoteContext(QUOTE_PRICE_LIST.map { p -> offers[p.code]?.let { p.copy(offers = it) } ?: p }, rows.map { QuoteStore(it.name, it.address, it.suburb, it.phone, it.code, it.email ?: "") }) { name ->
             val r = rows.firstOrNull { it.name == name }
             DEFAULT_SETTINGS.copy(legalName = r?.legalName ?: "", abn = r?.abn ?: "", bankName = r?.bankName ?: "", bsb = r?.bsb ?: "", account = r?.account ?: "")
         }

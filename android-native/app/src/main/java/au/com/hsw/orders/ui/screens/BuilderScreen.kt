@@ -1,5 +1,10 @@
 package au.com.hsw.orders.ui.screens
 
+import au.com.hsw.orders.domain.ItemOffer
+import au.com.hsw.orders.domain.dayOf
+import au.com.hsw.orders.domain.offerOn
+import au.com.hsw.orders.domain.priceOn
+import au.com.hsw.orders.domain.untilText
 import au.com.hsw.orders.ui.rememberBarcodeScanner
 import au.com.hsw.orders.ui.rememberWithCamera
 import au.com.hsw.orders.ui.components.RollingFigure
@@ -156,6 +161,7 @@ internal fun BuilderBody(
     access: Access, doc: DocRow?, s: BuilderState, vm: BuilderViewModel, scan: () -> Unit, askClear: () -> Unit, pickPhotos: () -> Unit, takePhoto: () -> Unit,
 ) {
     val quote = s.quote
+    val quoteDay = quote.date.ifEmpty { dayOf() } // offers are priced on the quote's date
     val c = vm.computed(s)
     val paidCents = vm.paidCents(s)
     val locked = vm.locked(s)
@@ -250,7 +256,7 @@ internal fun BuilderBody(
                                     pushStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.SemiBold)); append(m.code); pop(); append(" "); append(m.description)
                                 }, style = MaterialTheme.typography.bodyMedium)
                                 Text(
-                                    (m.price?.takeIf { it != 0.0 }?.let { money(Math.round(it * 100)) } ?: "no price") + (if (m.status.isNotEmpty() && m.status != "ACTIVE") ", ${m.status}" else ""),
+                                    (priceOn(m.price, m.offers, quoteDay)?.takeIf { it != 0.0 }?.let { money(Math.round(it * 100)) } ?: "no price") + (if (offerOn(m.offers, quoteDay) != null) ", on offer" else "") + (if (m.status.isNotEmpty() && m.status != "ACTIVE") ", ${m.status}" else ""),
                                     style = MaterialTheme.typography.bodySmall.tabular(), color = HswColor.muted,
                                 )
                             }
@@ -262,7 +268,7 @@ internal fun BuilderBody(
                         Rule() // each line is a section of the Items card, between hairlines, never a card of its own
                         val r = c.lines.firstOrNull { it.index == i }
                         val item = index.byCode[l.code.trim()]
-                        LineCard(i, l, item?.description ?: "", item?.price, r?.message, r?.state, r?.totalCents, enabled, vm)
+                        LineCard(i, l, item?.description ?: "", item?.let { priceOn(it.price, it.offers, quoteDay) }, item?.let { offerOn(it.offers, quoteDay) }, r?.message, r?.state, r?.totalCents, enabled, vm)
                     }
                 }
 
@@ -374,7 +380,7 @@ internal fun BuilderBody(
 /** One item line (a row of the web items table, as it shows on a phone: a card with each box labelled). */
 @Composable
 private fun LineCard(
-    i: Int, l: QuoteLine, lsDescription: String, lsPrice: Double?, message: String?, state: LineState?, totalCents: Long?, enabled: Boolean, vm: BuilderViewModel,
+    i: Int, l: QuoteLine, lsDescription: String, lsPrice: Double?, offer: ItemOffer?, message: String?, state: LineState?, totalCents: Long?, enabled: Boolean, vm: BuilderViewModel,
 ) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(HswSize.spaceSm)) {
         Row(horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs), verticalAlignment = Alignment.Bottom) {
@@ -392,6 +398,7 @@ private fun LineCard(
             }
         }
         if (lsPrice != null) LedgerRow("Unit price", money(Math.round(lsPrice * 100)))
+        offer?.let { o -> Muted(o.name + untilText(o).let { u -> if (u.isNotEmpty()) ", $u" else "" }) } // the offer that sets it, as on the web
         QField("Own description", l.ownDescription, { v -> vm.setLine(i) { it.copy(ownDescription = v) } }, enabled = enabled)
         Row(horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
             QField("Own price", l.ownPrice, { v -> vm.setLine(i) { it.copy(ownPrice = v) } }, Modifier.weight(1f), keyboard = KeyboardType.Decimal, enabled = enabled)

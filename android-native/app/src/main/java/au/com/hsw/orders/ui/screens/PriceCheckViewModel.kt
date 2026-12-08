@@ -98,7 +98,7 @@ class PriceCheckViewModel @Inject constructor(private val items: ItemsRepository
 
     fun queueLabel(storeName: String, multi: Boolean) {
         val p = _state.value.picked ?: return
-        val price = p.item.price ?: return
+        val price = au.com.hsw.orders.domain.priceOn(p.item.price, p.item.offers, au.com.hsw.orders.domain.dayOf()) ?: return // the offer price when on offer, as on the shelf
         if (_state.value.queuing) return
         viewModelScope.launch {
             _state.update { it.copy(queuing = true) }

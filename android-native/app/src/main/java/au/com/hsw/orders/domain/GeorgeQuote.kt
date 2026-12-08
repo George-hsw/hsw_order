@@ -99,7 +99,10 @@ private fun addLine(q: QuoteInput, item: PriceItem, qty: Int): QuoteInput? {
     return q.copy(lines = q.lines.mapIndexed { i, l -> if (i == free) QuoteLine(code = item.code, qty = "$qty") else l })
 }
 
-private fun itemLabel(i: PriceItem) = "${i.code} ${i.description}${if (i.price != null && i.price != 0.0) ", $${jsFixed(i.price, 2)}" else ""}"
+private fun itemLabel(i: PriceItem): String {
+    val p = priceOn(i.price, i.offers, dayOf())
+    return "${i.code} ${i.description}${if (p != null && p != 0.0) ", $${jsFixed(p, 2)}" else ""}${if (offerOn(i.offers, dayOf()) != null) " on offer" else ""}"
+}
 
 /** One thing the person typed or tapped. */
 fun answerFlow(flow: QuoteFlow, input: String, ctx: QuoteContext): FlowReply {

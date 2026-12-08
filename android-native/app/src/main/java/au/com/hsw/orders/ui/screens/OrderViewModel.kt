@@ -178,7 +178,7 @@ class OrderDerived(val s: OrderState, isAdmin: Boolean, storeNames: Map<String, 
     val vendorNeeds = s.needs.filter { n -> n.lines.any { l -> l.vendor == s.vendor || range.any { it.item.code == l.code } } }
     val lowCount = range.count(::isLow)
     val newCount = range.count(::isNew)
-    val promoCount = range.count { !it.item.promotion.isNullOrEmpty() }
+    val promoCount = range.count { !it.item.promotion.isNullOrEmpty() || it.stock?.costPromoUntil != null } // a supplier promotion, or a promotional cost
 
     // The suggested order: the rules in Suggest.kt over each orderable item's sales, stock, what is on order and what customers wait for.
     val suggestions: Map<String, Suggestion> = run {
@@ -252,7 +252,7 @@ class OrderDerived(val s: OrderState, isAdmin: Boolean, storeNames: Map<String, 
             when (s.show) {
                 Show.Low -> isLow(p)
                 Show.New -> isNew(p)
-                Show.Promo -> !p.item.promotion.isNullOrEmpty()
+                Show.Promo -> !p.item.promotion.isNullOrEmpty() || p.stock?.costPromoUntil != null
                 Show.All -> true
                 Show.Ordered -> on
                 Show.Not -> !on

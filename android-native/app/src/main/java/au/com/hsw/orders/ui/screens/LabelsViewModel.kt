@@ -1,5 +1,7 @@
 package au.com.hsw.orders.ui.screens
 
+import au.com.hsw.orders.domain.priceOn
+import au.com.hsw.orders.domain.dayOf
 import au.com.hsw.orders.data.Usage
 import android.content.Context
 import androidx.lifecycle.ViewModel
@@ -99,7 +101,7 @@ class LabelSheet(val bytes: ByteArray)
 
 /** A print queue for price labels, shared by every device in the store and kept up to date live. Print when the sheet is full, or print what you have. */
 @HiltViewModel
-class LabelsViewModel @Inject constructor(private val repo: LabelsRepository, @ApplicationContext context: Context) : ViewModel() {
+class LabelsViewModel @Inject constructor(private val repo: LabelsRepository, private val itemsRepo: au.com.hsw.orders.data.ItemsRepository, @ApplicationContext context: Context) : ViewModel() {
     private val prefs = context.getSharedPreferences("hsw", Context.MODE_PRIVATE)
     private val _state = MutableStateFlow(LabelsState(settings = loadSettings()))
     val state = _state.asStateFlow()
@@ -136,7 +138,11 @@ class LabelsViewModel @Inject constructor(private val repo: LabelsRepository, @A
         _state.update { it.copy(storeId = storeId) }
         loadStore()
         viewModelScope.launch {
-            try { val l = repo.priceList(); _state.update { it.copy(items = l, itemsLoaded = true) } }
+            // The price list with today's live LS offers added, so a label prints the shelf price (the RRP if offers cannot be read).
+            try {
+                val (l, offers) = coroutineScope { val list = async { repo.priceList() }; val o = async { itemsRepo.liveOffers() }; list.await() to o.await() }
+                _state.update { it.copy(items = l.map { p -> offers[p.code]?.let { o -> p.copy(offers = o) } ?: p }, itemsLoaded = true) }
+            }
             catch (e: Exception) { e.unlessCancelled(); say("Could not load the item list. Check your connection and try again.") }
         }
     }
@@ -258,7 +264,7 @@ class LabelsViewModel @Inject constructor(private val repo: LabelsRepository, @A
     /** From the item finder: adds the labels to the list in view. Returns false to keep the item and quantity on screen. */
     suspend fun add(code: String, description: String, qty: Int): Boolean {
         val it = PriceIndex(s.items).byCode[code]
-        val line = QueueItem(code, description, it?.price, it?.barcode, category = v.category)
+        val line = QueueItem(code, description, it?.let { i -> priceOn(i.price, i.offers, dayOf()) }, it?.barcode, category = v.category)
         val d = s.draft
         if (d != null) { _state.update { st -> st.copy(draft = d.copy(queue = addToQueue(d.queue, line, qty))) }; return true }
         return try {
@@ -274,8 +280,9 @@ class LabelsViewModel @Inject constructor(private val repo: LabelsRepository, @A
 
     /** The card's answer. Locking keeps that type for the scans that follow. */
     suspend fun addPicked(qty: Int, to: String, lock: Boolean): Boolean {
-        val p = s.picked ?: return false
-        try { repo.queueLabel(s.storeId, QueueItem(p.code, p.description, p.price, p.barcode, qty, category = to)) }
+        val picked = s.picked ?: return false
+        val p = PriceIndex(s.items).byCode[picked.code] ?: picked // the list's copy carries the offers
+        try { repo.queueLabel(s.storeId, QueueItem(p.code, p.description, priceOn(p.price, p.offers, dayOf()), p.barcode, qty, category = to)) }
         catch (e: Exception) { e.unlessCancelled(); Usage.trackError("label queue", e); return false }
         if (lock && to != "") { _state.update { it.copy(sorting = false) }; setSettings { it.copy(template = to, locked = true) } }
         _state.update { it.copy(note = "Added $qty to ${if (to == "") "Sort later" else templateOf(to).name}: ${p.description}", picked = null) }

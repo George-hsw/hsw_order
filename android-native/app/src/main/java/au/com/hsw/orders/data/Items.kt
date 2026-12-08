@@ -8,9 +8,14 @@ import io.github.jan.supabase.postgrest.query.Order
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import au.com.hsw.orders.domain.ItemOffer
+import au.com.hsw.orders.domain.OFFER_SELECT
+import au.com.hsw.orders.domain.OfferLineRow
+import au.com.hsw.orders.domain.groupOffers
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.math.abs
@@ -32,6 +37,8 @@ data class ItemRow(
     @SerialName("sales_uom") val salesUom: String? = null,
     @SerialName("base_uom") val baseUom: String? = null,
     @SerialName("exclude_from_replen") val excludeFromReplen: Boolean = false,
+    /** The LS Discount Offers it is in (not an items column: added from offer_lines after reading). */
+    @kotlinx.serialization.Transient val offers: List<ItemOffer> = emptyList(),
 )
 
 /** What one store holds of one item, as at the last sync (the web app's StockRow). */
@@ -46,10 +53,14 @@ data class StockRow(
     @SerialName("vendor_no") val vendorNo: String? = null,
     @SerialName("store_id") val storeId: String? = null,
     val unavailable: Double = 0.0,
+    /** What this store pays its vendor, ex GST: from NAV's purchase prices for that vendor (0 = no cost). */
     @SerialName("store_cost") val storeCost: Double = 0.0,
     @SerialName("sales_qty") val salesQty: Double = 0.0,
     @SerialName("po_blocked") val poBlocked: Boolean = false,
     @SerialName("synced_at") val syncedAt: String? = null,
+    /** When storeCost is a promotional cost, the day it ends, and the vendor's cost without it (migration 106). */
+    @SerialName("cost_promo_until") val costPromoUntil: String? = null,
+    @SerialName("normal_cost") val normalCost: Double? = null,
 )
 
 /** Everything shown about one item in one store. */
@@ -96,11 +107,27 @@ class ItemsRepository @Inject constructor(private val client: SupabaseClient) {
         }
         if (items.isEmpty()) return emptyList()
         // The same columns as the web app's findItems: a stock take needs the store's cost and when its stock last synced.
+        val codes = items.map { it.code }
         val stock = client.from("store_stock").select(Columns.raw(STOCK_COLUMNS_FULL)) {
-            filter { eq("store_id", storeId); isIn("item_code", items.map { it.code }) }
+            filter { eq("store_id", storeId); isIn("item_code", codes) }
         }.decodeList<StockRow>().associateBy { it.itemCode }
-        return items.map { Product(it, stock[it.code]?.let(::actualStock)) }
+        // Offers too: if they cannot be read, the items show their RRP rather than failing the lookup.
+        val offers = runCatching {
+            groupOffers(client.from("offer_lines").select(Columns.raw(OFFER_SELECT)) { filter { isIn("item_code", codes) } }.decodeList<OfferLineRow>())
+        }.getOrDefault(emptyMap())
+        return items.map { Product(it.copy(offers = offers[it.code] ?: emptyList()), stock[it.code]?.let(::actualStock)) }
     }
+
+    /** Every item's live offers (the web's liveOffers): read fresh, never kept, so an ended offer is gone. None if they cannot be read. */
+    suspend fun liveOffers(): Map<String, List<ItemOffer>> = runCatching {
+        groupOffers(readAll { from, to, count ->
+            client.from("offer_lines").select(Columns.raw(OFFER_SELECT)) {
+                if (count) count(io.github.jan.supabase.postgrest.query.Count.EXACT)
+                order("offer_no", Order.ASCENDING); order("line_no", Order.ASCENDING)
+                range(from, to)
+            }
+        }.map { lenient.decodeFromJsonElement<OfferLineRow>(it) })
+    }.getOrDefault(emptyMap())
 
     /** Adds one label for the item to the store's print queue. Returns how many labels are now waiting. */
     suspend fun queueLabel(storeId: String, item: ItemRow, price: Double): Int {

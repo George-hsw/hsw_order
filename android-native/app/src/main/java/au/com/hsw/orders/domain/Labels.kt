@@ -204,7 +204,11 @@ fun printedWhen(iso: String, zone: ZoneId = ZoneId.systemDefault()): String {
 
 /** One item of the price list: the web's Item, from the items the nightly sync keeps (public/items.json is a copy of the same rows). */
 @Serializable
-data class PriceItem(val code: String, val description: String = "", val price: Double? = null, val status: String = "", val barcode: String? = null)
+data class PriceItem(
+    val code: String, val description: String = "", val price: Double? = null, val status: String = "", val barcode: String? = null,
+    /** Its live LS Discount Offers, added after loading (never kept with the list, so an ended offer is never on the phone). */
+    @kotlinx.serialization.Transient val offers: List<ItemOffer> = emptyList(),
+)
 
 class PriceIndex(items: List<PriceItem>) {
     val byCode: Map<String, PriceItem> = items.associateBy { it.code }

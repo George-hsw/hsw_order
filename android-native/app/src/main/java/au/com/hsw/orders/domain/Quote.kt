@@ -170,7 +170,7 @@ fun compute(q: QuoteInput, itemIndex: Map<String, PriceItem>, stores: List<Quote
         val item = if (code.isNotEmpty()) itemIndex[code] else null
         val description = own.ifEmpty { item?.description ?: "" }
         val ownPrice = num(l.ownPrice)
-        val price = ownPrice ?: item?.price
+        val price = ownPrice ?: item?.let { priceOn(it.price, it.offers, dayOf(date)) } // an LS offer on the quote's date sets the price
 
         val qtyRaw = num(l.qty)
         val qty = if (qtyRaw != null && qtyRaw > 0) qtyRaw else 1.0
