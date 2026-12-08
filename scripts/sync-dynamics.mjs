@@ -201,7 +201,7 @@ const melbourneToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Austr
 async function fetchOffers(auth) {
   console.log('Offers (Discount Offer List)')
   const periods = process.env.DYN_VALIDATION_URL ? toPeriods(await fetchAll(env('DYN_VALIDATION_URL'), PERIODS, null, auth), PERIODS) : new Map()
-  if (!process.env.DYN_VALIDATION_URL) console.log('  DYN_VALIDATION_URL is not set, so offers have no Validation Period dates: an Enabled offer counts as on')
+  if (!process.env.DYN_VALIDATION_URL) console.log('  Dates are the Starting and Ending Date on the offer list (DYN_VALIDATION_URL is only needed if those come back blank)')
   const offers = liveOffers((await fetchAll(env('DYN_OFFERS_URL'), OFFERS, null, auth)).map((r) => toOffer(r, OFFERS, periods)), melbourneToday())
   console.log(`  ${offers.length} enabled offers on now or to come`)
   const lines = []
