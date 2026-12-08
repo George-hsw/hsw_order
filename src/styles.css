@@ -459,7 +459,7 @@ table.book.docs td[data-label="Number"], table.book.docs td[data-label="Due"] { 
 
 /* The vendor's range is a .book table like the others: a ruled table on desktop, boxed cells on phones. A row with a quantity gets a bar and a heavier box. */
 table.book.range td { padding: var(--space-xs) var(--space-sm); }
-table.book.range td.desc small, table.book.range td[data-label="Cost"] small { display: block; }
+table.book.range td.desc small { display: block; }
 @media (min-width: 44.01rem) { table.book.range td.desc { min-width: 12rem; } } /* the description is the widest thing in the row: never let the numbers squeeze it */
 table.book.range input.qty { width: 72px; min-width: 0; }
 table.book.range tr.ordering td:first-child { box-shadow: inset 3px 0 0 var(--color-accent-edge); }
