@@ -24,7 +24,7 @@ import { persistGet, persistSet } from './lib/persist'
 import { needsByItem, type CustomerOrderNeed } from './lib/customerOrders'
 import { track, trackError } from './lib/analytics/track'
 import { beep, primeAudio } from './lib/beep'
-import { SHOW_SALES, SORT_LABEL, findByScan, isStale, itemWarnings, moqNote, money, parseQty, searchItems, sortProducts, stockBelow, syncedLabel, totals, type Product, type SortBy, type VendorOption } from './lib/order'
+import { SHOW_SALES, SORT_LABEL, findByScan, isStale, itemWarnings, moqNote, lineCost, money, parseQty, searchItems, sortProducts, stockBelow, syncedLabel, totals, type Product, type SortBy, type VendorOption } from './lib/order'
 import { DEMO, type BlockedItem, type OrderLine, type OrderRow, type OrderSummary, type StoreRow } from './lib/supabase'
 import { useShareScreen } from './lib/ai/screen'
 
@@ -751,7 +751,7 @@ export default function Order({ email, isAdmin = false, multi, stores, names, on
                   <div className="tablewrap">
                     <table className="book range">
                       <thead>
-                        <tr><th>Item</th><th>Description</th><th className="r">In stock</th><th className="r">On order</th>{SHOW_SALES && <th className="r">Sold last wk</th>}<th className="r">MOQ</th><th className="r">GP</th><th className="r">Company rank</th><th className="r">Sold {enough ? soldWeeks : target} wks</th><th className="r">Order qty</th><th className="r">Cost</th><th><span className="visually-hidden">Details</span></th></tr>
+                        <tr><th>Item</th><th>Description</th><th className="r">In stock</th><th className="r">On order</th>{SHOW_SALES && <th className="r">Sold last wk</th>}<th className="r">MOQ</th><th className="r">GP</th><th className="r">Company rank</th><th className="r">Sold {enough ? soldWeeks : target} wks</th><th className="r">Order qty</th><th className="r">{show === 'ordered' ? 'Line cost' : 'Cost'}</th><th><span className="visually-hidden">Details</span></th></tr>
                       </thead>
                       <tbody>
                         {rows.slice(0, limit).map((p) => {
@@ -788,12 +788,13 @@ export default function Order({ email, isAdmin = false, multi, stores, names, on
                               <td data-label={`Sold ${soldWeeks} wks`} className="r">{enough ? <span className="soldtip" tabIndex={0} data-tip={`Units sold in the last ${soldWeeks} weeks. Last week ${weekly.at(-1) ?? 0}, last 4 weeks ${soldOver(weekly, 4)}.${ins && ins.rate > 0 ? ` Stock lasts ${coverText(ins.cover).replace(' of stock', '')}${l ? ' with this order' : ''}.` : ''}`}>{soldOver(rates!.history?.get(p.item.code) ?? weekly, soldWeeks)}</span> : '–'}</td>
                               <td data-label="Order qty" className="r"><QtyCell key={p.item.code + (l?.revision ?? 0)} item={p.item.description} qty={l?.qty} locked={noOrder(p) !== null && !l} onCommit={(text) => setQty(p, text)} onMore={rows.length > limit ? () => setLimit((n) => n + PAGE) : undefined} /></td>
                               <td data-label="Cost" className="r">{(() => {
-                                // the unit cost only. A promo cost is blue and its tip names the normal cost.
+                                // the unit cost; under On order, the line total (cost × order qty). A promo cost is blue and its tip names the normal cost.
                                 const unit = l ? l.unit_cost : p.stock?.store_cost ?? 0
+                                const shown = show === 'ordered' && l ? lineCost(l.qty, l.unit_cost) : unit
                                 const until = p.stock?.cost_promo_until
                                 if (!(unit > 0)) return <span className="muted">No cost</span>
-                                const tip = until ? `Promo cost until ${dayLabel(until)}.${p.stock?.normal_cost ? ` Normal cost ${money(p.stock.normal_cost)} ex GST.` : ''}` : null
-                                return tip ? <span className="chk promo soldtip" tabIndex={0} role="note" data-tip={tip} aria-label={`${money(unit)}. ${tip}`}>{money(unit)}</span> : money(unit)
+                                const tip = until ? `Promo cost until ${dayLabel(until)}.${p.stock?.normal_cost ? ` Normal cost ${money(p.stock.normal_cost)} each, ex GST.` : ''}` : null
+                                return tip ? <span className="chk promo soldtip" tabIndex={0} role="note" data-tip={tip} aria-label={`${money(shown)}. ${tip}`}>{money(shown)}</span> : money(shown)
                               })()}</td>
                               <td className="rowactions"><button type="button" className="btn" aria-label={`Details for ${p.item.description}`} onClick={() => open(p)}>Details</button></td>
                             </tr>
