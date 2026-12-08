@@ -591,7 +591,7 @@ begin
     update items set division = 'SYSTEMS' where code = 'ZST-VZST-NEW';
     select coalesce(sum(items), 0) into nd from order_needs(st) where vendor_no = 'VZST';
     select string_agg(item_code, ' ' order by item_code) into ai from ai_order_inputs(st[1], 'VZST');
-    perform pg_temp.expect('a SYSTEMS division item is never suggested, on the Needs list or to the Order supporter (migration 103)', nd = 2 and ai = 'ZST-VZST-ACTIVE ZST-VZST-TOS');
+    perform pg_temp.expect('a SYSTEMS division item is never suggested, on the Needs list or to the Order supporter (migrations 103, 104)', nd = 2 and ai = 'ZST-VZST-ACTIVE ZST-VZST-TOS');
     delete from sales_item_week where item_code like 'ZST-%'; delete from sales_weeks where fy = 2099;
     delete from store_stock where item_code like 'ZST-%'; delete from items where code like 'ZST-%';
   end;

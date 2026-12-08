@@ -5,7 +5,7 @@
 --   * unchanged: reordered only once stock less what customers are waiting for is under half the target, then back up to the full target, to the
 --     nearest MOQ (halves up), at least one MOQ, never fewer than customers are waiting for; slow sellers (under 0.5 a week) only when out;
 --     safety stock as before (off at 0), its spread still from the last 13 weeks;
---   * items in the SYSTEMS division are never suggested (they can still be ordered by hand). The Order supporter's inputs skip them too.
+--   * items in the Systems category are never suggested (they can still be ordered by hand). The Order supporter's inputs skip them too.
 create or replace function public.order_needs(p_stores uuid[])
 returns table (store_id uuid, vendor_no text, items integer, units bigint, cost numeric, held integer, customers integer)
 language sql stable set search_path = public as $$
@@ -68,7 +68,7 @@ language sql stable set search_path = public as $$
       left join public.vendor_cover vc on vc.vendor_no = k.vendor_no
      where k.store_id = any(p_stores) and k.vendor_no is not null
        and not it.blocked and not it.exclude_from_replen and not k.po_blocked and public.orderable_status(k.vendor_no, it.status)
-       and upper(trim(coalesce(it.division, ''))) <> 'SYSTEMS'
+       and upper(trim(coalesce(it.category, ''))) <> 'SYSTEMS'
        and not exists (select 1 from public.store_blocked_items bi where bi.store_id = k.store_id and bi.item_code = k.item_code)
        and (s.item_code is not null or w.code is not null)
   ),
@@ -111,7 +111,7 @@ declare
 begin
   n := replace(d,
     'and not it.blocked and not it.exclude_from_replen and not k.po_blocked and public.orderable_status(k.vendor_no, it.status)',
-    'and not it.blocked and not it.exclude_from_replen and not k.po_blocked and public.orderable_status(k.vendor_no, it.status) and upper(trim(coalesce(it.division, ''''))) <> ''SYSTEMS''');
+    'and not it.blocked and not it.exclude_from_replen and not k.po_blocked and public.orderable_status(k.vendor_no, it.status) and upper(trim(coalesce(it.category, ''''))) <> ''SYSTEMS''');
   if n = d then raise exception 'ai_order_inputs: the item filter to change was not found'; end if;
   execute n;
 end $$;
