@@ -6,6 +6,7 @@ import { persistGet, persistSet } from './persist'
 import { countOpt, readAll } from './readAll'
 import { ConflictError, CountConflictError, type OrderData, type OrdersApi, type VendorList } from './api'
 import type { Product } from './order'
+import { OFFER_SELECT, groupOffers, type OfferLineRow } from './offers'
 import { supabase, type CountLine, type CountRow, type CountSummary, type ItemRow, type OrderLine, type OrderRow, type OrderSummary, type StockRow, type SyncRun, type UncountedItem } from './supabase'
 
 const db = () => {
@@ -192,10 +193,16 @@ export const supabaseApi: OrdersApi = {
       items = (data ?? []) as ItemRow[]
     }
     if (!items.length) return []
-    const { data: stock, error } = await db().from('store_stock').select(STOCK_COLUMNS).eq('store_id', storeId).in('item_code', items.map((i) => i.code))
+    const codes = items.map((i) => i.code)
+    const [{ data: stock, error }, { data: lines, error: offerError }] = await Promise.all([
+      db().from('store_stock').select(STOCK_COLUMNS).eq('store_id', storeId).in('item_code', codes),
+      db().from('offer_lines').select(OFFER_SELECT).in('item_code', codes),
+    ])
     if (error) throw new Error(error.message)
+    // Offers that cannot be read (for example before migration 105 is live) leave every item at its regular price, never a failed lookup.
     const byCode = new Map(((stock ?? []) as StockRow[]).map((s) => [s.item_code, s]))
-    return items.map((item) => ({ item: { ...item, price: item.price === null ? null : Number(item.price) }, stock: byCode.has(item.code) ? actualStock(byCode.get(item.code)!) : undefined }))
+    const offers = groupOffers(offerError ? [] : (lines ?? []) as unknown as OfferLineRow[])
+    return items.map((item) => ({ item: { ...item, price: item.price === null ? null : Number(item.price), offers: offers.get(item.code) }, stock: byCode.has(item.code) ? actualStock(byCode.get(item.code)!) : undefined }))
   },
 
   async orderNeeds(storeIds) {

@@ -5,6 +5,7 @@ import { api } from './lib/api'
 import { trackError, track } from './lib/analytics/track'
 import { beep, primeAudio } from './lib/beep'
 import { money, type Product } from './lib/order'
+import { dayOf, offerOn, priceOn, untilText } from './lib/offers'
 import { divisionLabel } from './lib/sales/model'
 import type { StoreRow } from './lib/supabase'
 import type { OrderJump } from './Sales'
@@ -75,7 +76,11 @@ export default function PriceCheck({ stores, multi, onOrder, onQuote, onSales }:
   const p = picked
   const it = p?.item
   const st = p?.stock
-  const price = it?.price ?? null
+  const today = dayOf()
+  const offer = it ? offerOn(it.offers, today) : undefined // sets the price
+  const memberOffer = it ? offerOn(it.offers, today, true) : undefined // shown beside it, for members only
+  const rrp = it?.price ?? null
+  const price = offer?.price ?? rrp
   const status = it?.status.trim().toUpperCase() ?? ''
 
   const queueLabel = async () => {
@@ -128,7 +133,7 @@ export default function PriceCheck({ stores, multi, onOrder, onQuote, onSales }:
               <li key={r.item.code}>
                 <button type="button" className="linkish" onClick={() => setPicked(r)}>
                   <b>{r.item.description || r.item.code}</b>
-                  <small>{r.item.code}{r.item.price !== null ? `, ${money(r.item.price)}` : ''}{r.item.promotion ? ', on promotion' : ''}</small>
+                  <small>{r.item.code}{priceOn(r.item, today) !== null ? `, ${money(priceOn(r.item, today)!)}` : ''}{offerOn(r.item.offers, today) ? ', on offer' : ''}{r.item.promotion ? ', on promotion' : ''}</small>
                 </button>
               </li>
             ))}
@@ -147,13 +152,23 @@ export default function PriceCheck({ stores, multi, onOrder, onQuote, onSales }:
             {results.length > 1 && <button type="button" className="btn" onClick={() => setPicked(null)}>Back to the list</button>}
           </div>
 
-          <div className="bigprice">
-            <b className="num">{price !== null ? money(price) : 'No price'}</b>
-            <small className="muted">{price !== null ? 'Price including GST, from NAV' : 'This item has no price in NAV'}</small>
-          </div>
-          {(status && status !== 'ACTIVE') || it.blocked || it.promotion ? (
-            <p className="note">{status && status !== 'ACTIVE' && <span className="chip">{status === 'NEW' ? 'New item' : status}</span>} {it.blocked && <span className="chip warn">Blocked in NAV</span>} {it.promotion && <span className="chip paid">On promotion</span>}</p>
+          {(status && status !== 'ACTIVE') || it.blocked || it.promotion || offer ? (
+            <p className="pricetags">{offer && <span className="chip paid">On offer</span>}{it.promotion && <span className="chip paid">On promotion</span>}{status && status !== 'ACTIVE' && <span className="chip">{status === 'NEW' ? 'New item' : status}</span>}{it.blocked && <span className="chip warn">Blocked in NAV</span>}</p>
           ) : null}
+          <div className="bigprice">
+            <span className="pricenow">
+              <b className="num">{price !== null ? money(price) : 'No price'}</b>
+              {offer && rrp !== null && rrp > offer.price && <s className="num" aria-label={`Regular price ${money(rrp)}`}>{money(rrp)}</s>}
+            </span>
+            <small className="muted">{offer ? `${offer.name}${rrp !== null && rrp > offer.price ? `, save ${money(Math.round((rrp - offer.price) * 100) / 100)}` : ''}${untilText(offer) ? `, ${untilText(offer)}` : ''}` : price !== null ? 'Regular price including GST' : 'This item has no price in NAV'}</small>
+          </div>
+          {memberOffer && (
+            <div className="memberprice">
+              <span>Member price</span>
+              <b className="num">{money(memberOffer.price)}</b>
+              <small>{memberOffer.name}{untilText(memberOffer) ? `, ${untilText(memberOffer)}` : ''}. Add the member on the POS.</small>
+            </div>
+          )}
 
           <dl className="facts">
             <div><dt>In stock here</dt><dd className="num">{st ? st.inventory : 'No stock record'}</dd></div>

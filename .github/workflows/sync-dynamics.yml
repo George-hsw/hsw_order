@@ -1,6 +1,7 @@
 name: Sync Dynamics → Supabase
 
-# Four times a day: copies Retail Items and each store's Replen. Qty. into Supabase, writing only what changed.
+# Four times a day: copies Retail Items, each store's Replen. Qty. and the LS Discount Offers into Supabase, writing only what changed.
+# NAV is only read, never written to.
 # A store whose feed looks wrong keeps its previous data and the run ends in an error, so GitHub emails the repo owner.
 # 23:00, 03:00, 07:00 and 11:00 UTC = 10am, 2pm, 6pm and 10pm Melbourne time while daylight saving is on (AEDT); an hour earlier
 # (9am, 1pm, 5pm, 9pm) in winter, because GitHub schedules in UTC only.
@@ -13,7 +14,7 @@ on:
   workflow_dispatch:
     inputs:
       discover:
-        description: 'Tick to only print the NAV field names for both services (no changes are made)'
+        description: 'Tick to only print the NAV field names for each service (no changes are made)'
         default: false
         type: boolean
 
@@ -38,6 +39,10 @@ jobs:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           DYN_ITEMS_URL: ${{ secrets.DYN_ITEMS_URL }}
           DYN_STOCK_URL: ${{ secrets.DYN_STOCK_URL }}
+          # LS Discount Offers (left out until both are set) and, optionally, their Validation Periods
+          DYN_OFFERS_URL: ${{ secrets.DYN_OFFERS_URL }}
+          DYN_OFFER_LINES_URL: ${{ secrets.DYN_OFFER_LINES_URL }}
+          DYN_VALIDATION_URL: ${{ secrets.DYN_VALIDATION_URL }}
           # NAV web service access key (use these two)...
           DYN_USER: ${{ secrets.DYN_USER }}
           DYN_ACCESS_KEY: ${{ secrets.DYN_ACCESS_KEY }}
@@ -47,5 +52,8 @@ jobs:
           DYN_CLIENT_SECRET: ${{ secrets.DYN_CLIENT_SECRET }}
           DYN_ITEMS_FIELD_MAP: ${{ vars.DYN_ITEMS_FIELD_MAP }}
           DYN_STOCK_FIELD_MAP: ${{ vars.DYN_STOCK_FIELD_MAP }}
+          DYN_OFFERS_FIELD_MAP: ${{ vars.DYN_OFFERS_FIELD_MAP }}
+          DYN_OFFER_LINES_FIELD_MAP: ${{ vars.DYN_OFFER_LINES_FIELD_MAP }}
+          DYN_VALIDATION_FIELD_MAP: ${{ vars.DYN_VALIDATION_FIELD_MAP }}
           DYN_ITEMS_FILTER: ${{ vars.DYN_ITEMS_FILTER }}
           DYN_STOCK_FILTER: ${{ vars.DYN_STOCK_FILTER }}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ITEM_FIELDS, STOCK_FIELDS, bool, groupStock, itemFingerprint, locationFilter, num, planChanges, removalLooksWrong, stockFingerprint, storeProblem, toItem, toStock } from './sync-lib.mjs'
+import { ITEM_FIELDS, OFFER_FIELDS, OFFER_LINE_FIELDS, PERIOD_FIELDS, liveOffers, memberByName, toPeriods, offerFilter, toOffer, toOfferLine, STOCK_FIELDS, bool, groupStock, itemFingerprint, locationFilter, num, planChanges, removalLooksWrong, stockFingerprint, storeProblem, toItem, toStock } from './sync-lib.mjs'
 
 describe('values', () => {
   it('reads NAV numbers and Yes/No', () => {
@@ -91,5 +91,40 @@ describe('planChanges', () => {
     expect(plan.toUpsert.map((r) => r.item_code)).toEqual(['B', 'E'])
     expect(plan.unchanged).toBe(1)
     expect(plan.toRemove).toEqual(['C'])
+  })
+})
+
+describe('offers', () => {
+  const row = { No: 'BF2026', Description: ' Black Friday ', Status: 'Enabled', Price_Group: 'RRP', Priority: '130', Validation_Period_ID: '0101', Starting_Date: '2026-11-24', Ending_Date: '2026-12-01' }
+  it('reads an offer, with blank NAV dates as none', () => {
+    expect(toOffer(row, OFFER_FIELDS)).toEqual({ no: 'BF2026', description: 'Black Friday', enabled: true, price_group: 'RRP', priority: 130, starts: '2026-11-24', ends: '2026-12-01', member: false })
+    expect(toOffer({ ...row, Ending_Date: '0001-01-01' }, OFFER_FIELDS)).toMatchObject({ ends: null })
+  })
+  it('takes the dates from the Validation Period when the offer has none', () => {
+    const periods = toPeriods([{ ID: '0101', Starting_Date: '2026-11-20', Ending_Date: '2026-12-02' }, { ID: '0102', Starting_Date: '0001-01-01', Ending_Date: '0001-01-01' }], PERIOD_FIELDS)
+    const blank = { ...row, Starting_Date: '0001-01-01', Ending_Date: '0001-01-01' }
+    expect(toOffer(blank, OFFER_FIELDS, periods)).toMatchObject({ starts: '2026-11-20', ends: '2026-12-02' })
+    expect(toOffer({ ...blank, Validation_Period_ID: '0102' }, OFFER_FIELDS, periods)).toMatchObject({ starts: null, ends: null })
+    expect(toOffer(row, OFFER_FIELDS, periods)).toMatchObject({ starts: '2026-11-24', ends: '2026-12-01' }) // its own dates win
+  })
+  it('knows a member offer by its name', () => {
+    for (const d of ['Members Always Save', 'Simplehuman Members Offer', 'Dreamfarm MAS Offer 2025-26 V3', 'April 2022 Member Offers']) expect(memberByName(d)).toBe(true)
+    for (const d of ['Pantry Offer 2026', 'MeshWorks Clearance Offer', 'Christmas Sale']) expect(memberByName(d)).toBe(false)
+  })
+  it('keeps enabled RRP offers that have not ended', () => {
+    const o = (p) => toOffer({ ...row, ...p }, OFFER_FIELDS)
+    const kept = liveOffers([o({}), o({ No: 'OFF', Status: 'Disabled' }), o({ No: 'OLD', Ending_Date: '2026-11-30' }), o({ No: 'MEM', Price_Group: 'MEMBER' }), o({ No: 'OPEN', Ending_Date: '0001-01-01' })], '2026-12-01')
+    expect(kept.map((x) => x.no)).toEqual(['BF2026', 'OPEN'])
+  })
+  it('keeps only item lines with a price', () => {
+    const l = { Offer_No: 'BF2026', Line_No: 10000, Type: 'Item', No: 'PLF013', Variant_Code: '', Exclude: false, Offer_Price_Including_VAT: 16.949 }
+    expect(toOfferLine(l, OFFER_LINE_FIELDS)).toEqual({ offer_no: 'BF2026', line_no: 10000, item_code: 'PLF013', price: 16.95 })
+    expect(toOfferLine({ ...l, Type: 'Product Group' }, OFFER_LINE_FIELDS)).toBeNull()
+    expect(toOfferLine({ ...l, Exclude: true }, OFFER_LINE_FIELDS)).toBeNull()
+    expect(toOfferLine({ ...l, Variant_Code: 'RED' }, OFFER_LINE_FIELDS)).toBeNull()
+    expect(toOfferLine({ ...l, Offer_Price_Including_VAT: 0 }, OFFER_LINE_FIELDS)).toBeNull()
+  })
+  it('filters lines to the offers asked for', () => {
+    expect(offerFilter('Offer_No', ['A', "B'1"])).toBe("Offer_No eq 'A' or Offer_No eq 'B''1'")
   })
 })

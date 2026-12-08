@@ -9,6 +9,7 @@ import { PaymentDialog, paidOf } from './PaymentDialog'
 import Scanner from './Scanner'
 import { useToast } from './Toast'
 import { findByScan, indexBarcodes, indexItems, loadPriceList, searchItems, type PriceList } from './lib/items'
+import { dayOf, offerOn, priceOn } from './lib/offers'
 import { buildPdf } from './lib/pdf'
 import {
   MAX_LINES, MAX_PHOTOS, compute, dateAU, emptyLine, emptyMeasurement, emptyQuote, firstNameOf, hasMeasurement, money, parseDate,
@@ -121,6 +122,7 @@ export default function Builder({ email, isAdmin, stores: storeRows, openDoc, ca
   const isOrder = quote.docType === 'Customer Order'
   const isMeasure = quote.docType === 'Measurements' // measurements and photos only: no items, fees or payments
   // the valid-until and due dates show their real default, so there is nothing to guess at
+  const quoteDay = dayOf(parseDate(quote.date) ?? new Date()) // offers are priced on the quote's date
   const addIso = (n: number) => { const d = parseDate(quote.date) ?? new Date(); d.setDate(d.getDate() + n); return d.toLocaleDateString('en-CA') }
   const validDefault = addIso(settings.validDays)
   const dueDefault = addIso(settings.dueDays)
@@ -425,7 +427,7 @@ export default function Builder({ email, isAdmin, stores: storeRows, openDoc, ca
                     {matches.map((m) => (
                       <li key={m.code} onClick={() => addFromSearch(m)}>
                         <b>{m.code}</b> {m.description}
-                        <span>{m.price ? money(Math.round(m.price * 100)) : 'no price'}{m.status && m.status !== 'ACTIVE' ? `, ${m.status}` : ''}</span>
+                        <span>{priceOn(m, quoteDay) ? money(Math.round(priceOn(m, quoteDay)! * 100)) : 'no price'}{offerOn(m.offers, quoteDay) ? ', on offer' : ''}{m.status && m.status !== 'ACTIVE' ? `, ${m.status}` : ''}</span>
                       </li>
                     ))}
                   </ul>
@@ -446,7 +448,7 @@ export default function Builder({ email, isAdmin, stores: storeRows, openDoc, ca
                           <td data-label="Item code"><input className="code" aria-label="Item code" autoComplete="off" value={l.code} onChange={(e) => setLine(i, { code: e.target.value })} /></td>
                           <td data-label="Qty"><input className="qty" aria-label="Quantity" inputMode="decimal" value={l.qty} onChange={(e) => setLine(i, { qty: e.target.value })} /></td>
                           <td data-label="Description" className="desc">{item?.description ?? ''}{r?.message ? <small className={'chk ' + r.state}>{r.message}</small> : null}</td>
-                          <td data-label="Unit price" className="r">{item?.price != null ? money(Math.round(item.price * 100)) : ''}</td>
+                          <td data-label="Unit price" className="r">{item && priceOn(item, quoteDay) != null ? money(Math.round(priceOn(item, quoteDay)! * 100)) : ''}{item && offerOn(item.offers, quoteDay) ? <small className="muted">{offerOn(item.offers, quoteDay)!.name}</small> : null}</td>
                           <td data-label="Own description"><input aria-label="Own description" autoComplete="off" value={l.ownDescription} onChange={(e) => setLine(i, { ownDescription: e.target.value })} /></td>
                           <td data-label="Own price"><input className="qty" aria-label="Own price" inputMode="decimal" value={l.ownPrice} onChange={(e) => setLine(i, { ownPrice: e.target.value })} /></td>
                           <td data-label="Disc %"><input className="qty" aria-label="Discount percent" inputMode="decimal" value={l.discPct} onChange={(e) => setLine(i, { discPct: e.target.value })} /></td>

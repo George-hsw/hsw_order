@@ -1,4 +1,5 @@
 import type { Fulfilment } from './customerOrders'
+import type { ItemOffer } from './offers'
 import { createClient } from '@supabase/supabase-js'
 
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined
@@ -101,6 +102,7 @@ export interface ItemRow {
   blocked: boolean
   exclude_from_replen: boolean
   promotion?: string | null // NAV's Shelf No.: when there is a value, the supplier has the item on promotion
+  offers?: ItemOffer[] // NAV Discount Offers it is in (not a column: added by findItems)
 }
 
 /** What one store holds of one item, as at the last sync. Synced from NAV (Replen. Qty.). */

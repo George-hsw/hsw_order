@@ -7,6 +7,7 @@ import Loading from './Loading'
 import { useToast } from './Toast'
 import { demoItems } from './lib/demo'
 import { indexItems, loadPriceList } from './lib/items'
+import { dayOf, priceOn } from './lib/offers'
 import {
   MAX_QTY, TEMPLATES, addToQueue, buildLabelsPdf, categoryOf, deviceQueue, discountOf, expand, inCategory, keepDeviceQueue, labelCount, loadSettings, moveInQueue, nowPrice, perSheet, problemOf, regroup, saveSettings, sheetState, splitFull, takeFromQueue, templateOf,
   type Category, type LabelJob, type LabelSettings, type QueueItem, type TemplateId,
@@ -119,7 +120,7 @@ export default function Labels({ stores, names }: { stores: StoreRow[]; names: R
 
   const add = async (picked: { code: string; description: string }, qty: number) => {
     const it = byCode.get(picked.code)
-    const line = { code: picked.code, description: picked.description, price: it?.price ?? null, barcode: it?.barcode, category }
+    const line = { code: picked.code, description: picked.description, price: it ? priceOn(it, dayOf()) : null, barcode: it?.barcode, category } // today's price: the offer price when on offer
     if (draft) return setDraft((d) => d && { ...d, queue: addToQueue(d.queue, line, qty) })
     try {
       await api.queueLabel(storeId, { ...line, qty: Math.min(MAX_QTY, qty) })
@@ -130,7 +131,7 @@ export default function Labels({ stores, names }: { stores: StoreRow[]; names: R
   const addPicked = async (qty: number, to: Category, lock: boolean) => {
     if (!picked) return false
     try {
-      await api.queueLabel(storeId, { code: picked.code, description: picked.description, price: picked.price ?? null, barcode: picked.barcode, qty, category: to })
+      await api.queueLabel(storeId, { code: picked.code, description: picked.description, price: priceOn(byCode.get(picked.code) ?? picked, dayOf()), barcode: picked.barcode, qty, category: to })
     } catch (e) { trackError('label queue', e); return false }
     if (lock && to !== '') { setSorting(false); setSettings((s) => ({ ...s, template: to, locked: true })) }
     setNote(`Added ${qty} to ${to === '' ? 'Sort later' : templateOf(to).name}: ${picked.description}`)

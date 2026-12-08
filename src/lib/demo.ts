@@ -48,12 +48,12 @@ const I = (code: string, description: string, vendor_no: string, vendor_item_no:
   sales_uom: 'EA', base_uom: 'EA', blocked: false, exclude_from_replen: false, ...extra,
 })
 export const demoItems = (): ItemRow[] => [
-  I('TAN009', 'S/S BASKET 500W X 100H X 485D', '', 'TAN009', '9325039020091', 'KITCHEN', 'KIT-PULL_OUTS', 64.95),
+  I('TAN009', 'S/S BASKET 500W X 100H X 485D', '', 'TAN009', '9325039020091', 'KITCHEN', 'KIT-PULL_OUTS', 64.95, { offers: [{ no: 'PANTRY26', name: 'Pantry Offer 2026', price: 48.95, priority: 1310, starts: null, ends: null, member: false }] }),
   I('TAN029', 'S/S BASKET 500W X 150H X 485D', '', 'TAN029', '9325039020299', 'KITCHEN', 'KIT-PULL_OUTS', 74.95),
   I('TAN088', 'ACRYLIC NON-SLIP BASE 500MM', '', 'TAN088', '9325039020886', 'KITCHEN', 'KIT-PULL_OUTS', 14.95),
   I('TAN070', 'SIDE MOUNT SLIDES ADJ SPACER PAIR', '', 'TAN070', '9325039020701', 'KITCHEN', 'KIT-PULL_OUTS', 39.95),
   I('ANA01091', 'HUSH SOAP DISPENSER WHT', 'ANAS001', 'IHUW-06', '9325039010914', 'BATHROOM', 'BATH-SETS_ACCS', 24.95, { promotion: '15% off to 30 Nov' }),
-  I('ANA01092', 'HUSH SOAP DISH WHT', 'ANAS001', 'IHUW-03', '9325039010921', 'BATHROOM', 'BATH-SETS_ACCS', 12.95),
+  I('ANA01092', 'HUSH SOAP DISH WHT', 'ANAS001', 'IHUW-03', '9325039010921', 'BATHROOM', 'BATH-SETS_ACCS', 12.95, { offers: [{ no: 'MAS2425', name: 'Members Always Save', price: 10.35, priority: 640, starts: null, ends: null, member: true }] }),
   I('ANA01093', 'HUSH TUMBLER WHT', 'ANAS001', 'IHUW-05', '9325039010938', 'BATHROOM', 'BATH-SETS_ACCS', 12.95),
   I('ANA01095', 'HUSH TOILET BRUSH WHT', 'ANAS001', 'IHUW-17', '9325039010952', 'BATHROOM', 'BATH-TOILET_BRUSH', 49.95, { promotion: '10% off' }),
   I('ANA01096', 'HUSH ROLL CANISTER WHT', 'ANAS001', 'IHUW-15', '9325039010969', 'BATHROOM', 'BATH-TOILET_BRUSH', 69.95, { status: 'NEW' }),

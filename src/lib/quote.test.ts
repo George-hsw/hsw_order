@@ -36,6 +36,19 @@ describe('compute', () => {
     expect(compute(q, items, stores, settings, items.size).docNumber).toBe('INV-MOR-1001')
   })
 
+  it('prices an item on offer at the offer price on the quote date, and at RRP outside it', () => {
+    const onOffer = new Map(items)
+    onOffer.set('PLF013', { code: 'PLF013', description: 'SHOE BOX', price: 22.95, status: 'ACTIVE', offers: [
+      { no: 'PANTRY26', name: 'Pantry Offer 2026', price: 16.95, priority: 1310, starts: '2026-01-01', ends: '2026-01-31', member: false },
+      { no: 'MAS2425', name: 'Members Always Save', price: 15.95, priority: 640, starts: null, ends: null, member: true },
+    ] })
+    const q = base()
+    q.lines[0] = { code: 'PLF013', qty: '1', ownDescription: '', ownPrice: '', discPct: '' }
+    expect(compute(q, onOffer, stores, settings, onOffer.size).lines[0].unitCents).toBe(1695)
+    q.date = '2026-02-01'
+    expect(compute(q, onOffer, stores, settings, onOffer.size).lines[0].unitCents).toBe(2295) // the offer is over; the member offer never applies
+  })
+
   it('line total = ROUND(qty*price*(1-disc),2), blank qty counts as 1', () => {
     const q = base()
     q.lines[0] = { code: 'ANA0001', qty: '3', ownDescription: '', ownPrice: '', discPct: '10' }

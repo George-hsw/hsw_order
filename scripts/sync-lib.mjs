@@ -146,3 +146,68 @@ export const removalLooksWrong = (removeCount, activeCount) => activeCount > 0 &
 
 /** OData filter for just our stores' locations, so NAV sends a few tens of thousands of rows instead of every location's. */
 export const locationFilter = (field, codes) => (codes.length ? codes.map((c) => `${field} eq '${String(c).replace(/'/g, "''")}'`).join(' or ') : '')
+
+// ---------- Offers (LS Retail Discount Offers) ----------
+// Discount Offer List: one row per offer. Discount Offer Lines (page 99001595): the items in each offer and their offer price.
+// The names are the services' field names; override with DYN_OFFERS_FIELD_MAP / DYN_OFFER_LINES_FIELD_MAP (JSON). Check them with --discover.
+export const OFFER_FIELDS = {
+  no: 'No', description: 'Description', status: 'Status', price_group: 'Price_Group', priority: 'Priority',
+  starts: 'Starting_Date', ends: 'Ending_Date', // blank on HSW's offers: their dates are in the Validation Period
+  period: 'Validation_Period_ID',
+  member: null, // the service has no members-only field, so the name decides (memberByName). Name a field here if one is published
+}
+// Validation Periods (optional, DYN_VALIDATION_URL): the dates an offer runs. Override with DYN_VALIDATION_FIELD_MAP.
+export const PERIOD_FIELDS = { id: 'ID', starts: 'Starting_Date', ends: 'Ending_Date' }
+
+/** HSW names its member offers "... Members Offer" or "... MAS ..." (Members Always Save). */
+export const memberByName = (description) => /\bmembers?\b|\bMAS\b/i.test(description)
+export const OFFER_LINE_FIELDS = {
+  offer_no: 'Offer_No', line_no: 'Line_No', type: 'Type', item_code: 'No', variant: 'Variant_Code', exclude: 'Exclude',
+  price: 'Offer_Price_Including_VAT',
+}
+
+/** A NAV date as YYYY-MM-DD, or null for none (NAV sends a blank date as 0001-01-01). */
+export function navDate(v) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(v ?? ''))
+  return m && m[1] !== '0001' ? `${m[1]}-${m[2]}-${m[3]}` : null
+}
+
+/**
+ * One OData row -> an offer. periods: Map(Validation Period ID -> { starts, ends }), used when the offer has no dates of its own.
+ */
+export function toOffer(row, F, periods = new Map()) {
+  const description = str(row[F.description]) ?? ''
+  const period = periods.get(str(row[F.period]) ?? '')
+  return {
+    no: String(row[F.no] ?? '').trim(),
+    description,
+    enabled: /^enabled$/i.test(String(row[F.status] ?? '').trim()),
+    price_group: str(row[F.price_group]),
+    priority: num(row[F.priority]),
+    starts: navDate(row[F.starts]) ?? period?.starts ?? null,
+    ends: navDate(row[F.ends]) ?? period?.ends ?? null,
+    member: F.member ? !!str(row[F.member]) : memberByName(description),
+  }
+}
+
+/** Validation Period rows -> Map(ID -> { starts, ends }). */
+export const toPeriods = (rows, F) => new Map(rows.map((r) => [str(r[F.id]) ?? '', { starts: navDate(r[F.starts]), ends: navDate(r[F.ends]) }]))
+
+/** Offers that can set a price today or later: enabled, priced from RRP, and not already over. `today` is YYYY-MM-DD. */
+export const liveOffers = (offers, today) =>
+  offers.filter((o) => o.no && o.enabled && (!o.price_group || o.price_group.toUpperCase() === 'RRP') && (!o.ends || o.ends >= today))
+
+/** One OData row -> an offer line, or null when it does not give one item a price (a product group, an excluded or variant line, no price). */
+export function toOfferLine(row, F) {
+  const line = {
+    offer_no: String(row[F.offer_no] ?? '').trim(),
+    line_no: num(row[F.line_no]),
+    item_code: String(row[F.item_code] ?? '').trim(),
+    price: Math.round(num(row[F.price]) * 100) / 100,
+  }
+  if (!/^item$/i.test(String(row[F.type] ?? '').trim()) || bool(row[F.exclude]) || str(row[F.variant])) return null
+  return line.offer_no && line.item_code && line.price > 0 ? line : null
+}
+
+/** OData filter for the lines of these offers only. */
+export const offerFilter = (field, nos) => nos.map((n) => `${field} eq '${String(n).replace(/'/g, "''")}'`).join(' or ')
