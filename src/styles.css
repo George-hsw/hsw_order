@@ -837,6 +837,7 @@ button, a, select, summary, label { touch-action: manipulation; }
 
 /* Audit fixes: five filter buttons wrap on a phone; the price card facts use two columns and never leave an empty cell */
 .facts dd { overflow-wrap: anywhere; }
+.facts dd small { display: block; font-size: var(--text-sm); font-weight: 400; }
 @media (max-width: 44rem) {
   .filters .segmented { flex-wrap: wrap; border-radius: var(--radius-card); }
   .filters .segmented button { flex: 1 1 auto; }

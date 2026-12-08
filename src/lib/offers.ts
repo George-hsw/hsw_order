@@ -42,9 +42,11 @@ export function offerOn(offers: ItemOffer[] | undefined, day: string, member = f
 export const priceOn = (item: { price: number | null; offers?: ItemOffer[] }, day: string): number | null =>
   offerOn(item.offers, day)?.price ?? item.price
 
-/** "until 24 Dec" for an offer with an end date, else ''. */
-export function untilText(o: ItemOffer): string {
-  if (!o.ends) return ''
-  const [y, m, d] = o.ends.split('-').map(Number)
-  return `until ${new Date(y, m - 1, d).toLocaleDateString('en-AU', { day: 'numeric', month: 'short' })}`
+/** "24 Dec" for a YYYY-MM-DD day. */
+export function dayLabel(day: string): string {
+  const [y, m, d] = day.split('-').map(Number)
+  return new Date(y, m - 1, d).toLocaleDateString('en-AU', { day: 'numeric', month: 'short' })
 }
+
+/** "until 24 Dec" for an offer with an end date, else ''. */
+export const untilText = (o: ItemOffer): string => (o.ends ? `until ${dayLabel(o.ends)}` : '')

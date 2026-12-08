@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import Modal from './Modal'
 import Loading from './Loading'
 import { SHOW_SALES, itemWarnings, lineCost, money, parseQty, syncedLabel, vendorOf, type Product } from './lib/order'
+import { dayLabel } from './lib/offers'
 import { useLoad } from './lib/useLoad'
 import { salesApi } from './lib/sales/api'
 import { money2, ordinal, weekLabel } from './lib/sales/model'
@@ -68,7 +69,7 @@ export default function ItemSheet({ storeId, product, existing, conflict, refuse
           {(stock?.unavailable ?? 0) > 0 && <div><dt>Unavailable</dt><dd className="num">{stock!.unavailable}</dd></div>}
           {SHOW_SALES && <div><dt>Sold last week</dt><dd className="num">{num(stock?.sales_qty)}</dd></div>}
           <div><dt>MOQ</dt><dd className="num">{num(stock?.moq)}</dd></div>
-          <div><dt>Cost ex GST</dt><dd className="num">{stock ? money(stock.store_cost) : '–'}</dd></div>
+          <div><dt>Cost ex GST</dt><dd className="num">{!stock ? '–' : stock.store_cost > 0 ? money(stock.store_cost) : 'No cost'}{stock?.cost_promo_until && stock.store_cost > 0 ? <small className="muted"> Promo cost until {dayLabel(stock.cost_promo_until)}</small> : null}</dd></div>
           <div><dt>Price inc GST</dt><dd className="num">{item.price != null ? money(item.price) : '–'}</dd></div>
         </dl>
         <p className="muted facts-note">{syncedLabel(stock?.synced_at)}</p>

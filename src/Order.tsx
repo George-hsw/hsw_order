@@ -16,6 +16,7 @@ import MovFlag from './MovFlag'
 import StorePrefs from './StorePrefs'
 import Tag from './Tag'
 import { CHART_WEEKS, COVER_HELP, COVER_LABEL, COVER_WEEKS, coverStatus, gpPercent, noStock, shownStock, soldOver } from './lib/orderview'
+import { dayLabel } from './lib/offers'
 import { DEFAULT_COVER, MIN_WEEKS, coverChoices, coverFor, coverText, loadedWeeksOf, lowLabel, lowWhy, stockInsight, type Rates, type StockInsight } from './lib/insights'
 import { salesApi, type GroupRanks } from './lib/sales/api'
 import { ordinal, weekLabel } from './lib/sales/model'
@@ -264,7 +265,7 @@ export default function Order({ email, isAdmin = false, multi, stores, names, on
   const isLow = (p: Product) => orderable(p) && !!insightOf.get(p.item.code)?.low
   const lowCount = useMemo(() => range.filter(isLow).length, [range, insightOf]) // eslint-disable-line react-hooks/exhaustive-deps
   const newCount = useMemo(() => range.filter(isNew).length, [range]) // eslint-disable-line react-hooks/exhaustive-deps
-  const promoCount = useMemo(() => range.filter((p) => !!p.item.promotion).length, [range])
+  const promoCount = useMemo(() => range.filter((p) => !!p.item.promotion || !!p.stock?.cost_promo_until).length, [range])
 
   // The suggested order: the rules in lib/suggest.ts over each orderable item's weekly sales, stock, what is on order and what customers are waiting for.
   const suggestions = useMemo(() => {
@@ -345,7 +346,7 @@ export default function Order({ email, isAdmin = false, multi, stores, names, on
       const on = lineOf.has(p.item.code)
       if (show === 'low') return isLow(p)
       if (show === 'new') return isNew(p)
-      if (show === 'promo') return !!p.item.promotion
+      if (show === 'promo') return !!p.item.promotion || !!p.stock?.cost_promo_until // a supplier promotion, or a promotional cost
       return show === 'all' || (show === 'ordered' ? on : !on)
     })
     return sortProducts(stockBelow(shown, below.trim() === '' ? null : parseQty(below)), sortBy)
@@ -770,7 +771,9 @@ export default function Order({ email, isAdmin = false, multi, stores, names, on
                                   {isTos(p) && !noOrder(p) && <Tag tone="warn" tip="NAV status TOS.">TOS</Tag>}
                                   {isNew(p) && <Tag tone="ok" tip="NAV marks this as a new item. See whether the store wants it.">New</Tag>}
                                   {blockedCodes.has(p.item.code) && <Tag tone="error" tip={`Blocked at this store (see Store preferences).${l ? ' Set the quantity to 0 to take it off the order.' : ''}`}>Blocked here</Tag>}
-                                  {p.item.promotion && <Tag tone="promo" tip="The supplier has this item on promotion, so it may be cheaper to buy now.">Promotion</Tag>}
+                                  {p.stock?.cost_promo_until
+                                    ? <Tag tone="promo" tip={`Promotional cost ${money(p.stock.store_cost)} ex GST until ${dayLabel(p.stock.cost_promo_until)}, from NAV's purchase prices. The normal cost applies after that.`}>Promo cost until {dayLabel(p.stock.cost_promo_until)}</Tag>
+                                    : p.item.promotion && <Tag tone="promo" tip="The supplier has this item on promotion, so it may be cheaper to buy now.">Promotion</Tag>}
                                   {(waiting.get(p.item.code) ?? []).map((w) => <Tag key={w.id} tone="error" tip={`Customer order ${w.doc_number}: ${w.qty} for ${w.customer_name}. Add it to this order, then mark the customer order as ordered.`}>Customer: {w.qty}</Tag>)}
                                   {(() => { const sg = suggestions.get(p.item.code); if (sg && sg.qty > 0) return <Tag tone="warn" tip={sg.why}>{sg.hold ? `Your call: ${sg.qty}` : `${ins?.low ? 'Low, ' : ''}suggest ${sg.qty}`}</Tag>; if (!(ins?.low && orderable(p))) return null; const weekly13 = rates?.series?.get(p.item.code) ?? []; return <Tag tone="warn" tip={lowWhy({ inventory: p.stock?.inventory ?? 0, onOrder: ins.have - Math.max(0, p.stock?.inventory ?? 0), sold: soldOver(weekly13, CHART_WEEKS), weeks: Math.min(rates?.weeks ?? 0, CHART_WEEKS), cover: ins.cover, target })}>{lowLabel(ins.cover)}</Tag> })()}
                                   {warnings.map((w) => <Tag key={w.text} tone={w.level} tip={w.text}>{w.text.split(/[.:]/)[0]}</Tag>)}
