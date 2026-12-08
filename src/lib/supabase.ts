@@ -117,6 +117,7 @@ export interface StockRow {
   moq: number
   store_cost: number // what this store pays its vendor, ex GST: from NAV purchase prices for that vendor (0 = no cost)
   cost_promo_until?: string | null // when store_cost is a promotional cost, the day it ends (migration 106)
+  normal_cost?: number | null // and then the vendor's cost without the promotion (migration 106)
   sales_qty: number // units sold last week (information only)
   vendor_no: string | null // Replen. Qty. Vendor No. (33): the vendor this store orders the item from
   po_blocked: boolean // Replen. Qty. PO Blocked (41)

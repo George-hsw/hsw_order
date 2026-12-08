@@ -22,7 +22,7 @@ export const actualStock = (s: StockRow): StockRow => {
   const n = Number(s.qty_sold_not_posted ?? 0)
   return n ? { ...s, inventory: Number(s.inventory) - Math.abs(n), qty_sold_not_posted: n } : s
 }
-const STOCK_COLUMNS = 'store_id,item_code,inventory,qty_on_po,transfer_in,unavailable,qty_sold_not_posted,moq,store_cost,cost_promo_until,sales_qty,vendor_no,po_blocked,synced_at'
+const STOCK_COLUMNS = 'store_id,item_code,inventory,qty_on_po,transfer_in,unavailable,qty_sold_not_posted,moq,store_cost,cost_promo_until,normal_cost,sales_qty,vendor_no,po_blocked,synced_at'
 
 // A vendor's range changes only when the nightly sync runs. So it is kept in memory for a few minutes, and on the device for as long as the store's last
 // sync is the one it was read after: opening a vendor again, or reopening the app, then needs no round trip for it at all.

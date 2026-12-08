@@ -787,7 +787,15 @@ export default function Order({ email, isAdmin = false, multi, stores, names, on
                               <td data-label="Company rank" className="r">{(() => { const rk = ranks?.rank.get(p.item.code); return !ranks ? '–' : <span className="soldtip" tabIndex={0} data-tip={rk ? `${ordinal(rk)} in the business: the Business Rank in the Detailed Sales report for ${ranks.week ? weekLabel(ranks.week) : 'the newest week'}.` : `Not in the Detailed Sales report for ${ranks.week ? weekLabel(ranks.week) : 'the newest week'}, so it has no Business Rank.`}>{rk ? rk.toLocaleString('en-AU') : 'Not ranked'}</span> })()}</td>
                               <td data-label={`Sold ${soldWeeks} wks`} className="r">{enough ? <span className="soldtip" tabIndex={0} data-tip={`Units sold in the last ${soldWeeks} weeks. Last week ${weekly.at(-1) ?? 0}, last 4 weeks ${soldOver(weekly, 4)}.${ins && ins.rate > 0 ? ` Stock lasts ${coverText(ins.cover).replace(' of stock', '')}${l ? ' with this order' : ''}.` : ''}`}>{soldOver(rates!.history?.get(p.item.code) ?? weekly, soldWeeks)}</span> : '–'}</td>
                               <td data-label="Order qty" className="r"><QtyCell key={p.item.code + (l?.revision ?? 0)} item={p.item.description} qty={l?.qty} locked={noOrder(p) !== null && !l} onCommit={(text) => setQty(p, text)} onMore={rows.length > limit ? () => setLimit((n) => n + PAGE) : undefined} /></td>
-                              <td data-label="Cost" className="r">{l ? money(lineCost(l.qty, l.unit_cost)) : ''}</td>
+                              <td data-label="Cost" className="r">{(() => {
+                                // the unit cost always; once ordered, the line total with "qty × unit cost" under it. A promo cost is blue and its tip names the normal cost.
+                                const unit = l ? l.unit_cost : p.stock?.store_cost ?? 0
+                                const until = p.stock?.cost_promo_until
+                                if (!(unit > 0)) return <span className="muted">No cost</span>
+                                const tip = until ? `Promo cost until ${dayLabel(until)}.${p.stock?.normal_cost ? ` Normal cost ${money(p.stock.normal_cost)} ex GST.` : ''}` : null
+                                const each = tip ? <span className="chk promo soldtip" tabIndex={0} role="note" data-tip={tip} aria-label={`${money(unit)}. ${tip}`}>{money(unit)}</span> : money(unit)
+                                return l ? <><span className="num">{money(lineCost(l.qty, l.unit_cost))}</span><small className="muted">{l.qty} × {each}</small></> : <>{each}<small className="muted">each</small></>
+                              })()}</td>
                               <td className="rowactions"><button type="button" className="btn" aria-label={`Details for ${p.item.description}`} onClick={() => open(p)}>Details</button></td>
                             </tr>
                           )
