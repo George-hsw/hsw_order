@@ -46,7 +46,7 @@ fun missingRpc(status: Int?, code: String?): Boolean = code == "PGRST202" || sta
 /** Where a tap goes, from a push's fields or a notification's extras: null when the view is not one the app knows. */
 fun pushTarget(field: (String) -> String?): Target? {
     val view = field("view")?.takeIf { it in VIEWS } ?: return null
-    return Target(view, field("storeId")?.ifBlank { null }, field("vendor")?.ifBlank { null }, field("show")?.takeIf { it == "low" || it == "new" })
+    return Target(view, field("storeId")?.ifBlank { null }, field("vendor")?.ifBlank { null }, field("show")?.takeIf { it == "low" || it == "new" || it == "promo" })
 }
 
 /** The extras a notification carries for its tap (read back with [pushTarget]). */

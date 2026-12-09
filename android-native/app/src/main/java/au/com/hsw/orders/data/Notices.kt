@@ -3,6 +3,7 @@ package au.com.hsw.orders.data
 import android.content.Context
 import au.com.hsw.orders.domain.Counted
 import au.com.hsw.orders.domain.OverdueInvoice
+import au.com.hsw.orders.domain.PromoCounted
 import au.com.hsw.orders.domain.ReminderRef
 import au.com.hsw.orders.domain.jsIso
 import au.com.hsw.orders.domain.parseInstant
@@ -39,6 +40,12 @@ class NoticesRepository @Inject constructor(private val client: SupabaseClient, 
     /** Items NAV marks as NEW, counted per store and vendor (migration 017). */
     suspend fun newItems(storeIds: List<String>): List<Counted> =
         if (storeIds.isEmpty()) emptyList() else counted(client.postgrest.rpc("new_items_by_vendor", ids(storeIds)).rows())
+
+    /** Purchasing promotions that began in the last 7 days, per store and vendor (migration 108). */
+    suspend fun newPromos(storeIds: List<String>): List<PromoCounted> =
+        if (storeIds.isEmpty()) emptyList() else client.postgrest.rpc("new_promos_by_vendor", ids(storeIds)).rows<JsonObject>().map {
+            PromoCounted(it.str("store_id").orEmpty(), it.str("vendor_no").orEmpty(), it.num("items").toInt(), it.str("starts").orEmpty(), it.str("ends").orEmpty())
+        }
 
     /** Tax invoices past their due date with something still owing. */
     suspend fun overdueInvoices(storeIds: List<String>): List<OverdueInvoice> {

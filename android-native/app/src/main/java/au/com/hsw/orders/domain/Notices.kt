@@ -25,6 +25,8 @@ const val NEW_CAP = 2
 
 data class StoreRef(val id: String, val name: String)
 data class Counted(val storeId: String, val vendorNo: String, val items: Int)
+/** A purchasing promotion that began in the last 7 days (new_promos_by_vendor, migration 108); [starts] and [ends] are yyyy-mm-dd. */
+data class PromoCounted(val storeId: String, val vendorNo: String, val items: Int, val starts: String, val ends: String)
 data class OrderRef(val storeId: String, val vendorNo: String, val status: String, val copiedAt: String?, val cost: Double = 0.0)
 data class OverdueInvoice(val storeId: String, val docNumber: String, val customerName: String, val balanceCents: Long, val dueDate: String)
 /** A transfer request from a closing store that is still waiting for this store's answer. */
@@ -41,6 +43,7 @@ data class NoticeInput(
     val lowStock: List<Counted> = emptyList(),
     val orderNeeds: List<OrderNeed>? = null, // what each vendor needs ordering; when it is there, it replaces the low-stock lines
     val newItems: List<Counted> = emptyList(),
+    val newPromos: List<PromoCounted> = emptyList(), // purchasing promotions just opened, for the stores this person orders for
     val orders: List<OrderRef> = emptyList(),
     val overdue: List<OverdueInvoice> = emptyList(),
     val syncs: List<SyncRef> = emptyList(),
@@ -204,6 +207,13 @@ fun buildNotices(i: NoticeInput): List<Notice> {
         if (o.status != "copied" || o.copiedAt == null) continue
         val days = dayCount(o.copiedAt, i.now)
         if (days >= COPIED_DAYS) out += Notice("copied:${o.storeId}:${o.vendorNo}", NoticeLevel.Warn, "${o.vendorNo} order${at(o.storeId)} was copied $days days ago", "Enter the NAV order number and mark it ordered, or delete it if it was not used.", Target("order", o.storeId, o.vendorNo), "Orders")
+    }
+
+    // A purchasing promotion just opened: one line per vendor for 7 days. The key matches the push's (push_new_promos), so hiding it here
+    // stops the push too.
+    for (p in (if (i.summary) emptyList() else i.newPromos).sortedByDescending { it.items }.take(NEW_CAP + 1)) {
+        out += Notice("promo:${p.storeId}:${p.vendorNo}:${p.starts}", NoticeLevel.Info, "New promotion buying period open now: ${p.vendorNo}${at(p.storeId)}",
+            "${plural(p.items, "item")} on a promotional cost until ${shortDay(p.ends)}. Ask George for the best promo buys.", Target("order", p.storeId, p.vendorNo, "promo"), "Orders")
     }
 
     // Information.

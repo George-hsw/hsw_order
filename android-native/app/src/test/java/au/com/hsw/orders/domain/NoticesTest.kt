@@ -278,4 +278,18 @@ class NoticesTest {
         val n = reminderNotices(listOf(ReminderRef("a", "Ring Sam", iso(local(2026, 10, 25, 9, 5)))), rNow)
         assertEquals("Due Wed, 25 Nov, 9:05 am.", n[0].detail)
     }
+
+    @Test fun aPurchasingPromotionJustOpenedTellsTheManagerAndOpensItsPromotions() {
+        val p = PromoCounted("s1", "SHEL001", 4, "2026-12-08", "2026-12-24")
+        val n = buildNotices(base().copy(newPromos = listOf(p))).first { it.key.startsWith("promo:") }
+        assertEquals("promo:s1:SHEL001:2026-12-08", n.key)
+        assertEquals("New promotion buying period open now: SHEL001", n.title)
+        assertEquals("4 items on a promotional cost until 24 Dec. Ask George for the best promo buys.", n.detail)
+        assertEquals(Target("order", "s1", "SHEL001", "promo"), n.go)
+        assertFalse(buildNotices(base().copy(newPromos = listOf(p), summary = true)).any { it.key.startsWith("promo:") })
+    }
+
+    @Test fun aPromoPushOpensThePromotionFilter() {
+        assertEquals("promo", pushTarget(mapOf("view" to "order", "vendor" to "SHEL001", "show" to "promo")::get)?.show)
+    }
 }

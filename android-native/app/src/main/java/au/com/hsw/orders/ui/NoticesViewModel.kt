@@ -122,12 +122,13 @@ class NoticesViewModel @Inject constructor(
                 val events = async { if (a.isAdmin) within { admin.events(now.minusSeconds(EVENT_DAYS * 86_400)).first } else Result.success(emptyList()) }
                 val needs = async { if (few) within { orders.orderNeeds(orderIds) } else Result.success(null) }
                 val incoming = async { within { closures.incoming(a.inbox.map { it.id }) } }
-                val checks = listOf(customer, low, fresh, list, overdue, syncs, weeks, events, needs, incoming).map { it.await() }
+                val promos = async { if (few) within { repo.newPromos(orderIds) } else Result.success(emptyList()) }
+                val checks = listOf(customer, low, fresh, list, overdue, syncs, weeks, events, needs, incoming, promos).map { it.await() }
                 val inc = incoming.await().getOrDefault(Incoming(emptyList(), emptyList()))
                 all = buildNotices(NoticeInput(
                     now = now, isAdmin = a.isAdmin, summary = a.isAdmin || a.isOps, stores = a.stores.map { StoreRef(it.id, it.name) },
                     customerOrders = customer.await().getOrDefault(emptyList()), lowStock = low.await().getOrDefault(emptyList()),
-                    orderNeeds = needs.await().getOrNull(), newItems = fresh.await().getOrDefault(emptyList()),
+                    orderNeeds = needs.await().getOrNull(), newItems = fresh.await().getOrDefault(emptyList()), newPromos = promos.await().getOrDefault(emptyList()),
                     orders = list.await().getOrDefault(emptyList()).map { OrderRef(it.storeId, it.vendorNo, it.status, it.copiedAt, it.cost) },
                     overdue = overdue.await().getOrDefault(emptyList()),
                     syncs = syncs.await().getOrDefault(emptyList()).map { SyncRef(it.storeId, it.finishedAt, it.ok, it.message) },

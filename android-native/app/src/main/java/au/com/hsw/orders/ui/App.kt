@@ -246,7 +246,7 @@ private fun Shell(vm: AppViewModel, access: Access, onMessage: (String) -> Unit,
     LaunchedEffect(open) { if (bell && open == null && wasOpen != null) notices.reload(); wasOpen = open } // back Home, after saving something, the bell looks again
     // A notice's button: straight to the screen, and for the Order tab to the vendor and filter.
     fun goTarget(t: Target) {
-        val j = if (t.view == "order" && t.vendor != null) OrderJump(t.storeId ?: access.stores.firstOrNull()?.id ?: "", t.vendor, "", when (t.show) { "low" -> Show.Low; "new" -> Show.New; else -> null }) else null
+        val j = if (t.view == "order" && t.vendor != null) OrderJump(t.storeId ?: access.stores.firstOrNull()?.id ?: "", t.vendor, "", when (t.show) { "low" -> Show.Low; "new" -> Show.New; "promo" -> Show.Promo; else -> null }) else null
         goView(t.view, j)
     }
 
