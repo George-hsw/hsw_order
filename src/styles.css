@@ -493,7 +493,7 @@ table.book.range tr.ordering input.qty { border-color: var(--color-accent-edge);
   table.book.range td[data-label="Sold last week"] { grid-column: span 2; order: 4; }
   table.book.range td[data-label="MOQ"] { grid-column: span 2; order: 6; }
   table.book.range td[data-label="GP"] { grid-column: span 2; order: 6; }
-  table.book.range td[data-label="Sold 13 wks"] { grid-column: span 2; order: 5; }
+  table.book.range td[data-label$=" wks"] { grid-column: span 2; order: 5; } /* "Sold N wks": N is the weeks of sales loaded */
   table.book.range td[data-label="Cost"] { grid-column: span 2; order: 6; }
   table.book.range td[data-label="Order qty"] { grid-column: span 4; order: 7; }
   table.book.range td.rowactions { order: 8; }
