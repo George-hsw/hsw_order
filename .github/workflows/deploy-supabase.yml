@@ -43,6 +43,10 @@ jobs:
       - env:
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
           MAIL_FROM: ${{ secrets.MAIL_FROM }}
+          CLICKSEND_USERNAME: ${{ secrets.CLICKSEND_USERNAME }}
+          CLICKSEND_API_KEY: ${{ secrets.CLICKSEND_API_KEY }}
+          CLICKSEND_FROM: ${{ secrets.CLICKSEND_FROM }}
+          CLICKSEND_LIVE: ${{ secrets.CLICKSEND_LIVE }}
         run: |
           # Email secrets are optional until the Resend sender is ready; skip them when empty.
           if [ -n "$RESEND_API_KEY" ] && [ -n "$MAIL_FROM" ]; then
@@ -52,6 +56,16 @@ jobs:
           fi
           supabase functions deploy record-payment --no-verify-jwt --yes
           supabase functions deploy send-document --no-verify-jwt --yes
+          # Text messages (ClickSend). Optional until the ClickSend account is ready; the app hides texting while they are not set.
+          if [ -n "$CLICKSEND_USERNAME" ] && [ -n "$CLICKSEND_API_KEY" ]; then
+            supabase secrets set CLICKSEND_USERNAME="$CLICKSEND_USERNAME" CLICKSEND_API_KEY="$CLICKSEND_API_KEY"
+            if [ -n "$CLICKSEND_FROM" ]; then supabase secrets set CLICKSEND_FROM="$CLICKSEND_FROM"; fi
+            # Pilot: only admins can text until CLICKSEND_LIVE is "on".
+            supabase secrets set CLICKSEND_LIVE="${CLICKSEND_LIVE:-off}"
+          else
+            echo "CLICKSEND_USERNAME / CLICKSEND_API_KEY not set: skipping text message secrets"
+          fi
+          supabase functions deploy send-sms --no-verify-jwt --yes
           supabase functions deploy manage-user --no-verify-jwt --yes
           # George. Each checks the caller itself; its secrets are set by hand in the Supabase dashboard.
           supabase functions deploy ai-chat --no-verify-jwt --yes

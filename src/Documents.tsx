@@ -7,6 +7,8 @@ import { DEMO, isoDate, supabase, type DocRow } from './lib/supabase'
 import { demoDocs } from './lib/demo'
 import { FULFILMENT_CHIP, FULFILMENT_LABEL, NEXT_STEP } from './lib/customerOrders'
 import { track } from './lib/analytics/track'
+import SmsDialog, { useSmsReady } from './SmsDialog'
+import { templatesFor, type SmsTemplate } from '../supabase/functions/_shared/sms'
 
 interface Props {
   isAdmin: boolean
@@ -44,6 +46,10 @@ export default function Documents({ isAdmin, showBy, canPay, names, refreshKey, 
   const [storeFilter, setStoreFilter] = useState('')
   const [paying, setPaying] = useState<DocRow | null>(null)
   const [deleting, setDeleting] = useState<string | null>(null)
+  const smsReady = useSmsReady()
+  const [texting, setTexting] = useState<{ doc: DocRow; initial?: SmsTemplate } | null>(null)
+  /** A text fits this document now (a valid quote, an order not yet collected), so the Text button is worth showing. */
+  const canText = (d: DocRow) => smsReady && templatesFor({ ...d, paid_cents: paidOf(d), fulfilment: d.fulfilment ?? null }, d.created_at, isoDate(new Date())).length > 0
 
   /** Quotes only. A tax invoice is a tax record, so it is never deleted from here. */
   const [stepping, setStepping] = useState<string | null>(null)
@@ -60,6 +66,8 @@ export default function Documents({ isAdmin, showBy, canPay, names, refreshKey, 
     track('customer_order_step', { to: next.to }, d.store_id)
     toast.success(`${d.doc_number}: ${FULFILMENT_LABEL[next.to]}.`)
     load()
+    // Ordered from the supplier, or arrived in store: the moment to tell the customer, so offer the matching text (nothing is sent until they press Send).
+    if (smsReady && (next.to === 'ordered' || next.to === 'arrived')) setTexting({ doc: { ...d, fulfilment: next.to }, initial: next.to === 'arrived' ? 'order_ready' : 'order_ordered' })
   }
 
   const deleteQuote = async (d: DocRow) => {
@@ -169,6 +177,7 @@ export default function Documents({ isAdmin, showBy, canPay, names, refreshKey, 
                     <td className="rowactions">
                       <button type="button" className="btn" onClick={() => onOpen(d)}>{paid > 0 && d.doc_type !== 'Customer Order' ? 'View' : 'Open'}</button>
                       {d.doc_type === 'Customer Order' && d.fulfilment && NEXT_STEP[d.fulfilment] && <button type="button" className="btn" disabled={stepping === d.id} onClick={() => step(d)}>{NEXT_STEP[d.fulfilment]!.label}</button>}
+                      {canText(d) && <button type="button" className="btn" onClick={() => setTexting({ doc: d })}>Text customer</button>}
                       {bal > 0 && d.status !== 'void' && canPay(d.store_id) && <button type="button" className="btn primary" onClick={() => setPaying(d)}>{inv ? 'Record payment' : 'Record deposit'}</button>}
                       {!inv && paid === 0 && <button type="button" className="btn danger" disabled={deleting === d.id} onClick={() => deleteQuote(d)}>{deleting === d.id ? 'Deleting…' : 'Delete'}</button>}
                     </td>
@@ -180,6 +189,7 @@ export default function Documents({ isAdmin, showBy, canPay, names, refreshKey, 
         </div>
       )}
       {confirmDialog}
+      {texting && <SmsDialog doc={texting.doc} initial={texting.initial} onClose={() => setTexting(null)} />}
       {paying && <PaymentDialog doc={paying} onClose={() => setPaying(null)} onDone={() => { setPaying(null); load() }} />}
     </>
   )
