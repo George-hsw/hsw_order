@@ -560,12 +560,12 @@ export function buildTools(db: Db, analytics?: AnalyticsFns): Record<string, Too
       const units = lines.reduce((t, l) => t + l.qty, 0)
       const saving = Math.round(lines.reduce((t, l) => t + l.total_saving, 0) * 100) / 100
       return {
-        rows: lines, as_of, row_count: lines.length, summary: { lines: lines.length, units, total_saving: saving, other_vendors: others.length },
+        rows: lines, as_of, row_count: lines.length, summary: { lines: lines.length, units, total_saving: saving, other_vendors: others.length, after_weeks: AFTER_WEEKS },
         ...(others.length ? { note: `Other vendors with promo buys: ${others.slice(0, 5).map((t) => `${t.vendor_no} (${t.lines} item${t.lines === 1 ? '' : 's'}, save $${t.total_saving.toFixed(2)})`).join(', ')}${others.length > 5 ? ` and ${others.length - 5} more` : ''}. Ask for "best promo buys for" a vendor to draft theirs.` } : {}),
         draft: { id: String(saved[0].id), kind: 'order', store_id: String(a.store_id), vendor_no: vendor, skipped: 0, tags: [] },
       }
     },
-    template: (r) => `Best promo buys for ${(r.rows[0] as Row).vendor_no}: ${r.summary?.lines ?? r.row_count} item${r.row_count === 1 ? '' : 's'}, ${r.summary?.units ?? 0} units, saving $${num(r.summary?.total_saving).toFixed(2)} against the normal cost, most saving first. Each is enough to last until its promotion ends and ${AFTER_WEEKS} weeks after, from what it has sold, less what you hold. ${r.note ? `${r.note} ` : ''}Nothing is ordered until you tap Add to my order. Data as of ${r.as_of}.`,
+    template: (r) => `Best promo buys for ${(r.rows[0] as Row).vendor_no}: ${r.summary?.lines ?? r.row_count} item${r.row_count === 1 ? '' : 's'}, ${r.summary?.units ?? 0} units, saving $${num(r.summary?.total_saving).toFixed(2)} against the normal cost, most saving first. Each is enough to last until its promotion ends and ${r.summary?.after_weeks ?? AFTER_WEEKS} weeks after, from what it has sold, less what you hold. ${r.note ? `${r.note} ` : ''}Nothing is ordered until you tap Add to my order. Data as of ${r.as_of}.`,
   }
 
   // ---------- Sales analyst: comparisons, trends and movers, all worked out by code (analyst.ts) ----------

@@ -124,3 +124,6 @@ insert into public.store_stock (store_id, item_code, inventory, qty_on_po, moq, 
 
 -- Items from NAV carry a status, and only ACTIVE, NEW and TOS can be ordered (migration 082).
 update public.items set status = 'ACTIVE' where coalesce(status, '') = '';
+-- Purchasing promotions (108): Charlie's BEACH1 and PIC1 are on a promotional cost that began today. 4 a week each, no stock.
+update public.store_stock set store_cost = 8, normal_cost = 10, cost_promo_from = current_date, cost_promo_until = current_date + 13 where store_id = 'cccccccc-0000-0000-0000-000000000003' and item_code = 'BEACH1';
+update public.store_stock set store_cost = 4, normal_cost = 5, cost_promo_from = current_date, cost_promo_until = current_date + 6 where store_id = 'cccccccc-0000-0000-0000-000000000003' and item_code = 'PIC1';

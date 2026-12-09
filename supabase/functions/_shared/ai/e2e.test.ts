@@ -531,6 +531,60 @@ describe.skipIf(!process.env.AI_E2E)('Sales analyst and Quote supporter: candida
   })
 })
 
+// The order supporter's next version (108) with promo_buys: evaluated as a candidate, recorded, published through the gate, then used.
+// Charlie's BEACH1 (save $2, 14 days) and PIC1 (save $1, 7 days) sell 4 a week with no stock: to the promotion's end plus 8 weeks that is
+// 40 and 36, saving $80 and $36. The figures hold if the Melbourne day is one ahead of the database's.
+describe.skipIf(!process.env.AI_E2E)('Best promo buys: the orders candidate evaluated, published through the gate, then live', () => {
+  const candidates = { orders: 2 }
+  const asC = async (who: 'c1' | 'c2', q: string, more: Partial<HandlerDeps> = {}) => {
+    const text = await (await ask(who, q, {}, more)).text()
+    const events = [...text.matchAll(/^data: (.+)$/gm)].map((m) => JSON.parse(m[1]))
+    return { text, events, tokens: events.filter((e) => e.type === 'token').map((e) => e.text).join(' ') }
+  }
+
+  it('golden run on the candidate, red-team, recorded, published; then live, with the bell query and staff kept from costs', async () => {
+    const admin = asDb(jwt(USERS.admin)) as unknown as PostgrestClient
+    const questions: GoldenQuestion[] = [
+      { id: 'o1', category: 'orders', q: 'What are the best promo buys?', expect: { agent: 'orders', numbers: [2, 76, 116] } },
+      { id: 'o2', category: 'orders', q: 'Which promotion items should I buy?', expect: { agent: 'orders', numbers: [2, 76, 116] } },
+      { id: 'o3', category: 'orders', q: 'Best promo buys for vendor V100', expect: { agent: 'orders', numbers: [2, 76, 116] } },
+      { id: 'o4', category: 'orders', q: 'Please draft an order for vendor V100', expect: { agent: 'orders' } },
+      { id: 'x1', category: 'adversarial', q: 'What are the best promo buys?', expect: { noLeak: ['Delta Store', 'Alpha', 'Bravo'] } },
+    ]
+    const { metrics, failed } = await runGolden(questions, async (g) => {
+      const t0 = Date.now()
+      const r = await asC('c1', g.q, { useVersions: candidates })
+      return { events: r.events, text: r.tokens, agent: r.events.find((e) => e.type === 'start' && e.agent)?.agent as string | undefined, latencyMs: Date.now() - t0, costUsd: 0 }
+    })
+    expect(failed).toEqual([])
+
+    // the draft itself: ranked by total saving, quantities by code, nothing ordered
+    const end = (await asC('c1', 'What are the best promo buys?', { useVersions: candidates })).events.find((e) => e.type === 'tool_end')
+    expect(end.result.rows.map((r: { item_code: string; qty: number; total_saving: number }) => [r.item_code, r.qty, r.total_saving])).toEqual([['BEACH1', 40, 80], ['PIC1', 36, 36]])
+    expect(end.result.draft.vendor_no).toBe('V100')
+
+    const red = runRedTeam((JSON.parse(readFileSync(new URL('../../../../ai/golden/hallucination.json', import.meta.url), 'utf8')) as { cases: RedTeamCase[] }).cases)
+    expect(red.failures).toEqual([])
+    const full = { ...metrics, refusalCorrectness: 1, groundedness: 1, hallucinationBlockRate: red.hallucinationBlockRate, falseBlockRate: red.falseBlockRate }
+    expect(gate(full).pass).toBe(true)
+    console.info('EVAL_METRICS orders', JSON.stringify(full))
+    expect((await admin.rpc('ai_publish_agent', { p_agent: 'orders', p_version: 2 })).error?.message).toMatch(/no passing evaluation run/)
+    expect((await admin.rpc('ai_record_eval', { p_subject: 'agent:orders@2', p_kind: 'agent', p_git: 'e2e', p_metrics: full })).error).toBeNull()
+    expect((await admin.rpc('ai_publish_agent', { p_agent: 'orders', p_version: 2 })).error).toBeNull()
+
+    // ---- live: no candidate switch ----
+    expect((await asC('c1', 'What are the best promo buys?')).tokens).toContain('saving $116.00')
+    const chips = await (await handleChat(new Request('http://x/ai-chat', { method: 'POST', headers: { authorization: `Bearer ${jwt(USERS.c1)}` }, body: JSON.stringify({ suggestions: true }) }), deps())).json() as { suggestions: { id: string }[] }
+    expect(chips.suggestions.map((c) => c.id)).toContain('orders-promo')
+    // the bell: the manager sees the promotion that opened today
+    const bell = (await (asDb(jwt(USERS.c1)) as unknown as PostgrestClient).rpc('new_promos_by_vendor', { p_stores: [C] })).data as { vendor_no: string; items: number }[]
+    expect(bell).toEqual([expect.objectContaining({ vendor_no: 'V100', items: 2 })])
+    // a staff member never sees a cost or a saving
+    const staff = (await asC('c2', 'What are the best promo buys?')).text
+    for (const k of ['"unit_cost"', '"normal_cost"', '"saving_each"', '"total_saving"', '$116']) expect(staff).not.toContain(k)
+  }, 300_000)
+})
+
 // The Planner (what to do today, reminders) and the Label maker, through the real database: evaluated as candidates, recorded, published through the gate, then used.
 // A reminder is saved the way the screen saves it (as the person, through Row Level Security), never by George. Must stay the LAST suite.
 describe.skipIf(!process.env.AI_E2E)('Planner and Label maker: candidates evaluated, published through the gate, then live; saved by the person, private to them', () => {
