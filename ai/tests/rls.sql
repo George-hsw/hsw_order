@@ -341,7 +341,7 @@ begin
     select count(*) into sz from ai_item_sizes;                                          perform pg_temp.expect('a person the assistant is off for reads no sizes', sz = 0);
     perform pg_temp.back();
     select count(*) into sz from ai_agents where agent = 'space' and status = 'active' and 'check_space' = any(allowed_tools);  perform pg_temp.expect('the space agent is live with its tool', sz = 1);
-    select count(*) into sz from ai_agents where agent = 'orders' and 'find_items' = any(allowed_tools);                       perform pg_temp.expect('orders can search the catalogue', sz = 1);
+    select count(*) into sz from ai_agents where agent = 'orders' and 'find_items' = any(allowed_tools);                       perform pg_temp.expect('orders can search the catalogue', sz >= 1); -- every version, including a new draft (108)
     select count(*) into sz from ai_models where alias = 'vision' and status = 'active' and provider = 'nvidia' and model_id <> 'SET_ME';  perform pg_temp.expect('the vision model has been chosen', sz = 1);
   end;
 
