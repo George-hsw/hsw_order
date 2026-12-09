@@ -167,7 +167,7 @@ export default function Documents({ isAdmin, showBy, canPay, names, refreshKey, 
                     <td data-label="Due" className={inv ? undefined : 'na'}>{inv && d.due_date ? dateAU(parseDate(d.due_date)!) : '–'}</td>
                     <td data-label="Status"><span className={'chip ' + (overdue ? 'overdue' : inv || paid > 0 ? d.status : 'quote')}>{overdue ? 'Overdue' : statusLabel(d)}</span>{d.doc_type === 'Customer Order' && d.fulfilment && <> <span className={'chip ' + FULFILMENT_CHIP[d.fulfilment]}>{FULFILMENT_LABEL[d.fulfilment]}</span></>}</td>
                     <td className="rowactions">
-                      <button type="button" className="btn" onClick={() => onOpen(d)}>{paid > 0 ? 'View' : 'Open'}</button>
+                      <button type="button" className="btn" onClick={() => onOpen(d)}>{paid > 0 && d.doc_type !== 'Customer Order' ? 'View' : 'Open'}</button>
                       {d.doc_type === 'Customer Order' && d.fulfilment && NEXT_STEP[d.fulfilment] && <button type="button" className="btn" disabled={stepping === d.id} onClick={() => step(d)}>{NEXT_STEP[d.fulfilment]!.label}</button>}
                       {bal > 0 && d.status !== 'void' && canPay(d.store_id) && <button type="button" className="btn primary" onClick={() => setPaying(d)}>{inv ? 'Record payment' : 'Record deposit'}</button>}
                       {!inv && paid === 0 && <button type="button" className="btn danger" disabled={deleting === d.id} onClick={() => deleteQuote(d)}>{deleting === d.id ? 'Deleting…' : 'Delete'}</button>}

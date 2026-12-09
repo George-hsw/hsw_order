@@ -63,11 +63,13 @@ export default function Builder({ email, isAdmin, stores: storeRows, openDoc, ca
   const [savedType, setSavedType] = useState(openDoc?.doc_type ?? null)
   // Money recorded on this document. A quote that holds a deposit, or an invoice with payments, is frozen; making the
   // quote into an invoice unfreezes the form (the deposit moves across to the new invoice when it is saved).
+  // A customer order is never frozen: after a deposit, or even paid in full, it can still change and be ticked Ordered and Arrived.
   const [payments, setPayments] = useState<PaymentRow[]>(openDoc?.payments ?? [])
   const [paying, setPaying] = useState(false)
   const numberRef = useRef('') // the number the system assigned on first save
   const convertFrom = useRef<string | null>(null) // the quote being turned into this invoice
-  const locked = payments.length > 0 && quote.docType === savedType
+  const hasPayments = payments.length > 0 && quote.docType === savedType
+  const locked = hasPayments && savedType !== 'Customer Order'
   const [priceList, setPriceList] = useState<PriceList | null>(null)
   const [find, setFind] = useState('')
   const [scanning, setScanning] = useState(false)
@@ -224,6 +226,7 @@ export default function Builder({ email, isAdmin, stores: storeRows, openDoc, ca
     if (!quote.customer.name.trim()) {
       toast.error('Enter the customer name before saving.'); return false
     }
+    if (hasPayments && c.totalCents < paidCents) { toast.error(`The total cannot be less than the ${money(paidCents)} already paid.`); return false }
     // A new document gets the store's next number now, so abandoned drafts never use one up.
     if (!docId && !quote.number.trim() && !numberRef.current) {
       const { data: n, error: nErr } = await supabase.rpc('next_doc_number', { p_store: selRow.id })
@@ -350,10 +353,12 @@ export default function Builder({ email, isAdmin, stores: storeRows, openDoc, ca
         <div className="actions"><button type="button" className="btn" onClick={newQuote}>Clear form</button></div>
       </div>
 
-      {locked && (
+      {hasPayments && (
         <div className="note">
-          {savedType !== 'Tax Invoice'
-            ? <p>A deposit of {money(paidCents)} is recorded on this {savedType === 'Customer Order' ? 'customer order' : 'quote'}, so it can no longer be edited. You can still download the PDF.</p>
+          {savedType === 'Customer Order'
+            ? <p>{c.balanceCents > 0 ? `A deposit of ${money(paidCents)} is recorded` : 'This customer order is paid in full'}. It stays open: you can still change it and tick it Ordered and Arrived in Documents. The total cannot go below what has been paid.</p>
+            : savedType !== 'Tax Invoice'
+            ? <p>A deposit of {money(paidCents)} is recorded on this quote, so it can no longer be edited. You can still download the PDF.</p>
             : <p>This invoice has payments recorded, so it can no longer be edited. You can still download the PDF.</p>}
           {savedType !== 'Tax Invoice' && <div className="actions"><button type="button" className="btn" onClick={() => changeType('Tax Invoice')}>Make this a tax invoice</button></div>}
         </div>
