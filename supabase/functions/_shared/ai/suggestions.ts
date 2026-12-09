@@ -26,6 +26,7 @@ const CATALOGUE: Entry[] = [
   { id: 'planner-remind', agent: 'planner', tool: 'draft_reminder', label: 'Remind me', question: 'Remind me to ', prefill: true },
   { id: 'labels-types', agent: 'labels', tool: 'list_label_types', label: 'Label types', question: 'What label types can I print?' },
   { id: 'orders-ordered', agent: 'orders', tool: 'get_orders', label: 'Orders placed', question: 'Which orders have been ordered in NAV?' },
+  { id: 'orders-promo', agent: 'orders', tool: 'promo_buys', label: 'Best promo buys', question: 'What are the best promo buys?' },
   { id: 'orders-stock', agent: 'orders', tool: 'get_stock', label: 'Lowest stock', question: 'Which items have the least stock on hand?' },
   { id: 'space-fit', agent: 'space', tool: 'check_space', label: 'Will it fit?', question: 'Will these fit in a space 2400 wide, 600 deep and 1800 high: ITEMCODE:1?', prefill: true },
   { id: 'find-item', agent: 'orders', tool: 'find_items', label: 'Find an item', question: 'Find the item: ', prefill: true },

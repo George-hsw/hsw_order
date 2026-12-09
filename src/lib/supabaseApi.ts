@@ -1,6 +1,6 @@
 import { type LabelJob, type QueueItem, type Category } from './labels'
 import { codeLines, type CustomerOrderNeed } from './customerOrders'
-import type { Counted, OverdueInvoice } from './notifications'
+import type { Counted, OverdueInvoice, PromoCounted } from './notifications'
 import { DEFAULT_COVER } from './insights'
 import { persistGet, persistSet } from './persist'
 import { countOpt, readAll } from './readAll'
@@ -252,6 +252,13 @@ export const supabaseApi: OrdersApi = {
     const { data, error } = await db().rpc('new_items_by_vendor', { p_stores: storeIds })
     if (error) throw new Error(error.message)
     return (data ?? []) as Counted[]
+  },
+
+  async newPromos(storeIds) {
+    if (!storeIds.length) return []
+    const { data, error } = await db().rpc('new_promos_by_vendor', { p_stores: storeIds })
+    if (error) throw new Error(error.message)
+    return (data ?? []) as PromoCounted[]
   },
 
   async overdueInvoices(storeIds): Promise<OverdueInvoice[]> {

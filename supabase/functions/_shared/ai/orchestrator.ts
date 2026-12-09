@@ -319,7 +319,7 @@ async function* runChatInner(message: string, s: Session, d: Deps, now: () => nu
     const shaped = structure(plan.tool, plan.args, asked)
     if ('refuse' in shaped) { yield { type: 'token', text: shaped.refuse }; yield end(); return }
     plan = { ...plan, args: shaped.args }
-    if (plan.tool === 'draft_order' && !plan.args.vendor_no && d.screenVendor) plan = { ...plan, args: { ...plan.args, vendor_no: d.screenVendor } }
+    if ((plan.tool === 'draft_order' || plan.tool === 'promo_buys') && !plan.args.vendor_no && d.screenVendor) plan = { ...plan, args: { ...plan.args, vendor_no: d.screenVendor } }
     // A tool that reads a report's grouping and filters from the words is given the question itself, never a model's version of it.
     if (d.tools[plan.tool]?.def.params.words) plan = { ...plan, args: { ...plan.args, words: asked.slice(0, 500) } }
   }

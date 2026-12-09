@@ -1,5 +1,5 @@
 import { type LabelJob, type LabelJobInput, type QueueItem, type Category } from './labels'
-import type { Counted, OverdueInvoice } from './notifications'
+import type { Counted, PromoCounted, OverdueInvoice } from './notifications'
 import type { OrderNeed } from './suggest'
 import type { CustomerOrderNeed, Fulfilment } from './customerOrders'
 import { applyLine, type LineInput, type Product, type VendorOption } from './order'
@@ -66,6 +66,8 @@ export interface OrdersApi {
   orderNeeds(storeIds: string[]): Promise<OrderNeed[]>
   /** Items NAV marks as new, counted for each store and vendor. */
   newItems(storeIds: string[]): Promise<Counted[]>
+  /** Purchasing promotions that began in the last 7 days, by store and vendor (the bell). */
+  newPromos(storeIds: string[]): Promise<PromoCounted[]>
   /** Tax invoices past their due date with a balance. */
   overdueInvoices(storeIds: string[]): Promise<OverdueInvoice[]>
   /** What this person has hidden in the notification bell: notice key to when it comes back (ISO). */
@@ -134,7 +136,7 @@ const notConnected = (): never => { throw new Error('The back end is not connect
 const offline: OrdersApi = {
   vendors: async () => notConnected(), orderVendors: async () => notConnected(), range: async () => notConnected(), findOrder: async () => notConnected(), openOrder: async () => notConnected(), drafts: async () => notConnected(), saveLine: async () => notConnected(),
   subscribe: () => notConnected(), setStatus: async () => notConnected(), deleteOrder: async () => notConnected(), listOrders: async () => notConnected(), receiveOrder: async () => notConnected(),
-  orderLines: async () => notConnected(), syncRuns: async () => notConnected(), coverTarget: async () => notConnected(), vendorCover: async () => notConnected(), safetyZ: async () => 0, orderNeeds: async () => notConnected(), findItems: async () => notConnected(), customerOrders: async () => notConnected(), lowStock: async () => notConnected(), newItems: async () => notConnected(), overdueInvoices: async () => notConnected(), dismissals: async () => notConnected(), dismiss: async () => notConnected(), setFulfilment: async () => notConnected(), setCoverTarget: async () => notConnected(), blockedItems: async () => notConnected(), setBlocked: async () => notConnected(),
+  orderLines: async () => notConnected(), syncRuns: async () => notConnected(), coverTarget: async () => notConnected(), vendorCover: async () => notConnected(), safetyZ: async () => 0, orderNeeds: async () => notConnected(), findItems: async () => notConnected(), customerOrders: async () => notConnected(), lowStock: async () => notConnected(), newItems: async () => notConnected(), newPromos: async () => notConnected(), overdueInvoices: async () => notConnected(), dismissals: async () => notConnected(), dismiss: async () => notConnected(), setFulfilment: async () => notConnected(), setCoverTarget: async () => notConnected(), blockedItems: async () => notConnected(), setBlocked: async () => notConnected(),
   listCounts: async () => notConnected(), openCount: async () => notConnected(), countLines: async () => notConnected(), saveCountLine: async () => notConnected(), subscribeCount: () => notConnected(),
   setCountStatus: async () => notConnected(), postCountSide: async () => notConnected(), deleteCount: async () => notConnected(), labelQueue: async () => notConnected(), subscribeLabelQueue: () => notConnected(), queueLabel: async () => notConnected(), setQueuedLabel: async () => notConnected(), takeLabels: async () => notConnected(), moveLabels: async () => notConnected(), labelSeparate: async () => notConnected(), subscribeLabelSeparate: () => notConnected(), setLabelSeparate: async () => notConnected(), listLabelJobs: async () => notConnected(), saveLabelJob: async () => notConnected(), deleteLabelJob: async () => notConnected(), uncounted: async () => notConnected(), zeroUncounted: async () => notConnected(),
   categories: async () => notConnected(), categoryRange: async () => notConnected(),

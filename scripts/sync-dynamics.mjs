@@ -279,6 +279,16 @@ async function dryRun() {
   }
 }
 
+/**
+ * Tells each store's managers about purchasing promotions that have just begun (push_new_promos, migration 108): once per store, vendor and
+ * start day. Push may be switched off, or the function not there yet: either way the stock is already written, so this never fails the sync.
+ */
+async function announcePromos(sb) {
+  const { data, error } = await sb.rpc('push_new_promos')
+  if (error) console.log(`New promotions: not announced (${error.message})`)
+  else console.log(`New promotions: ${data ?? 0} push${data === 1 ? '' : 'es'} sent (none while push is switched off)`)
+}
+
 async function main() {
   if (process.argv.includes('--discover')) return discover()
   if (process.argv.includes('--dry-run')) return dryRun()
@@ -308,6 +318,7 @@ async function main() {
   }
 
   const failed = await writeStock(sb, stores, byStore)
+  if (process.env.DYN_PRICES_URL) await announcePromos(sb)
   if (!(await syncOffers(sb, auth))) throw new Error('The offers could not be synced. See the log above.')
   if (failed) throw new Error(`${failed} store(s) kept their previous data. See the Stores tab.`)
 }

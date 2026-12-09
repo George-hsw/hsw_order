@@ -2,6 +2,7 @@
 // the stores that person may see, the same as the app itself. store_id arrives from the signed session (checkToolArgs forces it).
 // Each tool lists the only fields the cloud model may see (modelFields); the screen gets the full rows.
 import { OFFER_SELECT, shelfPrice, type OfferRow } from './offers.ts'
+import { AFTER_WEEKS, byVendor, promoBuys } from './promo.ts'
 import type { Tool } from './orchestrator.ts'
 import type { Session, ToolResult } from './types.ts'
 import { MAX_LINES, planOrder } from './order/context.ts'
@@ -519,6 +520,54 @@ export function buildTools(db: Db, analytics?: AnalyticsFns): Record<string, Too
     },
   }
 
+  // ---------- Best promo buys: items on a purchasing promotion worth stocking up on (promo.ts), as a DRAFT for one vendor ----------
+  const promo_buys: Tool = {
+    def: { name: 'promo_buys', params: { vendor_no: { type: 'string' } }, rowCap: MAX_LINES, costFields: ['unit_cost', 'normal_cost', 'saving_each', 'total_saving'], modelFields: ['item_code', 'description', 'qty', 'sold_13', 'in_stock', 'on_order', 'forecast', 'until', 'ask'], modelRows: MAX_LINES },
+    spec: { name: 'promo_buys', description: 'The best items to buy while their purchase cost is on promotion: for each, the saving against the normal cost, units sold in the last 13 weeks, stock on hand and on order, and a forecast to the end of the promotion plus 8 weeks, with a suggested quantity rounded to the box. Ranked by total saving. Prepares a draft for one vendor (vendor_no, else the one that saves most) that the person must confirm.', parameters: { type: 'object', properties: { vendor_no: { type: 'string' } } } },
+    freshness: 'stock',
+    noCache: true, // saves a draft each time
+    whenEmpty: 'Nothing on a purchasing promotion needs buying for your store right now: either none of your items are on a promotional cost, or your stock already covers them.',
+    templateOnly: true,
+    run: async (a): Promise<ToolResult> => {
+      const asked = typeof a.vendor_no === 'string' && /^[A-Za-z0-9-]{1,20}$/.test(a.vendor_no.trim()) ? a.vendor_no.trim().toUpperCase() : ''
+      const today = new Date().toLocaleDateString('en-CA', { timeZone: TZ })
+      const sync = await ok<Row[]>(db.from('sync_runs').select('finished_at').eq('store_id', a.store_id).eq('ok', true).order('finished_at', { ascending: false }).limit(1))
+      const as_of = (sync[0]?.finished_at as string) ?? null
+      // The store's promotional costs: only its own vendor's cost is ever stored (the sync), so another vendor's price never reaches here.
+      const promo = await allRows<Row>(() => db.from('store_stock').select('item_code,vendor_no,store_cost,normal_cost,cost_promo_until').eq('store_id', a.store_id).gte('cost_promo_until', today).gt('store_cost', 0).order('item_code', { ascending: true }))
+      const byCode = new Map(promo.map((r) => [String(r.item_code), r]))
+      const vendors = [...new Set(promo.map((r) => String(r.vendor_no ?? '')).filter(Boolean))].slice(0, 25)
+      if (!vendors.length) return { rows: [], as_of, row_count: 0 }
+      // The same facts the Order supporter drafts from (ai_order_inputs: 13 weeks of sales, stock, on order, in the open order, MOQ), promo items only.
+      const inputs = (await Promise.all(vendors.map((v) => ok<Row[]>(db.rpc('ai_order_inputs', { p_store: a.store_id, p_vendor: v }))))).flat().filter((r) => byCode.has(String(r.item_code)))
+      const statuses = new Map<string, string>()
+      const codes = inputs.map((r) => String(r.item_code))
+      for (let i = 0; i < codes.length; i += 200) for (const r of await ok<Row[]>(db.from('items').select('code,status').in('code', codes.slice(i, i + 200)))) statuses.set(String(r.code), String(r.status ?? ''))
+      const buys = promoBuys(inputs.filter((r) => !noOrderReason(String(r.vendor_no), statuses.get(String(r.item_code)) ?? '')).map((r) => {
+        const p = byCode.get(String(r.item_code))!
+        return {
+          item_code: String(r.item_code), description: String(r.description ?? ''), vendor_no: String(r.vendor_no), division: String(r.division ?? ''),
+          series: ((r.series as number[]) ?? []).map(Number), inventory: num(r.inventory), on_order: num(r.on_order), transfer_in: num(r.transfer_in), in_order: num(r.in_order), moq: num(r.moq) || 1,
+          promo_cost: num(p.store_cost), normal_cost: p.normal_cost == null ? null : num(p.normal_cost), until: String(p.cost_promo_until),
+        }
+      }), today)
+      const totals = byVendor(buys)
+      const vendor = asked || totals[0]?.vendor_no || ''
+      const lines = buys.filter((b) => b.vendor_no === vendor).slice(0, MAX_LINES)
+      if (!lines.length) return { rows: [], as_of, row_count: 0 }
+      const others = totals.filter((t) => t.vendor_no !== vendor)
+      const saved = await ok<Row[]>(db.from('ai_drafts').insert({ store_id: a.store_id, kind: 'order', payload: { vendor_no: vendor, lines, skipped: 0, tags: [] } }).select('id'))
+      const units = lines.reduce((t, l) => t + l.qty, 0)
+      const saving = Math.round(lines.reduce((t, l) => t + l.total_saving, 0) * 100) / 100
+      return {
+        rows: lines, as_of, row_count: lines.length, summary: { lines: lines.length, units, total_saving: saving, other_vendors: others.length },
+        ...(others.length ? { note: `Other vendors with promo buys: ${others.slice(0, 5).map((t) => `${t.vendor_no} (${t.lines} item${t.lines === 1 ? '' : 's'}, save $${t.total_saving.toFixed(2)})`).join(', ')}${others.length > 5 ? ` and ${others.length - 5} more` : ''}. Ask for "best promo buys for" a vendor to draft theirs.` } : {}),
+        draft: { id: String(saved[0].id), kind: 'order', store_id: String(a.store_id), vendor_no: vendor, skipped: 0, tags: [] },
+      }
+    },
+    template: (r) => `Best promo buys for ${(r.rows[0] as Row).vendor_no}: ${r.summary?.lines ?? r.row_count} item${r.row_count === 1 ? '' : 's'}, ${r.summary?.units ?? 0} units, saving $${num(r.summary?.total_saving).toFixed(2)} against the normal cost, most saving first. Each is enough to last until its promotion ends and ${AFTER_WEEKS} weeks after, from what it has sold, less what you hold. ${r.note ? `${r.note} ` : ''}Nothing is ordered until you tap Add to my order. Data as of ${r.as_of}.`,
+  }
+
   // ---------- Sales analyst: comparisons, trends and movers, all worked out by code (analyst.ts) ----------
   const compare_weeks: Tool = {
     whole: 'sales',
@@ -851,7 +900,7 @@ export function buildTools(db: Db, analytics?: AnalyticsFns): Record<string, Too
     template: (r) => `You can print ${r.row_count} label types:\n${(r.rows as Row[]).map((x) => `- ${x.name}: ${x.size}, ${x.per_sheet} per A4 sheet`).join('\n')}`,
   }
 
-  return { list_label_types, get_sales_report, avg_sales, get_item_sales, compare_weeks, sales_trend, item_movers, item_outlook, sales_outlook, get_orders, get_stock, find_items, draft_order, find_quotes, get_quote, quote_summary, check_quote_stock, daily_brief, my_reminders, draft_reminder, flagged_logins, analytics_by_store }
+  return { list_label_types, get_sales_report, avg_sales, get_item_sales, compare_weeks, sales_trend, item_movers, item_outlook, sales_outlook, get_orders, get_stock, find_items, draft_order, promo_buys, find_quotes, get_quote, quote_summary, check_quote_stock, daily_brief, my_reminders, draft_reminder, flagged_logins, analytics_by_store }
 }
 
 /** Reads everything the edge function needs to know about the caller from the database, never from the request body. */

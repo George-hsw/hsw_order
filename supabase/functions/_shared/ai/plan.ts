@@ -18,6 +18,8 @@ const weeksIn = (q: string): Record<string, unknown> => { const m = q.match(/\b(
 export const NEEDS_ORDERING = /\bneeds? to (be )?(re-?)?order(ed)?\b|\bwhat (should|do) (i|we) (need to )?(re-?)?order\b|\b(anything|something|any items?|any stock|what|which)\b[^.?]*\bto (re-?)?order\b|\bneeds? (re-?)?ordering\b|\bre-?order\b|\brunning low\b/i
 
 const RULES: { agent: AgentName; re: Pick<RegExp, 'test'>; tool: string; args: Record<string, unknown> | ((q: string) => Record<string, unknown>) }[] = [
+  // The best buys while purchase costs are on promotion (a vendor number in the question picks that vendor's draft).
+  { agent: 'orders', re: /\b(promo(tion(al)?)?s?|on promotion)\b[^.?]*\b(buy|buys|buying|order|stock up)\b|\b(buy|buys|buying|stock up)\b[^.?]*\bpromo(tion(al)?)?s?\b/i, tool: 'promo_buys', args: (q) => { const m = q.match(/\b(?:for|from)\s+(?:vendor\s*)?([A-Za-z]{3,5}\d{2,4})\b/i); return m ? { vendor_no: m[1].toUpperCase() } : {} } },
   // One item to go on an order: a draft with that item, for the person to confirm.
   { agent: 'orders', re: { test: (q: string) => !!itemToOrder(q) }, tool: 'draft_order', args: (q) => ({ ...itemToOrder(q) }) },
   // A draft order for one vendor: the vendor number is read from the question, never guessed. Without one the tool asks for it.

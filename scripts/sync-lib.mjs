@@ -88,11 +88,11 @@ export function toStock(row, F, itemsByCode, prices) {
   }
 }
 
-export const stockFingerprint = (s) => hash([s.item_code, s.inventory, s.qty_on_po, s.transfer_in, s.unavailable, ...(s.qty_sold_not_posted ? [s.qty_sold_not_posted] : []), s.moq, s.store_cost, s.sales_qty ?? null, s.vendor_no, s.po_blocked, ...(s.cost_promo_until ? [s.cost_promo_until, s.normal_cost ?? null] : [])])
+export const stockFingerprint = (s) => hash([s.item_code, s.inventory, s.qty_on_po, s.transfer_in, s.unavailable, ...(s.qty_sold_not_posted ? [s.qty_sold_not_posted] : []), s.moq, s.store_cost, s.sales_qty ?? null, s.vendor_no, s.po_blocked, ...(s.cost_promo_until ? [s.cost_promo_until, s.normal_cost ?? null, s.cost_promo_from ?? null] : [])])
 
 function costFields(prices, vendor, item_code) {
   const c = vendor ? costOn(prices.lines.get(`${vendor}|${item_code}`), prices.today) : null
-  return { store_cost: c?.cost ?? 0, cost_promo_until: c?.promoUntil ?? null, normal_cost: c?.normal ?? null }
+  return { store_cost: c?.cost ?? 0, cost_promo_until: c?.promoUntil ?? null, cost_promo_from: c?.promoFrom ?? null, normal_cost: c?.normal ?? null }
 }
 
 /**
@@ -257,14 +257,14 @@ export function priceLines(rows, F) {
  *   2. else the normal cost: a start date and no end, the latest start that has begun;
  *   3. else the base cost: no start date (with no end, or an end still to come), the lowest.
  * A line whose end date has passed, or whose start is still to come, never counts.
- * Returns { cost, promoUntil, normal }: promoUntil is the promotion's end date, and normal the cost without the promotion
- * (rule 2, else rule 3; null when there is none). Both are null when the cost is not a promotion.
+ * Returns { cost, promoUntil, promoFrom, normal }: promoUntil and promoFrom are the promotion's end and start dates, and normal the cost
+ * without the promotion (rule 2, else rule 3; null when there is none). All three are null when the cost is not a promotion.
  */
 export function costOn(lines, today) {
   const on = (lines ?? []).filter((l) => (!l.starts || l.starts <= today) && (!l.ends || l.ends >= today))
   const promo = on.filter((l) => l.starts && l.ends).sort((a, b) => a.cost - b.cost)[0]
   const normal = on.filter((l) => l.starts && !l.ends).sort((a, b) => b.starts.localeCompare(a.starts))[0]
     ?? on.filter((l) => !l.starts).sort((a, b) => a.cost - b.cost)[0]
-  if (promo) return { cost: promo.cost, promoUntil: promo.ends, normal: normal?.cost ?? null }
-  return normal ? { cost: normal.cost, promoUntil: null, normal: null } : null
+  if (promo) return { cost: promo.cost, promoUntil: promo.ends, promoFrom: promo.starts, normal: normal?.cost ?? null }
+  return normal ? { cost: normal.cost, promoUntil: null, promoFrom: null, normal: null } : null
 }

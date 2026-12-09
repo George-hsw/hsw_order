@@ -7,7 +7,7 @@ import { parseWhen } from './when.ts'
 const AGENTS: AgentName[] = ['sales', 'orders', 'ops', 'quotes', 'analytics', 'space', 'planner', 'labels']
 const KEYWORDS: Record<AgentName, RegExp[]> = {
   sales: [/\bsales?\b/i, /^(?!.*\b(app|usage|logins?|logged|sign.?ins?)\b).*(?:\b(which|what|best|worst|top|bottom)\b[^.?]*\b(stores|store sold|shops)\b|\b(compare|rank)\b[^.?]*\b(stores|shops)\b|\bby (store|shop)\b)/i, /\b(categor(y|ies)|divisions?)\b|\bby (vendor|supplier)s?\b|\bbreak ?down\b/i, /\bsold\b/i, /\brevenue\b/i, /\bturnover\b/i, /\baverage weekly\b/i, /\b(best|top|most)[- ]?(sell\w*|sold)\b/i, /\bbsold\b/i, /\b(least|lowest|worst|slowest|poorest)[- ]?(sell\w*|so(ld|ild|lid)\b|perfor\w*)/i, /\brank/i, /\btrend(ing|s)?\b/i, /\b(mov(ers?|ed|ing)|risers?|fallers?)\b/i, /\btakings\b/i, /\b(outlook|forecast|projection)\b/i, /\b(graphs?|charts?|plots?)\b/i],
-  orders: [/\borders?\b/i, /\bre-?order(ing)?\b|\brunning low\b|\bneeds? ordering\b/i, /\bstock\b/i, /\bshipped\b/i, /\bshipment\b/i, /\bon hand\b/i, /\bpurchase order\b/i, /\bpo\b/i, /\bout of stock\b/i],
+  orders: [/\borders?\b/i, /\bre-?order(ing)?\b|\brunning low\b|\bneeds? ordering\b/i, /\bstock\b/i, /\bshipped\b/i, /\bshipment\b/i, /\bon hand\b/i, /\bpurchase order\b/i, /\bpo\b/i, /\bout of stock\b/i, /\bpromo(tion(al)?)?s?\b[^.?]*\b(buy|buys|buying|stock up)\b|\b(buy|buys|buying|stock up)\b[^.?]*\bpromo(tion(al)?)?s?\b/i],
   ops: [/\bmanual\b/i, /\bprocedure\b/i, /\bhow do (i|we)\b/i, /\bprocess\b/i, /\bpolicy\b/i, /\bsteps?\b/i, /\bupdate\b.*\bprocedure\b/i],
   quotes: [/\bquotes?\b/i, /\binvoices?\b/i, /\bdeposit\b/i, /\bpayments?\b/i, /\bcustomers?\b/i, /\bcustomer orders?\b/i, /\b(owing|unpaid|outstanding|overdue)\b/i, /\b(quote|invoice)s?\s*(no\.?|number|#)?\s*:?\s*(\d{3,8}|[A-Za-z]{2,4}-[A-Za-z]{2,5}-\d{3,8})\b/i],
   space: [/\bfit\b/i, /\bspace\b/i, /\bgarage\b/i, /\bshed\b/i, /\bcupboard\b/i, /\bpantry\b/i, /\bwardrobe\b/i, /\b\d+\s?(mm|cm)\b/i],
@@ -77,7 +77,7 @@ export async function route(q: string, opts: GatewayOpts, hint?: AgentName | nul
   if (hint && hint !== 'planner' && hint !== 'orders') return { agent: hint, by: 'page' }
   const res = await callModel('router-small', {
     messages: [
-      { role: 'system', content: `Pick the one best agent for the question. sales: sales figures and which items sell. orders: stock orders to suppliers, stock on hand, finding an item. quotes: customer quotes and invoices. ops: store procedures. planner: what to do today, reminders. Use none when the question is unclear or fits no agent. Reply with JSON only: {"agent":"${AGENTS.join('|')}|none"}.` },
+      { role: 'system', content: `Pick the one best agent for the question. sales: sales figures and which items sell. orders: stock orders to suppliers, stock on hand, finding an item, the best buys while purchase costs are on promotion. quotes: customer quotes and invoices. ops: store procedures. planner: what to do today, reminders. Use none when the question is unclear or fits no agent. Reply with JSON only: {"agent":"${AGENTS.join('|')}|none"}.` },
       { role: 'user', content: q },
     ],
     maxTokens: 20,

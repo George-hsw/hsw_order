@@ -10,7 +10,7 @@ import { movCheck } from './mov'
 
 export type Level = 'bad' | 'warn' | 'info'
 /** Where a notice's button goes. `vendor` and `show` open the Order tab on that vendor, filtered. */
-export interface Target { view: Tab; storeId?: string; vendor?: string; show?: 'low' | 'new' }
+export interface Target { view: Tab; storeId?: string; vendor?: string; show?: 'low' | 'new' | 'promo' }
 /** done: set on a reminder notice, the reminder's id, so the bell can offer "Done" (which marks the reminder done, instead of hiding the notice for a day). */
 export interface Notice { key: string; level: Level; title: string; detail?: string; go?: Target; group: string; done?: string }
 
@@ -24,6 +24,8 @@ export const NEW_CAP = 2
 
 export interface StoreRef { id: string; name: string }
 export interface Counted { store_id: string; vendor_no: string; items: number }
+/** A purchasing promotion that began in the last 7 days (new_promos_by_vendor, migration 108): the vendor's items on a promotional cost. */
+export interface PromoCounted { store_id: string; vendor_no: string; items: number; starts: string; ends: string }
 export interface OrderRef { store_id: string; vendor_no: string; status: string; copied_at: string | null; cost?: number }
 export interface OverdueInvoice { store_id: string; doc_number: string; customer_name: string; balance_cents: number; due_date: string }
 /** A transfer request from a closing store that is still waiting for this store's answer. */
@@ -40,6 +42,7 @@ export interface NoticeInput {
   lowStock: Counted[]
   orderNeeds?: OrderNeed[] | null // what each vendor needs ordering; when it is there, it replaces the low-stock lines
   newItems: Counted[]
+  newPromos?: PromoCounted[] // purchasing promotions just opened, for the stores this person orders for
   orders: OrderRef[]
   overdue: OverdueInvoice[]
   syncs: SyncRef[]
@@ -203,6 +206,14 @@ export function buildNotices(i: NoticeInput): Notice[] {
     if (o.status !== 'copied' || !o.copied_at) continue
     const days = dayCount(new Date(o.copied_at), i.now)
     if (days >= COPIED_DAYS) out.push({ key: `copied:${o.store_id}:${o.vendor_no}`, level: 'warn', group: 'Orders', title: `${o.vendor_no} order${at(o.store_id)} was copied ${days} days ago`, detail: 'Enter the NAV order number and mark it ordered, or delete it if it was not used.', go: { view: 'order', storeId: o.store_id, vendor: o.vendor_no } })
+  }
+
+  // A purchasing promotion just opened: the managers who order hear of it, one line per vendor, for 7 days. The key matches the push's
+  // (push_new_promos), so hiding one here stops the push too.
+  for (const p of i.summary ? [] : [...(i.newPromos ?? [])].sort((a, b) => b.items - a.items).slice(0, NEW_CAP + 1)) {
+    const [y, m, d] = p.ends.split('-').map(Number)
+    const until = new Date(y, m - 1, d).toLocaleDateString('en-AU', { day: 'numeric', month: 'short' })
+    out.push({ key: `promo:${p.store_id}:${p.vendor_no}:${p.starts}`, level: 'info', group: 'Orders', title: `New promotion buying period open now: ${p.vendor_no}${at(p.store_id)}`, detail: `${plural(p.items, 'item')} on a promotional cost until ${until}. Ask George for the best promo buys.`, go: { view: 'order', storeId: p.store_id, vendor: p.vendor_no, show: 'promo' } })
   }
 
   // Information.

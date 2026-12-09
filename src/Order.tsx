@@ -28,7 +28,7 @@ import { SHOW_SALES, SORT_LABEL, findByScan, isStale, itemWarnings, moqNote, lin
 import { DEMO, type BlockedItem, type OrderLine, type OrderRow, type OrderSummary, type StoreRow } from './lib/supabase'
 import { useShareScreen } from './lib/ai/screen'
 
-interface Props { email: string; isAdmin?: boolean; multi: boolean; stores: StoreRow[]; names: Record<string, string>; onSaved: () => void; canManage?: (storeId: string) => boolean; jump?: { storeId: string; vendor: string; item: string; show?: 'low' | 'new' } | null }
+interface Props { email: string; isAdmin?: boolean; multi: boolean; stores: StoreRow[]; names: Record<string, string>; onSaved: () => void; canManage?: (storeId: string) => boolean; jump?: { storeId: string; vendor: string; item: string; show?: 'low' | 'new' | 'promo' } | null }
 
 const STORE_KEY = 'hsw-orders-store'
 /** The status codes stores order by: the filter offers only these. */

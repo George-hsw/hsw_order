@@ -246,3 +246,15 @@ describe('reminders in the bell', () => {
   })
   it('count in the bell includes them', () => { expect(badge(reminderNotices([{ id: 'a', text: 'x', due_at: at(-1) }], now)).count).toBe(1) })
 })
+
+describe('a purchasing promotion just opened', () => {
+  const promo = { store_id: 's1', vendor_no: 'SHEL001', items: 4, starts: '2026-12-08', ends: '2026-12-24' }
+  it('tells the manager, with the push key, and opens Order on the vendor’s promotions', () => {
+    const n = buildNotices(base({ newPromos: [promo] })).find((x) => x.key.startsWith('promo:'))
+    expect(n).toMatchObject({ key: 'promo:s1:SHEL001:2026-12-08', group: 'Orders', level: 'info', title: 'New promotion buying period open now: SHEL001', go: { view: 'order', storeId: 's1', vendor: 'SHEL001', show: 'promo' } })
+    expect(n?.detail).toBe('4 items on a promotional cost until 24 Dec. Ask George for the best promo buys.')
+  })
+  it('is left out of the operations summary', () => {
+    expect(buildNotices(base({ newPromos: [promo], summary: true })).some((x) => x.key.startsWith('promo:'))).toBe(false)
+  })
+})

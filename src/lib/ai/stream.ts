@@ -12,6 +12,7 @@ const LABELS: Record<string, string> = {
   find_items: 'Searching the catalogue',
   check_space: 'Checking the fit',
   draft_order: 'Drafting your order',
+  promo_buys: 'Finding the best promo buys',
   latest_manual: 'Reading the manuals',
   analytics_by_store: 'Looking at the analytics',
   flagged_logins: 'Checking sign-ins',
