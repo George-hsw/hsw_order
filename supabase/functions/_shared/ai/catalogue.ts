@@ -28,6 +28,7 @@ export const USE_CASES: Record<string, UseCase> = {
   get_stock: { agent: 'orders', answers: 'stock on hand and on order: one item by code, or the items with the least stock', examples: ['Which items have the least stock on hand?'] },
   find_items: { agent: 'orders', answers: 'an item code from words, a code or a barcode', needs: { arg: 'query', ask: 'What is the item called? A few words, its code or its barcode.' }, examples: [] },
   draft_order: { agent: 'orders', answers: 'a draft stock order for one vendor, or one named item to put on an order, for the person to check', examples: ['Draft an order for vendor V100', 'Remind me to order PLT7007 next time', 'Add 6 x PLT7007 to the order'] },
+  promo_buys: { agent: 'orders', answers: 'which items to stock up on while their purchase cost is on promotion: the saving, sales, stock and forecast, as a draft for one vendor', examples: ['What are the best promo buys?', 'Which promotion items should I buy?', 'Best promo buys for vendor SHEL001'] },
   find_quotes: { agent: 'quotes', answers: 'lists of quotes, invoices and customer orders: open, unpaid, overdue or expired', examples: ['Which invoices are overdue?'] },
   get_quote: { agent: 'quotes', answers: 'one quote or invoice by number', needs: { arg: 'doc_number', ask: WHICH_DOC }, examples: ['What is the status of quote 1042?'] },
   quote_summary: { agent: 'quotes', answers: 'counts and values of quotes and invoices', examples: ['Give me a summary of our quotes and invoices'] },

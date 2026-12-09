@@ -183,6 +183,11 @@ export const demoApi: OrdersApi = {
     }
     return wait(out)
   },
+  newPromos(storeIds) {
+    // The demo's promotional cost (ANA01095, demo.ts) began today: the bell shows it for the first store.
+    const day = (n: number) => new Date(Date.now() + n * 864e5).toLocaleDateString('en-CA')
+    return wait(storeIds.slice(0, 1).map((store_id) => ({ store_id, vendor_no: 'ANAS001', items: 1, starts: day(0), ends: day(21) })))
+  },
   newItems(storeIds) {
     const items = demoItems().filter((i) => i.status.trim().toUpperCase() === 'NEW')
     const out: Counted[] = []

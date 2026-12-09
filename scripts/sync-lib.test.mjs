@@ -137,15 +137,15 @@ describe('purchase prices', () => {
   ].map(([s, e, c]) => ({ Vendor_No: 'JOSE001', Item_No: 'JOS1000011', Starting_Date: s ?? '0001-01-01', Ending_Date: e ?? '0001-01-01', Direct_Unit_Cost: c, Currency_Code: '', Variant_Code: '', Unit_of_Measure_Code: 'EA', Minimum_Quantity: 0 }))
   const lines = priceLines(rows, PRICE_FIELDS).get('JOSE001|JOS1000011')
   it('picks the promotion, else the newest normal cost, else the base cost', () => {
-    expect(costOn(lines, '2026-12-08')).toEqual({ cost: 25.74, promoUntil: null, normal: null }) // normal from 31 Aug; the promotion ended 30 Nov
-    expect(costOn(lines, '2026-11-20')).toEqual({ cost: 21.88, promoUntil: '2026-11-30', normal: 25.74 }) // promotion; normal is the start-only line
-    expect(costOn(lines, '2026-07-01')).toEqual({ cost: 19.85, promoUntil: '2026-07-31', normal: 22.06 }) // normal is the base line (no dates)
-    expect(costOn(lines, '2026-08-15')).toEqual({ cost: 22.06, promoUntil: null, normal: null }) // base, until its end date
-    expect(costOn(lines, '2026-08-31')).toEqual({ cost: 25.74, promoUntil: null, normal: null })
+    expect(costOn(lines, '2026-12-08')).toEqual({ cost: 25.74, promoUntil: null, promoFrom: null, normal: null }) // normal from 31 Aug; the promotion ended 30 Nov
+    expect(costOn(lines, '2026-11-20')).toEqual({ cost: 21.88, promoUntil: '2026-11-30', promoFrom: '2026-10-19', normal: 25.74 }) // promotion; normal is the start-only line
+    expect(costOn(lines, '2026-07-01')).toEqual({ cost: 19.85, promoUntil: '2026-07-31', promoFrom: '2026-06-15', normal: 22.06 }) // normal is the base line (no dates)
+    expect(costOn(lines, '2026-08-15')).toEqual({ cost: 22.06, promoUntil: null, promoFrom: null, normal: null }) // base, until its end date
+    expect(costOn(lines, '2026-08-31')).toEqual({ cost: 25.74, promoUntil: null, promoFrom: null, normal: null })
   })
   it('a newer normal cost replaces an older one, and a start still to come never counts', () => {
     const l = [{ starts: '2025-01-01', ends: null, cost: 10 }, { starts: '2026-01-01', ends: null, cost: 12 }, { starts: '2027-01-01', ends: null, cost: 15 }]
-    expect(costOn(l, '2026-12-08')).toEqual({ cost: 12, promoUntil: null, normal: null })
+    expect(costOn(l, '2026-12-08')).toEqual({ cost: 12, promoUntil: null, promoFrom: null, normal: null })
   })
   it('no line that applies means no cost', () => {
     expect(costOn([{ starts: '2025-01-01', ends: '2025-02-01', cost: 9 }], '2026-12-08')).toBeNull()
@@ -169,7 +169,7 @@ describe('store cost from purchase prices', () => {
   const row = (vendor) => ({ Item_No: 'CLO1000', Location_Code: '13931', Vendor_No: vendor, Inventory: 1 })
   it('uses only the vendor the store orders from: a MYHO001 store never gets the outside supplier cost', () => {
     expect(toStock(row('MYHO001'), STOCK_FIELDS, items, { lines, today: '2026-12-08' })).toMatchObject({ store_cost: 30, cost_promo_until: null })
-    expect(toStock(row('CLOU001'), STOCK_FIELDS, items, { lines, today: '2026-12-08' })).toMatchObject({ store_cost: 12, cost_promo_until: '2026-12-31', normal_cost: null })
+    expect(toStock(row('CLOU001'), STOCK_FIELDS, items, { lines, today: '2026-12-08' })).toMatchObject({ store_cost: 12, cost_promo_until: '2026-12-31', cost_promo_from: '2026-12-01', normal_cost: null })
   })
   it('falls back to the item vendor, and gives no cost when that vendor has no line', () => {
     expect(toStock(row(''), STOCK_FIELDS, items, { lines, today: '2026-12-08' })).toMatchObject({ store_cost: 12 })
