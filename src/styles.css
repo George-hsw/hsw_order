@@ -491,9 +491,9 @@ table.book.range tr.ordering input.qty { border-color: var(--color-accent-edge);
   table.book.range td[data-label="In stock"] { grid-column: span 2; order: 3; }
   table.book.range td[data-label="On order"] { grid-column: span 2; order: 4; }
   table.book.range td[data-label="Sold last week"] { grid-column: span 2; order: 4; }
-  table.book.range td[data-label="MOQ"] { grid-column: span 2; order: 5; }
+  table.book.range td[data-label="MOQ"] { grid-column: span 2; order: 6; }
   table.book.range td[data-label="GP"] { grid-column: span 2; order: 6; }
-  table.book.range td[data-label="Sold 13 wks"] { grid-column: span 2; order: 6; }
+  table.book.range td[data-label="Sold 13 wks"] { grid-column: span 2; order: 5; }
   table.book.range td[data-label="Cost"] { grid-column: span 2; order: 6; }
   table.book.range td[data-label="Order qty"] { grid-column: span 4; order: 7; }
   table.book.range td.rowactions { order: 8; }

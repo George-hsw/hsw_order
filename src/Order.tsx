@@ -356,6 +356,22 @@ export default function Order({ email, isAdmin = false, multi, stores, names, on
 
   const open = (p: Product, focusQty = false) => { setSheet({ product: p, base: lineOf.get(p.item.code)?.revision ?? 0, focusQty }); setFind('') }
 
+  // From Details: the manager blocks the item at this store, as in Store preferences. A line on the order comes off first.
+  const blockFromSheet = async (p: Product, base: number) => {
+    const name = p.item.description || p.item.code
+    if (lineOf.get(p.item.code) && !(await save(p, 0, base))) return
+    try {
+      await api.setBlocked(storeId, p.item.code, true, email, 'Other')
+      setBlockedAttempt((n) => n + 1)
+      onSaved()
+      setSheet(null)
+      toast.success(`${name} will no longer be ordered at ${storeName}.`)
+    } catch (e) {
+      trackError('blocked items', e)
+      toast.error(`Could not block ${name}. Only the store’s manager can change this list.`)
+    }
+  }
+
   /** Save one line. Returns true when it saved. */
   const save = async (p: Product, qty: number, base: number): Promise<boolean> => {
     if (!ready) return false
@@ -751,7 +767,7 @@ export default function Order({ email, isAdmin = false, multi, stores, names, on
                   <div className="tablewrap">
                     <table className="book range">
                       <thead>
-                        <tr><th>Item</th><th>Description</th><th className="r">In stock</th><th className="r">On order</th>{SHOW_SALES && <th className="r">Sold last wk</th>}<th className="r">MOQ</th><th className="r">GP</th><th className="r">Company rank</th><th className="r">Sold {enough ? soldWeeks : target} wks</th><th className="r">Order qty</th><th className="r">{show === 'ordered' ? 'Line cost' : 'Cost'}</th><th><span className="visually-hidden">Details</span></th></tr>
+                        <tr><th>Item</th><th>Description</th><th className="r">In stock</th><th className="r">On order</th>{SHOW_SALES && <th className="r">Sold last wk</th>}<th className="r">Sold {enough ? soldWeeks : target} wks</th><th className="r">GP</th><th className="r">Company rank</th><th className="r">MOQ</th><th className="r">Order qty</th><th className="r">{show === 'ordered' ? 'Line cost' : 'Cost'}</th><th><span className="visually-hidden">Details</span></th></tr>
                       </thead>
                       <tbody>
                         {rows.slice(0, limit).map((p) => {
@@ -782,10 +798,10 @@ export default function Order({ email, isAdmin = false, multi, stores, names, on
                               <td data-label="In stock" className="r"><span className="stockval">{shownStock(p.stock?.inventory) ?? '–'}</span>{noStock(p.stock?.inventory, p.stock?.qty_sold_not_posted) && <Tag tone="purple" tip="Nothing in stock, and nothing sold that is waiting to be posted.">No stock</Tag>}{cover && <small className={'cover ' + cover} tabIndex={0} role="note" data-tip={COVER_HELP[cover]} aria-label={`${COVER_LABEL[cover]}: ${COVER_HELP[cover]}`}>{COVER_LABEL[cover]}</small>}</td>
                               <td data-label="On order" className="r">{p.stock?.qty_on_po ?? '–'}</td>
                               {SHOW_SALES && <td data-label="Sold last week" className="r">{p.stock?.sales_qty ?? '–'}</td>}
-                              <td data-label="MOQ" className="r">{p.stock?.moq ?? '–'}</td>
+                              <td data-label={`Sold ${soldWeeks} wks`} className="r">{enough ? <span className="soldtip" tabIndex={0} data-tip={`Units sold in the last ${soldWeeks} weeks. Last week ${weekly.at(-1) ?? 0}, last 4 weeks ${soldOver(weekly, 4)}.${ins && ins.rate > 0 ? ` Stock lasts ${coverText(ins.cover).replace(' of stock', '')}${l ? ' with this order' : ''}.` : ''}`}>{soldOver(rates!.history?.get(p.item.code) ?? weekly, soldWeeks)}</span> : '–'}</td>
                               <td data-label="GP" className="r">{gp === null ? '–' : <span className={gp < 0 ? 'chk error' : undefined}>{gp.toFixed(1)}%</span>}</td>
                               <td data-label="Company rank" className="r">{(() => { const rk = ranks?.rank.get(p.item.code); return !ranks ? '–' : <span className="soldtip" tabIndex={0} data-tip={rk ? `${ordinal(rk)} in the business: the Business Rank in the Detailed Sales report for ${ranks.week ? weekLabel(ranks.week) : 'the newest week'}.` : `Not in the Detailed Sales report for ${ranks.week ? weekLabel(ranks.week) : 'the newest week'}, so it has no Business Rank.`}>{rk ? rk.toLocaleString('en-AU') : 'Not ranked'}</span> })()}</td>
-                              <td data-label={`Sold ${soldWeeks} wks`} className="r">{enough ? <span className="soldtip" tabIndex={0} data-tip={`Units sold in the last ${soldWeeks} weeks. Last week ${weekly.at(-1) ?? 0}, last 4 weeks ${soldOver(weekly, 4)}.${ins && ins.rate > 0 ? ` Stock lasts ${coverText(ins.cover).replace(' of stock', '')}${l ? ' with this order' : ''}.` : ''}`}>{soldOver(rates!.history?.get(p.item.code) ?? weekly, soldWeeks)}</span> : '–'}</td>
+                              <td data-label="MOQ" className="r">{p.stock?.moq ?? '–'}</td>
                               <td data-label="Order qty" className="r"><QtyCell key={p.item.code + (l?.revision ?? 0)} item={p.item.description} qty={l?.qty} locked={noOrder(p) !== null && !l} onCommit={(text) => setQty(p, text)} onMore={rows.length > limit ? () => setLimit((n) => n + PAGE) : undefined} /></td>
                               <td data-label="Cost" className="r">{(() => {
                                 // the unit cost; under On order, the line total (cost × order qty). A promo cost is blue and its tip names the normal cost.
@@ -849,7 +865,8 @@ export default function Order({ email, isAdmin = false, multi, stores, names, on
           {sheet && (
             <ItemSheet key={sheet.product.item.code} storeId={storeId} product={sheet.product} focusQty={sheet.focusQty} existing={lineOf.get(sheet.product.item.code)} conflict={sheet.conflict} refused={noOrder(sheet.product)}
               busy={pending > 0} onDone={sheetDone} onClose={() => setSheet(null)}
-              onRemove={async () => { if (await save(sheet.product, 0, sheet.base)) { setScanMsg(`Removed ${sheet.product.item.description}`); setSheet(null) } }} />
+              onRemove={async () => { if (await save(sheet.product, 0, sheet.base)) { setScanMsg(`Removed ${sheet.product.item.description}`); setSheet(null) } }}
+              onBlock={canManage?.(storeId) && !blockedCodes.has(sheet.product.item.code) ? () => void blockFromSheet(sheet.product, sheet.base) : undefined} />
           )}
           {copyOpen && order && <CopyDialog lines={lines} wasCopied={order.status === 'copied'} onCopied={() => changeStatus('copied')} onOrdered={(r) => changeStatus('ordered', r)} onDelete={deleteCurrent} onClose={() => setCopyOpen(false)} />}
           {scanning && <Scanner onScan={handleScan} onClose={() => setScanning(false)} feedback={scanMsg} />}

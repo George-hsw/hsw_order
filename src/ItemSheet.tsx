@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import Modal from './Modal'
 import Loading from './Loading'
+import { useConfirm } from './Confirm'
 import { SHOW_SALES, itemWarnings, lineCost, money, parseQty, syncedLabel, vendorOf, type Product } from './lib/order'
 import { dayLabel } from './lib/offers'
 import { useLoad } from './lib/useLoad'
@@ -18,6 +19,7 @@ interface Props {
   focusQty: boolean // after a scan the cursor goes straight to the quantity; from the list it does not, so the keyboard does not cover the facts
   onDone: (qty: number) => void
   onRemove: () => void
+  onBlock?: () => void // the store's manager can block the item at this store (as in Store preferences); left out for everyone else
   onClose: () => void
 }
 
@@ -27,12 +29,13 @@ const num = (n: number | undefined) => (n === undefined ? '–' : String(n))
  * Item details: what the store holds, what is coming, what the item is, and then the quantity to add to the order.
  * Opened from a row's Details button or by scanning. Typing a quantity in the row itself never needs this.
  */
-export default function ItemSheet({ storeId, product, existing, conflict, refused, busy, focusQty, onDone, onRemove, onClose }: Props) {
+export default function ItemSheet({ storeId, product, existing, conflict, refused, busy, focusQty, onDone, onRemove, onBlock, onClose }: Props) {
   const { item, stock } = product
   const vendor = vendorOf(item, stock)
   const sales = useLoad(() => salesApi.itemHistory(storeId, product.item.code), [storeId, product.item.code])
   const [text, setText] = useState(existing ? String(existing.qty) : '')
   const input = useRef<HTMLInputElement>(null)
+  const [ask, confirmDialog] = useConfirm()
   useEffect(() => { if (focusQty) { input.current?.focus(); input.current?.select() } }, [focusQty])
   useEffect(() => { if (conflict) setText(String(conflict.qty)) }, [conflict])
 
@@ -41,6 +44,11 @@ export default function ItemSheet({ storeId, product, existing, conflict, refuse
   const moq = stock?.moq ?? 1
   const canDone = qty !== null && (qty > 0 || !!existing)
   const step = (d: number) => setText(String(Math.max(0, (qty ?? 0) + d)))
+
+  const block = async () => {
+    if (await ask({ title: `Block ${item.description || item.code} at this store?`, confirmLabel: existing ? 'Remove and block' : 'Block',
+      body: <p>{existing ? 'It comes off this order and is' : 'It is'} left out of the suggested order, Needs ordering, the bell and the order lists at this store. Other stores are not affected. Unblock it in Store preferences.</p> })) onBlock?.()
+  }
 
   const submit = (e: React.FormEvent) => { e.preventDefault(); if (canDone && !busy && !refused) onDone(qty!) }
 
@@ -123,11 +131,13 @@ export default function ItemSheet({ storeId, product, existing, conflict, refuse
           </>)}
           <div className="actions">
             {existing && <button type="button" className="btn danger" onClick={onRemove} disabled={busy}>Remove from order</button>}
+            {onBlock && <button type="button" className="btn" onClick={() => void block()} disabled={busy}>{existing ? 'Remove and block' : 'Block at this store'}</button>}
             <button type="button" className="btn" onClick={onClose}>Cancel</button>
             {!refused && <button type="submit" className="btn primary" disabled={!canDone || busy}>{busy ? 'Saving…' : existing ? 'Update order' : 'Add to order'}</button>}
           </div>
         </form>
       </div>
+      {confirmDialog}
     </Modal>
   )
 }
