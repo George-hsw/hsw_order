@@ -50,7 +50,7 @@ jobs:
         run: |
           # Email secrets are optional until the Resend sender is ready; skip them when empty.
           if [ -n "$RESEND_API_KEY" ] && [ -n "$MAIL_FROM" ]; then
-            supabase secrets set RESEND_API_KEY="$RESEND_API_KEY" MAIL_FROM="$MAIL_FROM"
+            supabase secrets set RESEND_API_KEY="$RESEND_API_KEY" MAIL_FROM="$MAIL_FROM" --yes
           else
             echo "RESEND_API_KEY / MAIL_FROM not set: skipping email secrets"
           fi
@@ -58,10 +58,10 @@ jobs:
           supabase functions deploy send-document --no-verify-jwt --yes
           # Text messages (ClickSend). Optional until the ClickSend account is ready; the app hides texting while they are not set.
           if [ -n "$CLICKSEND_USERNAME" ] && [ -n "$CLICKSEND_API_KEY" ]; then
-            supabase secrets set CLICKSEND_USERNAME="$CLICKSEND_USERNAME" CLICKSEND_API_KEY="$CLICKSEND_API_KEY"
-            if [ -n "$CLICKSEND_FROM" ]; then supabase secrets set CLICKSEND_FROM="$CLICKSEND_FROM"; fi
+            supabase secrets set CLICKSEND_USERNAME="$CLICKSEND_USERNAME" CLICKSEND_API_KEY="$CLICKSEND_API_KEY" --yes
+            if [ -n "$CLICKSEND_FROM" ]; then supabase secrets set CLICKSEND_FROM="$CLICKSEND_FROM" --yes; fi
             # Pilot: only admins can text until CLICKSEND_LIVE is "on".
-            supabase secrets set CLICKSEND_LIVE="${CLICKSEND_LIVE:-off}"
+            supabase secrets set CLICKSEND_LIVE="${CLICKSEND_LIVE:-off}" --yes
           else
             echo "CLICKSEND_USERNAME / CLICKSEND_API_KEY not set: skipping text message secrets"
           fi
