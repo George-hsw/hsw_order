@@ -2,7 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react
 import Loading from './Loading'
 import type { Session } from '@supabase/supabase-js'
 import Analytics from './Analytics'
-import Home from './Home'
+import Home, { ICON } from './Home'
 import ChangePassword from './ChangePassword'
 import Login from './Login'
 import MfaStep, { type MfaNeed } from './MfaStep'
@@ -25,7 +25,7 @@ import { api } from './lib/api'
 import { useNotices } from './lib/useNotices'
 import type { Target } from './lib/notifications'
 import { installErrorTracking, startSession, track } from './lib/analytics/track'
-import { AREAS, areaOf, isAreaId, visibleTabs, type AreaId, type Tab } from './lib/sections'
+import { AREAS, areaOf, areaText, isAreaId, visibleAreas, visibleTabs, type AreaId, type Tab } from './lib/sections'
 import { demoMembers, demoStores, demoUsers } from './lib/demo'
 import { ADMIN_EMAIL, DEMO, basicStore, supabase, type AppUser, type DocRow, type Member, type StoreRow } from './lib/supabase'
 import type { Line } from './lib/quote'
@@ -42,6 +42,7 @@ const Holds = lazy(() => import('./Holds')) // operations only
 const George = lazy(() => import('./George')) // the assistant: shows itself only when the server says it is on for this person
 
 type View = 'home' | Tab
+const BAR_ORDER: AreaId[] = ['quote', 'order', 'sales', 'stocktake', 'labels', 'transfer'] // which areas get a place in the phone's bottom bar, most used first
 
 export default function App() {
   const [session, setSession] = useState<Session | null | undefined>(undefined) // undefined = still checking
@@ -198,6 +199,10 @@ function Shell({ session }: { session: Session }) {
   )
   const area = view === 'home' ? null : areaOf(view)
   const works = isAdmin || active.length > 0
+  // Phones: one bar at the bottom for Home, the scanner and the three areas this person uses most.
+  const areas = visibleAreas(isAdmin, works, isOps, manages)
+  const barAreas = BAR_ORDER.flatMap((id) => areas.filter((a) => a.id === id)).slice(0, 3)
+  const barBtn = (id: AreaId) => { const a = AREAS.find((x) => x.id === id)!; return <button key={id} type="button" aria-current={area?.id === id ? 'page' : undefined} onClick={() => pickArea(id)}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={ICON[id]} /></svg>{areaText(a, isOps).label}</button> }
 
   // Transfers waiting for the stores this person manages to answer: the number on the Transfers tab, kept current as requests change.
   const storeKey = inbox.map((s) => s.id).join(',')
@@ -219,8 +224,8 @@ function Shell({ session }: { session: Session }) {
             <img className="logo" src={`${import.meta.env.BASE_URL}logo.png`} alt="Howards Storage World" width="120" height="32" />
           </button>
           {area && (
-            <nav aria-label="Main">
-              <button type="button" className="tab" data-tour="home" onClick={goHome}>Home</button>
+            <nav aria-label="Main" className={visibleTabs(area, works, isOps, manages).length < 2 ? 'solo' : undefined}>
+              <button type="button" className="tab tab-home" data-tour="home" onClick={goHome}>Home</button>
               {visibleTabs(area, works, isOps, manages).map((t, _, all) => tabBtn(t.tab, t.tab === 'closures' && all.some((x) => x.tab === 'transfers') ? 'All transfers' : t.label))}
             </nav>
           )}
@@ -236,7 +241,7 @@ function Shell({ session }: { session: Session }) {
         <div className={view === 'home' ? undefined : 'screen'} key={view}>
         {!allStores || (!people && view !== 'order' && view !== 'home') ? <Loading />
           : noAccess ? <p className="note bad">This email is not linked to an active store. Ask the admin ({ADMIN_EMAIL}).</p>
-          : view === 'home' ? <Home isAdmin={isAdmin} works={works} isOps={isOps} manages={manages} last={lastArea} onPick={pickArea} />
+          : view === 'home' ? <Home isAdmin={isAdmin} works={works} isOps={isOps} manages={manages} last={lastArea} onPick={pickArea} name={me?.full_name ?? ''} place={active.length === 1 ? active[0].name : ''} notices={notices.shown} onGo={goTarget} />
           : view === 'new' ? <Suspense fallback={<Loading />}><Builder key={builderKey} seed={seed} email={email} isAdmin={multi} stores={active} openDoc={openDoc} canPay={canPay} onSaved={() => setDocRefresh((r) => r + 1)} onNew={() => goTab('new')} /></Suspense>
           : view === 'docs' ? <Suspense fallback={<Loading />}><Documents isAdmin={multi} showBy={sees} canPay={canPay} names={names} refreshKey={docRefresh} onOpen={openDocument} /></Suspense>
           : view === 'reports' && sees ? <Suspense fallback={<Loading />}><Reports isAdmin={multi} stores={active} names={names} /></Suspense>
@@ -257,6 +262,14 @@ function Shell({ session }: { session: Session }) {
           : null}
         </div>
       </main>
+      {!noAccess && allStores && people && barAreas.length > 0 && (
+        <nav className="bottombar" aria-label="Quick">
+          <button type="button" aria-current={view === 'home' ? 'page' : undefined} onClick={goHome}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" /></svg>Home</button>
+          {barAreas.slice(0, 1).map((a) => barBtn(a.id))}
+          {areas.some((a) => a.id === 'price') && <button type="button" className="scan" aria-label="Price check: scan an item" aria-current={view === 'price' ? 'page' : undefined} onClick={() => pickArea('price')}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 9v6M12 9v6M16 9v6" /></svg></button>}
+          {barAreas.slice(1).map((a) => barBtn(a.id))}
+        </nav>
+      )}
       {placeDialog}
       {works && <Suspense fallback={null}><George page={view} /></Suspense>}
       {tour && works && allStores && people && <Tour isAdmin={isAdmin} manager={active.length > 0 || isAdmin} orders={manages} onShow={(t) => { if (t === 'home') { if (view !== 'home') goHome() } else if (view !== t) goTab(t) }} onClose={closeTour} />}
