@@ -6,6 +6,26 @@ import au.com.hsw.orders.ui.components.RollingFigure
 import android.content.Context
 import au.com.hsw.orders.ui.theme.animatedItems
 import androidx.compose.foundation.background
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import au.com.hsw.orders.domain.MovCheck
+import au.com.hsw.orders.ui.components.ICON_MINUS
+import au.com.hsw.orders.ui.components.ICON_PLUS
+import au.com.hsw.orders.ui.components.LineIcon
+import au.com.hsw.orders.ui.theme.Motion
+import au.com.hsw.orders.ui.theme.pressFeedback
+import au.com.hsw.orders.ui.theme.rememberReducedMotion
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -435,10 +455,47 @@ private fun QtyCell(p: Product, qty: Int?, revision: Int, locked: Boolean, onCom
         if (text.trim().isNotEmpty() && parseQty(text) == null) { onCommit(text); text = saved; return }
         if (text != saved) onCommit(text)
     }
-    QtyBox(
-        text, { text = it }, "Order quantity for ${p.item.description}", enabled = !locked, placeholder = if (locked) "" else "0", highlight = qty != null,
-        imeAction = ImeAction.Next, onIme = { if (!focus.moveFocus(FocusDirection.Next)) focus.clearFocus() }, onBlur = ::commit,
-    )
+    // A button each side of the box adds or takes one, and saves straight away.
+    fun step(by: Int) {
+        val to = ((parseQty(text) ?: qty ?: 0) + by).coerceAtLeast(0).let { if (it > 0) it.toString() else "" }
+        if (to == saved) { text = saved; return }
+        text = to
+        onCommit(to)
+    }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(HswSize.space2xs)) {
+        StepButton(ICON_MINUS, "One less of ${p.item.description}", enabled = !locked && (qty ?: 0) > 0) { step(-1) }
+        QtyBox(
+            text, { text = it }, "Order quantity for ${p.item.description}", enabled = !locked, placeholder = if (locked) "" else "0", highlight = qty != null,
+            imeAction = ImeAction.Next, onIme = { if (!focus.moveFocus(FocusDirection.Next)) focus.clearFocus() }, onBlur = ::commit,
+        )
+        StepButton(ICON_PLUS, "One more of ${p.item.description}", enabled = !locked, filled = true) { step(1) }
+    }
+}
+
+/** Minus or plus beside a quantity: a 44 dp square that presses in. */
+@Composable
+private fun StepButton(icon: String, label: String, enabled: Boolean, filled: Boolean = false, onClick: () -> Unit) {
+    val source = remember { MutableInteractionSource() }
+    val shape = MaterialTheme.shapes.small
+    Box(
+        Modifier.size(HswSize.hit).pressFeedback(source).clip(shape).background(if (filled && enabled) HswColor.paper3 else HswColor.paper2).border(1.dp, HswColor.field, shape)
+            .clickable(interactionSource = source, indication = androidx.compose.material3.ripple(color = HswColor.ink), enabled = enabled, role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center,
+    ) { LineIcon(icon, if (enabled) HswColor.ink else HswColor.field, size = 20.dp) }
+}
+
+/** How close the order is to the supplier's minimum: a thin bar that fills, brown until the minimum is met and green once it is. */
+@Composable
+private fun MovMeter(total: Double, mov: MovCheck) {
+    val reduced = rememberReducedMotion()
+    val share by animateFloatAsState((total / mov.mov).toFloat().coerceIn(0f, 1f), if (reduced) androidx.compose.animation.core.snap() else Motion.settle(), label = "mov")
+    Box(
+        Modifier.padding(top = HswSize.space2xs, bottom = HswSize.spaceXs).fillMaxWidth().height(4.dp).clip(CircleShape).background(HswColor.paper3)
+            .semantics { contentDescription = if (mov.met) "Minimum order of ${money(mov.mov)} met" else "${money(mov.short)} to the ${money(mov.mov)} minimum" },
+    ) {
+        Box(Modifier.fillMaxSize().graphicsLayer { scaleX = share; transformOrigin = TransformOrigin(0f, 0.5f) }.background(if (mov.met) HswColor.success else HswColor.warn))
+    }
 }
 
 private fun LazyListScope.holdItems(vendor: String, lines: List<HoldLine>) {
@@ -560,6 +617,7 @@ private fun StickyBar(d: OrderDerived, modifier: Modifier, onCopy: () -> Unit) {
         Column(Modifier.weight(1f)) {
             Text("${d.s.vendor}: ${t.lines} ${if (t.lines == 1) "line" else "lines"}, ${t.units} units", style = MaterialTheme.typography.bodySmall.tabular(), color = HswColor.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
             RollingFigure(money(t.cost), style = MaterialTheme.typography.titleLarge)
+            d.mov?.let { MovMeter(t.cost, it) }
             if (d.moqShort > 0) Text("MOQ not met on ${d.moqShort}", color = HswColor.error, style = MaterialTheme.typography.bodySmall)
             d.mov?.let { if (!it.met) MovFlag(it, t.cost, float = true) }
         }

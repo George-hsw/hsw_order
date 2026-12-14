@@ -54,6 +54,19 @@ fun Area.blurbFor(isOps: Boolean) = if (isOps && opsBlurb != null) opsBlurb else
  */
 val BUILT_AREAS: Set<AreaId> = setOf(AreaId.Quote, AreaId.Price, AreaId.Order, AreaId.StockTake, AreaId.Labels, AreaId.Transfer, AreaId.Sales, AreaId.Admin)
 
+/** The areas with a place in the bar at the bottom of the phone, most used first. Price check is not one of them: it is the bar's Scan button. */
+private val BAR_ORDER = listOf(AreaId.Quote, AreaId.Order, AreaId.Sales, AreaId.StockTake, AreaId.Labels, AreaId.Transfer)
+
+/** The three areas the bottom bar shows, from the ones this person may open. */
+fun barAreas(areas: List<Area>): List<Area> = BAR_ORDER.mapNotNull { id -> areas.firstOrNull { it.id == id } }.take(3)
+
+/** Home's greeting for the hour of the day, with the person's first name when there is one. */
+fun greeting(hour: Int, name: String): String {
+    val words = if (hour < 12) "Good morning" else if (hour < 18) "Good afternoon" else "Good evening"
+    val first = name.trim().split(Regex("\\s+")).firstOrNull().orEmpty()
+    return if (first.isEmpty()) words else "$words, $first"
+}
+
 /** The area that holds a tab, by the web's view names (sections.ts areaOf): the bell and the tour name where to go this way. */
 fun areaOfView(view: String): AreaId = when (view) {
     "new", "docs", "reports", "tansel" -> AreaId.Quote

@@ -34,6 +34,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.foundation.layout.navigationBars
+import au.com.hsw.orders.domain.BUILT_AREAS
+import au.com.hsw.orders.domain.visibleAreas
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -321,6 +328,13 @@ private fun Shell(vm: AppViewModel, access: Access, onMessage: (String) -> Unit,
     LaunchedEffect(screen) { if (nav.targetState != screen || nav.currentState != screen) nav.animateTo(screen) }
     var homeSeen by rememberSaveable { mutableStateOf(false) }
 
+    // One bar at the bottom of every screen (Home, the scanner, the main areas), under everything else; it steps aside for the keyboard.
+    val barAreas = remember(access) { visibleAreas(access.isAdmin, access.works, access.isOps, storeDevice, access.inbox.isNotEmpty()).filter { it.id in BUILT_AREAS } }
+    fun pick(id: AreaId) { prefs.edit().putString(lastKey, id.key).apply(); last = id; jump = null; quoteSeed = null; salesStart = null; start = null; open = id }
+    @OptIn(ExperimentalLayoutApi::class)
+    val bottomBar = barAreas.size > 1 && !WindowInsets.isImeVisible
+    Column(Modifier.fillMaxSize()) {
+    Box(Modifier.weight(1f).then(if (bottomBar) Modifier.consumeWindowInsets(WindowInsets.navigationBars) else Modifier)) {
     GeorgeLayer(access, onMessage) {
         SharedTransitionLayout {
             rememberTransition(nav, label = "area").AnimatedContent(
@@ -337,6 +351,7 @@ private fun Shell(vm: AppViewModel, access: Access, onMessage: (String) -> Unit,
                         LaunchedEffect(Unit) { homeSeen = true }
                         HomePage(access, last, stagger, actions,
                             leaveLabel = if (storeDevice) "Switch staff" else "Sign out", onLeave = { if (storeDevice) vm.staff.lock() else signOutAsk = true },
+                            name = staff?.name?.takeIf { it.isNotBlank() } ?: access.fullName, notices = if (bell) noticeState.shown else emptyList(), onGo = ::goTarget,
                             onPick = { id -> prefs.edit().putString(lastKey, id.key).apply(); last = id; jump = null; quoteSeed = null; salesStart = null; open = id })
                     } else {
                         AreaPage(area, AREAS.firstOrNull { it.id == area }?.labelFor(access.isOps).orEmpty(), onBack = ::goHome, actions = actions) {
@@ -346,6 +361,9 @@ private fun Shell(vm: AppViewModel, access: Access, onMessage: (String) -> Unit,
                 }
             }
         }
+    }
+    }
+    if (bottomBar) AppBottomBar(barAreas, access.isOps, open, onHome = ::goHome, onPick = { id -> if (open != id) pick(id) })
     }
     if (account) AccountSheet(
         access, onDismiss = { account = false },

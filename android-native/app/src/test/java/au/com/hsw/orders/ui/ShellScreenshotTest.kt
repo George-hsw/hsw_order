@@ -70,12 +70,27 @@ class ShellScreenshotTest {
 
     @Test fun twoStepCode() = shot("two_step") { MfaContent(MfaNeed.Challenge, busy = false, uri = null, secret = null, failed = false, onVerify = {}, onSignOut = {}) }
 
-    @Test fun homeAdmin() = shot("home_admin") { HomePage(admin, last = AreaId.Order, stagger = false, actions = actions(admin)) {} }
+    @Test fun homeAdmin() = shot("home_admin") { HomePage(admin, last = AreaId.Order, stagger = false, actions = actions(admin), now = monday) {} }
 
-    @Test fun homeSingleStore() = shot("home_store") { HomePage(staff, last = AreaId.Price, stagger = false, actions = actions(staff, 0)) {} }
+    @Test fun homeSingleStore() = shot("home_store") { HomePage(staff, last = AreaId.Price, stagger = false, actions = actions(staff, 0), now = monday) {} }
+
+    private val monday = java.time.LocalDateTime.of(2026, 12, 14, 9, 0)
+    private val needs = listOf(
+        au.com.hsw.orders.domain.Notice("promo:s1:SHEL001:2026-12-10", au.com.hsw.orders.domain.NoticeLevel.Info, "New promotion buying period open now: SHEL001", "14 items on a promotional cost until 24 Dec. Ask George for the best promo buys.", au.com.hsw.orders.domain.Target("order", "s1", "SHEL001", "promo"), "Orders"),
+        au.com.hsw.orders.domain.Notice("copied", au.com.hsw.orders.domain.NoticeLevel.Bad, "2 orders copied for NAV and not marked ordered", null, au.com.hsw.orders.domain.Target("orders"), "Orders"),
+        au.com.hsw.orders.domain.Notice("closing", au.com.hsw.orders.domain.NoticeLevel.Warn, "Woden is closing: 14 items to take", null, au.com.hsw.orders.domain.Target("transfers"), "Transfers"),
+    )
+
+    /** The new Home with the bar under it, as the shell stacks them: the greeting, a promotion, what needs the person, the small tiles. */
+    @Test fun homeToday() = shot("home_today") {
+        androidx.compose.foundation.layout.Column {
+            androidx.compose.foundation.layout.Box(Modifier.weight(1f)) { HomePage(staff, last = AreaId.Order, stagger = false, actions = actions(staff), name = "Sam Lee", notices = needs, onGo = {}, now = monday) {} }
+            AppBottomBar(au.com.hsw.orders.domain.visibleAreas(false, true, false, false, true), false, open = null, onHome = {}, onPick = {})
+        }
+    }
 
     @Test fun homeFolded() {
-        compose.setContent { AppTheme { HomePage(admin, last = AreaId.Order, stagger = false, actions = actions(admin)) {} } }
+        compose.setContent { AppTheme { HomePage(admin, last = AreaId.Order, stagger = false, actions = actions(admin), now = monday) {} } }
         compose.onRoot().performTouchInput { swipeUp() }
         compose.waitForIdle()
         compose.onRoot().captureRoboImage("src/test/screenshots/home_scrolled.png")
@@ -87,7 +102,7 @@ class ShellScreenshotTest {
     @Test fun accountSheetOverHome() {
         compose.setContent {
             AppTheme {
-                HomePage(staff, last = AreaId.Price, stagger = false, actions = actions(staff, 0)) {}
+                HomePage(staff, last = AreaId.Price, stagger = false, actions = actions(staff, 0), now = monday) {}
                 AccountSheet(staff, onDismiss = {}, onTour = {}, onSignOutEverywhere = {}, onSignOut = {})
             }
         }

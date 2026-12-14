@@ -46,7 +46,22 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import au.com.hsw.orders.data.Access
 import au.com.hsw.orders.data.StaffUnlocked
+import au.com.hsw.orders.domain.Area
 import au.com.hsw.orders.domain.AreaId
+import au.com.hsw.orders.domain.Notice
+import au.com.hsw.orders.domain.Target
+import au.com.hsw.orders.domain.barAreas
+import au.com.hsw.orders.domain.labelFor
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.text.style.TextAlign
+import au.com.hsw.orders.ui.components.ICON_SCAN
+import au.com.hsw.orders.ui.theme.pressFeedback
 import au.com.hsw.orders.ui.screens.HomeScreen
 import au.com.hsw.orders.ui.theme.areaBounds
 import androidx.compose.foundation.rememberScrollState
@@ -159,7 +174,11 @@ fun AccountButton(access: Access, staff: StaffUnlocked? = null, onClick: () -> U
 /** Home under its bar: the tiles straight under the centred wordmark. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HomePage(access: Access, last: AreaId?, stagger: Boolean, actions: @Composable RowScope.() -> Unit, leaveLabel: String = "Sign out", onLeave: (() -> Unit)? = null, onPick: (AreaId) -> Unit) {
+fun HomePage(
+    access: Access, last: AreaId?, stagger: Boolean, actions: @Composable RowScope.() -> Unit, leaveLabel: String = "Sign out", onLeave: (() -> Unit)? = null,
+    name: String = access.fullName, notices: List<Notice> = emptyList(), onGo: ((Target) -> Unit)? = null, now: java.time.LocalDateTime = java.time.LocalDateTime.now(),
+    onPick: (AreaId) -> Unit,
+) {
     val scroll = TopAppBarDefaults.pinnedScrollBehavior()
     val page = rememberScrollState()
     val scrolled by remember { derivedStateOf { page.value > 0 } }
@@ -168,7 +187,7 @@ fun HomePage(access: Access, last: AreaId?, stagger: Boolean, actions: @Composab
         containerColor = HswColor.paper,
         topBar = { HomeTopBar(scrolled, scroll, actions) },
     ) { padding ->
-        HomeScreen(access, last, onPick, contentPadding = padding, stagger = stagger, page = page, leaveLabel = leaveLabel, onLeave = onLeave)
+        HomeScreen(access, last, onPick, contentPadding = padding, stagger = stagger, page = page, leaveLabel = leaveLabel, onLeave = onLeave, name = name, notices = notices, onGo = onGo, now = now)
     }
 }
 
@@ -182,6 +201,55 @@ fun AreaPage(area: AreaId, title: String, onBack: () -> Unit, actions: @Composab
         containerColor = HswColor.paper,
         topBar = { AreaTopBar(title, onBack = onBack, scroll = scroll, actions = actions) },
     ) { padding -> Box(Modifier.padding(padding)) { content() } }
+}
+
+// ---------- The bar at the bottom ----------
+
+private const val ICON_HOME = "M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"
+
+/**
+ * One bar at the bottom of every screen: Home, the scanner (Price check) in the middle, and the three areas this person uses most
+ * ([barAreas]). The place the person is in carries the accent strip along its top edge. [areas] are the ones they may open.
+ */
+@Composable
+fun AppBottomBar(areas: List<Area>, isOps: Boolean, open: AreaId?, onHome: () -> Unit, onPick: (AreaId) -> Unit) {
+    val bar = barAreas(areas)
+    val scan = areas.any { it.id == AreaId.Price }
+    Row(
+        Modifier.fillMaxWidth().background(HswColor.paper2).drawBehind { drawRect(HswColor.rule, Offset.Zero, Size(size.width, 1.dp.toPx())) }
+            .navigationBarsPadding().height(60.dp).selectableGroup(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        BarItem(ICON_HOME, "Home", open == null, Modifier.weight(1f), onHome)
+        bar.take(1).forEach { a -> BarItem(a.icon, a.labelFor(isOps), open == a.id, Modifier.weight(1f)) { onPick(a.id) } }
+        if (scan) Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+            val source = remember { MutableInteractionSource() }
+            val shape = MaterialTheme.shapes.medium
+            Box(
+                Modifier.size(52.dp).pressFeedback(source).clip(shape).background(HswColor.accent).border(if (open == AreaId.Price) 2.dp else 1.dp, if (open == AreaId.Price) HswColor.ink else HswColor.accentEdge, shape)
+                    .clickable(interactionSource = source, indication = androidx.compose.material3.ripple(color = HswColor.ink), role = Role.Button) { onPick(AreaId.Price) }
+                    .semantics { contentDescription = "Price check: scan an item" },
+                contentAlignment = Alignment.Center,
+            ) { LineIcon(ICON_SCAN, HswColor.accentInk) }
+        }
+        bar.drop(1).forEach { a -> BarItem(a.icon, a.labelFor(isOps), open == a.id, Modifier.weight(1f)) { onPick(a.id) } }
+    }
+}
+
+@Composable
+private fun BarItem(icon: String, label: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val source = remember { MutableInteractionSource() }
+    val tint = if (selected) HswColor.ink else HswColor.muted
+    Column(
+        modifier.fillMaxHeight().pressFeedback(source)
+            .selectable(selected, interactionSource = source, indication = null, role = Role.Tab, onClick = onClick)
+            .drawBehind { if (selected) drawRect(HswColor.accent, Offset.Zero, Size(size.width, 3.dp.toPx())) }
+            .padding(horizontal = HswSize.space3xs),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+    ) {
+        LineIcon(icon, tint, size = 22.dp)
+        Text(label, style = MaterialTheme.typography.labelSmall, color = tint, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    }
 }
 
 // ---------- The account sheet ----------

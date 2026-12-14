@@ -68,7 +68,7 @@ class StaffScreenshotTest {
     }
 
     @Test fun homeStoreDevice() = shot("home_store_device") {
-        HomePage(store, last = AreaId.Quote, stagger = false, actions = { AccountButton(store, sam) {} }) {}
+        HomePage(store, last = AreaId.Quote, stagger = false, actions = { AccountButton(store, sam) {} }, name = sam.name, now = java.time.LocalDateTime.of(2026, 12, 14, 9, 0)) {}
     }
 
     @Test fun accountSheetStaff() = shot("account_sheet_staff") {

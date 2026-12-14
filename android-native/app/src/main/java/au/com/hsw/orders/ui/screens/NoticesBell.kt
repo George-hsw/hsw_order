@@ -76,6 +76,8 @@ import au.com.hsw.orders.ui.theme.Motion
 import au.com.hsw.orders.ui.theme.rememberReducedMotion
 
 private val LEVEL_WORD = mapOf(NoticeLevel.Bad to "Urgent", NoticeLevel.Warn to "Check", NoticeLevel.Info to "For your information")
+/** "Urgent", "Check" or "For your information": the word for a notice's level, shared with Home. */
+internal fun noticeLevelWord(level: NoticeLevel): String = LEVEL_WORD.getValue(level)
 private const val BELL = "M6 9a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7 M10 20a2 2 0 0 0 4 0"
 private const val PHONE_MAX_DP = 704 // the web's phone layout: 44rem and under
 
