@@ -159,7 +159,7 @@ describe('Quote supporter tools', () => {
   })
   it('check_quote_stock: each line against the store stock now, as a snapshot', async () => {
     const { r, t, shown } = await run('check_quote_stock', { doc_number: '1042' })
-    expect((r.rows as Row[]).map((x) => `${x.item_code}:${x.needed}/${x.actual_stock}:${x.enough}`)).toEqual(['TAN040:2/3:true', 'ANA0001:1/0:false'])
+    expect((r.rows as Row[]).map((x) => `${x.item_code}:${x.needed}/${x.actual_stock}:${x.enough}`)).toEqual(['TAN040:2/5:true', 'ANA0001:1/0:false'])
     expect(r.summary).toEqual({ lines: 2, short_lines: 1, unknown_lines: 0 })
     expect(JSON.stringify(r)).not.toContain('999') // the other store's stock
     expect(checkOutput(t.template!(shown), { results: [shown], question: 'x', otherStores: [], session: sess, relevance: false, caution: true }).ok).toBe(true)

@@ -17,11 +17,6 @@ const db = () => {
 
 const HIDDEN_KEY = 'hsw-hidden-notices'
 const ITEM_COLUMNS = 'code,description,vendor_no,vendor_item_no,barcode,division,category,status,price,sales_uom,base_uom,blocked,exclude_from_replen,promotion'
-/** Actual stock: inventory less what has been sold but not yet posted in NAV. The feed's sign is not reliable (-3 at one store, +2 at another, both sales), so the size is subtracted: 14 and -3 gives 11. */
-export const actualStock = (s: StockRow): StockRow => {
-  const n = Number(s.qty_sold_not_posted ?? 0)
-  return n ? { ...s, inventory: Number(s.inventory) - Math.abs(n), qty_sold_not_posted: n } : s
-}
 const STOCK_COLUMNS = 'store_id,item_code,inventory,qty_on_po,transfer_in,unavailable,qty_sold_not_posted,moq,store_cost,cost_promo_until,normal_cost,sales_qty,vendor_no,po_blocked,synced_at'
 
 // A vendor's range changes only when the nightly sync runs. So it is kept in memory for a few minutes, and on the device for as long as the store's last
@@ -84,7 +79,7 @@ export const supabaseApi: OrdersApi = {
     const rows = await readAll<Row>((from, to, count) =>
       db().from('store_stock').select(STOCK_COLUMNS + ',items!inner(' + ITEM_COLUMNS + ')', countOpt(count))
         .eq('store_id', storeId).eq('vendor_no', vendor).order('item_code').range(from, to))
-    const products = rows.map(({ items, ...stock }) => ({ item: items, stock: actualStock(stock) }))
+    const products = rows.map(({ items, ...stock }) => ({ item: items, stock }))
     rangeCache.set(key, { at: Date.now(), sync, products })
     if (sync) void persistSet('range|' + key, sync, products)
     return products
@@ -202,7 +197,7 @@ export const supabaseApi: OrdersApi = {
     // Offers that cannot be read (for example before migration 105 is live) leave every item at its regular price, never a failed lookup.
     const byCode = new Map(((stock ?? []) as StockRow[]).map((s) => [s.item_code, s]))
     const offers = groupOffers(offerError ? [] : (lines ?? []) as unknown as OfferLineRow[])
-    return items.map((item) => ({ item: { ...item, price: item.price === null ? null : Number(item.price), offers: offers.get(item.code) }, stock: byCode.has(item.code) ? actualStock(byCode.get(item.code)!) : undefined }))
+    return items.map((item) => ({ item: { ...item, price: item.price === null ? null : Number(item.price), offers: offers.get(item.code) }, stock: byCode.get(item.code) }))
   },
 
   async orderNeeds(storeIds) {
@@ -483,6 +478,6 @@ export const supabaseApi: OrdersApi = {
     const rows = await readAll<Row>((from, to, count) =>
       db().from('store_stock').select(STOCK_COLUMNS + ',items!inner(' + ITEM_COLUMNS + ')', countOpt(count))
         .eq('store_id', storeId).eq('items.category', category).order('item_code').range(from, to))
-    return rows.map(({ items, ...stock }) => ({ item: items, stock: actualStock(stock) }))
+    return rows.map(({ items, ...stock }) => ({ item: items, stock }))
   },
 }

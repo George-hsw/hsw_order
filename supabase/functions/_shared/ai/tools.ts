@@ -354,13 +354,13 @@ export function buildTools(db: Db, analytics?: AnalyticsFns): Record<string, Too
 
   const get_stock: Tool = {
     def: { name: 'get_stock', params: { item_code: { type: 'string' } }, rowCap: 20, costFields: ['store_cost', 'normal_cost'], modelFields: ['item_code', 'actual_stock', 'qty_on_po', 'moq', 'cost_promo_until', 'ask'], modelRows: 20 },
-    spec: { name: 'get_stock', description: "Current stock for the store: one item by item_code, or the 20 lowest-stock items. actual_stock is inventory less units sold but not yet posted. store_cost is what this store pays the vendor it orders from, ex GST (0 = no cost in NAV for that vendor). cost_promo_until, when set, means that cost is a purchasing promotion ending that day, and normal_cost is the cost after it.", parameters: { type: 'object', properties: { item_code: { type: 'string' } } } },
+    spec: { name: 'get_stock', description: "Current stock for the store: one item by item_code, or the 20 lowest-stock items. actual_stock is the inventory in NAV. store_cost is what this store pays the vendor it orders from, ex GST (0 = no cost in NAV for that vendor). cost_promo_until, when set, means that cost is a purchasing promotion ending that day, and normal_cost is the cost after it.", parameters: { type: 'object', properties: { item_code: { type: 'string' } } } },
     freshness: 'stock',
     whole: 'all',
     needsStore: (a) => typeof a.item_code !== 'string', // one item can be added up across stores; a lowest-stock list is one store's
     run: async (a): Promise<ToolResult> => {
       const raw = await allRows<Row>(() => {
-        const q = inStore(db.from('store_stock').select('store_id,item_code,inventory,qty_sold_not_posted,qty_on_po,moq,store_cost,cost_promo_until,normal_cost'), a.store_id)
+        const q = inStore(db.from('store_stock').select('store_id,item_code,inventory,qty_on_po,moq,store_cost,cost_promo_until,normal_cost'), a.store_id)
         return typeof a.item_code === 'string' ? q.eq('item_code', a.item_code).order('store_id', { ascending: true }) : q.order('item_code', { ascending: true })
       })
       if (!a.store_id) {
@@ -368,12 +368,12 @@ export function buildTools(db: Db, analytics?: AnalyticsFns): Record<string, Too
         const used = raw.filter((r) => recent.use.has(String(r.store_id)))
         if (!used.length) return { rows: [], as_of: nowIso(), row_count: 0 }
         const total = (f: (r: Row) => number) => used.reduce((t, r) => t + f(r), 0)
-        const row = { item_code: String(used[0].item_code), actual_stock: total((r) => num(r.inventory) - Math.abs(num(r.qty_sold_not_posted))), qty_on_po: total((r) => num(r.qty_on_po)) }
+        const row = { item_code: String(used[0].item_code), actual_stock: total((r) => num(r.inventory)), qty_on_po: total((r) => num(r.qty_on_po)) }
         return { rows: [row], as_of: recent.as_of, row_count: 1, summary: { stores: used.length, left_out_stores: recent.left } }
       }
       if (!raw.length && typeof a.item_code === 'string') { const ask = await didYouMean(a.item_code).catch(() => ''); if (ask) return { rows: [{ ask }], as_of: nowIso(), row_count: 1 } }
       // actual stock = inventory minus the size of Qty. Sold not Posted (migration 044): worked out here by code, never by the model
-      const rows = raw.map((r) => ({ item_code: r.item_code, actual_stock: num(r.inventory) - Math.abs(num(r.qty_sold_not_posted)), qty_on_po: r.qty_on_po, moq: r.moq, store_cost: r.store_cost,
+      const rows = raw.map((r) => ({ item_code: r.item_code, actual_stock: num(r.inventory), qty_on_po: r.qty_on_po, moq: r.moq, store_cost: r.store_cost,
         ...(r.cost_promo_until ? { cost_promo_until: r.cost_promo_until, normal_cost: r.normal_cost } : {}) })) // a purchasing promotion (migration 106)
         .sort((x, y) => x.actual_stock - y.actual_stock).slice(0, a.item_code ? 1 : 20)
       const sync = await ok<Row[]>(db.from('sync_runs').select('finished_at').eq('store_id', a.store_id).eq('ok', true).order('finished_at', { ascending: false }).limit(1))
@@ -456,7 +456,7 @@ export function buildTools(db: Db, analytics?: AnalyticsFns): Record<string, Too
   const draftItem = async (store: unknown, code: string, wanted: number, as_of: string | null): Promise<ToolResult> => {
     const say = (ask: string): ToolResult => ({ rows: [{ ask }], as_of, row_count: 1 })
     const [stock, items] = await Promise.all([
-      ok<Row[]>(db.from('store_stock').select('vendor_no,moq,store_cost,inventory,qty_sold_not_posted,qty_on_po,po_blocked').eq('store_id', store).eq('item_code', code).limit(1)),
+      ok<Row[]>(db.from('store_stock').select('vendor_no,moq,store_cost,inventory,qty_on_po,po_blocked').eq('store_id', store).eq('item_code', code).limit(1)),
       ok<Row[]>(db.from('items').select('description,division,status,blocked').eq('code', code).limit(1)),
     ])
     const s = stock[0], item = items[0]
@@ -469,7 +469,7 @@ export function buildTools(db: Db, analytics?: AnalyticsFns): Record<string, Too
     const had = open[0] ? num((await ok<Row[]>(db.from('order_lines').select('qty').eq('order_id', open[0].id).eq('item_code', code).limit(1)))[0]?.qty) : 0
     const moq = num(s.moq) || 1
     const qty = wanted > 0 ? Math.floor(wanted) : moq
-    const reason = `You asked for this item. ${num(s.inventory) - Math.abs(num(s.qty_sold_not_posted))} in stock, ${num(s.qty_on_po)} on order, box of ${moq}.${had ? ` ${had} already in this order: adding makes ${had + qty}.` : ''}`
+    const reason = `You asked for this item. ${num(s.inventory)} in stock, ${num(s.qty_on_po)} on order, box of ${moq}.${had ? ` ${had} already in this order: adding makes ${had + qty}.` : ''}`
     const lines = [{ item_code: code, description: String(item.description ?? ''), vendor_no: vendor, division: String(item.division ?? ''), qty, unit_cost: num(s.store_cost), why: reason, rules: [] as string[] }]
     const saved = await ok<Row[]>(db.from('ai_drafts').insert({ store_id: store, kind: 'order', payload: { vendor_no: vendor, lines, skipped: 0, tags: [] } }).select('id'))
     return { rows: lines, as_of, row_count: 1, summary: { one_item: 1, in_order: had }, draft: { id: String(saved[0].id), kind: 'order', store_id: String(store), vendor_no: vendor, skipped: 0, tags: [] } }
@@ -633,7 +633,7 @@ export function buildTools(db: Db, analytics?: AnalyticsFns): Record<string, Too
       // Every loaded week counts, so a week with no row is a week with nothing sold; weeks before item sales were loaded are left out.
       const history = [...cal].reverse().filter((w) => num(w.fy) * 100 + num(w.week) >= from).map((w) => qty.get(num(w.fy) * 100 + num(w.week)) ?? 0)
       const [stock, item, prefs, sync] = await Promise.all([
-        ok<Row[]>(db.from('store_stock').select('inventory,qty_sold_not_posted,qty_on_po,transfer_in,moq,vendor_no').eq('store_id', a.store_id).eq('item_code', code).limit(1)),
+        ok<Row[]>(db.from('store_stock').select('inventory,qty_on_po,transfer_in,moq,vendor_no').eq('store_id', a.store_id).eq('item_code', code).limit(1)),
         ok<Row[]>(db.from('items').select('description').eq('code', code).limit(1)),
         ok<Row[]>(db.from('store_prefs').select('cover_weeks').eq('store_id', a.store_id).limit(1)),
         ok<Row[]>(db.from('sync_runs').select('finished_at').eq('store_id', a.store_id).eq('ok', true).order('finished_at', { ascending: false }).limit(1)),
@@ -642,7 +642,7 @@ export function buildTools(db: Db, analytics?: AnalyticsFns): Record<string, Too
       const s0 = stock[0]
       // head office's weeks for this item's vendor (its lead time) win over the store's own target, as on the Order screen; before migration 065 there is no table
       const vendorWeeks = typeof s0.vendor_no === 'string' && s0.vendor_no ? num((await ok<Row[]>(db.from('vendor_cover').select('cover_weeks').eq('vendor_no', s0.vendor_no).limit(1)).catch(() => []))[0]?.cover_weeks) : 0
-      const o = itemOutlook({ code, description: String(item[0]?.description ?? ''), history, inventory: num(s0.inventory) - Math.abs(num(s0.qty_sold_not_posted)), on_order: num(s0.qty_on_po), transfer_in: num(s0.transfer_in), moq: num(s0.moq) || 1, cover_target: coverFor(vendorWeeks || num(prefs[0]?.cover_weeks) || DEFAULT_COVER, history.length) })
+      const o = itemOutlook({ code, description: String(item[0]?.description ?? ''), history, inventory: num(s0.inventory), on_order: num(s0.qty_on_po), transfer_in: num(s0.transfer_in), moq: num(s0.moq) || 1, cover_target: coverFor(vendorWeeks || num(prefs[0]?.cover_weeks) || DEFAULT_COVER, history.length) })
       if (!o) return { rows: [], as_of: null, row_count: 0 }
       // the older of the two sources is how fresh the whole answer is
       const salesAt = await salesAsOf(cal[0]); const stockAt = (sync[0]?.finished_at as string) ?? null
@@ -785,8 +785,8 @@ export function buildTools(db: Db, analytics?: AnalyticsFns): Record<string, Too
       const r = await findDoc(a.store_id, a.doc_number, ',lines:payload->lines')
       const lines = r ? lineCodes({ lines: Array.isArray(r.lines) ? (r.lines as never) : [] }) : []
       if (!lines.length) return { rows: [], as_of, row_count: 0 }
-      const raw = await ok<Row[]>(db.from('store_stock').select('item_code,inventory,qty_sold_not_posted,qty_on_po').eq('store_id', a.store_id).in('item_code', lines.map((l) => l.code)).limit(100))
-      const stock = raw.map((s) => ({ item_code: String(s.item_code), actual_stock: num(s.inventory) - Math.abs(num(s.qty_sold_not_posted)), qty_on_po: num(s.qty_on_po) }))
+      const raw = await ok<Row[]>(db.from('store_stock').select('item_code,inventory,qty_on_po').eq('store_id', a.store_id).in('item_code', lines.map((l) => l.code)).limit(100))
+      const stock = raw.map((s) => ({ item_code: String(s.item_code), actual_stock: num(s.inventory), qty_on_po: num(s.qty_on_po) }))
       const c = stockCheck(lines, stock)
       return { rows: c.rows, as_of, row_count: c.rows.length, summary: c.summary }
     },
@@ -815,7 +815,7 @@ export function buildTools(db: Db, analytics?: AnalyticsFns): Record<string, Too
         (async () => ok<Row[]>(db.from('documents').select(DOC_COLS).eq('store_id', a.store_id).in('doc_type', [...QUOTE_TYPES]).limit(2000)))(), // a failing source (even one that throws at once) is named in the list, never fatal
         (async () => payments(a.store_id))(), // a failing source (even one that throws at once) is named in the list, never fatal
         (async () => ok<Row[]>(db.from('order_summaries').select('status,created_at').eq('store_id', a.store_id).eq('status', 'open').limit(500)))(), // a failing source (even one that throws at once) is named in the list, never fatal
-        (async () => allRows<Row>(() => db.from('store_stock').select('inventory,qty_sold_not_posted').eq('store_id', a.store_id).order('item_code', { ascending: true })))(), // a failing source (even one that throws at once) is named in the list, never fatal
+        (async () => allRows<Row>(() => db.from('store_stock').select('inventory').eq('store_id', a.store_id).order('item_code', { ascending: true })))(), // a failing source (even one that throws at once) is named in the list, never fatal
         (async () => ok<Row[]>(db.from('sync_runs').select('finished_at').eq('store_id', a.store_id).eq('ok', true).order('finished_at', { ascending: false }).limit(1)))(), // a failing source (even one that throws at once) is named in the list, never fatal
         (async () => weekRows(a.store_id, 2))(), // a failing source (even one that throws at once) is named in the list, never fatal
         (async () => reminderRows(50))(), // a failing source (even one that throws at once) is named in the list, never fatal
@@ -841,7 +841,7 @@ export function buildTools(db: Db, analytics?: AnalyticsFns): Record<string, Too
         quotes: { expired: rows.filter((r) => r.expired).length, expiringSoon: rows.filter((r) => r.doc_type === 'Quote' && r.status === 'open' && !r.expired && typeof r.valid_until === 'string' && r.valid_until >= t && r.valid_until <= in3).length },
         customerOrdersToOrder: rows.filter((r) => r.doc_type === 'Customer Order' && r.fulfilment === 'to_order').length,
         openStockOrders: oo ? oo.filter((o) => nowMs - Date.parse(String(o.created_at)) > 3 * 864e5).length : 0,
-        noStockItems: st && stockOk ? st.filter((s) => num(s.inventory) - Math.abs(num(s.qty_sold_not_posted)) <= 0).length : null,
+        noStockItems: st && stockOk ? st.filter((s) => num(s.inventory) <= 0).length : null,
         sales: cmp ? { week: num(cmp.week), sales: num(cmp.ty_sales), vsPrevPct: typeof cmp.vs_prev_pct === 'number' ? cmp.vs_prev_pct : null } : null,
         reminders: rm.filter((r) => Date.parse(r.due_at) <= dayEnd()).map((r) => ({ text: r.text, overdue: Date.parse(r.due_at) < nowMs })),
         skipped,
