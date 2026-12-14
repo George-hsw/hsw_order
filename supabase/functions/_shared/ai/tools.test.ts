@@ -92,11 +92,11 @@ describe('real tools', () => {
     expect(JSON.stringify(stripCosts(all.rows, t.def, { ...sess, roles: ['store'] }))).not.toContain('"cost"')
     expect(t.template!(forModel(all, t.def))).toContain('35 units')
   })
-  it('stock: actual stock = inventory minus the SIZE of sold-not-posted (44), lowest first, other store excluded', async () => {
+  it('stock: actual stock is the NAV inventory, sold-not-posted is not taken off, lowest first, other store excluded', async () => {
     const { r } = await run('get_stock')
-    expect((r.rows as Row[]).map((x) => [x.item_code, x.actual_stock])).toEqual([['X1', 11], ['X2', 22]])
+    expect((r.rows as Row[]).map((x) => [x.item_code, x.actual_stock])).toEqual([['X1', 14], ['X2', 24]])
     const one = await run('get_stock', { item_code: 'X1' })
-    expect(one.t.template!(forModel(one.r, one.t.def))).toContain('X1: 11 in stock')
+    expect(one.t.template!(forModel(one.r, one.t.def))).toContain('X1: 14 in stock')
   })
   it('the model sees no cost and no sold-not-posted figure', async () => {
     const { t, r } = await run('get_stock')

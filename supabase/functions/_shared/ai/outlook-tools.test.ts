@@ -40,7 +40,7 @@ const data: Record<string, Row[]> = {
   sales_weeks: weeks.map((week) => ({ fy: 2026, week, week_end: today })),
   sales_item_week: [...weeks.map((week) => ({ store_id: A, fy: 2026, week, item_code: 'ECH100', qty: sold(week) })), { store_id: A, fy: 2026, week: 45, item_code: 'ECH200', qty: 3 }, { store_id: B, fy: 2026, week: 45, item_code: 'ECH100', qty: 500 }],
   store_stock: [
-    { store_id: A, item_code: 'ECH100', inventory: 20, qty_sold_not_posted: -2, qty_on_po: 6, transfer_in: 0, moq: 6, vendor_no: 'V1' },
+    { store_id: A, item_code: 'ECH100', inventory: 18, qty_sold_not_posted: -2, qty_on_po: 6, transfer_in: 0, moq: 6, vendor_no: 'V1' },
     { store_id: A, item_code: 'ECH200', inventory: 5, qty_sold_not_posted: 0, qty_on_po: 0, transfer_in: 0, moq: 1 },
     { store_id: B, item_code: 'ECH100', inventory: 999, qty_sold_not_posted: 0, qty_on_po: 0, transfer_in: 0, moq: 1 },
   ],
@@ -57,7 +57,7 @@ describe('item_outlook', () => {
     const r = await tools().item_outlook.run({ store_id: A, item_code: 'ECH100' }, sess)
     expect(r.rows[0]).toMatchObject({ item_code: 'ECH100', weeks_of_history: 13, rate_per_week: 7.2, recent_rate_per_week: 10, trend: 'up', next_13_weeks: 94, in_stock: 18, on_order: 6, stock_lasts_weeks: 3, cover_target_weeks: 8, suggested_order: 36, moq: 6 })
   })
-  it('stock is inventory less the size of Qty. Sold not Posted (18 = 20 - 2), whatever the sign the feed used', async () => {
+  it('stock is the NAV inventory: Qty. Sold not Posted is not taken off, whatever its sign', async () => {
     const pos = buildTools(fakeDb({ ...data, store_stock: [{ ...(data.store_stock[0]), qty_sold_not_posted: 2 }] }))
     expect(((await pos.item_outlook.run({ store_id: A, item_code: 'ECH100' }, sess)).rows[0] as Row).in_stock).toBe(18)
   })

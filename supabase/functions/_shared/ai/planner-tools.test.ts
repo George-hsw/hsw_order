@@ -48,7 +48,7 @@ const base = (): Record<string, Row[]> => ({
   ],
   payments: [{ store_id: A, document_id: 'i1', amount_cents: 30000, kind: 'deposit', paid_on: day(-15) }],
   order_summaries: [{ store_id: A, status: 'open', created_at: iso(NOW - 5 * 864e5) }, { store_id: A, status: 'open', created_at: iso(NOW - 1 * 864e5) }],
-  store_stock: [{ store_id: A, item_code: 'X1', inventory: 0, qty_sold_not_posted: 0 }, { store_id: A, item_code: 'X2', inventory: 2, qty_sold_not_posted: -2 }, { store_id: A, item_code: 'X3', inventory: 9, qty_sold_not_posted: 0 }],
+  store_stock: [{ store_id: A, item_code: 'X1', inventory: 0, qty_sold_not_posted: 0 }, { store_id: A, item_code: 'X2', inventory: 0, qty_sold_not_posted: -2 }, { store_id: A, item_code: 'X3', inventory: 9, qty_sold_not_posted: 0 }],
   sync_runs: [{ store_id: A, ok: true, finished_at: iso(NOW - 3600_000) }],
   store_week: [
     { store_id: A, fy: 2026, week: 45, ty_sales: 12000, ly_sales: 10000, ty_trans: 300, basket: 40, qty_sold: 900, gp_ty: 5000 },

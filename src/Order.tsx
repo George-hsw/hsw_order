@@ -775,7 +775,7 @@ export default function Order({ email, isAdmin = false, multi, stores, names, on
                           const warnings = itemWarnings(p.item, p.stock, l?.qty ?? 0)
                           const ins = insightOf.get(p.item.code)
                           const weekly = enough ? rates!.series?.get(p.item.code) ?? Array<number>(rates!.weeks).fill(0) : []
-                          const cover = enough ? coverStatus(p.stock?.inventory, p.stock?.qty_on_po, soldOver(rates!.series?.get(p.item.code), COVER_WEEKS), p.stock?.qty_sold_not_posted) : null
+                          const cover = enough ? coverStatus(p.stock?.inventory, p.stock?.qty_on_po, soldOver(rates!.series?.get(p.item.code), COVER_WEEKS)) : null
                           const gp = gpPercent(p.item.price, p.stock?.store_cost)
                           return (
                             <tr key={p.item.code} className={l ? 'ordering' : undefined}>
@@ -795,7 +795,7 @@ export default function Order({ email, isAdmin = false, multi, stores, names, on
                                   {warnings.map((w) => <Tag key={w.text} tone={w.level} tip={w.text}>{w.text.split(/[.:]/)[0]}</Tag>)}
                                 </span>
                               </td>
-                              <td data-label="In stock" className="r"><span className="stockval">{shownStock(p.stock?.inventory) ?? '–'}</span>{noStock(p.stock?.inventory, p.stock?.qty_sold_not_posted) && <Tag tone="purple" tip="Nothing in stock, and nothing sold that is waiting to be posted.">No stock</Tag>}{cover && <small className={'cover ' + cover} tabIndex={0} role="note" data-tip={COVER_HELP[cover]} aria-label={`${COVER_LABEL[cover]}: ${COVER_HELP[cover]}`}>{COVER_LABEL[cover]}</small>}</td>
+                              <td data-label="In stock" className="r"><span className="stockval">{shownStock(p.stock?.inventory) ?? '–'}</span>{noStock(p.stock?.inventory) && <Tag tone="purple" tip="Nothing in stock.">No stock</Tag>}{cover && <small className={'cover ' + cover} tabIndex={0} role="note" data-tip={COVER_HELP[cover]} aria-label={`${COVER_LABEL[cover]}: ${COVER_HELP[cover]}`}>{COVER_LABEL[cover]}</small>}</td>
                               <td data-label="On order" className="r">{p.stock?.qty_on_po ?? '–'}</td>
                               {SHOW_SALES && <td data-label="Sold last week" className="r">{p.stock?.sales_qty ?? '–'}</td>}
                               <td data-label={`Sold ${soldWeeks} wks`} className="r">{enough ? <span className="soldtip" tabIndex={0} data-tip={`Units sold in the last ${soldWeeks} weeks. Last week ${weekly.at(-1) ?? 0}, last 4 weeks ${soldOver(weekly, 4)}.${ins && ins.rate > 0 ? ` Stock lasts ${coverText(ins.cover).replace(' of stock', '')}${l ? ' with this order' : ''}.` : ''}`}>{soldOver(rates!.history?.get(p.item.code) ?? weekly, soldWeeks)}</span> : '–'}</td>
