@@ -858,8 +858,7 @@ export default function Order({ email, isAdmin = false, multi, stores, names, on
           </div>
 
           <div className="stickybar">
-            {mov && <span className={'movbar' + (mov.met ? ' met' : '')} role="img" aria-label={mov.met ? `Minimum order of ${money(mov.mov)} met` : `${money(mov.short)} to the ${money(mov.mov)} minimum`}><i style={{ transform: `scaleX(${Math.min(1, t.cost / mov.mov)})` }} /></span>}
-            <div><small>{vendor}: {t.lines} {t.lines === 1 ? 'line' : 'lines'}, {t.units} units</small><b key={t.cost} className="num pop">{money(t.cost)}</b>{moqShort > 0 && <small className="chk error">MOQ not met on {moqShort}</small>}{mov && !mov.met && <MovFlag check={mov} total={t.cost} float />}</div>
+            <div><small>{vendor}: {t.lines} {t.lines === 1 ? 'line' : 'lines'}, {t.units} units</small><b className="num">{money(t.cost)}</b>{moqShort > 0 && <small className="chk error">MOQ not met on {moqShort}</small>}{mov && !mov.met && <MovFlag check={mov} total={t.cost} float />}</div>
             <button type="button" data-tourtarget="copy" className={'btn primary' + (t.lines ? '' : ' blocked')} aria-disabled={!t.lines} onClick={() => t.lines && setCopyOpen(true)}>Copy for NAV</button>
           </div>
 
@@ -892,17 +891,7 @@ function QtyCell({ item, qty, locked = false, onCommit, onMore }: { item: string
     if (text.trim() !== '' && parseQty(text) === null) { onCommit(text); setText(saved); return }
     if (text !== saved) onCommit(text)
   }
-  // Phones: a button each side of the box adds or takes one, and saves straight away.
-  const step = (by: number) => {
-    const next = Math.max(0, (parseQty(text) ?? qty ?? 0) + by)
-    const to = next > 0 ? String(next) : ''
-    if (to === saved) { setText(saved); return }
-    setText(to)
-    onCommit(to)
-  }
   return (
-    <span className="qtystep">
-    <button type="button" className="stepbtn" disabled={locked || (qty ?? 0) === 0} aria-label={`One less of ${item}`} onClick={() => step(-1)}>&minus;</button>
     <input className="qty" inputMode="numeric" autoComplete="off" placeholder={locked ? '' : '0'} disabled={locked} title={locked ? 'This item cannot be ordered from this vendor.' : undefined} aria-label={`Order quantity for ${item}`} value={text}
       onChange={(e) => setText(e.target.value)} onBlur={commit} onKeyDown={(e) => {
         const here = e.currentTarget
@@ -923,7 +912,5 @@ function QtyCell({ item, qty, locked = false, onCommit, onMore }: { item: string
         const next = qtyBoxes()[qtyBoxes().indexOf(here) + 1]
         if (next) { next.focus(); next.select() } else here.blur()
       }} />
-    <button type="button" className="stepbtn more" disabled={locked} aria-label={`One more of ${item}`} onClick={() => step(1)}>+</button>
-    </span>
   )
 }
