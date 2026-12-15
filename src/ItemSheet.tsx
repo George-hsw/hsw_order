@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import Modal from './Modal'
 import Loading from './Loading'
+import ItemPhoto from './ItemPhoto'
 import { useConfirm } from './Confirm'
 import { SHOW_SALES, itemWarnings, lineCost, money, parseQty, syncedLabel, vendorOf, type Product } from './lib/order'
 import { dayLabel } from './lib/offers'
@@ -63,12 +64,17 @@ export default function ItemSheet({ storeId, product, existing, conflict, refuse
         <button type="button" className="modal-x" aria-label="Close" onClick={onClose}>
           <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
         </button>
-        <h2 id="sheet-title">{item.description}</h2>
-        <p className="muted">
-          <span className="num">{item.code}</span>
-          {vendor && <>, {vendor}</>}
-          {item.status && item.status !== 'ACTIVE' && <>, <span className="chip quote">{item.status}</span></>}
-        </p>
+        <div className="itemhead">
+          <ItemPhoto code={item.code} alt={`Photo of ${item.description || item.code}`} />
+          <div>
+            <h2 id="sheet-title">{item.description}</h2>
+            <p className="muted">
+              <span className="num">{item.code}</span>
+              {vendor && <>, {vendor}</>}
+              {item.status && item.status !== 'ACTIVE' && <>, <span className="chip quote">{item.status}</span></>}
+            </p>
+          </div>
+        </div>
 
         <dl className="facts">
           <div><dt>In stock</dt><dd className="num">{num(stock && Math.max(0, stock.inventory))}</dd></div>

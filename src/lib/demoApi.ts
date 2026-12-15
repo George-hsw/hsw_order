@@ -129,6 +129,13 @@ export const demoApi: OrdersApi = {
   orderLines: (orderId) => wait([...(lines.get(orderId) ?? [])]),
 
 
+  // The demo has no NAV to ask. For a local trial, VITE_ITEM_IMAGE_URL (in .env.demo.local) points it at an item-image function run on this machine.
+  async itemImage(code) {
+    const url = import.meta.env.VITE_ITEM_IMAGE_URL as string | undefined
+    if (!url) return null
+    const res = await fetch(url, { method: 'POST', headers: { authorization: 'Bearer local', 'content-type': 'application/json' }, body: JSON.stringify({ code }) })
+    return res.ok ? res.blob() : null
+  },
   findItems(storeId, query) {
     const items = demoItems()
     const exact = findByScan(items, query)

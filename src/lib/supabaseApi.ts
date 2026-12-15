@@ -164,6 +164,12 @@ export const supabaseApi: OrdersApi = {
     return [...latest.values()]
   },
 
+  async itemImage(code) {
+    if (!supabase) return null
+    const { data, error } = await supabase.functions.invoke('item-image', { body: { code } })
+    return !error && data instanceof Blob && data.size > 0 ? data : null
+  },
+
   async findItems(storeId, query, everyItem = false): Promise<Product[]> {
     const clean = query.trim().replace(/[,()"%*\\]/g, ' ').replace(/\s+/g, ' ').trim()
     if (!clean) return []
