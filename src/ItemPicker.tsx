@@ -28,7 +28,7 @@ interface Props {
   disabled?: boolean
   /** Shows a Scan button. Each barcode read adds one of that item, and the camera stays open for the next. */
   scan?: boolean
-  /** Looked up online when a scan, or a code typed and entered, is not in the price list (Labels: items no store ranges). */
+  /** Looked up online when a scan, or a code typed and entered, is not in the price list (Labels: EX-APL items no store ranges). */
   lookup?: (value: string) => Promise<Item | undefined>
 }
 

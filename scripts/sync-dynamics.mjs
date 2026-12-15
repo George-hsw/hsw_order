@@ -176,7 +176,7 @@ async function writeItems(sb, items) {
   console.log(`  ${items.length} ranged items: ${plan.toUpsert.length} written, ${plan.unchanged} unchanged, ${plan.toRemove.length} removed`)
 }
 
-/** Writes NAV's items that no store ranges (any status) to nav_items, for Labels and Price check. An item now ranged leaves it. */
+/** Writes NAV's EX-APL items that no store ranges to nav_items, for Labels and Price check. An item now ranged leaves it. */
 async function writeNavItems(sb, rows) {
   const plan = planChanges(rows, await loadExisting(sb, 'nav_items', 'code'), 'code', navItemFingerprint)
   const at = new Date().toISOString()
@@ -188,7 +188,7 @@ async function writeNavItems(sb, rows) {
     const { error } = await sb.from('nav_items').delete().in('code', codes)
     if (error) throw error
   }
-  console.log(`  ${rows.length} items not ranged in a store (for Labels and Price check): ${plan.toUpsert.length} written, ${plan.unchanged} unchanged, ${plan.toRemove.length} removed`)
+  console.log(`  ${rows.length} EX-APL items not ranged in a store (for Labels and Price check): ${plan.toUpsert.length} written, ${plan.unchanged} unchanged, ${plan.toRemove.length} removed`)
 }
 
 /** Publishes each store on its own. Returns how many stores failed and kept their previous data. */
@@ -327,7 +327,7 @@ async function main() {
     await writeItems(sb, items)
     await finishItems({ ok: true, rows: items.length, message: 'Item list synced' })
     // Labels and Price check only: a failure here is logged and never holds up the stock.
-    try { await writeNavItems(sb, unrangedItems(all, ranged)) } catch (e) { console.error(`  Items not ranged in a store were not written: ${e.message ?? e}`) }
+    try { await writeNavItems(sb, unrangedItems(all, ranged)) } catch (e) { console.error(`  EX-APL items not ranged in a store were not written: ${e.message ?? e}`) }
   } catch (e) {
     await finishItems({ ok: false, message: String(e.message ?? e).slice(0, 500) })
     if (String(e.message).includes('Dynamics rejected')) await discover().catch(() => {})

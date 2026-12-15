@@ -95,13 +95,10 @@ describe('planChanges', () => {
 })
 
 describe('unrangedItems', () => {
-  it('keeps every item no store ranges, whatever its status, and only the label fields', () => {
+  it('keeps only EX-APL items no store ranges, with only the label fields', () => {
     const item = (code, status) => ({ code, description: `${code} desc`, price: 279, status, barcode: `93${code}`, vendor_no: 'MADR001', _moq: 1 })
-    const rows = unrangedItems([item('A', 'ACTIVE'), item('MAD26142', 'NON-APL'), item('X', 'XNRX')], new Set(['A']))
-    expect(rows).toEqual([
-      { code: 'MAD26142', description: 'MAD26142 desc', price: 279, status: 'NON-APL', barcode: '93MAD26142' },
-      { code: 'X', description: 'X desc', price: 279, status: 'XNRX', barcode: '93X' },
-    ])
+    const rows = unrangedItems([item('A', 'ACTIVE'), item('R', 'EX-APL'), item('E', ' ex-apl '), item('N', 'NON-APL'), item('X', 'XNRX'), item('T', 'TOS'), item('D', 'DRAFT')], new Set(['A', 'R']))
+    expect(rows).toEqual([{ code: 'E', description: 'E desc', price: 279, status: ' ex-apl ', barcode: '93E' }])
   })
 })
 

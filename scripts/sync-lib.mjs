@@ -150,9 +150,9 @@ export function planChanges(rows, existing, key, fingerprint, { fullPull = true 
   return { toUpsert, unchanged, toRemove }
 }
 
-/** NAV items not ranged in any store, whatever their status, as `nav_items` rows: so Labels and Price check can still find them. */
+/** EX-APL items not ranged in any store, as `nav_items` rows: so Labels and Price check can still find them. No other status. */
 export const unrangedItems = (items, ranged) =>
-  items.filter((i) => !ranged.has(i.code)).map((i) => ({ code: i.code, description: i.description, price: i.price, status: i.status, barcode: i.barcode }))
+  items.filter((i) => !ranged.has(i.code) && i.status.trim().toUpperCase() === 'EX-APL').map((i) => ({ code: i.code, description: i.description, price: i.price, status: i.status, barcode: i.barcode }))
 
 export const navItemFingerprint = (i) => hash([i.code, i.description, i.price, i.status, i.barcode])
 

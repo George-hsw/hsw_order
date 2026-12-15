@@ -55,7 +55,7 @@ export interface OrdersApi {
   orderLines(orderId: string): Promise<OrderLine[]>
   /** Latest sync result per store (admin). */
   syncRuns(): Promise<SyncRun[]>
-  /** Items matching a scanned barcode, an item number, or words from the name, with this store's stock. At most 30. everyItem (Labels, Price check): when no ranged item matches, NAV items no store ranges, of any status, are looked in too. */
+  /** Items matching a scanned barcode, an item number, or words from the name, with this store's stock. At most 30. everyItem (Labels, Price check): when no ranged item matches, EX-APL items no store ranges are looked in too. */
   findItems(storeId: string, query: string, everyItem?: boolean): Promise<Product[]>
   /** The item's photo, read from NAV when asked (the item-image function). null when NAV has none or cannot be reached. */
   itemImage(code: string): Promise<Blob | null>

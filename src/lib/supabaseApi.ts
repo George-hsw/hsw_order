@@ -194,7 +194,7 @@ export const supabaseApi: OrdersApi = {
       return (data ?? []) as unknown as ItemRow[]
     }
     let items = await lookIn('items', ITEM_COLUMNS)
-    // Labels and Price check: an item no store ranges (any status) is still found, from nav_items. Never offered for ordering.
+    // Labels and Price check: an EX-APL item no store ranges is still found, from nav_items. Never offered for ordering.
     if (!items.length && everyItem) {
       items = (await lookIn('nav_items', 'code,description,price,status,barcode')).map((i) => ({
         ...i, vendor_no: null, vendor_item_no: null, division: null, category: null, sales_uom: null, base_uom: null, blocked: false, exclude_from_replen: false,

@@ -86,7 +86,7 @@ export default function Labels({ stores, names }: { stores: StoreRow[]; names: R
   const shared = live?.storeId === storeId ? live.queue : null
   const view: LabelSettings = draft ?? settings
   const byCode = useMemo(() => indexItems(items), [items])
-  // Items no store ranges (any status) are not in the price list: found online by scan or code, and kept here for their price.
+  // EX-APL items no store ranges are not in the price list: found online by scan or code, and kept here for their price.
   const lookedUp = useRef(new Map<string, Item>())
   const lookup = async (value: string): Promise<Item | undefined> => {
     const v = value.trim(), digits = v.replace(/^0+/, '')
