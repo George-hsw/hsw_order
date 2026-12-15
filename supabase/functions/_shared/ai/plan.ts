@@ -59,7 +59,7 @@ const RULES: { agent: AgentName; re: Pick<RegExp, 'test'>; tool: string; args: R
   { agent: 'quotes', re: new RegExp(`\\b(?:quote|invoice|order|document)\\s*(?:no\\.?|number|#)?\\s*:?\\s*${DOC_NO}\\b`, 'i'), tool: 'get_quote', args: docNumber },
   // How the quote screens work, then documents holding one supplier's items (the supplier number is read from the question, never guessed: without one the tool asks).
   { agent: 'quotes', re: howTo(QUOTE_HELP), tool: 'quote_help', args: about },
-  { agent: 'quotes', re: /\b(supplier|vendor)s?\b/i, tool: 'find_quotes', args: (q) => { const m = q.match(/\b(?:supplier|vendor)\s*(?:no\.?|number|#|code)?\s*:?\s*([A-Za-z]{2,6}\d{2,5})\b/i); return { ...(/\bcustomer orders?\b/i.test(q) ? { doc_type: 'Customer Order' } : {}), supplier: m ? m[1].toUpperCase() : '' } } },
+  { agent: 'quotes', re: /\b(supplier|vendor)s?\b/i, tool: 'find_quotes', args: (q) => { const m = q.match(/\b(?:supplier|vendor)\s*(?:no\.?|number|#|code)?\s*:?\s*([A-Za-z]{1,6}\d{1,6})\b/i); return { ...(/\bcustomer orders?\b/i.test(q) ? { doc_type: 'Customer Order' } : {}), supplier: m ? m[1].toUpperCase() : '' } } },
   { agent: 'quotes', re: /\boverdue\b/i, tool: 'find_quotes', args: { only: 'overdue' } },
   { agent: 'quotes', re: /\bexpired?\b|\bpast (their|its|the) valid/i, tool: 'find_quotes', args: { only: 'expired' } },
   { agent: 'quotes', re: /\b(unpaid|outstanding|owing|owed|balance (due|owing))\b/i, tool: 'find_quotes', args: { only: 'unpaid' } },
