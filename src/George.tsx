@@ -28,7 +28,7 @@ import GeorgeDraft from './GeorgeDraft'
 import GeorgeReminder, { type ReminderDraft } from './GeorgeReminder'
 import type { DraftLine, DraftMeta } from './lib/ai/draft'
 import { useConfirm } from './Confirm'
-import { deleteChat, listChats, openChat, toShown } from './lib/ai/history'
+import { deleteChat, latestChat, listChats, openChat, toShown } from './lib/ai/history'
 import type { ChatSummary } from './lib/ai/history'
 import { saveOrShare } from './lib/native'
 
@@ -146,6 +146,16 @@ export default function George({ page }: { page?: string }) {
     return () => { live = false; abort.current?.abort() }
   }, [])
   useEffect(() => { if (open) input.current?.focus() }, [open])
+  // After a reload, or the app reopened, the chat from earlier today carries on where it stopped. Anything older waits under History.
+  const resumed = useRef(false)
+  useEffect(() => {
+    if (!start || resumed.current) return
+    resumed.current = true
+    void latestChat(history).then((c) => {
+      if (!c || chatId.current || next.current > 1) return // a new question was already asked: leave that chat alone
+      setTurns(toShown(c.turns)); next.current = c.turns.length * 2 + 2; chatId.current = c.id
+    })
+  }, [start])
   // Other screens can hand George a question ("Ask George about this item"); they only offer it while George is available to this person.
   const asked = useRef<(text: string) => void>(() => undefined)
   const available = start !== null

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { deleteChat, listChats, openChat, toShown } from './history'
+import { deleteChat, latestChat, listChats, openChat, toShown } from './history'
 
 const sb = (over: { data?: unknown; error?: unknown; throws?: boolean } = {}) => {
   const log: string[] = []
@@ -45,5 +45,27 @@ describe('earlier chats', () => {
     expect(shown[1].sources).toHaveLength(1); expect(shown[1].note).toBeUndefined()
     expect(shown[2].photo).toBe('Photo attached'); expect(shown[3].note).toMatch(/held back/)
     expect(shown.every((s) => s.restored)).toBe(true)
+  })
+})
+
+describe('carrying on after a reload', () => {
+  const now = Date.parse('2026-12-16T10:00:00Z')
+  const client = (updated_at: string, turns: unknown = [{ q: 'sales last week', a: '$1' }]) => ({
+    from: () => ({
+      select: () => ({
+        order: () => ({ limit: () => Promise.resolve({ data: [{ id: 'new', title: 't', updated_at }, { id: 'old', title: 't', updated_at: '2026-12-01T00:00:00Z' }], error: null }) }),
+        eq: (_c: string, v: string) => ({ maybeSingle: () => Promise.resolve({ data: v === 'new' ? { turns } : null, error: null }) }),
+      }),
+      delete: () => ({ eq: () => Promise.resolve({ data: null, error: null }) }),
+    }),
+  })
+  it('the latest chat, when it was used in the last 8 hours', async () => {
+    expect(await latestChat(client('2026-12-16T03:00:00Z'), now)).toEqual({ id: 'new', turns: [{ q: 'sales last week', a: '$1' }] })
+  })
+  it('nothing when it is older, empty, or there is none: those stay under History', async () => {
+    expect(await latestChat(client('2026-12-16T01:00:00Z'), now)).toBeNull()
+    expect(await latestChat(client('2026-12-16T09:00:00Z', []), now)).toBeNull()
+    expect(await latestChat(client('not a date'), now)).toBeNull()
+    expect(await latestChat(null, now)).toBeNull()
   })
 })

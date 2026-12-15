@@ -1,6 +1,7 @@
 // Stored chats. What goes into a turn, and what a later question may remember from the earlier ones.
 // The database function ai_session_append (migration 060) does the writing, as the caller, so the person's own Row Level Security applies.
 import { NOT_ALLOWED, redact } from './guards.ts'
+import { SMALL_TALK } from './router.ts'
 import type { ReportContext } from './memory.ts'
 import type { ChatEvent, ChatMessage } from './types.ts'
 
@@ -26,6 +27,7 @@ export function memoryFrom(turns: unknown): string[] {
   if (!Array.isArray(turns)) return []
   return turns
     .filter((t): t is StoredTurn => !!t && typeof t === 'object' && typeof (t as StoredTurn).q === 'string' && !!(t as StoredTurn).a && (t as StoredTurn).held !== true)
+    .filter((t) => !SMALL_TALK.test(t.q)) // a thank-you is not a question: it must not push the subject out, or have "last week?" joined to it
     .slice(-3)
     .map((t) => (typeof t.s === 'string' && t.s ? t.s : t.q).slice(0, 300)) // the understood form keeps the subject through a long run of follow-ups
 }

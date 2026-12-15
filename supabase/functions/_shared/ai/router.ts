@@ -3,6 +3,7 @@ import { callModel } from './gateway.ts'
 import type { GatewayOpts } from './gateway.ts'
 import type { AgentName } from './types.ts'
 import { parseWhen } from './when.ts'
+import { LABEL_HELP, QUOTE_HELP } from './help.ts'
 
 const AGENTS: AgentName[] = ['sales', 'orders', 'ops', 'quotes', 'analytics', 'space', 'planner', 'labels']
 const KEYWORDS: Record<AgentName, RegExp[]> = {
@@ -39,9 +40,13 @@ export function splitQuestion(q: string): [string, string] | null {
   return a && b && a !== b ? [m[1], m[2]] : null
 }
 
+const ASKS_HOW = /\b(how|where|explain|what (is|are)|what['’]?s)\b/i
+
 export function keywordRoute(q: string): AgentName | 'tie' | null {
   // "Remind me to order PLT7007 next time" has no time to remind at: the item goes on the order, where it waits. With a time, it is a reminder.
   if (itemToOrder(q)) return /\bremind/i.test(q) && parseWhen(q, Date.now()).due !== null ? 'planner' : 'orders'
+  // "How do I add my own item?" is about the Labels screen, not a store procedure: a how-to the app answers itself goes to the screen it is about.
+  if (ASKS_HOW.test(q)) { if (LABEL_HELP.some((t) => t.re.test(q))) return 'labels'; if (QUOTE_HELP.some((t) => t.re.test(q))) return 'quotes' }
   const scores = AGENTS.map((a) => ({ a, n: KEYWORDS[a].filter((re) => re.test(q)).length })).filter((x) => x.n > 0)
   if (!scores.length) return null
   scores.sort((x, y) => y.n - x.n)
@@ -55,6 +60,10 @@ export const CLARIFY = 'I am not sure what you are asking. I can help with sales
 export const UNCLEAR = 'Sorry, I did not quite get that. Is it about sales, stock, orders or quotes, and which item or week?'
 const ASKS_FOR_HELP = /^(hi|hello|hey|help|hi there|g'?day)[!. ]*$|\bwh?a?t? (else )?(can|could) you (do|help)|\belse can you (do|help)|\bwhat do you do\b|\bhow can you help|\bwhat are you\b|\bwho are you\b/i
 
+/** A thank-you, an "ok" or a goodbye: nothing to look up, so it gets a short reply and the chat keeps its subject. */
+export const SMALL_TALK = /^\W*(?:(?:ok(?:ay)?|great|perfect|awesome|cool|nice|good|lovely|all good|got it|no worries|cheers|ta|thanks?(?: you)?(?: (?:so|very) much)?(?: a lot)?|that(?:'s| is) (?:all|it|great|good|perfect)|bye|goodbye|see (?:ya|you)(?: later)?)(?:,? george)?[\s,!.]*)+$/i
+export const WELCOME = 'No worries. Ask me anything else when you need it.'
+
 /** Words that say how to show something rather than what about. */
 const SHOWING = /\b(graphs?|charts?|tables?|trend(ing|s)?|compare|comparison|breakdown)\b/gi
 
@@ -66,6 +75,7 @@ const SHOWING = /\b(graphs?|charts?|tables?|trend(ing|s)?|compare|comparison|bre
 export async function route(q: string, opts: GatewayOpts, hint?: AgentName | null, continuing?: AgentName | null): Promise<Route> {
   // "what can you do?" is answered with exactly that, whatever screen the person is on.
   if (ASKS_FOR_HELP.test(q.trim())) return { agent: null, clarify: CLARIFY }
+  if (SMALL_TALK.test(q)) return { agent: null, clarify: WELCOME }
   const k = keywordRoute(q)
   // "show me a graph" names a way of showing, not a topic: in a conversation it means a graph of what is being talked about
   if (continuing && keywordRoute(q.replace(SHOWING, ' ')) === null) return { agent: continuing, by: 'chat' }

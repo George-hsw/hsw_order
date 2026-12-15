@@ -38,6 +38,17 @@ export async function openChat(sb: Sb | null, id: string): Promise<StoredTurn[] 
   } catch { return null }
 }
 
+/** How long after its last message a chat is picked up again when George is opened afresh (a reload, or the app reopened). */
+export const RESUME_MS = 8 * 3600_000
+
+/** The chat to carry on with after a reload: the latest one, if it was used recently. Older ones stay under History. */
+export async function latestChat(sb: Sb | null, now = Date.now()): Promise<{ id: string; turns: StoredTurn[] } | null> {
+  const newest = (await listChats(sb))[0]
+  if (!newest || !(now - Date.parse(newest.updated_at) < RESUME_MS)) return null
+  const turns = await openChat(sb, newest.id)
+  return turns?.length ? { id: newest.id, turns } : null
+}
+
 export async function deleteChat(sb: Sb | null, id: string): Promise<boolean> {
   if (!sb) return false
   try { return !(await sb.from('ai_sessions').delete().eq('id', id)).error } catch { return false }
