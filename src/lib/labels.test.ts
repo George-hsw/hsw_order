@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { MAX_QTY, TEMPLATES, addToQueue, buildLabelsPdf, discountOf, expand, inCategory, labelCount, moveInQueue, nowPrice, perSheet, problemOf, regroup, sheetState, splitFull, takeFromQueue, templateOf, type QueueItem } from './labels'
+import { MAX_QTY, TEMPLATES, addToQueue, buildLabelsPdf, customProblem, discountOf, priceOf, expand, inCategory, labelCount, moveInQueue, nowPrice, perSheet, problemOf, regroup, sheetState, splitFull, takeFromQueue, templateOf, type QueueItem } from './labels'
 
 const item = (code: string, qty: number, over: Partial<QueueItem> = {}): QueueItem => ({ code, description: `Item ${code}`, price: 109, qty, discount: '', ...over })
 
@@ -69,6 +69,34 @@ describe('Multi categories', () => {
     expect(qtys(moveInQueue(q, 'A', '', 'shelf'))).toEqual([['A', '', 6], ['A', 'shelf', 99]])
     const full = [item('A', 10), item('A', 99, { category: 'shelf' })]
     expect(moveInQueue(full, 'A', '', 'shelf')).toEqual(full)
+  })
+})
+
+describe('an item staff type in themselves', () => {
+  const own = { code: 'OWN1', description: 'Hand made basket', price: 24.95, custom: true }
+  it('says what is missing or wrong', () => {
+    expect(customProblem('', 'Basket', '24.95')).toBe('Enter an item number.')
+    expect(customProblem('X'.repeat(61), 'Basket', '24.95')).toMatch(/too long/)
+    expect(customProblem('OWN1', '  ', '24.95')).toBe('Enter a description.')
+    for (const bad of ['', '0', '-5', 'abc', '1,50']) expect(customProblem('OWN1', 'Basket', bad)).toMatch(/price above 0/)
+    expect(customProblem('OWN1', 'Basket', '24.95')).toBe('')
+  })
+  it('reads the price to the cent', () => {
+    expect(priceOf('24.95')).toBe(24.95)
+    expect(priceOf(' $5 ')).toBe(5)
+    expect(priceOf('19.999')).toBe(20)
+    expect(priceOf('0.001')).toBeNull()
+  })
+  it('stays marked through the queue, a move, a part print and a kept print', () => {
+    const q = addToQueue([item('A', 1)], own, 3)
+    expect(q.map((i) => !!i.custom)).toEqual([false, true])
+    expect(moveInQueue(q, 'OWN1', '', 'hook')[1]).toMatchObject({ custom: true, category: 'hook', qty: 3 })
+    expect(takeFromQueue(q, [{ code: 'OWN1', qty: 1 }])[1]).toMatchObject({ custom: true, qty: 2 })
+    expect((JSON.parse(JSON.stringify(regroup(expand(q)))) as QueueItem[])[1]).toMatchObject({ code: 'OWN1', custom: true, qty: 3 })
+  })
+  it('prints like any other label', () => {
+    expect(problemOf({ ...own, qty: 1, discount: '' }, templateOf('shelf'))).toBe('')
+    expect(buildLabelsPdf(expand(addToQueue([], own, 2)), templateOf('shelf'), { startAt: 1, barcode: false, teal: false }).output()).toContain('OWN1')
   })
 })
 

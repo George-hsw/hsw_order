@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import CommitInput from './CommitInput'
 import { useConfirm } from './Confirm'
+import CustomLabelDialog, { type OwnItem } from './CustomLabelDialog'
 import ItemPicker from './ItemPicker'
 import LabelCard, { LockBar } from './LabelCard'
 import Loading from './Loading'
@@ -148,6 +149,30 @@ export default function Labels({ stores, names }: { stores: StoreRow[]; names: R
     waiting.retry()
     return true
   }
+  // An item staff type in themselves, for anything not on the system. Its number cannot be one the system has: that item is found by search.
+  const [own, setOwn] = useState<{ line?: QueueItem } | null>(null)
+  const saveOwn = async (v: OwnItem): Promise<string | void> => {
+    const line = own?.line
+    if (line?.code !== v.code) {
+      try {
+        const known = byCode.has(v.code) || (!DEMO && (await api.findItems(storeId, v.code, true)).some(({ item }) => item.code.toUpperCase() === v.code))
+        if (known) return `${v.code} is on the system. Find it in the search instead.`
+      } catch (e) { trackError('label queue', e); return 'Could not check that item number. Check your connection and try again.' }
+      if (line && queue.some((i) => i.code === v.code)) return `${v.code} is already waiting in this list.`
+    }
+    if (line) {
+      const p = { code: v.code, description: v.description, price: v.price }
+      void change((q) => q.map((i) => (i.code === line.code && categoryOf(i) === category ? { ...i, ...p } : i)), () => api.setQueuedLabel(storeId, line.code, p, category))
+    } else {
+      const added = { code: v.code, description: v.description, price: v.price, category, custom: true }
+      if (draft) setDraft((d) => d && { ...d, queue: addToQueue(d.queue, added, v.qty) })
+      else {
+        try { await api.queueLabel(storeId, { ...added, qty: v.qty }); waiting.retry() }
+        catch (e) { trackError('label queue', e); return 'Could not add it. Check your connection and try again.' }
+      }
+    }
+    setOwn(null)
+  }
   const changeTemplate = (id: TemplateId) => { setSorting(false); patch(split ? { template: id } : { template: id, startAt: 1 }) }
   const setLocked = (on: boolean) => { setNote(''); setSettings((s) => ({ ...s, locked: on })) }
   const clearAll = async () => {
@@ -266,6 +291,10 @@ export default function Labels({ stores, names }: { stores: StoreRow[]; names: R
         card={asking && picked ? <LabelCard key={picked.code} item={picked} onAdd={addPicked} onSkip={() => setPicked(null)} /> : undefined}
         bar={locked ? <LockBar locked={view.template} onSwap={changeTemplate} onUnlock={() => setLocked(false)} /> : undefined} />
       {asking && note && <p className="note" role="status">{note}</p>}
+      <div className="filters">
+        <button type="button" className="btn" disabled={!storeId} onClick={() => setOwn({})}>Add your own item</button>
+        <span className="muted">For anything that is not on the system.</span>
+      </div>
 
       {!draft && (shared === null || (!known && !prefs.failed)) ? (
         waiting.failed ? (
@@ -293,7 +322,7 @@ export default function Labels({ stores, names }: { stores: StoreRow[]; names: R
                   return (
                     <tr key={`${category}-${i.code}`}>
                       <td data-label="Item" className="num">{i.code}</td>
-                      <td data-label="Description">{i.description}{bad && <small className="bad"> {bad}</small>}</td>
+                      <td data-label="Description">{i.description}{i.custom && <small className="muted"> Own item</small>}{bad && <small className="bad"> {bad}</small>}</td>
                       <td data-label={t.clearance ? 'Was' : 'Price'} className="r num">{i.price !== null ? money(i.price) : '–'}</td>
                       {t.clearance && (
                         <>
@@ -310,7 +339,10 @@ export default function Labels({ stores, names }: { stores: StoreRow[]; names: R
                           </select>
                         </td>
                       )}
-                      <td className="rowactions"><button type="button" className="btn" onClick={() => void take([{ code: i.code, qty: MAX_QTY, category }])}>Remove</button></td>
+                      <td className="rowactions">
+                        {i.custom && <button type="button" className="btn" onClick={() => setOwn({ line: i })}>Edit</button>}
+                        <button type="button" className="btn" onClick={() => void take([{ code: i.code, qty: MAX_QTY, category }])}>Remove</button>
+                      </td>
                     </tr>
                   )
                 })}
@@ -361,6 +393,7 @@ export default function Labels({ stores, names }: { stores: StoreRow[]; names: R
           </div>
         )}
       </section>
+      {own && <CustomLabelDialog key={own.line?.code ?? ''} line={own.line} onSave={saveOwn} onClose={() => setOwn(null)} />}
       {confirmDialog}
     </>
   )

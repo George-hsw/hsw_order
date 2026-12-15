@@ -106,8 +106,8 @@ export interface OrdersApi {
   subscribeLabelQueue(storeId: string, onQueue: (queue: QueueItem[]) => void): () => void
   /** Adds labels of an item to the store's queue (more of one already waiting). Returns how many labels are then waiting. */
   queueLabel(storeId: string, item: Omit<QueueItem, 'discount'>): Promise<number>
-  /** Changes a waiting line's number of labels or discount, in the normal list or in a Multi category. */
-  setQueuedLabel(storeId: string, code: string, change: { qty?: number; discount?: string }, category?: Category): Promise<void>
+  /** Changes a waiting line's number of labels or discount, in the normal list or in a Multi category. An item staff typed in themselves can also have its number, description and price changed. */
+  setQueuedLabel(storeId: string, code: string, change: { qty?: number; discount?: string; code?: string; description?: string; price?: number }, category?: Category): Promise<void>
   /** Takes printed or cleared quantities off the queue; a line with none left goes. */
   takeLabels(storeId: string, taken: { code: string; qty: number; category?: Category }[]): Promise<void>
   /** Moves a waiting line to another category, joining a line already there. */
