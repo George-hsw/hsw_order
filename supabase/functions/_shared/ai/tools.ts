@@ -20,6 +20,8 @@ import { buildReport, parseReport, reportText } from './report.ts'
 import type { Ask, Dimensions } from './report.ts'
 import { NEEDS_ORDERING } from './plan.ts'
 import { itemsIn } from './catalogue.ts'
+import { LABEL_HELP, LABEL_HELP_GENERAL, QUOTE_HELP, QUOTE_HELP_GENERAL } from './help.ts'
+import type { Help } from './help.ts'
 
 // deno-lint-ignore no-explicit-any
 export interface Db { from(table: string): any; rpc(fn: string, args?: Record<string, unknown>): PromiseLike<{ data: any; error: { message: string } | null }> }
@@ -681,7 +683,7 @@ export function buildTools(db: Db, analytics?: AnalyticsFns): Record<string, Too
 
   // ---------- Quote supporter: lookups only. What is saved, what is owed, what is in stock now. It promises nothing. ----------
   const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Australia/Melbourne' })
-  const DOC_COLS = 'id,doc_type,doc_number,status,total_cents,due_date,created_at,fulfilment,customer_name,valid_until:payload->>validUntil'
+  const DOC_COLS = 'id,doc_type,doc_number,status,total_cents,due_date,created_at,fulfilment,customer_name,valid_until:payload->>validUntil,customer_ref:payload->>customerRef'
   const asDoc = (r: Row): DocRow => ({ id: String(r.id), doc_type: String(r.doc_type), doc_number: String(r.doc_number), status: String(r.status), total_cents: num(r.total_cents), due_date: (r.due_date as string) ?? null, created_at: String(r.created_at ?? ''), fulfilment: (r.fulfilment as string) ?? null, customer_name: String(r.customer_name ?? ''), payload: { validUntil: String(r.valid_until ?? ''), lines: Array.isArray(r.lines) ? (r.lines as never) : [] } })
   const payments = async (store: unknown, ids?: string[]): Promise<{ document_id: string; amount_cents: number; kind?: string; paid_on?: string }[]> => {
     const query = () => { const q = inStore(db.from('payments').select('document_id,amount_cents,kind,paid_on'), store); return ids ? q.in('document_id', ids) : q }
@@ -698,19 +700,39 @@ export function buildTools(db: Db, analytics?: AnalyticsFns): Record<string, Too
   const STATUS_WORD: Record<string, string> = { open: 'open', part_paid: 'part paid', paid: 'paid', void: 'void' }
   const FULFIL_WORD: Record<string, string> = { to_order: 'still to be ordered', ordered: 'ordered', arrived: 'arrived', collected: 'collected' }
   const docFields = ['doc_type', 'doc_number', 'status', 'total', 'paid', 'balance', 'created_at', 'due_date', 'valid_until', 'fulfilment', 'overdue', 'expired']
+  /** Which of these documents hold an item from one supplier: the supplier this store buys the item from, else the item's own (as Documents shows it). */
+  const fromSupplier = async (store: unknown, raw: Row[], supplier: string): Promise<Set<string>> => {
+    const codesOf = (r: Row) => lineCodes({ lines: Array.isArray(r.lines) ? (r.lines as never) : [] }).map((l) => l.code)
+    const codes = [...new Set(raw.flatMap(codesOf))]
+    const own = new Map<string, string>(), at = new Map<string, string>()
+    for (let n = 0; n < codes.length; n += 150) { // in batches, so a long list of items still fits in one request
+      const part = codes.slice(n, n + 150)
+      const [items, stock] = await Promise.all([
+        ok<Row[]>(db.from('items').select('code,vendor_no').in('code', part)),
+        store ? ok<Row[]>(db.from('store_stock').select('item_code,vendor_no').eq('store_id', store).in('item_code', part)) : Promise.resolve([] as Row[]),
+      ])
+      for (const i of items) own.set(String(i.code).toUpperCase(), String(i.vendor_no ?? '').toUpperCase())
+      for (const s of stock) if (s.vendor_no) at.set(String(s.item_code).toUpperCase(), String(s.vendor_no).toUpperCase())
+    }
+    return new Set(raw.filter((r) => codesOf(r).some((c) => (at.get(c) ?? own.get(c)) === supplier)).map((r) => String(r.id)))
+  }
 
   const find_quotes: Tool = {
     whole: 'all',
-    def: { name: 'find_quotes', params: { status: { type: 'string' }, doc_type: { type: 'string' }, only: { type: 'string' }, customer: { type: 'string' } }, rowCap: 20, modelFields: docFields, modelRows: 20 },
-    spec: { name: 'find_quotes', description: 'Saved quotes, tax invoices and customer orders for the store, newest first. Optional: status (open, part_paid, paid, void), doc_type (Quote, Tax Invoice, Customer Order), only (overdue, expired or unpaid), customer (part of a name). Customer names are never shown to the model.', parameters: { type: 'object', properties: { status: { type: 'string', enum: [...STATUSES] }, doc_type: { type: 'string', enum: [...QUOTE_TYPES] }, only: { type: 'string', enum: ['overdue', 'expired', 'unpaid'] }, customer: { type: 'string' } } } },
+    def: { name: 'find_quotes', params: { status: { type: 'string' }, doc_type: { type: 'string' }, only: { type: 'string' }, customer: { type: 'string' }, supplier: { type: 'string' } }, rowCap: 20, modelFields: [...docFields, 'ask'], modelRows: 20 },
+    spec: { name: 'find_quotes', description: 'Saved quotes, tax invoices and customer orders for the store, newest first. Optional: status (open, part_paid, paid, void), doc_type (Quote, Tax Invoice, Customer Order), only (overdue, expired or unpaid), customer (part of a name), supplier (a supplier number: only documents holding an item from that supplier). Customer names are never shown to the model.', parameters: { type: 'object', properties: { status: { type: 'string', enum: [...STATUSES] }, doc_type: { type: 'string', enum: [...QUOTE_TYPES] }, only: { type: 'string', enum: ['overdue', 'expired', 'unpaid'] }, customer: { type: 'string' }, supplier: { type: 'string' } } } },
     freshness: 'orders',
     whenEmpty: 'I could not find any saved documents that match.',
     run: async (a): Promise<ToolResult> => {
-      let q = inStore(db.from('documents').select(DOC_COLS), a.store_id).in('doc_type', typeof a.doc_type === 'string' && (QUOTE_TYPES as readonly string[]).includes(a.doc_type) ? [a.doc_type] : [...QUOTE_TYPES])
+      const supplier = typeof a.supplier === 'string' && /^[A-Za-z0-9-]{2,20}$/.test(a.supplier.trim()) ? a.supplier.trim().toUpperCase() : ''
+      if (a.supplier !== undefined && !supplier) return { rows: [{ ask: 'Which supplier? Give me the supplier number.' }], as_of: nowIso(), row_count: 1 }
+      let q = inStore(db.from('documents').select(supplier ? DOC_COLS + ',lines:payload->lines' : DOC_COLS), a.store_id).in('doc_type', typeof a.doc_type === 'string' && (QUOTE_TYPES as readonly string[]).includes(a.doc_type) ? [a.doc_type] : [...QUOTE_TYPES])
       if (typeof a.status === 'string' && (STATUSES as readonly string[]).includes(a.status)) q = q.eq('status', a.status)
       const who = typeof a.customer === 'string' ? a.customer.replace(/[^A-Za-z0-9' -]/g, ' ').trim().slice(0, 40) : ''
       if (who.length >= 2) q = q.ilike('customer_name', `%${who}%`)
-      const docs = (await ok<Row[]>(q.order('created_at', { ascending: false }).limit(200))).map(asDoc)
+      const raw = await ok<Row[]>(q.order('created_at', { ascending: false }).limit(200))
+      const keep = supplier ? await fromSupplier(a.store_id, raw, supplier) : null
+      const docs = raw.map(asDoc).filter((d) => !keep || keep.has(d.id))
       const pays = docs.length ? await payments(a.store_id, docs.map((d) => d.id)) : []
       let rows = docs.map((d) => enrich(d, pays, today()))
       if (a.only === 'overdue') rows = rows.filter((r) => r.overdue)
@@ -724,14 +746,15 @@ export function buildTools(db: Db, analytics?: AnalyticsFns): Record<string, Too
     template: (r) => {
       const rows = r.rows as Row[]
       if (!rows.length) return ''
+      if (rows[0].ask) return String(rows[0].ask)
       const list = rows.slice(0, 5).map((d) => `${d.doc_type} ${d.doc_number} (${STATUS_WORD[String(d.status)] ?? d.status}, $${money(num(d.total))}${num(d.balance) > 0 ? `, $${money(num(d.balance))} owing` : ''})`).join('; ')
       return `I found ${r.summary?.matching ?? rows.length} matching document${(r.summary?.matching ?? rows.length) === 1 ? '' : 's'}${rows.length < (r.summary?.matching ?? 0) ? `, showing the newest ${rows.length}` : ''}: ${list}. Data as of ${r.as_of}.`
     },
   }
 
   const get_quote: Tool = {
-    def: { name: 'get_quote', params: { doc_number: { type: 'string', required: true } }, rowCap: 1, modelFields: [...docFields, 'line_count', 'items', 'payments'] },
-    spec: { name: 'get_quote', description: 'One saved quote, tax invoice or customer order by its number (for example 1042): status, total, paid, balance owing, dates, the item codes and quantities, and the payments recorded. Needs doc_number.', parameters: { type: 'object', properties: { doc_number: { type: 'string' } }, required: ['doc_number'] } },
+    def: { name: 'get_quote', params: { doc_number: { type: 'string', required: true } }, rowCap: 1, modelFields: [...docFields, 'reference', 'line_count', 'items', 'payments'] }, // reference: what staff typed in the invoice's Customer reference box (an order number, say)
+    spec: { name: 'get_quote', description: 'One saved quote, tax invoice or customer order by its number (for example 1042): status, total, paid, balance owing, dates, the customer reference typed on an invoice, the item codes and quantities, and the payments recorded. Needs doc_number.', parameters: { type: 'object', properties: { doc_number: { type: 'string' } }, required: ['doc_number'] } },
     freshness: 'orders',
     whenEmpty: 'I could not find that quote or invoice in your store. Check the number and try again.',
     run: async (a): Promise<ToolResult> => {
@@ -740,7 +763,7 @@ export function buildTools(db: Db, analytics?: AnalyticsFns): Record<string, Too
       const doc = asDoc(r)
       const pays = await payments(a.store_id, [doc.id])
       const lines = lineCodes({ lines: doc.payload?.lines })
-      const row = { ...enrich(doc, pays, today()), line_count: lines.length, items: lines.map((l) => ({ code: l.code, qty: l.qty })), payments: pays.map((p) => ({ kind: p.kind, amount: Math.round(p.amount_cents) / 100, paid_on: p.paid_on })) }
+      const row = { ...enrich(doc, pays, today()), reference: String(r.customer_ref ?? '').trim().slice(0, 80), line_count: lines.length, items: lines.map((l) => ({ code: l.code, qty: l.qty })), payments: pays.map((p) => ({ kind: p.kind, amount: Math.round(p.amount_cents) / 100, paid_on: p.paid_on })) }
       return { rows: [row], as_of: nowIso(), row_count: 1 }
     },
     template: (r) => {
@@ -748,7 +771,7 @@ export function buildTools(db: Db, analytics?: AnalyticsFns): Record<string, Too
       if (!d) return ''
       const bits = [`${d.doc_type} ${d.doc_number} is ${d.doc_type === 'Customer Order' && d.fulfilment ? FULFIL_WORD[String(d.fulfilment)] ?? d.status : STATUS_WORD[String(d.status)] ?? d.status}`,
         `The total is $${money(num(d.total))}, $${money(num(d.paid))} has been paid and $${money(num(d.balance))} is owing`,
-        d.created_at ? `It was saved on ${d.created_at}` : '', d.valid_until ? `The saved valid-until date is ${d.valid_until}` : '', d.due_date ? `The due date is ${d.due_date}` : '',
+        d.created_at ? `It was saved on ${d.created_at}` : '', d.valid_until ? `The saved valid-until date is ${d.valid_until}` : '', d.due_date ? `The due date is ${d.due_date}` : '', d.reference ? `The customer reference is ${d.reference}` : '',
         d.overdue ? 'It is overdue' : '', d.expired ? 'The quote has passed its valid-until date' : ''].filter(Boolean)
       return `${bits.join('. ')}. Data as of ${r.as_of}.`
     },
@@ -900,7 +923,51 @@ export function buildTools(db: Db, analytics?: AnalyticsFns): Record<string, Too
     template: (r) => `You can print ${r.row_count} label types:\n${(r.rows as Row[]).map((x) => `- ${x.name}: ${x.size}, ${x.per_sheet} per A4 sheet`).join('\n')}`,
   }
 
-  return { list_label_types, get_sales_report, avg_sales, get_item_sales, compare_weeks, sales_trend, item_movers, item_outlook, sales_outlook, get_orders, get_stock, find_items, draft_order, promo_buys, find_quotes, get_quote, quote_summary, check_quote_stock, daily_brief, my_reminders, draft_reminder, flagged_logins, analytics_by_store }
+  // ---------- Labels: what is waiting to print (the store's own list, each label type, and the price updates operations sent) ----------
+  const LIST_NAME: Record<string, string> = { price: 'Price updates', '': 'Labels list', shelf: 'Shelf strip', hook: 'Hook', clearance: 'Clearance', strip: 'Clearance strip' }
+  const labels_waiting: Tool = {
+    def: { name: 'labels_waiting', params: {}, rowCap: 6, modelFields: ['list', 'items', 'labels', 'own_items', 'latest'], modelRows: 6 },
+    spec: { name: 'labels_waiting', description: 'The labels waiting to print at the store: for each list (Price updates sent by operations, the Labels list, and each label type) how many items and labels, how many are the store\'s own items, and when the latest was added.', parameters: { type: 'object', properties: {} } },
+    freshness: 'default',
+    noCache: true, // the list changes as people scan and print
+    templateOnly: true,
+    whenEmpty: 'No labels are waiting to print in your store.',
+    run: async (a): Promise<ToolResult> => {
+      const got = await ok<Row[]>(db.from('label_queue').select('item_code,qty,category,custom,added_at').eq('store_id', a.store_id).order('added_at', { ascending: false }).limit(2000))
+      const rows = Object.keys(LIST_NAME).flatMap((c) => {
+        const mine = got.filter((g) => String(g.category ?? '') === c)
+        if (!mine.length) return []
+        return [{ list: LIST_NAME[c], items: mine.length, labels: mine.reduce((t, g) => t + num(g.qty), 0), own_items: mine.filter((g) => g.custom === true).length, latest: String(mine[0].added_at ?? '').slice(0, 10) }]
+      })
+      return { rows, as_of: nowIso(), row_count: rows.length, summary: { items: rows.reduce((t, r) => t + r.items, 0), labels: rows.reduce((t, r) => t + r.labels, 0) } }
+    },
+    template: (r) => {
+      const rows = r.rows as Row[]
+      if (!rows.length) return ''
+      const n = num(r.summary?.items)
+      const lines = rows.map((x) => `- ${x.list}: ${x.items} item${num(x.items) === 1 ? '' : 's'}, ${x.labels} label${num(x.labels) === 1 ? '' : 's'}${num(x.own_items) > 0 ? `, ${x.own_items} your own` : ''}${x.latest ? `, latest added ${x.latest}` : ''}`)
+      return `You have ${n} item${n === 1 ? '' : 's'} waiting for labels:\n${lines.join('\n')}\nPrint them on the Labels screen.`
+    },
+  }
+
+  // ---------- How the screens work: fixed words, checked against the app. No data is read, so nothing here can be wrong about a store. ----------
+  const helpTool = (name: string, description: string, topics: Help[], fallback: string): Tool => ({
+    whole: 'none',
+    def: { name, params: { about: { type: 'string' } }, rowCap: 1, modelFields: ['topic', 'text'], modelRows: 1 },
+    spec: { name, description, parameters: { type: 'object', properties: { about: { type: 'string' } } } },
+    freshness: 'default',
+    templateOnly: true,
+    run: async (a): Promise<ToolResult> => {
+      const about = typeof a.about === 'string' ? a.about.slice(0, 300) : ''
+      const hit = topics.find((t) => t.re.test(about))
+      return { rows: [{ topic: hit?.topic ?? 'general', text: hit?.text ?? fallback }], as_of: nowIso(), row_count: 1 }
+    },
+    template: (r) => String((r.rows[0] as Row | undefined)?.text ?? ''),
+  })
+  const label_help = helpTool('label_help', 'How the Labels screen works: adding your own item for something not on the system, price update labels sent by operations, and printing. about is the question as asked.', LABEL_HELP, LABEL_HELP_GENERAL)
+  const quote_help = helpTool('quote_help', 'How quotes and invoices work on screen: the customer reference on an invoice, the remittance line, and finding customer orders by supplier. about is the question as asked.', QUOTE_HELP, QUOTE_HELP_GENERAL)
+
+  return { list_label_types, labels_waiting, label_help, quote_help, get_sales_report, avg_sales, get_item_sales, compare_weeks, sales_trend, item_movers, item_outlook, sales_outlook, get_orders, get_stock, find_items, draft_order, promo_buys, find_quotes, get_quote, quote_summary, check_quote_stock, daily_brief, my_reminders, draft_reminder, flagged_logins, analytics_by_store }
 }
 
 /** Reads everything the edge function needs to know about the caller from the database, never from the request body. */

@@ -307,7 +307,7 @@ export default function George({ page }: { page?: string }) {
       {!open && (
         // The star in the corner. Tapping it tilts the star and the suggestions slide up out of it; tapping a suggestion opens the chat and asks it.
         <div ref={dock} className={`george-dock${peek ? ' on' : ''}`}>
-          <button ref={launcher} type="button" className="george-launch" aria-label="Ask George" aria-expanded={peek} aria-controls="george-peek" onClick={() => setPeek((p) => !p)}><GeorgeStar /></button>
+          <button ref={launcher} type="button" className="george-launch" data-tourtarget="george" aria-label="Ask George" aria-expanded={peek} aria-controls="george-peek" onClick={() => setPeek((p) => !p)}><GeorgeStar /></button>
           <div id="george-peek" className="george-peek" role="group" aria-label="Suggestions">
             {/* Two quick questions and a way to type: the same few pills most assistants show, so the corner stays light. The rest are inside the chat. */}
             <button type="button" className="george-peek-item george-peek-own" style={{ '--i': 0 } as CSSProperties} onClick={enter}>Ask anything</button>

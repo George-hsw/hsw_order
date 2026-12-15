@@ -4,6 +4,7 @@
 import { USE_CASES } from './catalogue.ts'
 import { callModel } from './gateway.ts'
 import { itemToOrder } from './router.ts'
+import { LABEL_HELP, QUOTE_HELP } from './help.ts'
 import type { GatewayOpts } from './gateway.ts'
 import type { AgentName, AgentRow } from './types.ts'
 
@@ -16,6 +17,11 @@ const weeksIn = (q: string): Record<string, unknown> => { const m = q.match(/\b(
 
 /** Asking what should be ordered, rather than about orders already made. */
 export const NEEDS_ORDERING = /\bneeds? to (be )?(re-?)?order(ed)?\b|\bwhat (should|do) (i|we) (need to )?(re-?)?order\b|\b(anything|something|any items?|any stock|what|which)\b[^.?]*\bto (re-?)?order\b|\bneeds? (re-?)?ordering\b|\bre-?order\b|\brunning low\b/i
+
+// A how-to question: asks how or where, about something a help topic covers. Anything else that says "how" is left to the other rules.
+const ASKS_HOW = /\b(how|where|explain|what (is|are)|what['’]?s)\b/i
+const howTo = (topics: { re: RegExp }[]) => ({ test: (q: string) => ASKS_HOW.test(q) && topics.some((t) => t.re.test(q)) })
+const about = (q: string) => ({ about: q.slice(0, 300) })
 
 const RULES: { agent: AgentName; re: Pick<RegExp, 'test'>; tool: string; args: Record<string, unknown> | ((q: string) => Record<string, unknown>) }[] = [
   // The best buys while purchase costs are on promotion (a vendor number in the question picks that vendor's draft).
@@ -51,6 +57,9 @@ const RULES: { agent: AgentName; re: Pick<RegExp, 'test'>; tool: string; args: R
   // Quote supporter: lookups of what is saved. A number-like token picks one document; wording picks a list. Anything else goes to the small model.
   { agent: 'quotes', re: new RegExp(`\\b(?:enough|in stock|available|stock|cover|supply)\\b[^.?]*\\b(?:quote|invoice|order|document)\\b[^.?]*?${DOC_NO}|\\b(?:quote|invoice|order|document)\\b[^.?]*?${DOC_NO}[^.?]*\\b(?:enough|in stock|available|stock|cover|supply)\\b`, 'i'), tool: 'check_quote_stock', args: docNumber },
   { agent: 'quotes', re: new RegExp(`\\b(?:quote|invoice|order|document)\\s*(?:no\\.?|number|#)?\\s*:?\\s*${DOC_NO}\\b`, 'i'), tool: 'get_quote', args: docNumber },
+  // How the quote screens work, then documents holding one supplier's items (the supplier number is read from the question, never guessed: without one the tool asks).
+  { agent: 'quotes', re: howTo(QUOTE_HELP), tool: 'quote_help', args: about },
+  { agent: 'quotes', re: /\b(supplier|vendor)s?\b/i, tool: 'find_quotes', args: (q) => { const m = q.match(/\b(?:supplier|vendor)\s*(?:no\.?|number|#|code)?\s*:?\s*([A-Za-z]{2,6}\d{2,5})\b/i); return { ...(/\bcustomer orders?\b/i.test(q) ? { doc_type: 'Customer Order' } : {}), supplier: m ? m[1].toUpperCase() : '' } } },
   { agent: 'quotes', re: /\boverdue\b/i, tool: 'find_quotes', args: { only: 'overdue' } },
   { agent: 'quotes', re: /\bexpired?\b|\bpast (their|its|the) valid/i, tool: 'find_quotes', args: { only: 'expired' } },
   { agent: 'quotes', re: /\b(unpaid|outstanding|owing|owed|balance (due|owing))\b/i, tool: 'find_quotes', args: { only: 'unpaid' } },
@@ -61,6 +70,8 @@ const RULES: { agent: AgentName; re: Pick<RegExp, 'test'>; tool: string; args: R
   { agent: 'planner', re: /\bremind me\b|\b(set|add|create|make)\s+(me\s+)?(a\s+|an\s+)?reminder\b/i, tool: 'draft_reminder', args: (q) => ({ text: q.slice(0, 300) }) },
   { agent: 'planner', re: /\breminders?\b/i, tool: 'my_reminders', args: {} },
   { agent: 'planner', re: /\bwhat (should|do) (i|we)\b|\b(my day|to-?do|agenda|priorit\w+|focus)\b|\btoday\b/i, tool: 'daily_brief', args: {} },
+  { agent: 'labels', re: howTo(LABEL_HELP), tool: 'label_help', args: about },
+  { agent: 'labels', re: /\b(waiting|queued?|to print|needs? printing|price updates?)\b/i, tool: 'labels_waiting', args: {} },
   { agent: 'labels', re: /\blabel\b/i, tool: 'list_label_types', args: {} },
   { agent: 'analytics', re: /\bflagged\b/i, tool: 'flagged_logins', args: (q) => ({ hours: /\bweek\b|\b7 days\b/i.test(q) ? 168 : 24 }) },
   { agent: 'orders', re: /\bordered\b/i, tool: 'get_orders', args: { status: 'ordered' } },

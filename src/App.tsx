@@ -262,7 +262,7 @@ function Shell({ session }: { session: Session }) {
       </main>
       {placeDialog}
       {works && <Suspense fallback={null}><George page={view} /></Suspense>}
-      {tour && works && allStores && people && <Tour isAdmin={isAdmin} manager={active.length > 0 || isAdmin} orders={manages} onShow={(t) => { if (t === 'home') { if (view !== 'home') goHome() } else if (view !== t) goTab(t) }} onClose={closeTour} />}
+      {tour && works && allStores && people && <Tour isAdmin={isAdmin} manager={active.length > 0 || isAdmin} orders={manages} ops={isOps} onShow={(t) => { if (t === 'home') { if (view !== 'home') goHome() } else if (view !== t) goTab(t) }} onClose={closeTour} />}
     </>
   )
 }

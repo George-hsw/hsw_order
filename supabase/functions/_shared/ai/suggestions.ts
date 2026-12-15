@@ -25,6 +25,7 @@ const CATALOGUE: Entry[] = [
   { id: 'planner-reminders', agent: 'planner', tool: 'my_reminders', label: 'My reminders', question: 'What are my reminders?' },
   { id: 'planner-remind', agent: 'planner', tool: 'draft_reminder', label: 'Remind me', question: 'Remind me to ', prefill: true },
   { id: 'labels-types', agent: 'labels', tool: 'list_label_types', label: 'Label types', question: 'What label types can I print?' },
+  { id: 'labels-waiting', agent: 'labels', tool: 'labels_waiting', label: 'Labels to print', question: 'What labels are waiting to print?' },
   { id: 'orders-ordered', agent: 'orders', tool: 'get_orders', label: 'Orders placed', question: 'Which orders have been ordered in LS?' },
   { id: 'orders-promo', agent: 'orders', tool: 'promo_buys', label: 'Best promo buys', question: 'What are the best promo buys?' },
   { id: 'orders-stock', agent: 'orders', tool: 'get_stock', label: 'Lowest stock', question: 'Which items have the least stock on hand?' },
