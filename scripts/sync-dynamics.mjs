@@ -30,7 +30,7 @@
 // First run on a new setup:  node scripts/sync-dynamics.mjs --discover   prints the real field names for both services.
 import { createClient } from '@supabase/supabase-js'
 import { readFileSync } from 'node:fs'
-import { ITEM_FIELDS, OFFER_FIELDS, OFFER_LINE_FIELDS, PERIOD_FIELDS, PRICE_FIELDS, STOCK_FIELDS, priceLines, toPeriods, groupStock, liveOffers, offerFilter, toOffer, toOfferLine, itemFingerprint, locationFilter, planChanges, removalLooksWrong, stockFingerprint, storeProblem, toItem, toStock } from './sync-lib.mjs'
+import { ITEM_FIELDS, OFFER_FIELDS, OFFER_LINE_FIELDS, PERIOD_FIELDS, PRICE_FIELDS, STOCK_FIELDS, priceLines, toPeriods, groupStock, liveOffers, offerFilter, toOffer, toOfferLine, itemFingerprint, locationFilter, navItemFingerprint, planChanges, removalLooksWrong, stockFingerprint, storeProblem, toItem, toStock, unrangedItems } from './sync-lib.mjs'
 
 const env = (k, req = true) => {
   const v = process.env[k]
@@ -176,6 +176,21 @@ async function writeItems(sb, items) {
   console.log(`  ${items.length} ranged items: ${plan.toUpsert.length} written, ${plan.unchanged} unchanged, ${plan.toRemove.length} removed`)
 }
 
+/** Writes NAV's items that no store ranges (any status) to nav_items, for Labels and Price check. An item now ranged leaves it. */
+async function writeNavItems(sb, rows) {
+  const plan = planChanges(rows, await loadExisting(sb, 'nav_items', 'code'), 'code', navItemFingerprint)
+  const at = new Date().toISOString()
+  for (const batch of chunks(plan.toUpsert, 1000)) {
+    const { error } = await sb.from('nav_items').upsert(batch.map((r) => ({ ...r, synced_at: at })), { onConflict: 'code' })
+    if (error) throw error
+  }
+  for (const codes of chunks(plan.toRemove, 500)) {
+    const { error } = await sb.from('nav_items').delete().in('code', codes)
+    if (error) throw error
+  }
+  console.log(`  ${rows.length} items not ranged in a store (for Labels and Price check): ${plan.toUpsert.length} written, ${plan.unchanged} unchanged, ${plan.toRemove.length} removed`)
+}
+
 /** Publishes each store on its own. Returns how many stores failed and kept their previous data. */
 async function writeStock(sb, stores, byStore) {
   let failed = 0
@@ -311,6 +326,8 @@ async function main() {
     if (items.length < 100) throw new Error(`Only ${items.length} ranged items found, refusing to sync`)
     await writeItems(sb, items)
     await finishItems({ ok: true, rows: items.length, message: 'Item list synced' })
+    // Labels and Price check only: a failure here is logged and never holds up the stock.
+    try { await writeNavItems(sb, unrangedItems(all, ranged)) } catch (e) { console.error(`  Items not ranged in a store were not written: ${e.message ?? e}`) }
   } catch (e) {
     await finishItems({ ok: false, message: String(e.message ?? e).slice(0, 500) })
     if (String(e.message).includes('Dynamics rejected')) await discover().catch(() => {})

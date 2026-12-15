@@ -150,6 +150,12 @@ export function planChanges(rows, existing, key, fingerprint, { fullPull = true 
   return { toUpsert, unchanged, toRemove }
 }
 
+/** NAV items not ranged in any store, whatever their status, as `nav_items` rows: so Labels and Price check can still find them. */
+export const unrangedItems = (items, ranged) =>
+  items.filter((i) => !ranged.has(i.code)).map((i) => ({ code: i.code, description: i.description, price: i.price, status: i.status, barcode: i.barcode }))
+
+export const navItemFingerprint = (i) => hash([i.code, i.description, i.price, i.status, i.barcode])
+
 /** A sudden mass removal is far more likely a partial response than a real clear-out. */
 export const removalLooksWrong = (removeCount, activeCount) => activeCount > 0 && removeCount > Math.max(50, activeCount * 0.2)
 

@@ -28,10 +28,12 @@ interface Props {
   disabled?: boolean
   /** Shows a Scan button. Each barcode read adds one of that item, and the camera stays open for the next. */
   scan?: boolean
+  /** Looked up online when a scan, or a code typed and entered, is not in the price list (Labels: items no store ranges). */
+  lookup?: (value: string) => Promise<Item | undefined>
 }
 
 /** Find an item by code, barcode or name, choose it, give a quantity, add it. The same way an item is found when ordering. */
-export default function ItemPicker({ onAdd, onPick, card, note, bar, disabled, scan }: Props) {
+export default function ItemPicker({ onAdd, onPick, card, note, bar, disabled, scan, lookup }: Props) {
   const toast = useToast()
   const [items, setItems] = useState<Item[]>([])
   const [find, setFind] = useState('')
@@ -57,9 +59,16 @@ export default function ItemPicker({ onAdd, onPick, card, note, bar, disabled, s
     if (onPick) { setFind(''); onPick(it); return }
     setPicked(it); setFind(''); setQty(''); setTimeout(() => qtyBox.current?.focus(), 0)
   }
-  const onFindEnter = () => {
+  const onFindEnter = async () => {
     const exact = findByScan(find, byCode, byBarcode) ?? (matches.length === 1 ? matches[0] : undefined)
-    if (exact) choose(exact)
+    if (exact) return choose(exact)
+    if (!lookup || matches.length || !find.trim()) return
+    const asked = find
+    try {
+      const it = await lookup(asked)
+      if (it) choose(it)
+      else toast.info(`${asked.trim()} is not an item we know.`)
+    } catch { toast.error('Could not look that item up. Check your connection and try again.') }
   }
   const add = async () => {
     const n = Math.floor(Number(qty.replace(/[^\d]/g, '')))
@@ -74,7 +83,8 @@ export default function ItemPicker({ onAdd, onPick, card, note, bar, disabled, s
 
   const openScanner = () => { primeAudio(); setScanMsg(''); (document.activeElement as HTMLElement | null)?.blur?.(); setScanning(true) }
   const onScan = async (value: string) => {
-    const it = findByScan(value, byCode, byBarcode)
+    let it = findByScan(value, byCode, byBarcode)
+    if (!it && items.length && lookup) it = await lookup(value).catch(() => undefined)
     if (!it) { beep('miss'); setScanMsg(items.length ? `${value} is not in the price list` : 'The item list is still loading. Scan again in a moment.'); return }
     if (onPick) { beep('ok'); setScanMsg(''); onPick(it); return }
     if ((await onAdd?.({ code: it.code, description: it.description }, 1)) === false) { beep('miss'); setScanMsg(`${it.description} was not added. Scan it again.`); return }
@@ -95,7 +105,7 @@ export default function ItemPicker({ onAdd, onPick, card, note, bar, disabled, s
         <>
           <div className="findrow">
             <input ref={search} type="search" name="findItem" aria-label="Find an item" placeholder="Type a code, barcode or name…" autoComplete="off" enterKeyHint="search" value={find} disabled={disabled}
-              onChange={(e) => setFind(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), onFindEnter())} />
+              onChange={(e) => setFind(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), void onFindEnter())} />
             {scan && (
               <button type="button" className="btn scanbtn" disabled={disabled} onPointerDown={openScanner} onClick={openScanner}>
                 <svg className="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2M8 8v8M12 8v8M16 8v8" /></svg>
