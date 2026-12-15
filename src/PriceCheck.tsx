@@ -45,7 +45,7 @@ export default function PriceCheck({ stores, multi, onOrder, onQuote, onSales }:
     asked.current = v
     setState('looking'); setPicked(null)
     try {
-      const found = await api.findItems(storeId, v, true)
+      const found = await api.findItems(storeId, v)
       if (asked.current !== v || (live && typed.current !== v)) return false // a newer search has started, or the person has typed on
       setResults(found)
       setState(found.length ? 'idle' : 'none')

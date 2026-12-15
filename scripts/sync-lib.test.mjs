@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ITEM_FIELDS, PRICE_FIELDS, costOn, priceLines, OFFER_FIELDS, OFFER_LINE_FIELDS, PERIOD_FIELDS, liveOffers, memberByName, toPeriods, offerFilter, toOffer, toOfferLine, STOCK_FIELDS, bool, groupStock, itemFingerprint, locationFilter, num, planChanges, removalLooksWrong, stockFingerprint, storeProblem, toItem, toStock, unrangedItems } from './sync-lib.mjs'
+import { ITEM_FIELDS, PRICE_FIELDS, costOn, priceLines, OFFER_FIELDS, OFFER_LINE_FIELDS, PERIOD_FIELDS, liveOffers, memberByName, toPeriods, offerFilter, toOffer, toOfferLine, STOCK_FIELDS, bool, groupStock, itemFingerprint, locationFilter, num, planChanges, removalLooksWrong, stockFingerprint, storeProblem, toItem, toStock } from './sync-lib.mjs'
 
 describe('values', () => {
   it('reads NAV numbers and Yes/No', () => {
@@ -91,17 +91,6 @@ describe('planChanges', () => {
     expect(plan.toUpsert.map((r) => r.item_code)).toEqual(['B', 'E'])
     expect(plan.unchanged).toBe(1)
     expect(plan.toRemove).toEqual(['C'])
-  })
-})
-
-describe('unrangedItems', () => {
-  it('keeps every item no store ranges, whatever its status, and only the label fields', () => {
-    const item = (code, status) => ({ code, description: `${code} desc`, price: 279, status, barcode: `93${code}`, vendor_no: 'MADR001', _moq: 1 })
-    const rows = unrangedItems([item('A', 'ACTIVE'), item('MAD26142', 'NON-APL'), item('X', 'XNRX')], new Set(['A']))
-    expect(rows).toEqual([
-      { code: 'MAD26142', description: 'MAD26142 desc', price: 279, status: 'NON-APL', barcode: '93MAD26142' },
-      { code: 'X', description: 'X desc', price: 279, status: 'XNRX', barcode: '93X' },
-    ])
   })
 })
 

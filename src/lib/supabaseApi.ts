@@ -164,34 +164,28 @@ export const supabaseApi: OrdersApi = {
     return [...latest.values()]
   },
 
-  async findItems(storeId, query, everyItem = false): Promise<Product[]> {
+  async findItems(storeId, query): Promise<Product[]> {
     const clean = query.trim().replace(/[,()"%*\\]/g, ' ').replace(/\s+/g, ' ').trim()
     if (!clean) return []
-    const lookIn = async (table: 'items' | 'nav_items', columns: string): Promise<ItemRow[]> => {
-      if (!clean.includes(' ')) {
-        // A barcode (with or without leading zeros) or an exact item number.
-        const digits = /^\d+$/.test(clean) ? clean.replace(/^0+/, '') : ''
-        const forms = new Set<string>([clean, clean.toUpperCase()])
-        if (digits) for (const pad of [0, 1, 2, 3, 4, 5]) forms.add('0'.repeat(pad) + digits)
-        const { data, error } = await db().from(table).select(columns).or([...forms].flatMap((f) => [`barcode.eq.${f}`, `code.eq.${f}`]).join(',')).limit(5)
-        if (error) throw new Error(error.message)
-        if (data?.length) return data as unknown as ItemRow[]
-      }
+    let items: ItemRow[] = []
+    if (!clean.includes(' ')) {
+      // A barcode (with or without leading zeros) or an exact item number.
+      const digits = /^\d+$/.test(clean) ? clean.replace(/^0+/, '') : ''
+      const forms = new Set<string>([clean, clean.toUpperCase()])
+      if (digits) for (const pad of [0, 1, 2, 3, 4, 5]) forms.add('0'.repeat(pad) + digits)
+      const { data, error } = await db().from('items').select(ITEM_COLUMNS).or([...forms].flatMap((f) => [`barcode.eq.${f}`, `code.eq.${f}`]).join(',')).limit(5)
+      if (error) throw new Error(error.message)
+      items = (data ?? []) as ItemRow[]
+    }
+    if (!items.length) {
       // Words from the name (every word must appear), or the start of an item number.
       const words = clean.split(' ').slice(0, 5)
-      let q = db().from(table).select(columns)
+      let q = db().from('items').select(ITEM_COLUMNS)
       if (words.length === 1) q = q.or(`description.ilike.%${words[0]}%,code.ilike.${words[0]}%`)
       else for (const w of words) q = q.ilike('description', `%${w}%`)
       const { data, error } = await q.order('description').limit(30)
       if (error) throw new Error(error.message)
-      return (data ?? []) as unknown as ItemRow[]
-    }
-    let items = await lookIn('items', ITEM_COLUMNS)
-    // Labels and Price check: an item no store ranges (any status) is still found, from nav_items. Never offered for ordering.
-    if (!items.length && everyItem) {
-      items = (await lookIn('nav_items', 'code,description,price,status,barcode')).map((i) => ({
-        ...i, vendor_no: null, vendor_item_no: null, division: null, category: null, sales_uom: null, base_uom: null, blocked: false, exclude_from_replen: false,
-      }))
+      items = (data ?? []) as ItemRow[]
     }
     if (!items.length) return []
     const codes = items.map((i) => i.code)

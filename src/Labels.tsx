@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import CommitInput from './CommitInput'
 import { useConfirm } from './Confirm'
 import ItemPicker from './ItemPicker'
@@ -84,15 +84,6 @@ export default function Labels({ stores, names }: { stores: StoreRow[]; names: R
   const shared = live?.storeId === storeId ? live.queue : null
   const view: LabelSettings = draft ?? settings
   const byCode = useMemo(() => indexItems(items), [items])
-  // Items no store ranges (any status) are not in the price list: found online by scan or code, and kept here for their price.
-  const lookedUp = useRef(new Map<string, Item>())
-  const lookup = async (value: string): Promise<Item | undefined> => {
-    const v = value.trim(), digits = v.replace(/^0+/, '')
-    const found = (await api.findItems(storeId, v, true)).map(({ item: i }): Item => ({ code: i.code, description: i.description, price: i.price, status: i.status, barcode: i.barcode ?? undefined, offers: i.offers }))
-    const it = found.find((i) => i.code.toUpperCase() === v.toUpperCase() || (!!digits && i.barcode?.replace(/^0+/, '') === digits)) ?? (found.length === 1 ? found[0] : undefined)
-    if (it) lookedUp.current.set(it.code, it)
-    return it
-  }
   const split = separate && !draft
   const locked = split && !!settings.locked
   const asking = split && !settings.locked // each scan asks for its type
@@ -128,7 +119,7 @@ export default function Labels({ stores, names }: { stores: StoreRow[]; names: R
   const move = (code: string, to: Category) => void change((q) => moveInQueue(q, code, category, to), () => api.moveLabels(storeId, code, category, to))
 
   const add = async (picked: { code: string; description: string }, qty: number) => {
-    const it = byCode.get(picked.code) ?? lookedUp.current.get(picked.code)
+    const it = byCode.get(picked.code)
     const line = { code: picked.code, description: picked.description, price: it ? priceOn(it, dayOf()) : null, barcode: it?.barcode, category } // today's price: the offer price when on offer
     if (draft) return setDraft((d) => d && { ...d, queue: addToQueue(d.queue, line, qty) })
     try {
@@ -261,7 +252,7 @@ export default function Labels({ stores, names }: { stores: StoreRow[]; names: R
         <p className="note" role="status">{separated} {separated === 1 ? 'label is' : 'labels are'} waiting under a label type. Switch on Separate by label type to see {separated === 1 ? 'it' : 'them'}.</p>
       ) : null}
 
-      <ItemPicker scan onAdd={add} lookup={DEMO ? undefined : lookup} note={split ? note : undefined}
+      <ItemPicker scan onAdd={add} note={split ? note : undefined}
         onPick={asking ? (it) => { setPicked(it); setNote('') } : undefined}
         card={asking && picked ? <LabelCard key={picked.code} item={picked} onAdd={addPicked} onSkip={() => setPicked(null)} /> : undefined}
         bar={locked ? <LockBar locked={view.template} onSwap={changeTemplate} onUnlock={() => setLocked(false)} /> : undefined} />

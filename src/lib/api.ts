@@ -54,8 +54,8 @@ export interface OrdersApi {
   orderLines(orderId: string): Promise<OrderLine[]>
   /** Latest sync result per store (admin). */
   syncRuns(): Promise<SyncRun[]>
-  /** Items matching a scanned barcode, an item number, or words from the name, with this store's stock. At most 30. everyItem (Labels, Price check): when no ranged item matches, NAV items no store ranges, of any status, are looked in too. */
-  findItems(storeId: string, query: string, everyItem?: boolean): Promise<Product[]>
+  /** Items matching a scanned barcode, an item number, or words from the name, with this store's stock. At most 30. */
+  findItems(storeId: string, query: string): Promise<Product[]>
   /** Customer orders still to be ordered from the vendor, for these stores, with each item's vendor at its store. */
   customerOrders(storeIds: string[]): Promise<CustomerOrderNeed[]>
   /** Move a customer order on (ordered, arrived, collected). */
