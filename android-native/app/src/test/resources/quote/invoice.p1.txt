@@ -554,6 +554,13 @@ BT
 (Account name: ABC Pty Ltd    BSB: 063-000    Account: 1234 5678    Reference: INV-MOR-1001) Tj
 ET
 BT
+/F1 8.5 Tf
+9.7749999999999986 TL
+0. g
+42.5196850393700814 168.9621576723639009 Td
+(Please send your remittance to mornington@hsw.com.au and accountsreceivable@hsw.com.au.) Tj
+ET
+BT
 /F1 7 Tf
 8.0499999999999989 TL
 0.549 g

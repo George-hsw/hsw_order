@@ -350,7 +350,7 @@ internal fun Sent(d: ClosureDetail, offer: ReofferState?, stores: List<StoreRow>
                 ), columns = 2)
                 when {
                     r.status == "declined" -> { Text(r.declineReason, style = MaterialTheme.typography.bodyMedium); Muted("${access.who(r.respondedBy)}, ${transferWhen(r.respondedAt)}") }
-                    r.respondedAt != null -> Muted("${access.who(r.respondedBy)}, ${transferWhen(r.respondedAt)}${if (r.receivedAt != null) ". Received ${transferWhen(r.receivedAt)}" else if (r.copiedAt != null) ". Copied for NAV" else ""}")
+                    r.respondedAt != null -> Muted("${access.who(r.respondedBy)}, ${transferWhen(r.respondedAt)}${if (r.receivedAt != null) ". Received ${transferWhen(r.receivedAt)}" else if (r.copiedAt != null) ". Copied for LS" else ""}")
                     else -> Muted("Not yet")
                 }
                 if (canTakeBack(r.status)) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { DangerButton("Take back", { takeBack = r.id to storeName(r.toStoreId) }) }

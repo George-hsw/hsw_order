@@ -57,7 +57,7 @@ class MotionScreenshotTest {
                     HswButton("Sign in", {}, Modifier.fillMaxWidth())
                     HswButton("Signing in…", {}, Modifier.fillMaxWidth(), busy = true)
                     HswButton("Copy", {}, Modifier.fillMaxWidth(), primary = false, done = true)
-                    HswButton("Copy for NAV", {}, enabled = false)
+                    HswButton("Copy for LS", {}, enabled = false)
                     HswButton("Saving…", {}, primary = false, busy = true)
                 }
             }

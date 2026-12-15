@@ -1847,6 +1847,196 @@
     "measurePrint": true,
     "photos": []
    }
+  },
+  {
+   "name": "invoiceref",
+   "logo": true,
+   "settings": {
+    "legalName": "ABC Pty Ltd t/a Howards Storage World",
+    "abn": "12 345 678 901",
+    "website": "hsw.com.au",
+    "validDays": 30,
+    "dueDays": 7,
+    "howToAccept": "To accept, reply to this email or visit the store with your quote number. Prices are held until the valid-until date.",
+    "howToPay": "Pay in store with this invoice, or by bank transfer using the invoice number as the reference.",
+    "bankName": "ABC Pty Ltd",
+    "bsb": "063-000",
+    "account": "1234 5678",
+    "terms": "All prices are in AUD and include GST. Installation and delivery are quoted for the address shown and may change if site conditions differ. Special-order items may require a deposit and are non-refundable once ordered. Howards' standard returns policy applies: hsw.com.au/pricing-returns",
+    "footer": "Thank you for choosing Howards Storage World"
+   },
+   "quote": {
+    "docType": "Tax Invoice",
+    "storeName": "Mornington",
+    "number": "1001",
+    "date": "2026-01-10",
+    "validUntil": "",
+    "servedBy": "George",
+    "customerRef": "PO 4471 kitchen and laundry fit-out, job 2026-118 for the Mount Martha house, please quote this reference on every remittance advice",
+    "customer": {
+     "name": "Jo Smith",
+     "company": "",
+     "abn": "",
+     "phone": "0400 000 000",
+     "email": "jo@example.com",
+     "address": "1 Test St",
+     "suburb": "Mornington VIC 3931",
+     "deliverTo": ""
+    },
+    "lines": [
+     {
+      "code": "ANA0001",
+      "qty": "3",
+      "ownDescription": "",
+      "ownPrice": "",
+      "discPct": "10"
+     },
+     {
+      "code": "",
+      "qty": "2",
+      "ownDescription": "Custom wardrobe fit-out",
+      "ownPrice": "1000",
+      "discPct": ""
+     },
+     {
+      "code": "",
+      "qty": "",
+      "ownDescription": "",
+      "ownPrice": "",
+      "discPct": ""
+     },
+     {
+      "code": "",
+      "qty": "",
+      "ownDescription": "",
+      "ownPrice": "",
+      "discPct": ""
+     },
+     {
+      "code": "",
+      "qty": "",
+      "ownDescription": "",
+      "ownPrice": "",
+      "discPct": ""
+     },
+     {
+      "code": "",
+      "qty": "",
+      "ownDescription": "",
+      "ownPrice": "",
+      "discPct": ""
+     },
+     {
+      "code": "",
+      "qty": "",
+      "ownDescription": "",
+      "ownPrice": "",
+      "discPct": ""
+     },
+     {
+      "code": "",
+      "qty": "",
+      "ownDescription": "",
+      "ownPrice": "",
+      "discPct": ""
+     },
+     {
+      "code": "",
+      "qty": "",
+      "ownDescription": "",
+      "ownPrice": "",
+      "discPct": ""
+     },
+     {
+      "code": "",
+      "qty": "",
+      "ownDescription": "",
+      "ownPrice": "",
+      "discPct": ""
+     },
+     {
+      "code": "",
+      "qty": "",
+      "ownDescription": "",
+      "ownPrice": "",
+      "discPct": ""
+     },
+     {
+      "code": "",
+      "qty": "",
+      "ownDescription": "",
+      "ownPrice": "",
+      "discPct": ""
+     },
+     {
+      "code": "",
+      "qty": "",
+      "ownDescription": "",
+      "ownPrice": "",
+      "discPct": ""
+     },
+     {
+      "code": "",
+      "qty": "",
+      "ownDescription": "",
+      "ownPrice": "",
+      "discPct": ""
+     },
+     {
+      "code": "",
+      "qty": "",
+      "ownDescription": "",
+      "ownPrice": "",
+      "discPct": ""
+     },
+     {
+      "code": "",
+      "qty": "",
+      "ownDescription": "",
+      "ownPrice": "",
+      "discPct": ""
+     },
+     {
+      "code": "",
+      "qty": "",
+      "ownDescription": "",
+      "ownPrice": "",
+      "discPct": ""
+     },
+     {
+      "code": "",
+      "qty": "",
+      "ownDescription": "",
+      "ownPrice": "",
+      "discPct": ""
+     },
+     {
+      "code": "",
+      "qty": "",
+      "ownDescription": "",
+      "ownPrice": "",
+      "discPct": ""
+     },
+     {
+      "code": "",
+      "qty": "",
+      "ownDescription": "",
+      "ownPrice": "",
+      "discPct": ""
+     }
+    ],
+    "deliveryFee": "100",
+    "deliveryNote": "",
+    "installFee": "210",
+    "installNote": "two installers",
+    "paid": "500",
+    "dueDate": "2026-01-20",
+    "notes": "Measurements to be confirmed on site.",
+    "measurements": [],
+    "measureUnit": "mm",
+    "measurePrint": false,
+    "photos": []
+   }
   }
  ]
 }

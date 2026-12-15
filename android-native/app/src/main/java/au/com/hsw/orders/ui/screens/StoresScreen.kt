@@ -89,14 +89,14 @@ fun StoresScreen(vm: AdminViewModel) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(HswSize.spaceMd), verticalArrangement = Arrangement.spacedBy(HswSize.spaceSm)) {
         item(key = "head") {
             Column(verticalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
-                ScreenLead("Using ${active.size} of $MAX_STORES active stores.", detail = "Open a store to see who is in it and edit its details. Add and manage people under Users. The last NAV sync shows for each store.")
+                ScreenLead("Using ${active.size} of $MAX_STORES active stores.", detail = "Open a store to see who is in it and edit its details. Add and manage people under Users. The last LS sync shows for each store.")
                 HswButton("Add store", { openId = "new" }, Modifier.fillMaxWidth(), enabled = active.size < MAX_STORES, icon = ICON_PLUS)
             }
         }
         item(key = "kpis") {
             Kpis {
                 StatTile("Active stores", active.size.toString(), "of $MAX_STORES allowed", Modifier.weight(1f))
-                StatTile("NAV sync needs a look", runs?.let { syncProblems(active.map { it.id }, it).toString() } ?: "…", "failed, late or never synced", Modifier.weight(1f))
+                StatTile("LS sync needs a look", runs?.let { syncProblems(active.map { it.id }, it).toString() } ?: "…", "failed, late or never synced", Modifier.weight(1f))
                 StatTile("Without a manager", active.count { managersOf(it.id).isEmpty() }.toString(), "active stores", Modifier.weight(1f))
                 chain?.let { c -> StatTile("Sales, ${c.label}", money2(c.ty), "${c.stores} stores trading", Modifier.weight(1f)) { Delta(change(c.ty, c.ly)) } }
             }

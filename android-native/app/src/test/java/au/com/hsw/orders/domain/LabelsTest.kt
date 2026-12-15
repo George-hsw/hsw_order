@@ -91,6 +91,60 @@ class LabelsTest {
         assertEquals(listOf(item("A", 3, category = "clearance", discount = "30")), moveInQueue(q, "A", "", "clearance"))
     }
 
+    // ---------- price updates ----------
+    private val priceQueue = listOf(item("A", 2, category = PRICE), item("B", 1, category = PRICE), item("A", 3))
+
+    @Test fun priceUpdatesWaitInTheirOwnListApartFromTheStoresOwn() {
+        assertEquals(listOf("A", "B"), inCategory(priceQueue, PRICE).map { it.code })
+        assertEquals(listOf("A"), inCategory(priceQueue, "").map { it.code })
+    }
+
+    @Test fun addingAPriceUpdateToTheStoresLabelsJoinsALineAlreadyThere() {
+        val moved = moveInQueue(priceQueue, "A", PRICE, "")
+        assertEquals(listOf("B"), inCategory(moved, PRICE).map { it.code })
+        assertEquals(listOf("A" to 5), inCategory(moved, "").map { it.code to it.qty })
+        assertEquals(listOf("B" to 1), inCategory(moveInQueue(priceQueue, "B", PRICE, "hook"), "hook").map { it.code to it.qty })
+    }
+
+    // ---------- your own item ----------
+    @Test fun acceptsAnItemNumberADescriptionAndAPrice() {
+        assertEquals("", customProblem("OWN1", "Hand made basket", "24.95"))
+        assertEquals("", customProblem(" own1 ", "Basket", "$5"))
+    }
+
+    @Test fun namesWhatIsMissingOrWrong() {
+        assertEquals("Enter an item number.", customProblem("  ", "Basket", "5"))
+        assertTrue(customProblem("X".repeat(61), "Basket", "5").contains("too long"))
+        assertEquals("Enter a description.", customProblem("OWN1", " ", "5"))
+        assertTrue(customProblem("OWN1", "D".repeat(251), "5").contains("too long"))
+        for (bad in listOf("", "0", "-5", "abc", "1,50")) assertEquals(bad, "Enter a price above 0, like 24.95.", customProblem("OWN1", "Basket", bad))
+    }
+
+    @Test fun readsATypedPriceToTheCent() {
+        assertEquals(24.95, priceOf("24.95")!!, 0.0)
+        assertEquals(5.0, priceOf(" $5 ")!!, 0.0)
+        assertEquals(20.0, priceOf("19.999")!!, 0.0)
+        assertNull(priceOf("0.001"))
+    }
+
+    @Test fun anOwnItemStaysMarkedThroughTheQueueAndAPastPrint() {
+        val own = QueueItem("OWN1", "Hand made basket", 24.95, custom = true)
+        val q = addToQueue(emptyList(), own, 2)
+        assertTrue(q[0].custom)
+        assertTrue(moveInQueue(q, "OWN1", "", "hook")[0].custom)
+        assertTrue(takeFromQueue(q, listOf(Taken("OWN1", 1)))[0].custom)
+        assertTrue(regroup(expand(q))[0].custom)
+        val lines = ListSerializer(QueueItem.serializer())
+        assertTrue(Json.decodeFromString(lines, Json.encodeToString(lines, regroup(expand(q))))[0].custom)
+    }
+
+    @Test fun anOwnItemPrintsLikeAnyOtherLabel() {
+        val q = listOf(QueueItem("OWN1", "Hand made basket", 24.95, qty = 1, custom = true))
+        assertEquals("", problemOf(q[0], templateOf("shelf")))
+        val pdf = String(buildLabelsPdf(expand(q), templateOf("shelf"), PrintOptions(1, barcode = false, teal = false)).bytes(), Charsets.ISO_8859_1)
+        assertTrue(pdf.contains("OWN1"))
+    }
+
     // ---------- label prices ----------
     @Test fun worksOutTheClearancePriceToTheCent() {
         assertEquals(65.4, nowPrice(109.0, 40.0), 0.0)

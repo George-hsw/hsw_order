@@ -86,7 +86,8 @@ fun ordinal(n: Int): String {
  * Opened from a row's Details button or by scanning. Typing a quantity in the row itself never needs this.
  */
 @Composable
-fun ItemSheet(sheet: Sheet, existing: OrderLine?, refused: String?, busy: Boolean, onDone: (Int) -> Unit, onRemove: () -> Unit, onClose: () -> Unit) {
+/** [onBlock]: the store's manager can block the item at this store (as in Store preferences); left out for everyone else. */
+fun ItemSheet(sheet: Sheet, existing: OrderLine?, refused: String?, busy: Boolean, onDone: (Int) -> Unit, onRemove: () -> Unit, onClose: () -> Unit, onBlock: (() -> Unit)? = null) {
     val p = sheet.product
     val item = p.item
     val stock = p.stock
@@ -105,8 +106,15 @@ fun ItemSheet(sheet: Sheet, existing: OrderLine?, refused: String?, busy: Boolea
     fun step(d: Int) { val v = maxOf(0, (qty ?: 0) + d).toString(); field = TextFieldValue(v, TextRange(v.length)) }
     fun submit() { if (canDone && !busy && refused == null) onDone(qty!!) }
     fun num(v: Double?) = v?.let(::jsNum) ?: "–"
+    var blocking by remember(item.code) { mutableStateOf(false) }
+    if (blocking && onBlock != null) ConfirmDialog(
+        "Block ${item.description.ifEmpty { item.code }} at this store?",
+        "${if (existing != null) "It comes off this order and is" else "It is"} left out of the suggested order, Needs ordering, the bell and the order lists at this store. Other stores are not affected. Unblock it in Store preferences.",
+        if (existing != null) "Remove and block" else "Block", onConfirm = onBlock, onDismiss = { blocking = false },
+    )
 
     HswDialog(item.description, onClose) {
+        ItemPhoto(item.code, item.description.ifEmpty { item.code })
         FlowRow(horizontalArrangement = Arrangement.spacedBy(HswSize.space2xs), itemVerticalAlignment = Alignment.CenterVertically) {
             Muted(item.code + (vendor?.let { ", $it" } ?: ""))
             if (item.status.isNotEmpty() && item.status != "ACTIVE") ToneChip(item.status, Tone.Warn)
@@ -198,6 +206,7 @@ fun ItemSheet(sheet: Sheet, existing: OrderLine?, refused: String?, busy: Boolea
         }
         FlowRow(Modifier.fillMaxWidth().padding(top = HswSize.spaceXs), horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs, Alignment.End), verticalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
             if (existing != null) DangerButton("Remove from order", onRemove, enabled = !busy)
+            if (onBlock != null) HswButton(if (existing != null) "Remove and block" else "Block at this store", { blocking = true }, primary = false, enabled = !busy)
             HswButton("Cancel", onClose, primary = false)
             if (refused == null) HswButton(if (busy) "Saving…" else if (existing != null) "Update order" else "Add to order", ::submit, enabled = canDone, busy = busy)
         }
@@ -235,18 +244,18 @@ fun CopyDialog(lines: List<OrderLine>, wasCopied: Boolean, onMessage: (String) -
 
     fun copy(vendor: String): Boolean {
         val g = groups.first { it.vendor == vendor }
-        if (!copyText(context, "NAV lines", navText(g))) { onMessage("Could not copy. Select the lines and copy them by hand."); return false }
+        if (!copyText(context, "LS lines", navText(g))) { onMessage("Could not copy. Select the lines and copy them by hand."); return false }
         if (vendor !in copied) copied.add(vendor)
         if (!startedCopied && !asked) onCopied()
-        onMessage("Copied ${g.lines.size} ${if (g.lines.size == 1) "line" else "lines"} for $vendor. Paste them into NAV.")
+        onMessage("Copied ${g.lines.size} ${if (g.lines.size == 1) "line" else "lines"} for $vendor. Paste them into LS.")
         // The first time an order is copied, offer to delete it: some stores only need the app to get the lines into NAV.
         if (!startedCopied && !asked) { asked = true; askDelete = true }
         return true
     }
     val valid = ref.trim().isNotEmpty()
 
-    HswDialog("Copy for NAV", onClose) {
-        Muted("Copy the lines, then paste them into the first empty line of the NAV purchase order for this vendor. NAV fills in the costs.")
+    HswDialog("Copy for LS", onClose) {
+        Muted("Copy the lines, then paste them into the first empty line of the LS purchase order for this vendor. LS fills in the costs.")
         // A dialog is already a card: each vendor is a section between hairlines, not a card of its own.
         groups.forEach { g ->
             Rule()
@@ -259,15 +268,15 @@ fun CopyDialog(lines: List<OrderLine>, wasCopied: Boolean, onMessage: (String) -
             HswButton(if (g.vendor in copied) "Copy again" else "Copy", { if (copy(g.vendor)) check.flash() }, Modifier.fillMaxWidth(), primary = false, done = check.shown)
         }
         Rule()
-        Text("Entered in NAV?", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = HswSize.space2xs))
-        HswField("NAV order number", ref, { ref = it }, placeholder = "PO-004512", imeAction = ImeAction.Done, onDone = { if (valid) onOrdered(ref.trim()) })
+        Text("Entered in LS?", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = HswSize.space2xs))
+        HswField("LS order number", ref, { ref = it }, placeholder = "PO-004512", imeAction = ImeAction.Done, onDone = { if (valid) onOrdered(ref.trim()) })
         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs, Alignment.End), verticalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
             HswButton("Not yet", onClose, primary = false)
             HswButton("Mark as ordered", { onOrdered(ref.trim()) }, enabled = valid)
         }
     }
     if (askDelete) ConfirmDialog(
-        "Copied for NAV", "The lines are on your clipboard. Do you want to delete this order now, or keep it to record the NAV order number?",
+        "Copied for LS", "The lines are on your clipboard. Do you want to delete this order now, or keep it to record the LS order number?",
         "Delete order", onConfirm = onDelete, onDismiss = { askDelete = false }, danger = true, cancelLabel = "Keep it",
     )
 }

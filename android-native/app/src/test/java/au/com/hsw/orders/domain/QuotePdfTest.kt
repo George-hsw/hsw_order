@@ -39,7 +39,7 @@ class QuotePdfTest {
 
     @Test fun everyPageMatchesTheWeb() {
         val cases = fixtures["cases"]!!.jsonArray.map { it.jsonObject }
-        assertEquals(9, cases.size)
+        assertEquals(10, cases.size)
         for (case in cases) {
             val name = case.s("name")
             val pdf = build(case)
@@ -62,6 +62,33 @@ class QuotePdfTest {
         assertTrue(text.contains("/SMask"))
         assertTrue(text.contains("/I3 "))
         assertFalse(text.contains("/I4 "))
+    }
+
+    /** pdf.test.ts: prints the customer reference and the remittance line on an invoice only. */
+    @Test fun printsTheCustomerReferenceAndTheRemittanceLineOnAnInvoiceOnly() {
+        val case = fixtures["cases"]!!.jsonArray.map { it.jsonObject }.first { it.s("name") == "invoice" }
+        val s = settings(case["settings"]!!.jsonObject)
+        val q = emptyQuote().copy(
+            storeName = "Mornington", number = "1003", date = "2026-01-10",
+            customer = Customer(name = "Jo Smith", phone = "0400 000 000", email = "jo@example.com", address = "1 Test St", suburb = "Mornington VIC 3931"),
+        ).let { it.copy(lines = it.lines.mapIndexed { i, l -> if (i == 0) QuoteLine("ANA0001", "1") else l }) }
+        fun out(docType: String, customerRef: String, email: String): String {
+            val qq = q.copy(docType = docType, customerRef = customerRef)
+            return buildQuotePdf(qq, compute(qq, items, listOf(store.copy(email = email)), s, 1), s, null).pages.joinToString("\n")
+        }
+        val inv = out(DocType.INVOICE, "  PO 4471 kitchen  ", "mornington@hsw.com.au")
+        assertTrue(inv.contains("Customer reference:"))
+        assertTrue(inv.contains("PO 4471 kitchen"))
+        assertTrue(inv.contains("Please send your remittance to mornington@hsw.com.au and accountsreceivable@hsw.com.au."))
+        val blank = out(DocType.INVOICE, "   ", "")
+        assertFalse(blank.contains("Customer reference"))
+        assertTrue(blank.contains("Please send your remittance to accountsreceivable@hsw.com.au."))
+        val quote = out(DocType.QUOTE, "PO 4471 kitchen", "mornington@hsw.com.au")
+        assertFalse(quote.contains("Customer reference"))
+        assertFalse(quote.contains("remittance"))
+        // A saved invoice from before the field existed has no customerRef at all.
+        val old = normalise(quoteJson.decodeFromString(QuoteInput.serializer(), """{"docType":"Tax Invoice","storeName":"Mornington","number":"1003","date":"2026-01-10","customer":{"name":"Jo Smith"},"lines":[{"code":"ANA0001","qty":"1"}]}"""))
+        assertFalse(buildQuotePdf(old, compute(old, items, listOf(store), s, 1), s, null).pages.joinToString("\n").contains("Customer reference"))
     }
 
     @Test fun aMeasurementRecordHasNoTotals() {

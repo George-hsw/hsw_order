@@ -73,6 +73,8 @@ class NoticesViewModel @Inject constructor(
     private var opsAll = emptyList<Notice>()
     private var opsHidden = emptyMap<String, String>()
     private var due = emptyList<Notice>()
+    private var priceAll = emptyList<Notice>()
+    private var priceJob: Job? = null
     private var mainJob: Job? = null
     private var remJob: Job? = null
     private var opsJob: Job? = null
@@ -89,14 +91,15 @@ class NoticesViewModel @Inject constructor(
         watchJob = viewModelScope.launch {
             if (a.isOps) launch { context.watchTransfers().collect { loadOps() } } // the ops part, live (it also loads when the channel joins)
             launch { GeorgeBridge.reminders.collect { loadReminders() } }
+            if (toldOfPriceLabels(a)) launch { repo.watchPriceLabels().collect { loadPrice() } } // live: the moment some arrive or are dealt with
         }
     }
 
     /** Looks again (the bell opened, five minutes passed, or the person came back Home). */
-    fun reload() { loadMain(); loadReminders(); if (access?.isOps == true) loadOps() }
+    fun reload() { loadMain(); loadReminders(); loadPrice(); if (access?.isOps == true) loadOps() }
 
     private fun publish() {
-        val shown = visible(all + opsAll + due, hidden + opsHidden, Instant.now())
+        val shown = visible(all + priceAll + opsAll + due, hidden + opsHidden, Instant.now())
         _state.update { it.copy(shown = shown, badge = badge(shown)) }
     }
 
@@ -143,6 +146,22 @@ class NoticesViewModel @Inject constructor(
                 _state.update { it.copy(loading = false, partial = checks.any { it.isFailure }) }
                 publish()
             }
+        }
+    }
+
+    // Operations and the admin sent the price update labels, so they are not told.
+    private fun toldOfPriceLabels(a: Access) = !a.isAdmin && !a.isOps && a.stores.isNotEmpty()
+
+    // Price update labels operations sent to this person's stores. They load on their own.
+    private fun loadPrice() {
+        val a = access ?: return
+        priceJob?.cancel()
+        if (!toldOfPriceLabels(a)) { priceAll = emptyList(); return }
+        priceJob = viewModelScope.launch {
+            within { repo.priceLabelsWaiting(a.stores.map { it.id }) }.onSuccess { waiting ->
+                priceAll = buildNotices(NoticeInput(Instant.now(), false, a.stores.map { StoreRef(it.id, it.name) }, priceLabels = waiting))
+                publish()
+            } // on a failure the bell simply has nothing new about labels this time
         }
     }
 
@@ -202,8 +221,8 @@ class NoticesViewModel @Inject constructor(
 
     /** On sign-out or a change of person: nothing of the last person's stays. */
     fun clear() {
-        mainJob?.cancel(); remJob?.cancel(); opsJob?.cancel(); watchJob?.cancel()
-        access = null; all = emptyList(); opsAll = emptyList(); due = emptyList(); hidden = emptyMap(); opsHidden = emptyMap()
+        mainJob?.cancel(); remJob?.cancel(); opsJob?.cancel(); watchJob?.cancel(); priceJob?.cancel()
+        access = null; all = emptyList(); opsAll = emptyList(); due = emptyList(); priceAll = emptyList(); hidden = emptyMap(); opsHidden = emptyMap()
         _state.value = NoticesState()
     }
 }

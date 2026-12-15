@@ -137,6 +137,24 @@ class QuoteRepository @Inject constructor(private val client: SupabaseClient) {
         (lenient.parseToJsonElement(client.from("payments").select(Columns.raw("amount_cents,kind,paid_on")) { filter { eq("document_id", documentId) } }.data) as JsonArray)
             .map { payment(it.jsonObject) }
 
+    /**
+     * The suppliers each customer order's items come from (the vendor at its store, else the item's own), by document id. For finding
+     * customer orders by supplier.
+     */
+    suspend fun orderSuppliers(docs: List<DocRow>): Map<String, List<String>> {
+        val codesOf = docs.associate { d -> d.id to (d.payload?.lines?.map { it.code.trim() }?.filter { it.isNotEmpty() }?.distinct() ?: emptyList()) }
+        val codes = codesOf.values.flatten().distinct()
+        val storeIds = docs.map { it.storeId }.distinct()
+        val own = HashMap<String, String?>(); val at = HashMap<String, String?>()
+        for (part in codes.chunked(150)) { // in batches, so a long list of items still fits in one request
+            (lenient.parseToJsonElement(client.from("items").select(Columns.raw("code,vendor_no")) { filter { isIn("code", part) } }.data) as JsonArray)
+                .forEach { e -> val o = e.jsonObject; own[o.str("code") ?: ""] = o.str("vendor_no") }
+            (lenient.parseToJsonElement(client.from("store_stock").select(Columns.raw("store_id,item_code,vendor_no")) { filter { isIn("store_id", storeIds); isIn("item_code", part) } }.data) as JsonArray)
+                .forEach { e -> val o = e.jsonObject; at[(o.str("store_id") ?: "") + "|" + (o.str("item_code") ?: "")] = o.str("vendor_no") }
+        }
+        return docs.associate { d -> d.id to au.com.hsw.orders.domain.suppliersOf(codesOf[d.id] ?: emptyList()) { code -> at[d.storeId + "|" + code] ?: own[code] } }
+    }
+
     /** The latest 300 documents this person may see, newest first, with their store's name and payments. */
     suspend fun documents(): List<DocRow> =
         (lenient.parseToJsonElement(client.from("documents").select(Columns.raw(

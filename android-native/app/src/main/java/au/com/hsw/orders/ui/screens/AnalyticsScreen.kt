@@ -151,7 +151,7 @@ private fun UsageScreen(vm: AdminViewModel, onAi: () -> Unit) {
                     Kpis {
                         StatTile("People who used it", n(sum.users), "${persons.count { it.active }} active accounts", Modifier.weight(1f))
                         StatTile("Sign-ins", n(sum.sessions), modifier = Modifier.weight(1f))
-                        StatTile("Orders copied for NAV", n(sum.copied), "${sum.ordered} marked as ordered", Modifier.weight(1f))
+                        StatTile("Orders copied for LS", n(sum.copied), "${sum.ordered} marked as ordered", Modifier.weight(1f))
                         StatTile("Orders deleted", n(sum.deleted), modifier = Modifier.weight(1f))
                         StatTile("Errors", n(sum.errors), if (sum.errors > 0) "See below" else "None", Modifier.weight(1f))
                     }

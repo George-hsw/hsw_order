@@ -664,6 +664,28 @@ class OrderViewModel @Inject constructor(
         }
     }
 
+    /** From Details: the manager blocks the item at this store, as in Store preferences. A line on the order comes off first. */
+    fun sheetBlock() {
+        val sh = s.sheet ?: return
+        val p = sh.product
+        val name = p.item.description.ifEmpty { p.item.code }
+        val id = s.storeId
+        val d = derive()
+        viewModelScope.launch {
+            if (d.lineOf.containsKey(p.item.code) && !save(p, 0, sh.base)) return@launch
+            try {
+                context.setBlocked(id, p.item.code, true, "Other")
+                loadBlocked(); loadNeeds(); onSaved()
+                _state.update { it.copy(sheet = null) }
+                say("$name will no longer be ordered at ${d.storeName}.")
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                Usage.trackError("blocked items", e)
+                say("Could not block $name. Only the store’s manager can change this list.")
+            }
+        }
+    }
+
     fun sheetRemove(done: (saved: Boolean) -> Unit) {
         val sh = s.sheet ?: return
         viewModelScope.launch {
@@ -820,5 +842,5 @@ class OrderViewModel @Inject constructor(
 
 /** The cover chip for a row, as the web table works it out. */
 fun coverOf(d: OrderDerived, p: Product) = if (!d.enough) null else coverStatus(
-    p.stock?.inventory, p.stock?.qtyOnPo, soldOver(d.s.rates?.series?.get(p.item.code), COVER_WEEKS), p.stock?.qtySoldNotPosted ?: 0.0,
+    p.stock?.inventory, p.stock?.qtyOnPo, soldOver(d.s.rates?.series?.get(p.item.code), COVER_WEEKS),
 )

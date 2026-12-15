@@ -26,20 +26,20 @@ enum class Cover(val label: String, val help: String) {
     Covered("Covered", "In stock plus on order is more than the units sold"),
 }
 
-/** What the store sees as In stock: stock already net of sales not yet posted, never below zero. */
+/** What the store sees as In stock: LS's inventory, never below zero. */
 fun shownStock(inventory: Double?): Double? = inventory?.let { maxOf(0.0, it) }
 
-/** True when nothing is in stock and nothing was sold-not-posted, so the Order table shows the purple No stock tag. */
-fun noStock(inventory: Double?, soldNotPosted: Double?): Boolean = inventory != null && inventory == 0.0 && (soldNotPosted ?: 0.0) == 0.0
+/** True when nothing is in stock, so the Order table shows the purple No stock tag. */
+fun noStock(inventory: Double?): Boolean = inventory == 0.0
 
 /**
  * Red, yellow or green: stock plus what is on order, against the units sold over the weeks measured. Stock below zero is always short.
- * An item that has not sold is covered if anything is held, and short if nothing is held, unless it is a plain no-stock item (no colour).
+ * An item that has not sold is covered if anything is held, and has no colour if nothing is held (the purple No stock tag covers it).
  */
-fun coverStatus(inventory: Double?, onOrder: Double?, sold: Double, soldNotPosted: Double = 0.0): Cover? {
+fun coverStatus(inventory: Double?, onOrder: Double?, sold: Double): Cover? {
     if ((inventory ?: 0.0) < 0) return Cover.Short
     val have = maxOf(0.0, inventory ?: 0.0) + maxOf(0.0, onOrder ?: 0.0)
-    if (sold <= 0) return if (have > 0) Cover.Covered else if (soldNotPosted != 0.0) Cover.Short else null
+    if (sold <= 0) return if (have > 0) Cover.Covered else null
     return if (have < sold) Cover.Short else if (have == sold) Cover.Even else Cover.Covered
 }
 

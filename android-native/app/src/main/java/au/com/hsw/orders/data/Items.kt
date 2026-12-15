@@ -18,7 +18,6 @@ import au.com.hsw.orders.domain.OfferLineRow
 import au.com.hsw.orders.domain.groupOffers
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlin.math.abs
 
 /** One item from the price list (the web app's ItemRow). */
 @Serializable
@@ -67,44 +66,41 @@ data class StockRow(
 @Serializable
 data class Product(val item: ItemRow, val stock: StockRow?)
 
-/**
- * Actual stock: inventory less what has been sold but not yet posted in NAV. The feed's sign is not reliable
- * (-3 at one store, +2 at another, both sales), so the size is subtracted: 14 and -3 gives 11.
- */
-fun actualStock(s: StockRow): StockRow {
-    val n = s.qtySoldNotPosted ?: 0.0
-    return if (n != 0.0) s.copy(inventory = s.inventory - abs(n)) else s
-}
-
 @Singleton
 class ItemsRepository @Inject constructor(private val client: SupabaseClient) {
-    /** A barcode, an item number, or words from the name. Mirrors findItems in the web app's supabaseApi.ts. */
-    suspend fun find(storeId: String, query: String): List<Product> {
+    /**
+     * A barcode, an item number, or words from the name. Mirrors findItems in the web app's supabaseApi.ts. everyItem (Labels, Price check):
+     * when no ranged item matches, EX-APL items no store ranges are looked in too (nav_items). Never offered for ordering.
+     */
+    suspend fun find(storeId: String, query: String, everyItem: Boolean = false): List<Product> {
         val clean = query.trim().replace(Regex("""[,()"%*\\]"""), " ").replace(Regex("\\s+"), " ").trim()
         if (clean.isEmpty()) return emptyList()
-        var items = emptyList<ItemRow>()
-        if (!clean.contains(' ')) {
-            // A barcode (with or without leading zeros) or an exact item number.
-            val digits = if (clean.all { it.isDigit() }) clean.trimStart('0') else ""
-            val forms = linkedSetOf(clean, clean.uppercase())
-            if (digits.isNotEmpty()) for (pad in 0..5) forms.add("0".repeat(pad) + digits)
-            items = client.from("items").select(Columns.raw(ITEM_COLUMNS_FULL)) {
-                filter { or { forms.forEach { f -> eq("barcode", f); eq("code", f) } } }
-                limit(5)
-            }.decodeList()
-        }
-        if (items.isEmpty()) {
+        suspend fun lookIn(table: String, columns: String): List<ItemRow> {
+            if (!clean.contains(' ')) {
+                // A barcode (with or without leading zeros) or an exact item number.
+                val digits = if (clean.all { it.isDigit() }) clean.trimStart('0') else ""
+                val forms = linkedSetOf(clean, clean.uppercase())
+                if (digits.isNotEmpty()) for (pad in 0..5) forms.add("0".repeat(pad) + digits)
+                val exact = client.from(table).select(Columns.raw(columns)) {
+                    filter { or { forms.forEach { f -> eq("barcode", f); eq("code", f) } } }
+                    limit(5)
+                }.decodeList<ItemRow>()
+                if (exact.isNotEmpty()) return exact
+            }
             // Words from the name (every word must appear), or the start of an item number.
             val words = clean.split(' ').take(5)
-            items = client.from("items").select(Columns.raw(ITEM_COLUMNS_FULL)) {
+            return client.from(table).select(Columns.raw(columns)) {
                 filter {
                     if (words.size == 1) or { ilike("description", "%${words[0]}%"); ilike("code", "${words[0]}%") }
                     else words.forEach { ilike("description", "%$it%") }
                 }
                 order("description", Order.ASCENDING)
                 limit(30)
-            }.decodeList()
+            }.decodeList<ItemRow>()
         }
+        var items = lookIn("items", ITEM_COLUMNS_FULL)
+        // Labels and Price check: an EX-APL item no store ranges is still found, from nav_items.
+        if (items.isEmpty() && everyItem) items = lookIn("nav_items", "code,description,price,status,barcode")
         if (items.isEmpty()) return emptyList()
         // The same columns as the web app's findItems: a stock take needs the store's cost and when its stock last synced.
         val codes = items.map { it.code }
@@ -115,7 +111,7 @@ class ItemsRepository @Inject constructor(private val client: SupabaseClient) {
         val offers = runCatching {
             groupOffers(client.from("offer_lines").select(Columns.raw(OFFER_SELECT)) { filter { isIn("item_code", codes) } }.decodeList<OfferLineRow>())
         }.getOrDefault(emptyMap())
-        return items.map { Product(it.copy(offers = offers[it.code] ?: emptyList()), stock[it.code]?.let(::actualStock)) }
+        return items.map { Product(it.copy(offers = offers[it.code] ?: emptyList()), stock[it.code]) }
     }
 
     /** Every item's live offers (the web's liveOffers): read fresh, never kept, so an ended offer is gone. None if they cannot be read. */

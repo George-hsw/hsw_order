@@ -69,8 +69,8 @@ import au.com.hsw.orders.ui.theme.rememberReducedMotion
  * when the control is not on screen. The app behind cannot be touched while the tour is open; back skips it.
  */
 @Composable
-fun TourLayer(isAdmin: Boolean, manager: Boolean, onShow: (String?) -> Unit, onClose: () -> Unit, orders: Boolean = true) {
-    val steps = remember(isAdmin, manager, orders) { tourSteps(isAdmin, manager, orders) }
+fun TourLayer(isAdmin: Boolean, manager: Boolean, onShow: (String?) -> Unit, onClose: () -> Unit, orders: Boolean = true, ops: Boolean = false, george: Boolean = false) {
+    val steps = remember(isAdmin, manager, orders, ops) { tourSteps(isAdmin, manager, orders, ops, george) } // George is on or off for the whole tour, as when it opened
     var i by remember { mutableIntStateOf(0) }
     var moved by remember { mutableStateOf(false) }
     val step = steps[i]

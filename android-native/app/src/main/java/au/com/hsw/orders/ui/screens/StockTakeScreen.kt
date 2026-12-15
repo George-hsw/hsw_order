@@ -274,7 +274,7 @@ internal fun StockTakeBody(access: Access, s: StockTakeState, vm: StockTakeViewM
         item(key = "starthead") { SectionTitle(if (openCounts.isEmpty()) "Start a count" else "Start another") }
         item(key = "tiles") {
             Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(HswSize.spaceSm)) {
-                StartTile("Full stock take", "Count every item in the store, then copy the gains and losses for NAV.", Modifier.weight(1f), enabled = !s.starting,
+                StartTile("Full stock take", "Count every item in the store, then copy the gains and losses for LS.", Modifier.weight(1f), enabled = !s.starting,
                     note = if (openCounts.any { it.kind == "full" }) "One is open. Tap to continue it." else null, onClick = onFull)
                 StartTile("Rolling count", "Check one vendor or category, or just scan a few items, and fix the stock as you go.", Modifier.weight(1f), chosen = s.rolling, onClick = vm::toggleRolling)
             }

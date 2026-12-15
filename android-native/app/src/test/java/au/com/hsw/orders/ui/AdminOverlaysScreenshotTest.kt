@@ -70,7 +70,7 @@ class AdminOverlaysScreenshotTest {
 
     @Test fun notices() {
         val shown = listOf(
-            Notice("a", NoticeLevel.Bad, "2 orders copied for NAV and not marked ordered", "Joseph Joseph and Tansel, copied 3 days ago", Target("orders"), "Orders"),
+            Notice("a", NoticeLevel.Bad, "2 orders copied for LS and not marked ordered", "Joseph Joseph and Tansel, copied 3 days ago", Target("orders"), "Orders"),
             Notice("b", NoticeLevel.Warn, "Woden is closing: 14 items to take", "Answer by Friday", Target("transfers"), "Transfers"),
             Notice("c", NoticeLevel.Info, "Call Mrs Patel about the pantry quote", group = "Reminders", done = "r1"),
         )

@@ -51,3 +51,15 @@ fun needsByItem(needs: List<CustomerOrderNeed>, storeId: String): Map<String, Li
     }
     return m
 }
+
+/** The suppliers a customer order's items come from, each once, in order. `vendorOf` gives an item's vendor at the order's store. */
+fun suppliersOf(codes: List<String>, vendorOf: (String) -> String?): List<String> = codes.mapNotNull(vendorOf).filter { it.isNotEmpty() }.distinct().sorted()
+
+/** The same, from a saved form. */
+fun suppliersOf(payload: JsonElement?, vendorOf: (String) -> String?): List<String> = suppliersOf(codeLines(payload).map { it.first }, vendorOf)
+
+/** Whether a customer order has an item from the supplier searched for (part of the supplier number, any case). Blank finds every order. */
+fun fromSupplier(suppliers: List<String>?, search: String): Boolean {
+    val t = search.trim().uppercase()
+    return t.isEmpty() || (suppliers ?: emptyList()).any { it.uppercase().contains(t) }
+}

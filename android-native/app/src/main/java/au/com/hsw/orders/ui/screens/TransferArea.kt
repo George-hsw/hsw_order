@@ -95,8 +95,8 @@ import java.time.ZoneId
 import javax.inject.Inject
 import kotlin.math.floor
 
-/** The tabs of the Stock transfers area (web sections.ts): the store's own transfers, and for operations, Send to stores and Always in stock. */
-enum class TransferTab { Transfers, Closures, Holds }
+/** The tabs of the Stock transfers area (web sections.ts): the store's own transfers, and for operations, Send to stores, Always in stock and Labels (price update labels, the web's pushlabels). */
+enum class TransferTab { Transfers, Closures, Holds, PushLabels }
 
 /** The tabs this person may open, in the web's order, with the web's labels ("All transfers" when the store's own tab is there too). */
 fun transferTabs(access: Access): List<Pair<TransferTab, String>> = buildList {
@@ -104,6 +104,7 @@ fun transferTabs(access: Access): List<Pair<TransferTab, String>> = buildList {
     if (access.isOps) {
         add(TransferTab.Closures to if (access.inbox.isNotEmpty()) "All transfers" else "Send to stores")
         add(TransferTab.Holds to "Always in stock")
+        add(TransferTab.PushLabels to "Labels")
     }
 }
 
@@ -135,7 +136,7 @@ class TransferBadgeViewModel @Inject constructor(private val repo: ClosuresRepos
 @Composable
 fun TransferArea(access: Access, onMessage: (String) -> Unit, start: String? = null, badge: TransferBadgeViewModel = hiltViewModel()) {
     val tabs = remember(access) { transferTabs(access) }
-    // start: a web view name (transfers, closures, holds), from the bell; a tab this person cannot open falls back to their first
+    // start: a web view name (transfers, closures, holds, pushlabels), from the bell; a tab this person cannot open falls back to their first
     var tab by rememberSaveable { mutableStateOf(tabs.firstOrNull { it.first.name.lowercase() == start }?.first ?: tabs.first().first) }
     val waiting by badge.waiting.collectAsState()
     LaunchedEffect(Unit) { badge.start(access.inbox.map { it.id }) }
@@ -148,6 +149,7 @@ fun TransferArea(access: Access, onMessage: (String) -> Unit, start: String? = n
                     TransferTab.Transfers -> Scoped(t) { TransfersScreen(access, onMessage, vm = hiltViewModel()) }
                     TransferTab.Closures -> Scoped(t) { ClosuresScreen(access, onMessage, vm = hiltViewModel()) }
                     TransferTab.Holds -> Scoped(t) { HoldsScreen(onMessage, vm = hiltViewModel()) }
+                    TransferTab.PushLabels -> Scoped(t) { LabelPushScreen(access, onMessage, vm = hiltViewModel()) }
                 }
             }
         }
@@ -174,7 +176,7 @@ internal fun <T> AreaTabs(options: List<Pair<T, String>>, selected: T, onSelect:
             Row(
                 Modifier.weight(1f).heightIn(min = HswSize.hit).onPlaced { bounds[i] = it.boundsInParent() }.clip(MaterialTheme.shapes.small)
                     .clickable(role = Role.Tab) { if (!on) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick); onSelect(value) }
-                    .semantics { contentDescription = label + (if (count > 0) ", $count to copy into NAV" else "") + if (on) ", chosen" else "" }
+                    .semantics { contentDescription = label + (if (count > 0) ", $count to copy into LS" else "") + if (on) ", chosen" else "" }
                     .padding(horizontal = HswSize.spaceXs, vertical = HswSize.space2xs),
                 horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
             ) {

@@ -141,7 +141,7 @@ fun OrdersScreen(access: Access, onMessage: (String) -> Unit, vm: OrdersViewMode
             "Delete order", onConfirm = { vm.remove(a.o) }, onDismiss = { ask = null }, danger = true,
         )
         is Ask.Receive -> ConfirmDialog(
-            "Mark the ${a.o.vendorNo} order received?", "This records that ${a.o.storeName.ifEmpty { "the store" }} received it. It does not change anything in NAV.",
+            "Mark the ${a.o.vendorNo} order received?", "This records that ${a.o.storeName.ifEmpty { "the store" }} received it. It does not change anything in LS.",
             "Mark received", onConfirm = { vm.markReceived(a.o) }, onDismiss = { ask = null },
         )
         null -> Unit
@@ -173,7 +173,7 @@ internal fun OrdersBody(access: Access, s: OrdersState, vm: OrdersViewModel, onR
         item(key = "head") {
             Column(verticalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
                 ScreenLead("Every order for your ${if (multi) "stores" else "store"}, newest first")
-                HswField("Search orders", s.q, vm::setQ, placeholder = "Vendor, NAV number, person or store…")
+                HswField("Search orders", s.q, vm::setQ, placeholder = "Vendor, LS number, person or store…")
                 FilterChips(OrdersFilter.entries.map { it to it.label }, s.filter, vm::setFilter)
             }
         }
@@ -193,7 +193,7 @@ internal fun OrdersBody(access: Access, s: OrdersState, vm: OrdersViewModel, onR
                     Muted("Started ${whenOf(o.createdAt)}${if (multi) ", ${o.storeName}" else ""}, by ${who(o.createdBy)}")
                     StatGrid(listOf(
                         Stat("Lines", o.lines.toString()), Stat("Units", o.units.toString()), Stat("Cost", money(o.cost)),
-                        Stat("NAV order", o.navRef ?: "Not yet", if (o.navRef == null) HswColor.muted else HswColor.ink),
+                        Stat("LS order", o.navRef ?: "Not yet", if (o.navRef == null) HswColor.muted else HswColor.ink),
                     ))
                     FlowRow(Modifier.fillMaxWidth().padding(top = HswSize.space2xs), horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs), verticalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
                         HswButton("Open", { vm.open(o.id) }, primary = false)
@@ -215,7 +215,7 @@ private fun OrderDetail(order: OrderSummary, who: (String?) -> String, vm: Order
     HswDialog("${order.storeName}, ${order.vendorNo}, ${whenOf(order.createdAt)}", { vm.open(null) }) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs), itemVerticalAlignment = Alignment.CenterVertically) {
             StatusChip(order.status, received)
-            Muted("Started by ${who(order.createdBy)}${order.navRef?.let { ", NAV order $it" } ?: ""}")
+            Muted("Started by ${who(order.createdBy)}${order.navRef?.let { ", LS order $it" } ?: ""}")
         }
         if (received) Muted("Received ${whenOf(order.receivedAt)} by ${who(order.receivedBy)}.")
         when (val l = load) {
@@ -238,8 +238,8 @@ private fun OrderDetail(order: OrderSummary, who: (String?) -> String, vm: Order
                             }
                         }
                     }
-                    HswButton("Copy ${g.vendor} for NAV", {
-                        if (copyText(context, "NAV lines", navText(g))) onMessage("Copied ${g.lines.size} ${if (g.lines.size == 1) "line" else "lines"} for ${g.vendor}.")
+                    HswButton("Copy ${g.vendor} for LS", {
+                        if (copyText(context, "LS lines", navText(g))) onMessage("Copied ${g.lines.size} ${if (g.lines.size == 1) "line" else "lines"} for ${g.vendor}.")
                         else onMessage("Could not copy. Select the lines and copy them by hand.")
                     }, Modifier.fillMaxWidth(), primary = false)
                 }

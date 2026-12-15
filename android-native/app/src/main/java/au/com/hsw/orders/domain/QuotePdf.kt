@@ -15,6 +15,9 @@ private val INK = Rgb(0, 0, 0)
 private val RULE = Rgb(60, 60, 60)
 private fun aud(cents: Long) = "${money(cents)} AUD"
 
+/** Head office accounts receivable: every invoice asks for the remittance advice to go here as well as to the store. */
+const val REMITTANCE_EMAIL = "accountsreceivable@hsw.com.au"
+
 /** The HSW logo (public/logo.png, 861 x 230) as jsPDF stores it: its RGB pixels with the transparency as a soft mask. */
 val QUOTE_LOGO: PdfImage by lazy {
     fun read(name: String) = GZIPInputStream(PdfImage::class.java.getResourceAsStream("/$name")!!).use { it.readBytes() }
@@ -103,7 +106,17 @@ fun buildQuotePdf(q: QuoteInput, c: Computed, s: QuoteSettings, logo: PdfImage?)
         text(l1, colB, fy, bold = true, size = 8.5); text(v1, colB + 30, fy, size = 8.5)
         text(l2, colS, fy, bold = true, size = 8.5); text(v2, colS + 30, fy, size = 8.5)
     }
-    y += facts.size * 5.2 + 1
+    y += facts.size * 5.2
+    // The customer's own reference, on an invoice, only when one was typed.
+    val ref = if (isInvoice) q.customerRef.trim() else ""
+    if (ref.isNotEmpty()) {
+        text("Customer reference:", colB, y, bold = true, size = 8.5)
+        doc.setFont(false); doc.setFontSize(8.5)
+        val refLines = doc.splitTextToSize(ref, R - colB - 36)
+        refLines.forEachIndexed { i, t -> text(t, colB + 36, y + i * 4.2, size = 8.5) }
+        y += 5.2 + (refLines.size - 1) * 4.2
+    }
+    y += 1
     doc.setDrawColor(RULE); doc.setLineWidth(0.3); doc.line(M, y, R, y)
     y += 6
 
@@ -189,7 +202,7 @@ fun buildQuotePdf(q: QuoteInput, c: Computed, s: QuoteSettings, logo: PdfImage?)
     else block(if (isInvoice) "How to pay" else "How to accept this quote", listOf(
         if (isInvoice) s.howToPay else s.howToAccept,
         if (isInvoice) "Account name: ${s.bankName}    BSB: ${s.bsb}    Account: ${s.account}    Reference: ${c.docNumber}" else "Quote number: ${c.docNumber}",
-    ))
+    ) + (if (isInvoice) listOf("Please send your remittance to ${listOf(store?.email?.trim(), REMITTANCE_EMAIL).filter { !it.isNullOrEmpty() }.joinToString(" and ")}.") else emptyList()))
 
     // Terms and footer at the foot of the last page
     val terms = doc.splitTextToSize(s.terms, W - 2 * M)

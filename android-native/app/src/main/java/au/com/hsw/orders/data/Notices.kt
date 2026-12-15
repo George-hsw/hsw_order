@@ -3,7 +3,22 @@ package au.com.hsw.orders.data
 import android.content.Context
 import au.com.hsw.orders.domain.Counted
 import au.com.hsw.orders.domain.OverdueInvoice
+import au.com.hsw.orders.domain.PriceLabelRef
 import au.com.hsw.orders.domain.PromoCounted
+import au.com.hsw.orders.domain.priceLabelRefs
+import io.github.jan.supabase.postgrest.query.filter.FilterOperator
+import io.github.jan.supabase.realtime.PostgresAction
+import io.github.jan.supabase.realtime.RealtimeChannel
+import io.github.jan.supabase.realtime.channel
+import io.github.jan.supabase.realtime.postgresChangeFlow
+import io.github.jan.supabase.realtime.realtime
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlin.random.Random
 import au.com.hsw.orders.domain.ReminderRef
 import au.com.hsw.orders.domain.jsIso
 import au.com.hsw.orders.domain.parseInstant
@@ -46,6 +61,29 @@ class NoticesRepository @Inject constructor(private val client: SupabaseClient, 
         if (storeIds.isEmpty()) emptyList() else client.postgrest.rpc("new_promos_by_vendor", ids(storeIds)).rows<JsonObject>().map {
             PromoCounted(it.str("store_id").orEmpty(), it.str("vendor_no").orEmpty(), it.num("items").toInt(), it.str("starts").orEmpty(), it.str("ends").orEmpty())
         }
+
+    /** Price update labels still waiting at these stores, for the bell. A store with none is left out. */
+    suspend fun priceLabelsWaiting(storeIds: List<String>): List<PriceLabelRef> =
+        if (storeIds.isEmpty()) emptyList() else priceLabelRefs(
+            client.from("label_queue").select(Columns.raw("store_id,added_at")) { filter { eq("category", "price"); isIn("store_id", storeIds) } }
+                .rows<JsonObject>().map { it.str("store_id").orEmpty() to it.str("added_at").orEmpty() },
+        )
+
+    /** Says so whenever price update labels arrive at, or leave, a store this person can use, and when the channel joins (again). A delete cannot be filtered in Realtime, so every delete the person may see says so. */
+    fun watchPriceLabels(): Flow<Unit> = channelFlow {
+        val channel = client.channel("price-labels-${Random.nextInt(1_000_000)}")
+        val changes = channel.postgresChangeFlow<PostgresAction>(schema = "public") { table = "label_queue"; filter("category", FilterOperator.EQ, "price") }
+        val deletes = channel.postgresChangeFlow<PostgresAction.Delete>(schema = "public") { table = "label_queue" }
+        launch { changes.collect { send(Unit) } }
+        launch { deletes.collect { send(Unit) } }
+        launch { channel.status.collect { if (it == RealtimeChannel.Status.SUBSCRIBED) send(Unit) } }
+        try {
+            channel.subscribe()
+            awaitCancellation()
+        } finally {
+            withContext(NonCancellable) { runCatching { client.realtime.removeChannel(channel) } }
+        }
+    }
 
     /** Tax invoices past their due date with something still owing. */
     suspend fun overdueInvoices(storeIds: List<String>): List<OverdueInvoice> {

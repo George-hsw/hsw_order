@@ -143,6 +143,7 @@ fun OrderScreen(access: Access, jump: OrderJump?, onMessage: (String) -> Unit, o
             onDone = { q -> vm.sheetDone(q) { ok -> if (ok) afterSheet(sh.fromScan) } },
             onRemove = { vm.sheetRemove { ok -> if (ok) afterSheet(sh.fromScan) } },
             onClose = { vm.closeSheet(); afterSheet(sh.fromScan) },
+            onBlock = if (access.canManage(s.storeId) && sh.product.item.code !in d.blockedCodes) ({ vm.sheetBlock() }) else null,
         )
     }
     val order = d.order
@@ -173,7 +174,7 @@ internal fun OrderBody(access: Access, s: OrderState, d: OrderDerived, vm: Order
             }
             if (d.cat != null && d.stale) item(key = "stale") {
                 val day = d.synced?.let { au.com.hsw.orders.domain.parseInstant(it) }?.let { DateTimeFormatter.ofPattern("EEEE", au.com.hsw.orders.domain.AU).format(it.atZone(java.time.ZoneId.systemDefault())) }
-                Note("This store’s stock has not refreshed since ${day ?: "it was set up"}. Check the figures against NAV before you order.", bad = true)
+                Note("This store’s stock has not refreshed since ${day ?: "it was set up"}. Check the figures against LS before you order.", bad = true)
             }
             if (d.cat != null && s.vendor.isEmpty()) noVendorItems(access, s, d, vm)
             if (d.cat != null && s.vendor.isNotEmpty()) when (s.orderLoad) {
@@ -247,7 +248,7 @@ private fun LazyListScope.noVendorItems(access: Access, s: OrderState, d: OrderD
         val compact = vendors.isNotEmpty() && !s.needList.isNullOrEmpty()
         StateBlock(
             if (vendors.isEmpty()) "No items for this store yet" else "Choose a vendor to start an order",
-            if (vendors.isEmpty()) "Stock appears here after the nightly sync from NAV." else "A purchase order is made for one vendor. Pick one above and its whole range for this store is listed.",
+            if (vendors.isEmpty()) "Stock appears here after the nightly sync from LS." else "A purchase order is made for one vendor. Pick one above and its whole range for this store is listed.",
             compact = compact,
         )
     }
@@ -291,8 +292,8 @@ private fun LazyListScope.vendorItems(access: Access, s: OrderState, d: OrderDer
             }
         }
     }
-    if (d.order?.status == OrderStatus.COPIED && !d.editedAfterCopy) item(key = "copiednote") { Note("This order has been copied for NAV. Enter the NAV order number when it is done.") }
-    if (d.editedAfterCopy) item(key = "editednote") { Note("Lines changed after this order was copied. Copy it again before you use it in NAV.", bad = true) }
+    if (d.order?.status == OrderStatus.COPIED && !d.editedAfterCopy) item(key = "copiednote") { Note("This order has been copied for LS. Enter the LS order number when it is done.") }
+    if (d.editedAfterCopy) item(key = "editednote") { Note("Lines changed after this order was copied. Copy it again before you use it in LS.", bad = true) }
 
     item(key = "vendorhead") {
         Column(verticalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
@@ -399,8 +400,8 @@ private fun ItemRowCard(p: Product, s: OrderState, d: OrderDerived, vm: OrderVie
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(HswSize.space2xs), verticalArrangement = Arrangement.spacedBy(HswSize.space2xs)) {
             if (noOrder != null) Tag("${p.item.status.trim().uppercase()}: not orderable", noOrder, Tone.Bad)
-            if (d.isTos(p) && noOrder == null) Tag("TOS", "NAV status TOS.", Tone.Warn)
-            if (d.isNew(p)) Tag("New", "NAV marks this as a new item. See whether the store wants it.", Tone.Ok)
+            if (d.isTos(p) && noOrder == null) Tag("TOS", "LS status TOS.", Tone.Warn)
+            if (d.isNew(p)) Tag("New", "LS marks this as a new item. See whether the store wants it.", Tone.Ok)
             if (code in d.blockedCodes) Tag("Blocked here", "Blocked at this store (see Store preferences).${if (l != null) " Set the quantity to 0 to take it off the order." else ""}", Tone.Bad)
             // A promotional cost (NAV purchase prices) replaces the supplier Promotion tag; tapping it gives the normal cost.
             val promoUntil = st?.costPromoUntil
@@ -420,15 +421,15 @@ private fun ItemRowCard(p: Product, s: OrderState, d: OrderDerived, vm: OrderVie
             add(Stat("In stock", shownStock(st?.inventory)?.let(::jsNum) ?: "–"))
             add(Stat("On order", n(st?.qtyOnPo)))
             if (SHOW_SALES) add(Stat("Sold last week", n(st?.salesQty)))
-            add(Stat("MOQ", n(st?.moq)))
             add(Stat("GP", gp?.let { String.format(java.util.Locale.US, "%.1f%%", it) } ?: "–", if (gp != null && gp < 0) HswColor.error else HswColor.ink))
+            add(Stat("MOQ", n(st?.moq))) // after GP, as the web's list now has it
             // The unit cost on every row; under On order, the line cost. A promo cost is in the link blue, as on the web.
             val onOrderView = s.show == Show.Ordered && l != null
             val cost = costShown(l?.unitCost ?: st?.storeCost ?: 0.0, l?.qty, onOrderView)
             add(Stat(if (onOrderView) "Line cost" else "Cost", cost?.let(::money) ?: "No cost", if (cost != null && st?.costPromoUntil != null) HswColor.link else if (cost == null) HswColor.muted else HswColor.ink))
         })
         FlowRow(horizontalArrangement = Arrangement.spacedBy(HswSize.space2xs), verticalArrangement = Arrangement.spacedBy(HswSize.space2xs), itemVerticalAlignment = Alignment.CenterVertically) {
-            if (noStock(st?.inventory, st?.qtySoldNotPosted)) Tag("No stock", "Nothing in stock, and nothing sold that is waiting to be posted.", Tone.Purple)
+            if (noStock(st?.inventory)) Tag("No stock", "Nothing in stock.", Tone.Purple)
             cover?.let { CoverChip(it) }
             if (d.enough && r != null) {
                 val sold = soldOver(r.history?.get(code) ?: weekly, d.soldWeeks)
@@ -545,7 +546,7 @@ private fun PreparedOrder(vendor: String, weeks: Int, orderCost: Double, lines: 
             return@Column
         }
         SectionTitle("Prepared order")
-        Muted("To hold $weeks ${if (weeks == 1) "week" else "weeks"} of stock, from recent sales, stock, orders and waiting customers. Change any quantity or untick a line. Nothing is ordered until you copy it into NAV.")
+        Muted("To hold $weeks ${if (weeks == 1) "week" else "weeks"} of stock, from recent sales, stock, orders and waiting customers. Change any quantity or untick a line. Nothing is ordered until you copy it into LS.")
         if (edited) HswButton("Reset to suggestions", { qty.clear(); checked.clear() }, Modifier.fillMaxWidth(), primary = false, enabled = !busy)
         HswButton(if (busy) "Adding…" else "Add ${chosen.size} ${if (chosen.size == 1) "line" else "lines"} to the order", { onAdd(chosen.map { it.code to toQty(valueOf(it)) }) },
             Modifier.fillMaxWidth(), enabled = !busy && chosen.isNotEmpty())
@@ -622,6 +623,6 @@ private fun StickyBar(d: OrderDerived, modifier: Modifier, onCopy: () -> Unit) {
             d.mov?.let { if (!it.met) MovFlag(it, t.cost, float = true) }
         }
         // Without lines there is nothing to copy: the button stays, greyed, and does nothing (the web aria-disabled).
-        HswButton("Copy for NAV", { if (t.lines > 0) onCopy() }, enabled = t.lines > 0)
+        HswButton("Copy for LS", { if (t.lines > 0) onCopy() }, enabled = t.lines > 0)
     }
 }

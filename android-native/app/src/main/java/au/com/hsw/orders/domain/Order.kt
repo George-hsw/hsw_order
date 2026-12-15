@@ -206,10 +206,10 @@ data class Warning(val text: String, val level: Level)
 /** Why a line (or an item about to be added) needs a look. They only say so; nothing stops an order. */
 fun itemWarnings(item: ItemRow, stock: StockRow?, qty: Int): List<Warning> {
     val out = mutableListOf<Warning>()
-    if (item.blocked) out.add(Warning("Blocked in NAV. Check before you order it", Level.Warn))
+    if (item.blocked) out.add(Warning("Blocked in LS. Check before you order it", Level.Warn))
     moqNote(qty, stock?.moq ?: 1.0)?.let { out.add(Warning(it, Level.Error)) } // shown in red; it still saves
     if (vendorOf(item, stock) == null) out.add(Warning("No vendor on this item", Level.Warn))
-    if (stock?.poBlocked == true) out.add(Warning("PO blocked at this store in NAV. Check before you order it", Level.Warn))
+    if (stock?.poBlocked == true) out.add(Warning("PO blocked at this store in LS. Check before you order it", Level.Warn))
     if (stock == null) out.add(Warning("No stock record for this store", Level.Warn))
     if (item.excludeFromReplen) out.add(Warning("Excluded from replenishment", Level.Warn))
     return out

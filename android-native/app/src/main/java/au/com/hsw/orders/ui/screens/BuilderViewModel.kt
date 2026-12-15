@@ -163,7 +163,10 @@ class BuilderViewModel @Inject constructor(
     /** The deposit or payments recorded in the database, which feed the printed Paid / Balance due lines. */
     fun paidCents(st: BuilderState = s): Long =
         if (st.savedType == st.quote.docType || (st.savedType != null && st.savedType != DocType.INVOICE && st.quote.docType == DocType.INVOICE)) paidOf(st.payments) else 0L
-    fun locked(st: BuilderState = s) = st.payments.isNotEmpty() && st.quote.docType == st.savedType
+    /** Money is recorded on the document as it is saved. */
+    fun hasPayments(st: BuilderState = s) = st.payments.isNotEmpty() && st.quote.docType == st.savedType
+    /** Frozen by its money. A customer order is never frozen: after a deposit, or even paid in full, it can still change and be ticked Ordered and Arrived. */
+    fun locked(st: BuilderState = s) = hasPayments(st) && st.savedType != DocType.ORDER
     private fun effective(st: BuilderState = s): QuoteInput { val p = paidCents(st); return if (p > 0) st.quote.copy(paid = au.com.hsw.orders.domain.jsNum(p / 100.0)) else st.quote }
     fun computed(st: BuilderState = s): Computed = compute(effective(st), index.byCode, quoteStores(), settings(st.stores.firstOrNull { it.name == st.quote.storeName }), st.items?.size ?: 0)
 
@@ -377,6 +380,7 @@ class BuilderViewModel @Inject constructor(
         if (locked()) return true
         val row = selRow ?: run { say("Pick a store first."); return false }
         if (s.quote.customer.name.trim().isEmpty()) { say("Enter the customer name before saving."); return false }
+        if (hasPayments() && computed(s).totalCents < paidCents()) { say("The total cannot be less than the ${au.com.hsw.orders.domain.money(paidCents())} already paid."); return false }
         try {
             // A new document gets the store's next number now if it has none, so abandoned drafts never use one up.
             if (s.docId == null && s.quote.number.trim().isEmpty() && numberRef.isEmpty()) numberRef = repo.nextDocNumber(row.id)

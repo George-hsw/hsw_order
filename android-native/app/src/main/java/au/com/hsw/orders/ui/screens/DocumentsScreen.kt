@@ -65,7 +65,11 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-data class DocumentsState(val docs: List<DocRow>? = null, val failed: String = "", val stepping: String? = null, val deleting: String? = null)
+data class DocumentsState(
+    val docs: List<DocRow>? = null, val failed: String = "", val stepping: String? = null, val deleting: String? = null,
+    /** Document id to its items' suppliers; loaded when Customer orders is chosen. null until then, and if they could not be read. */
+    val suppliers: Map<String, List<String>>? = null,
+)
 
 /** The saved documents (the web Documents.tsx): the latest 300, with their payments. */
 @HiltViewModel
@@ -80,6 +84,14 @@ class DocumentsViewModel @Inject constructor(private val repo: QuoteRepository) 
         viewModelScope.launch {
             try { val d = repo.documents(); _state.update { it.copy(docs = d) } }
             catch (e: Exception) { e.unlessCancelled(); val m = e.message ?: "Documents could not be loaded."; _state.update { it.copy(failed = m) }; _messages.send(m) }
+        }
+    }
+
+    /** The suppliers of the customer orders in the list. Without them the list still works; the supplier search is not offered. */
+    fun loadSuppliers(docs: List<DocRow>) {
+        viewModelScope.launch {
+            try { val m = repo.orderSuppliers(docs.filter { it.docType == DocType.ORDER }); _state.update { it.copy(suppliers = m) } }
+            catch (e: Exception) { e.unlessCancelled(); Usage.trackError("order suppliers", e); _state.update { it.copy(suppliers = null) } }
         }
     }
 
@@ -129,10 +141,14 @@ fun DocumentsScreen(access: Access, refreshKey: Int, onOpen: (DocRow) -> Unit, o
     var paying by remember { mutableStateOf<DocRow?>(null) }
     var deleting by remember { mutableStateOf<DocRow?>(null) }
     val docs = s.docs
-    val shown = remember(docs, filter, type, storeFilter) { filterDocs(docs ?: emptyList(), filter, type, storeFilter) }
+    var supplier by remember { mutableStateOf("") } // customer orders: only those with an item from this supplier
+    val onOrders = type == DocType.ORDER
+    LaunchedEffect(onOrders, docs) { if (onOrders && docs != null) vm.loadSuppliers(docs) }
+    val bySupplier = if (onOrders && s.suppliers != null) supplier else ""
+    val shown = remember(docs, filter, type, storeFilter, s.suppliers, bySupplier) { filterDocs(docs ?: emptyList(), filter, type, storeFilter, s.suppliers, bySupplier) }
     val storeNames = remember(docs) { storeNamesOf(docs ?: emptyList()) }
 
-    DocumentsBody(access, s, filter, { filter = it }, type, { type = it }, storeFilter, { storeFilter = it }, shown, storeNames, onOpen, vm, onPay = { paying = it }, onDelete = { deleting = it })
+    DocumentsBody(access, s, filter, { filter = it }, type, { type = it }, storeFilter, { storeFilter = it }, shown, storeNames, onOpen, vm, onPay = { paying = it }, onDelete = { deleting = it }, supplier = supplier, onSupplier = { supplier = it })
 
     deleting?.let { d ->
         val word = docWord(d.docType)
@@ -155,7 +171,10 @@ fun DocumentsScreen(access: Access, refreshKey: Int, onOpen: (DocRow) -> Unit, o
 internal fun DocumentsBody(
     access: Access, s: DocumentsState, filter: String, onFilter: (String) -> Unit, type: String, onType: (String) -> Unit, storeFilter: String, onStore: (String) -> Unit,
     shown: List<DocRow>, storeNames: List<String>, onOpen: (DocRow) -> Unit, vm: DocumentsViewModel, onPay: (DocRow) -> Unit, onDelete: (DocRow) -> Unit,
+    supplier: String = "", onSupplier: (String) -> Unit = {},
 ) {
+    val onOrders = type == DocType.ORDER
+    val suppliers = s.suppliers
     val isAdmin = access.multi
     val showBy = access.isAdmin || access.stores.isNotEmpty() // managers and the admin see who created each document
     val docs = s.docs
@@ -165,6 +184,7 @@ internal fun DocumentsBody(
             Column(verticalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
                 docs?.let { ScreenLead("${it.size} saved ${if (it.size == 1) "document" else "documents"}") }
                 HswField("Search documents", filter, onFilter, Modifier.fillMaxWidth(), placeholder = "Search documents…")
+                if (onOrders && suppliers != null) HswField("Find customer orders by supplier", supplier, onSupplier, Modifier.fillMaxWidth(), placeholder = "Supplier…")
                 if (isAdmin) Picker("Store", listOf("" to "All stores") + storeNames.map { it to it }, storeFilter, onStore, Modifier.fillMaxWidth())
                 FilterChips(DOC_TYPES, type, onType)
             }
@@ -174,7 +194,7 @@ internal fun DocumentsBody(
             docs == null -> item(key = "loading") { LoadingBlock() }
             shown.isEmpty() -> item(key = "empty") {
                 if (docs.isEmpty()) StateBlock("No documents yet", "Quotes and invoices you save appear here. Start one from the New tab.")
-                else StateBlock("Nothing matches that search", "Try a different number, customer or type.")
+                else StateBlock("Nothing matches that search", if (onOrders && suppliers != null && supplier.trim().isNotEmpty()) "No customer order has an item from that supplier. Try another supplier number." else "Try a different number, customer or type.")
             }
             else -> animatedItems(shown, key = { it.id }, entrance = entrance) { d ->
                 val f = docFacts(d)
@@ -189,6 +209,7 @@ internal fun DocumentsBody(
                     }
                     if (isAdmin) LedgerRow("Store", d.storeName ?: "")
                     LedgerRow("Customer", d.customerName)
+                    if (onOrders) suppliers?.get(d.id)?.takeIf { it.isNotEmpty() }?.let { LedgerRow("Supplier", it.joinToString(", ")) }
                     if (showBy) LedgerRow("By", access.names[(d.createdBy ?: "").lowercase()] ?: d.createdBy ?: "–")
                     LedgerRow("Due", if (f.invoice && !d.dueDate.isNullOrEmpty()) parseDate(d.dueDate)?.let(::dateAU) ?: "–" else "–")
                     Rule()
@@ -198,7 +219,7 @@ internal fun DocumentsBody(
                         Stat("Balance", if (f.hasMoney) money(f.balance) else "–"),
                     ), columns = 3)
                     FlowRow(Modifier.padding(top = HswSize.space2xs), horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs), verticalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
-                        HswButton(if (f.paid > 0) "View" else "Open", { onOpen(d) }, primary = false)
+                        HswButton(if (f.paid > 0 && d.docType != DocType.ORDER) "View" else "Open", { onOpen(d) }, primary = false)
                         val next = d.fulfilment?.let { NEXT_STEP[it] }
                         if (d.docType == DocType.ORDER && next != null) HswButton(next.second, { vm.step(d) }, primary = false, enabled = s.stepping != d.id)
                         if (f.balance > 0 && d.status != "void" && (access.isAdmin || access.stores.any { it.id == d.storeId }))

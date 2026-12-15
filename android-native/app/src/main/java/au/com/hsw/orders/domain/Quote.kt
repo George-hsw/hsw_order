@@ -71,6 +71,7 @@ data class QuoteInput(
     val date: String = "", // yyyy-mm-dd
     val validUntil: String = "", // quotes: yyyy-mm-dd, blank = date + the default validity days
     val servedBy: String = "",
+    val customerRef: String = "", // tax invoices: the customer's own reference (a PO number, a job name), printed by the invoice number when given
     val customer: Customer = Customer(),
     val lines: List<QuoteLine> = emptyList(),
     val deliveryFee: String = "",

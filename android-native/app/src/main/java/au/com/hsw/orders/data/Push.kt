@@ -63,10 +63,10 @@ object PushModule {
 object PushNotices {
     private val TITLES = mapOf(
         "Customers" to ("Customer orders" to "Customer orders waiting to be ordered."),
-        "Orders" to ("Orders" to "Orders copied for NAV and not marked ordered, and orders to check."),
+        "Orders" to ("Orders" to "Orders copied for LS and not marked ordered, and orders to check."),
         "Stock" to ("Stock" to "Stock transfers, items to order and new items."),
         "Money" to ("Invoices" to "Invoices past their due date."),
-        "Admin" to ("Admin" to "Stores that have not refreshed from NAV, and sales weeks not loaded."),
+        "Admin" to ("Admin" to "Stores that have not refreshed from LS, and sales weeks not loaded."),
         "Security" to ("Security" to "Things to review in Analytics."),
         "Reminders" to ("Reminders" to "Reminders you saved with George, sent from the server when they fall due."),
     )

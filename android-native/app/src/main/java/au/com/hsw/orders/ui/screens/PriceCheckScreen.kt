@@ -179,15 +179,20 @@ private fun ItemCard(p: Product, canBack: Boolean, onBack: () -> Unit, queuing: 
     HswCard {
         // Back to the matches is a quiet link above the item, not another button.
         if (canBack) BackLink("Back to the list", onBack, Modifier.padding(bottom = HswSize.space2xs))
-        Text(it.description.ifBlank { it.code }, style = MaterialTheme.typography.titleLarge)
-        Text(it.code + (if (!it.barcode.isNullOrBlank()) ", barcode ${it.barcode}" else ""), style = MaterialTheme.typography.bodyMedium.tabular(), color = HswColor.muted)
+        Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(HswSize.spaceSm)) {
+            ItemPhoto(it.code, it.description.ifBlank { it.code })
+            Column(Modifier.weight(1f)) {
+                Text(it.description.ifBlank { it.code }, style = MaterialTheme.typography.titleLarge)
+                Text(it.code + (if (!it.barcode.isNullOrBlank()) ", barcode ${it.barcode}" else ""), style = MaterialTheme.typography.bodyMedium.tabular(), color = HswColor.muted)
+            }
+        }
         // The tags sit above the price, as on the web.
         if (offer != null || !it.promotion.isNullOrBlank() || (status.isNotEmpty() && status != "ACTIVE") || it.blocked) {
             Row(Modifier.padding(top = HswSize.spaceXs), horizontalArrangement = Arrangement.spacedBy(HswSize.space2xs)) {
                 if (offer != null) ToneChip("On offer", Tone.Ok)
                 if (!it.promotion.isNullOrBlank()) ToneChip("On promotion", Tone.Ok)
                 if (status.isNotEmpty() && status != "ACTIVE") ToneChip(if (status == "NEW") "New item" else status, Tone.Plain)
-                if (it.blocked) ToneChip("Blocked in NAV", Tone.Warn)
+                if (it.blocked) ToneChip("Blocked in LS", Tone.Warn)
             }
         }
         // The moment of this screen: the price, large; on offer, the regular price struck out beside it.
@@ -198,7 +203,7 @@ private fun ItemCard(p: Product, canBack: Boolean, onBack: () -> Unit, queuing: 
         Muted(when {
             offer != null -> offer.name + (if (rrp != null && rrp > offer.price) ", save ${money(Math.round((rrp - offer.price) * 100) / 100.0)}" else "") + untilText(offer).let { u -> if (u.isNotEmpty()) ", $u" else "" }
             price != null -> "Regular price including GST"
-            else -> "This item has no price in NAV"
+            else -> "This item has no price in LS"
         })
         // Members only: never the shelf price, so it sits apart in the link colour (the web's member panel).
         memberOffer?.let { m ->

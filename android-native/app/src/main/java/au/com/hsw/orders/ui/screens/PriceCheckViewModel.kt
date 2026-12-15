@@ -75,7 +75,7 @@ class PriceCheckViewModel @Inject constructor(private val items: ItemsRepository
         if (v.isEmpty() || storeId.isEmpty()) return false
         _state.update { it.copy(asked = v, lookup = Lookup.Looking, picked = null) }
         return try {
-            val found = items.find(storeId, v)
+            val found = items.find(storeId, v, everyItem = true)
             if (_state.value.asked != v || (live && _state.value.text.trim() != v)) return false // a newer search started, or the person typed on
             _state.update {
                 it.copy(

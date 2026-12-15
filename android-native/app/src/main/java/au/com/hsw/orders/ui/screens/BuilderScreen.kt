@@ -165,6 +165,7 @@ internal fun BuilderBody(
     val c = vm.computed(s)
     val paidCents = vm.paidCents(s)
     val locked = vm.locked(s)
+    val hasPayments = vm.hasPayments(s)
     val isInvoice = quote.docType == DocType.INVOICE
     val isOrder = quote.docType == DocType.ORDER
     val isMeasure = quote.docType == DocType.MEASURE
@@ -188,12 +189,13 @@ internal fun BuilderBody(
                 HswButton("Clear form", askClear, primary = false)
             }
 
-            if (locked) Column(
+            if (hasPayments) Column(
                 Modifier.fillMaxWidth().background(HswColor.accentSoft, MaterialTheme.shapes.small).padding(horizontal = HswSize.spaceMd, vertical = HswSize.spaceSm),
                 verticalArrangement = Arrangement.spacedBy(HswSize.spaceXs),
             ) {
                 Text(
-                    if (s.savedType != DocType.INVOICE) "A deposit of ${money(paidCents)} is recorded on this ${if (s.savedType == DocType.ORDER) "customer order" else "quote"}, so it can no longer be edited. You can still download the PDF."
+                    if (s.savedType == DocType.ORDER) "${if (c.balanceCents > 0) "A deposit of ${money(paidCents)} is recorded" else "This customer order is paid in full"}. It stays open: you can still change it and tick it Ordered and Arrived in Documents. The total cannot go below what has been paid."
+                    else if (s.savedType != DocType.INVOICE) "A deposit of ${money(paidCents)} is recorded on this quote, so it can no longer be edited. You can still download the PDF."
                     else "This invoice has payments recorded, so it can no longer be edited. You can still download the PDF.",
                     style = MaterialTheme.typography.bodyMedium,
                 )
@@ -210,6 +212,7 @@ internal fun BuilderBody(
                 DateField("Date", quote.date, { d -> vm.edit { it.copy(date = d) } }, enabled = enabled)
                 if (!isInvoice && !isMeasure) DateField(if (isOrder) "Expected by" else "Valid until", quote.validUntil.ifEmpty { validDefault }, { d -> vm.edit { it.copy(validUntil = d) } }, enabled = enabled)
                 QField("Served by", quote.servedBy, { v -> vm.edit { it.copy(servedBy = v) } }, hint = "first name", enabled = enabled)
+                if (isInvoice) QField("Customer reference", quote.customerRef, { v -> vm.edit { it.copy(customerRef = v.take(80)) } }, hint = "optional, prints on the invoice", enabled = enabled)
             }
 
             Block("Customer") {

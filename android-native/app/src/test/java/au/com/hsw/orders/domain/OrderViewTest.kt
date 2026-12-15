@@ -46,19 +46,17 @@ class OrderViewTest {
     @Test fun anItemThatHasNotSold() {
         assertEquals(Cover.Covered, coverStatus(5.0, 5.0, 0.0))
         assertEquals(Cover.Covered, coverStatus(0.0, 4.0, 0.0))
-        assertEquals(Cover.Short, coverStatus(0.0, 0.0, 0.0, 3.0))
-        assertNull(coverStatus(0.0, 0.0, 0.0, 0.0))
+        assertNull(coverStatus(0.0, 0.0, 0.0))
     }
 
     @Test fun shownStockAndNoStock() {
         assertEquals(0.0, shownStock(-1.0)!!, 0.0)
         assertEquals(4.0, shownStock(4.0)!!, 0.0)
         assertNull(shownStock(null))
-        assertTrue(noStock(0.0, 0.0))
-        assertTrue(noStock(0.0, null))
-        assertFalse(noStock(0.0, 2.0))
-        assertFalse(noStock(-1.0, 3.0))
-        assertFalse(noStock(3.0, 0.0))
+        assertTrue(noStock(0.0))
+        assertFalse(noStock(null))
+        assertFalse(noStock(-1.0))
+        assertFalse(noStock(3.0))
     }
 
     // ---------- which items can be ordered ----------

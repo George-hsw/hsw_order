@@ -3,14 +3,13 @@ package au.com.hsw.orders.domain
 import au.com.hsw.orders.data.OrderLine
 import au.com.hsw.orders.data.Product
 import au.com.hsw.orders.data.StockRow
-import au.com.hsw.orders.data.actualStock
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Instant
 
-/** The web app's src/lib/order.test.ts and actualStock.test.ts, case for case. */
+/** The web app's src/lib/order.test.ts, case for case. */
 class OrderTest {
     private val items = demoItems()
     private val soapDish = items.first { it.code == "ANA01092" }
@@ -156,14 +155,14 @@ class OrderTest {
     // ---------- warnings ----------
     @Test fun warningsNeverStopAnOrder() {
         val blocked = items.first { it.blocked }
-        assertTrue(itemWarnings(blocked, null, 6).map { it.text }.contains("Blocked in NAV. Check before you order it"))
+        assertTrue(itemWarnings(blocked, null, 6).map { it.text }.contains("Blocked in LS. Check before you order it"))
         assertTrue(itemWarnings(blocked, null, 6).all { it.level == Level.Warn })
         val stock = StockRow(soapDish.code, 0.0, 0.0, 0.0, null, 6.0, "ANAS001", "s", 0.0, 5.12, 3.0, false, "")
         assertEquals(emptyList<Warning>(), itemWarnings(soapDish, stock, 12))
         assertEquals(Warning("MOQ not met: the minimum is 6", Level.Error), itemWarnings(soapDish, stock, 4)[0])
         assertTrue(itemWarnings(soapDish, null, 6).map { it.text }.contains("No stock record for this store"))
         assertTrue(itemWarnings(soapDish.copy(vendorNo = null), stock.copy(vendorNo = null), 6).map { it.text }.contains("No vendor on this item"))
-        assertTrue(itemWarnings(soapDish, stock.copy(poBlocked = true), 6).map { it.text }.contains("PO blocked at this store in NAV. Check before you order it"))
+        assertTrue(itemWarnings(soapDish, stock.copy(poBlocked = true), 6).map { it.text }.contains("PO blocked at this store in LS. Check before you order it"))
     }
 
     // ---------- a vendor's range ----------
@@ -173,17 +172,4 @@ class OrderTest {
         assertEquals(listOf("ANA0001", "ANA01394", "MYH0001", "MYH0002"), codes(rangeFor(items, demoStock("s"), "MYHO001")))
         assertEquals(emptyList<Product>(), rangeFor(items, demoStock("s"), "NOBODY"))
     }
-
-    // ---------- actualStock ----------
-    private fun row(inventory: Double, sold: Double? = null) = StockRow("A", inventory, qtySoldNotPosted = sold)
-
-    @Test fun takesUnpostedSalesOffWhicheverSign() {
-        assertEquals(11.0, actualStock(row(14.0, -3.0)).inventory, 0.0)
-        assertEquals(22.0, actualStock(row(24.0, 2.0)).inventory, 0.0)
-        assertEquals(23.0, actualStock(row(24.0, -1.0)).inventory, 0.0)
-    }
-
-    @Test fun leavesStockAloneWhenNothingIsUnposted() = assertEquals(10.0, actualStock(row(10.0)).inventory, 0.0)
-
-    @Test fun canGoBelowZero() = assertEquals(-3.0, actualStock(row(2.0, -5.0)).inventory, 0.0)
 }

@@ -233,7 +233,7 @@ fun CountFinish(
     )
     if (askZero) ConfirmDialog(
         "Treat $n ${if (n == 1) "item" else "items"} as zero?",
-        "Every item with stock on the system that was not scanned will be counted as 0, so NAV gets a negative adjustment for all of it. Only do this if the whole store really has been counted.",
+        "Every item with stock on the system that was not scanned will be counted as 0, so LS gets a negative adjustment for all of it. Only do this if the whole store really has been counted.",
         "Treat as zero", onConfirm = onZero, onDismiss = { askZero = false }, danger = true,
     )
 }
@@ -258,9 +258,9 @@ fun CountNavDialog(
     val adjmt = if (tab == Side.Positive) "Positive Adjmt." else "Negative Adjmt."
 
     fun copy() {
-        if (!copyText(context, "NAV adjustment", navAdjustText(lines, tab))) return onMessage("Could not copy. Select the lines and copy them by hand.")
+        if (!copyText(context, "LS adjustment", navAdjustText(lines, tab))) return onMessage("Could not copy. Select the lines and copy them by hand.")
         if (tab !in copied) copied.add(tab)
-        onMessage("Copied ${mine.size} ${if (mine.size == 1) "line" else "lines"}. Paste them into a NAV item journal as $adjmt entries.")
+        onMessage("Copied ${mine.size} ${if (mine.size == 1) "line" else "lines"}. Paste them into an LS item journal as $adjmt entries.")
     }
     fun record() {
         if (ref.trim().isEmpty() || busy) return
@@ -271,7 +271,7 @@ fun CountNavDialog(
                 val next = onRecord(side, ref.trim())
                 onChanged(next)
                 ref = ""
-                onMessage(if (next.status == "posted") "Both adjustments are entered in NAV. This count is complete." else "${SIDE_LABEL.getValue(side)} recorded.")
+                onMessage(if (next.status == "posted") "Both adjustments are entered in LS. This count is complete." else "${SIDE_LABEL.getValue(side)} recorded.")
                 sidesToPost(next.navPosRef, next.navNegRef, split).firstOrNull()?.let { tab = it }
             } catch (e: Exception) {
                 e.unlessCancelled()
@@ -281,8 +281,8 @@ fun CountNavDialog(
         }
     }
 
-    HswDialog("Copy for NAV", onClose) {
-        Muted("NAV takes gains and losses as two kinds of item journal entry. Copy one tab, paste it into an item journal, then do the other.")
+    HswDialog("Copy for LS", onClose) {
+        Muted("LS takes gains and losses as two kinds of item journal entry. Copy one tab, paste it into an item journal, then do the other.")
         Segmented(listOf(Side.Positive to "Positive (${split.positive.size})", Side.Negative to "Negative (${split.negative.size})"), tab, { tab = it })
         Muted(SIDE_HELP.getValue(tab))
         if (mine.isEmpty()) StateBlock("Nothing to adjust", "No item came out ${if (tab == Side.Positive) "above" else "below"} the system in this count.", compact = true)
@@ -290,7 +290,7 @@ fun CountNavDialog(
             FlowRow(horizontalArrangement = Arrangement.spacedBy(HswSize.space2xs), verticalArrangement = Arrangement.spacedBy(HswSize.space2xs), itemVerticalAlignment = Alignment.CenterVertically) {
                 Text("${totals.lines} ${if (totals.lines == 1) "line" else "lines"}, ${fmtQty(totals.units)} units, ${money(totals.value)}", style = MaterialTheme.typography.titleMedium.tabular())
                 Text("at store cost", style = MaterialTheme.typography.bodyMedium)
-                if (entered != null) ToneChip("Entered in NAV", Tone.Ok) else if (tab in copied) ToneChip("Copied", Tone.Promo)
+                if (entered != null) ToneChip("Entered in LS", Tone.Ok) else if (tab in copied) ToneChip("Copied", Tone.Promo)
             }
             mine.forEach { l ->
                 Rule()
@@ -307,17 +307,17 @@ fun CountNavDialog(
             }
             // One primary at a time: Copy until this tab is copied, then Mark as entered.
             HswButton(if (tab in copied) "Copy again" else "Copy ${SIDE_LABEL.getValue(tab).lowercase()}", ::copy, Modifier.fillMaxWidth(), primary = tab !in copied || entered != null)
-            if (entered != null) Note("Entered in NAV as $entered.")
+            if (entered != null) Note("Entered in LS as $entered.")
             else {
-                Text("Entered in NAV?", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = HswSize.spaceSm))
-                HswField("NAV journal batch or document number", ref, { ref = it }, placeholder = "STOCKTAKE-001", imeAction = ImeAction.Done, onDone = ::record)
+                Text("Entered in LS?", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = HswSize.spaceSm))
+                HswField("LS journal batch or document number", ref, { ref = it }, placeholder = "STOCKTAKE-001", imeAction = ImeAction.Done, onDone = ::record)
                 FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs, Alignment.End), verticalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
                     HswButton("Not yet", onClose, primary = false)
                     HswButton(if (busy) "Saving…" else "Mark as entered", ::record, primary = tab in copied, enabled = ref.trim().isNotEmpty(), busy = busy)
                 }
             }
         }
-        if (count.status == "posted") Note("Both adjustments are entered in NAV. This count is complete.")
+        if (count.status == "posted") Note("Both adjustments are entered in LS. This count is complete.")
     }
 }
 

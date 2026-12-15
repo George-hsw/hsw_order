@@ -31,11 +31,12 @@ fun docWord(docType: String) = when (docType) { DocType.ORDER -> "customer order
 val DOC_TYPES = listOf("" to "All", DocType.QUOTE to "Quotes", DocType.ORDER to "Customer orders", DocType.INVOICE to "Invoices", DocType.MEASURE to "Measurements")
 
 /** The documents shown for a search, a type and (for the admin) a store. */
-fun filterDocs(docs: List<DocRow>, search: String, type: String, store: String): List<DocRow> {
+fun filterDocs(docs: List<DocRow>, search: String, type: String, store: String, suppliers: Map<String, List<String>>? = null, supplier: String = ""): List<DocRow> {
     val t = search.trim().lowercase()
     return docs.filter { d ->
         (type.isEmpty() || d.docType == type) && (store.isEmpty() || d.storeName == store) &&
-            (t.isEmpty() || "${d.docNumber} ${d.customerName} ${d.storeName ?: ""}".lowercase().contains(t))
+            (t.isEmpty() || "${d.docNumber} ${d.customerName} ${d.storeName ?: ""}".lowercase().contains(t)) &&
+            fromSupplier(suppliers?.get(d.id), supplier) // customer orders: only those with an item from this supplier
     }
 }
 

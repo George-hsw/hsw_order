@@ -9,6 +9,7 @@ import io.ktor.client.request.header
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsText
+import io.ktor.client.statement.readRawBytes
 import io.ktor.http.ContentType
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
@@ -53,6 +54,19 @@ class Functions @Inject constructor(private val client: SupabaseClient) {
         } catch (e: Exception) { if (e is CancellationException) throw e; throw FunctionError(fallback) }
         val o = runCatching { lenient.parseToJsonElement(res.bodyAsText()) as? JsonObject }.getOrNull()
         return res.status.isSuccess() to o
+    }
+
+    /** A function that answers with a file (an item's photo): its bytes, or null when it sent none, refused, or could not be reached. */
+    suspend fun bytes(name: String, body: JsonObject): ByteArray? {
+        val token = client.auth.currentSessionOrNull()?.accessToken ?: return null
+        val res = try {
+            http.post("${BuildConfig.SUPABASE_URL}/functions/v1/$name") {
+                header("Authorization", "Bearer $token"); header("apikey", BuildConfig.SUPABASE_ANON_KEY)
+                contentType(ContentType.Application.Json); setBody(body.toString())
+            }
+        } catch (e: Exception) { if (e is CancellationException) throw e; return null }
+        if (!res.status.isSuccess() || res.contentType()?.match(ContentType.Application.Json) == true) return null
+        return res.readRawBytes().takeIf { it.isNotEmpty() }
     }
 
     /** supabase.functions.invoke: the function's own error message when it gives one, else the fallback. */

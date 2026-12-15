@@ -59,9 +59,9 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 /** All, Counting, Waiting for NAV and In NAV: the web Counts status filter. */
-enum class CountsFilter(val status: String?, val label: String) { All(null, "All"), Open("open", "Counting"), Saved("saved", "Waiting for NAV"), Posted("posted", "In NAV") }
+enum class CountsFilter(val status: String?, val label: String) { All(null, "All"), Open("open", "Counting"), Saved("saved", "Waiting for LS"), Posted("posted", "In LS") }
 
-private val STATUS_LABEL = mapOf("open" to "Counting", "saved" to "Waiting for NAV", "posted" to "In NAV")
+private val STATUS_LABEL = mapOf("open" to "Counting", "saved" to "Waiting for LS", "posted" to "In LS")
 private val STATUS_TONE = mapOf("open" to Tone.Promo, "saved" to Tone.Warn, "posted" to Tone.Ok)
 
 @Composable
@@ -182,7 +182,7 @@ internal fun StockCountsBody(access: Access, s: CountsState, vm: StockCountsView
             Column(verticalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
                 // The bar and the tab say Counts: the first line says what the list holds.
                 ScreenLead("Every stock take for your ${if (multi) "stores" else "store"}, newest first")
-                HswField("Search counts", s.q, vm::setQ, placeholder = "Search by vendor, category, NAV number, person or store…")
+                HswField("Search counts", s.q, vm::setQ, placeholder = "Search by vendor, category, LS number, person or store…")
                 FilterChips(CountsFilter.entries.map { it to it.label }, s.filter, vm::setFilter)
             }
         }
@@ -231,7 +231,7 @@ private fun CountDetail(count: CountRow, who: (String?) -> String, lines: Loaded
         }
         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs, Alignment.End), verticalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
             HswButton("Close", { vm.open(null) }, primary = false)
-            if (list != null && differences.isNotEmpty()) HswButton("Copy for NAV", { vm.setNav(true) })
+            if (list != null && differences.isNotEmpty()) HswButton("Copy for LS", { vm.setNav(true) })
         }
     }
     if (list != null && nav) {

@@ -210,6 +210,6 @@ class StockCountsRepository @Inject constructor(private val client: SupabaseClie
         }
     }.map { r ->
         val o = r.jsonObject
-        Product(lenient.decodeFromJsonElement<ItemRow>(o.getValue("items")), actualStock(lenient.decodeFromJsonElement<StockRow>(JsonObject(o - "items"))))
+        Product(lenient.decodeFromJsonElement<ItemRow>(o.getValue("items")), lenient.decodeFromJsonElement<StockRow>(JsonObject(o - "items")))
     }
 }

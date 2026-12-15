@@ -254,7 +254,7 @@ class ClosuresTest {
     }
 
     @Test fun storeSeesToCopyThenCopiedThenDone() {
-        assertEquals("To copy into NAV", storeStatus("sent", null).first)
+        assertEquals("To copy into LS", storeStatus("sent", null).first)
         assertEquals("Copied, to mark done", storeStatus("accepted", "2026-11-17").first)
         assertEquals("Done", storeStatus("received", "2026-11-17").first)
     }

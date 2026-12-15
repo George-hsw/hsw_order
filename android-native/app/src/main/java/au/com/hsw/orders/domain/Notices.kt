@@ -33,6 +33,17 @@ data class OverdueInvoice(val storeId: String, val docNumber: String, val custom
 data class TransferRef(val id: String, val storeId: String, val fromStoreName: String, val lines: Int, val units: Int)
 /** A request that a store has answered or received, as operations hears of it. */
 data class OpsRequestRef(val id: String, val closureName: String, val fromStoreName: String, val toStoreName: String, val status: String, val declineReason: String, val at: String?)
+/** Price update labels operations sent that still wait at a store. [latest] is when the newest was sent, so a new send is heard of even after an earlier one was hidden. */
+data class PriceLabelRef(val storeId: String, val items: Int, val latest: String)
+/** One per store from its waiting price update lines (each a store id and when it was added). */
+fun priceLabelRefs(rows: List<Pair<String, String>>): List<PriceLabelRef> {
+    val by = LinkedHashMap<String, PriceLabelRef>()
+    for ((store, added) in rows) {
+        val p = by[store] ?: PriceLabelRef(store, 0, "")
+        by[store] = PriceLabelRef(store, p.items + 1, if (added > p.latest) added else p.latest)
+    }
+    return by.values.toList()
+}
 data class SyncRef(val storeId: String, val finishedAt: String, val ok: Boolean, val message: String?)
 
 data class NoticeInput(
@@ -49,6 +60,7 @@ data class NoticeInput(
     val syncs: List<SyncRef> = emptyList(),
     val transfers: List<TransferRef>? = null, // requests waiting for an answer
     val opsRequests: List<OpsRequestRef>? = null, // for operations: every request, so a store's answer is heard of
+    val priceLabels: List<PriceLabelRef>? = null, // price update labels waiting at the person's stores
     val staleAfterHours: Int? = null,
     val summary: Boolean = false, // operations and admin: counts instead of one line per order, invoice or vendor
     val salesWeekEnds: List<String>? = null, // admin: week_end (yyyy-mm-dd) of every loaded Sales week
@@ -97,11 +109,11 @@ fun buildNotices(i: NoticeInput): List<Notice> {
             "About ${aud(toOrder.sumOf { it.cost })} at cost. Open Order to review the prepared orders.", Target("order"), "Orders",
         )
         val copied = i.orders.filter { it.status == "copied" && it.copiedAt != null && dayCount(it.copiedAt, i.now) >= COPIED_DAYS }
-        if (copied.isNotEmpty()) out += Notice("sum:copied", NoticeLevel.Warn, "${plural(copied.size, "order")} copied $COPIED_DAYS+ days ago, not marked ordered${ofStores(copied.map { it.storeId })}", "The store should enter the NAV order number, or delete the order.", Target("order"), "Orders")
+        if (copied.isNotEmpty()) out += Notice("sum:copied", NoticeLevel.Warn, "${plural(copied.size, "order")} copied $COPIED_DAYS+ days ago, not marked ordered${ofStores(copied.map { it.storeId })}", "The store should enter the LS order number, or delete the order.", Target("order"), "Orders")
         val open = i.orders.filter { it.status == "open" }
         if (open.isNotEmpty()) out += Notice("sum:open", NoticeLevel.Info, "${plural(open.size, "order")} being prepared${ofStores(open.map { it.storeId })}", null, Target("order"), "Orders")
         val fresh = i.newItems.sumOf { it.items }
-        if (fresh != 0) out += Notice("sum:new", NoticeLevel.Info, "${plural(fresh, "new item")} from NAV", null, Target("order"), "Stock")
+        if (fresh != 0) out += Notice("sum:new", NoticeLevel.Info, "${plural(fresh, "new item")} from LS", null, Target("order"), "Stock")
         val sus = i.findings.orEmpty().filter { it.severity != Severity.Low }
         if (sus.isNotEmpty()) {
             val high = sus.count { it.severity == Severity.High }
@@ -125,8 +137,19 @@ fun buildNotices(i: NoticeInput): List<Notice> {
         out += Notice(
             "transfer:${t.id}", NoticeLevel.Warn,
             if (t.fromStoreName.isNotEmpty()) "Stock transfer from ${t.fromStoreName}${at(t.storeId)} to copy" else "Management asks you${at(t.storeId)} to order items",
-            "${plural(t.lines, "item")}, ${plural(t.units, "unit")} ${if (t.fromStoreName.isNotEmpty()) "to receive" else "to order"}. Copy it into NAV, then mark it done.",
+            "${plural(t.lines, "item")}, ${plural(t.units, "unit")} ${if (t.fromStoreName.isNotEmpty()) "to receive" else "to order"}. Copy it into LS, then mark it done.",
             Target("transfers", t.storeId), "Transfers",
+        )
+    }
+
+    // Price update labels from operations: there until the store has given every item a label type, or removed it.
+    for (p in i.priceLabels.orEmpty()) {
+        if (p.items < 1) continue
+        out += Notice(
+            "pricelabels:${p.storeId}:${p.latest}", NoticeLevel.Warn,
+            "Price update: ${plural(p.items, "item")}${at(p.storeId)} ${if (p.items == 1) "needs a new label" else "need new labels"}",
+            "Sent by operations for a price change. Open Labels, choose Price updates, then print.",
+            Target("labels", p.storeId), "Labels",
         )
     }
 
@@ -140,7 +163,7 @@ fun buildNotices(i: NoticeInput): List<Notice> {
             if (from) "${r.toStoreName.ifEmpty { "A store" }} ${r.status} stock from ${r.fromStoreName}" else "${r.toStoreName.ifEmpty { "A store" }} ${r.status} your request to order items",
             when (r.status) {
                 "declined" -> "${r.closureName}.${if (r.declineReason.isNotEmpty()) " They said: ${r.declineReason}." else ""} Offer it to another store."
-                "accepted" -> "${r.closureName}. They will copy it into NAV and tell you when it is ${if (from) "received" else "done"}."
+                "accepted" -> "${r.closureName}. They will copy it into LS and tell you when it is ${if (from) "received" else "done"}."
                 else -> "${r.closureName}. It is ${if (from) "received" else "done"}."
             },
             Target("closures"), "Transfers",
@@ -196,17 +219,17 @@ fun buildNotices(i: NoticeInput): List<Notice> {
     }
     fun names(l: List<StoreRef>) = l.take(5).joinToString(", ") { it.name } + if (l.size > 5) " and more" else ""
     if (i.isAdmin) {
-        if (failed.isNotEmpty()) out += Notice("syncfail", NoticeLevel.Bad, "The NAV sync failed for ${plural(failed.size, "store")}", names(failed) + ". Stores shows the reason.", Target("stores"), "Admin")
-        if (stale.isNotEmpty()) out += Notice("stale", NoticeLevel.Warn, "${plural(stale.size, "store")} ${if (stale.size == 1) "has" else "have"} not refreshed from NAV", names(stale) + ".", Target("stores"), "Admin")
+        if (failed.isNotEmpty()) out += Notice("syncfail", NoticeLevel.Bad, "The LS sync failed for ${plural(failed.size, "store")}", names(failed) + ". Stores shows the reason.", Target("stores"), "Admin")
+        if (stale.isNotEmpty()) out += Notice("stale", NoticeLevel.Warn, "${plural(stale.size, "store")} ${if (stale.size == 1) "has" else "have"} not refreshed from LS", names(stale) + ".", Target("stores"), "Admin")
     } else {
-        for (s in failed + stale) out += Notice("stale:${s.id}", NoticeLevel.Warn, "Stock${if (multi) " at ${s.name}" else ""} has not refreshed", "Check the figures against NAV before you order.", null, "Stock")
+        for (s in failed + stale) out += Notice("stale:${s.id}", NoticeLevel.Warn, "Stock${if (multi) " at ${s.name}" else ""} has not refreshed", "Check the figures against LS before you order.", null, "Stock")
     }
 
     // Orders.
     for (o in if (i.summary) emptyList() else i.orders) {
         if (o.status != "copied" || o.copiedAt == null) continue
         val days = dayCount(o.copiedAt, i.now)
-        if (days >= COPIED_DAYS) out += Notice("copied:${o.storeId}:${o.vendorNo}", NoticeLevel.Warn, "${o.vendorNo} order${at(o.storeId)} was copied $days days ago", "Enter the NAV order number and mark it ordered, or delete it if it was not used.", Target("order", o.storeId, o.vendorNo), "Orders")
+        if (days >= COPIED_DAYS) out += Notice("copied:${o.storeId}:${o.vendorNo}", NoticeLevel.Warn, "${o.vendorNo} order${at(o.storeId)} was copied $days days ago", "Enter the LS order number and mark it ordered, or delete it if it was not used.", Target("order", o.storeId, o.vendorNo), "Orders")
     }
 
     // A purchasing promotion just opened: one line per vendor for 7 days. The key matches the push's (push_new_promos), so hiding it here
@@ -219,7 +242,7 @@ fun buildNotices(i: NoticeInput): List<Notice> {
     // Information.
     val fresh = biggest(if (i.summary) emptyList() else i.newItems)
     for (l in fresh.take(NEW_CAP)) {
-        out += Notice("new:${l.storeId}:${l.vendorNo}", NoticeLevel.Info, "${plural(l.items, "new item")} in ${l.vendorNo}${at(l.storeId)}", "NAV marks them as new. See whether the store wants them.", Target("order", l.storeId, l.vendorNo, "new"), "Stock")
+        out += Notice("new:${l.storeId}:${l.vendorNo}", NoticeLevel.Info, "${plural(l.items, "new item")} in ${l.vendorNo}${at(l.storeId)}", "LS marks them as new. See whether the store wants them.", Target("order", l.storeId, l.vendorNo, "new"), "Stock")
     }
     if (fresh.size > NEW_CAP) out += Notice("new:more", NoticeLevel.Info, "${plural(fresh.size - NEW_CAP, "more vendor")} with new items", "${fresh.drop(NEW_CAP).sumOf { it.items }} new items in all.", Target("order"), "Stock")
 

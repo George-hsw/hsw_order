@@ -37,7 +37,8 @@ const val MAX_QTY = 99
 /**
  * One line in the print queue: an item and how many labels of it. price is the RRP including GST (the "was" price on a clearance
  * label); discount is the raw input, 0-100, clearance labels only. category is where the line waits: "" is the normal list (called
- * To sort when the store separates by type), otherwise the label type it was sorted into.
+ * To sort when the store separates by type), a label type it was sorted into, or [PRICE]. custom marks an item staff typed in themselves
+ * for something not on the system: its number, description and price can be edited.
  */
 @Serializable
 data class QueueItem(
@@ -48,7 +49,11 @@ data class QueueItem(
     val qty: Int = 0,
     val discount: String = "",
     val category: String = "",
+    val custom: Boolean = false,
 )
+
+/** Price updates: items operations sent to the store for a price change, waiting to be given a label type. */
+const val PRICE = "price"
 
 /** Printed or cleared quantities of a line. */
 data class Taken(val code: String, val qty: Int, val category: String = "")
@@ -143,6 +148,24 @@ fun moveInQueue(queue: List<QueueItem>, code: String, from: String, to: String):
 fun problemOf(i: QueueItem, t: LabelTemplate): String {
     if (i.price == null || i.price <= 0) return "No price"
     if (t.clearance && discountOf(i.discount) == null) return "Add a discount %"
+    return ""
+}
+
+/** A typed price as dollars to the cent, or null when it is not a price above 0. */
+fun priceOf(raw: String): Double? {
+    val t = raw.trim().removePrefix("$")
+    if (!Regex("^[0-9]+(\\.[0-9]+)?$").matches(t)) return null
+    val n = Math.round(t.toDouble() * 100) / 100.0
+    return if (n > 0 && n < 1e10) n else null
+}
+
+/** What is wrong with an item staff typed in themselves (empty when it is fine). The price is as typed. */
+fun customProblem(code: String, description: String, price: String): String {
+    if (code.trim().isEmpty()) return "Enter an item number."
+    if (code.trim().length > 60) return "The item number is too long (60 characters at most)."
+    if (description.trim().isEmpty()) return "Enter a description."
+    if (description.trim().length > 250) return "The description is too long (250 characters at most)."
+    if (priceOf(price) == null) return "Enter a price above 0, like 24.95."
     return ""
 }
 

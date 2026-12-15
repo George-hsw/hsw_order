@@ -13,6 +13,7 @@ import au.com.hsw.orders.domain.LabelJob
 import au.com.hsw.orders.domain.LabelSettings
 import au.com.hsw.orders.domain.LabelTemplate
 import au.com.hsw.orders.domain.MAX_QTY
+import au.com.hsw.orders.domain.PRICE
 import au.com.hsw.orders.domain.PriceIndex
 import au.com.hsw.orders.domain.PriceItem
 import au.com.hsw.orders.domain.PrintOptions
@@ -63,6 +64,7 @@ data class LabelsState(
     val prefsFailed: Boolean = false, // the switch could not be read: Labels works as one list
     val sep: Pair<String, Boolean>? = null, // the store's switch, tagged with its store
     val sorting: Boolean = false, // looking at the items not yet given a type
+    val pricing: Boolean = false, // looking at the price updates operations sent
     val picked: PriceItem? = null, // asked about on the card
     val note: String = "",
     val items: List<PriceItem> = emptyList(), // the price list, for the item finder and each line's price and barcode
@@ -79,10 +81,14 @@ class LabelsView(s: LabelsState) {
     val locked = split && s.settings.locked
     val asking = split && !s.settings.locked // each scan asks for its type
     val toSort = labelCount(inCategory(shared ?: emptyList(), ""))
-    val separated = labelCount(shared ?: emptyList()) - toSort
-    val onToSort = split && !locked && s.sorting && toSort > 0
-    val category: String = if (!split || onToSort) "" else view.template
-    val t: LabelTemplate = templateOf(if (onToSort) "shelf" else view.template) // the unsorted list shows as plain price lines
+    val priceUpdates = labelCount(inCategory(shared ?: emptyList(), PRICE)) // sent by operations; the button shows only while some wait
+    val separated = labelCount(shared ?: emptyList()) - toSort - priceUpdates
+    val onPrice = s.draft == null && s.pricing && priceUpdates > 0
+    val onToSort = split && !locked && s.sorting && toSort > 0 && !onPrice
+    val plain = onToSort || onPrice // a list to give types to, not to print from
+    val base: String = if (!split || onToSort) "" else view.template // where a scan or search adds
+    val category: String = if (onPrice) PRICE else base // the list on screen
+    val t: LabelTemplate = templateOf(if (plain) "shelf" else view.template) // these lists show as plain price lines
     // A clearance line with no discount of its own takes this device's usual discount.
     val queue: List<QueueItem> = (s.draft?.queue ?: inCategory(shared ?: emptyList(), category)).map { if (t.clearance && it.discount.isEmpty()) it.copy(discount = view.defaultDiscount) else it }
     val per = perSheet(t)
@@ -95,6 +101,9 @@ class LabelsView(s: LabelsState) {
     val loading = s.draft == null && (shared == null || (!known && !s.prefsFailed))
     fun countIn(id: String) = if (split) labelCount(inCategory(shared ?: emptyList(), id)) else 0
 }
+
+/** An item staff type in themselves, for anything not on the system (the web's OwnItem). */
+data class OwnItem(val code: String, val description: String, val price: Double, val qty: Int)
 
 /** A print of the label sheets, to give to the share sheet. */
 class LabelSheet(val bytes: ByteArray)
@@ -114,6 +123,8 @@ class LabelsViewModel @Inject constructor(private val repo: LabelsRepository, pr
     private var storeJobs = listOf<Job>()
     private var waitingJob: Job? = null
     private var jobsJob: Job? = null
+    // EX-APL items no store ranges are not in the price list: found online by scan or code, and kept here for their price.
+    private val lookedUp = HashMap<String, PriceItem>()
 
     private fun say(m: String) { _messages.tryEmit(m) }
 
@@ -149,7 +160,7 @@ class LabelsViewModel @Inject constructor(private val repo: LabelsRepository, pr
 
     fun changeStore(id: String) {
         if (id == s.storeId) return
-        _state.update { it.copy(storeId = id, draft = null, picked = null, note = "", sorting = false) }
+        _state.update { it.copy(storeId = id, draft = null, picked = null, note = "", sorting = false, pricing = false) }
         loadStore()
     }
 
@@ -204,11 +215,12 @@ class LabelsViewModel @Inject constructor(private val repo: LabelsRepository, pr
 
     fun changeTemplate(id: String) {
         val split = v.split
-        _state.update { it.copy(sorting = false) }
+        _state.update { it.copy(sorting = false, pricing = false) }
         patch { if (split) it.copy(template = id) else it.copy(template = id, startAt = 1) }
     }
 
-    fun showToSort() { _state.update { it.copy(sorting = true) }; setLocked(false) }
+    fun showToSort() { _state.update { it.copy(sorting = true, pricing = false) }; setLocked(false) }
+    fun showPrice() = _state.update { it.copy(pricing = true, sorting = false) }
     fun setLocked(on: Boolean) { _state.update { it.copy(note = "") }; setSettings { it.copy(locked = on) } }
     fun setDefaultDiscount(d: String) = patch { it.copy(defaultDiscount = d) }
     fun setBarcode(on: Boolean) = patch { it.copy(barcode = on) }
@@ -261,10 +273,58 @@ class LabelsViewModel @Inject constructor(private val repo: LabelsRepository, pr
         change({ moveInQueue(it, code, from, to) }) { repo.moveLabels(id, code, from, to) }
     }
 
-    /** From the item finder: adds the labels to the list in view. Returns false to keep the item and quantity on screen. */
+    /** Price updates, in a store with one list: everything joins that list, where the type is chosen as usual. */
+    fun addAllToList() {
+        val id = s.storeId; val queue = v.queue
+        change({ q -> queue.fold(q) { all, i -> moveInQueue(all, i.code, PRICE, "") } }) { for (i in queue) repo.moveLabels(id, i.code, PRICE, "") }
+    }
+
+    /**
+     * Looks a scanned or typed value up online when it is not in the price list (an EX-APL item no store ranges). The item found is kept for
+     * its price. Null when there is none; throws when it cannot be looked up.
+     */
+    suspend fun lookup(value: String): PriceItem? {
+        val v = value.trim(); val digits = v.trimStart('0')
+        val found = itemsRepo.find(s.storeId, v, everyItem = true).map { p -> PriceItem(p.item.code, p.item.description, p.item.price, p.item.status, p.item.barcode?.takeIf { b -> b.isNotEmpty() }, p.item.offers) }
+        val it = found.firstOrNull { i -> i.code.uppercase() == v.uppercase() || (digits.isNotEmpty() && i.barcode?.trimStart('0') == digits) } ?: found.singleOrNull()
+        if (it != null) lookedUp[it.code] = it
+        return it
+    }
+
+    /**
+     * Saves an item staff typed in themselves: a new one, or (with [line]) a change to one already waiting. Its number cannot be one the
+     * system has: that item is found by search. Returns what went wrong, or null when it is saved.
+     */
+    suspend fun saveOwn(line: QueueItem?, o: OwnItem): String? {
+        val vw = v; val id = s.storeId
+        if (line?.code != o.code) {
+            try {
+                val known = PriceIndex(s.items).byCode.containsKey(o.code) || itemsRepo.find(id, o.code, everyItem = true).any { it.item.code.uppercase() == o.code }
+                if (known) return "${o.code} is on the system. Find it in the search instead."
+            } catch (e: Exception) { e.unlessCancelled(); Usage.trackError("label queue", e); return "Could not check that item number. Check your connection and try again." }
+            if (line != null && vw.queue.any { it.code == o.code }) return "${o.code} is already waiting in this list."
+        }
+        if (line != null) {
+            val category = vw.category
+            change({ q -> q.map { if (it.code == line.code && it.category == category) it.copy(code = o.code, description = o.description, price = o.price) else it } }) {
+                repo.setQueuedLabel(id, line.code, null, null, category, newCode = o.code, description = o.description, price = o.price)
+            }
+        } else {
+            val added = QueueItem(o.code, o.description, o.price, category = vw.base, custom = true)
+            val d = s.draft
+            if (d != null) _state.update { st -> st.copy(draft = d.copy(queue = addToQueue(d.queue, added, o.qty))) }
+            else {
+                try { repo.queueLabel(id, added.copy(qty = o.qty)); loadWaiting() }
+                catch (e: Exception) { e.unlessCancelled(); Usage.trackError("label queue", e); return "Could not add it. Check your connection and try again." }
+            }
+        }
+        return null
+    }
+
+    /** From the item finder: adds the labels to the list a scan or search adds to. Returns false to keep the item and quantity on screen. */
     suspend fun add(code: String, description: String, qty: Int): Boolean {
-        val it = PriceIndex(s.items).byCode[code]
-        val line = QueueItem(code, description, it?.let { i -> priceOn(i.price, i.offers, dayOf()) }, it?.barcode, category = v.category)
+        val it = PriceIndex(s.items).byCode[code] ?: lookedUp[code]
+        val line = QueueItem(code, description, it?.let { i -> priceOn(i.price, i.offers, dayOf()) }, it?.barcode, category = v.base)
         val d = s.draft
         if (d != null) { _state.update { st -> st.copy(draft = d.copy(queue = addToQueue(d.queue, line, qty))) }; return true }
         return try {
@@ -293,7 +353,7 @@ class LabelsViewModel @Inject constructor(private val repo: LabelsRepository, pr
     fun clearAll() {
         val vw = v
         take(vw.queue.map { Taken(it.code, it.qty, it.category) })
-        if (!vw.onToSort) setStartAt(1)
+        if (!vw.plain) setStartAt(1)
     }
 
     // ---------- Printing and past prints ----------

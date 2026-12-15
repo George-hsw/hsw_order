@@ -48,7 +48,7 @@ object OrderStatus {
     const val OPEN = "open"
     const val COPIED = "copied"
     const val ORDERED = "ordered"
-    val LABEL = mapOf(OPEN to "Open", COPIED to "Copied", ORDERED to "Ordered in NAV")
+    val LABEL = mapOf(OPEN to "Open", COPIED to "Copied", ORDERED to "Ordered in LS")
 }
 
 @Serializable
@@ -206,7 +206,7 @@ class OrdersRepository @Inject constructor(private val client: SupabaseClient, p
         }
         val list = rows.map { r ->
             val o = r.jsonObject
-            Product(lenient.decodeFromJsonElement<ItemRow>(o.getValue("items")), actualStock(lenient.decodeFromJsonElement<StockRow>(JsonObject(o - "items"))))
+            Product(lenient.decodeFromJsonElement<ItemRow>(o.getValue("items")), lenient.decodeFromJsonElement<StockRow>(JsonObject(o - "items")))
         }
         synchronized(rangeCache) { rangeCache[key] = RangeHit(System.currentTimeMillis(), sync, list) }
         if (sync != null) persist.set("range|$key", sync, products, list)

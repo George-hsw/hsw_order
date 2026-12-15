@@ -18,11 +18,11 @@ val AREAS = listOf(
     Area(AreaId.Quote, "Customer order", "Quotes, tax invoices, payments and Tansel pull-outs.", icon = "M7 3h7l5 5v13H7z M14 3v5h5 M10 13h6 M10 17h6"),
     Area(AreaId.Order, "Order", "Order stock, and find past orders.", icon = "M3 8l9-5 9 5v8l-9 5-9-5z M3 8l9 5 9-5 M12 13v8"),
     Area(
-        AreaId.Transfer, "Stock transfers", "Stock sent to your store by management, to copy into NAV.",
-        opsLabel = "Send to stores", opsBlurb = "Send a list of items to all stores or some, or share a closing store’s stock, and see how stores answer.",
+        AreaId.Transfer, "Stock transfers", "Stock sent to your store by management, to copy into LS.",
+        opsLabel = "Send to stores", opsBlurb = "Send a list of items to all stores or some, or share a closing store’s stock, and see how stores answer. Send price update labels.",
         icon = "M4 8h13 M13 4l4 4-4 4 M20 16H7 M11 12l-4 4 4 4",
     ),
-    Area(AreaId.StockTake, "Stock take", "Count the whole store, or one vendor or category, and copy the adjustments for NAV.", icon = "M9 4h6l1 2h3v14H5V6h3z M9 13l2 2 4-4"),
+    Area(AreaId.StockTake, "Stock take", "Count the whole store, or one vendor or category, and copy the adjustments for LS.", icon = "M9 4h6l1 2h3v14H5V6h3z M9 13l2 2 4-4"),
     Area(AreaId.Price, "Price check", "Scan an item for its price and stock, see how it has sold.", icon = "M3 12V4h8l10 10-8 8z M7.5 7.5h.01"),
     Area(AreaId.Labels, "Labels", "Print shelf and clearance labels, and reprint an earlier job.", icon = "M4 5h7v6H4z M13 5h7v6h-7z M4 13h7v6H4z M13 13h7v6h-7z"),
     Area(AreaId.Sales, "Sales", "See how your store is selling and what to act on.", icon = "M4 20h16 M7 20v-7 M12 20V6 M17 20v-9"),
@@ -71,7 +71,7 @@ fun greeting(hour: Int, name: String): String {
 fun areaOfView(view: String): AreaId = when (view) {
     "new", "docs", "reports", "tansel" -> AreaId.Quote
     "order", "orders" -> AreaId.Order
-    "transfers", "closures", "holds" -> AreaId.Transfer
+    "transfers", "closures", "holds", "pushlabels" -> AreaId.Transfer
     "count", "counts" -> AreaId.StockTake
     "price" -> AreaId.Price
     "labels" -> AreaId.Labels

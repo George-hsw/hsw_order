@@ -39,8 +39,8 @@ object Kinds {
 }
 
 val KIND_LABEL = mapOf(
-    "session_start" to "Signed in", "tab_view" to "Opened a tab", "order_started" to "Started an order", "order_copied" to "Copied an order for NAV",
-    "order_ordered" to "Marked ordered in NAV", "order_deleted" to "Deleted an order", "sales_view" to "Looked at sales", "upload" to "Uploaded sales reports",
+    "session_start" to "Signed in", "tab_view" to "Opened a tab", "order_started" to "Started an order", "order_copied" to "Copied an order for LS",
+    "order_ordered" to "Marked ordered in LS", "order_deleted" to "Deleted an order", "sales_view" to "Looked at sales", "upload" to "Uploaded sales reports",
     "error" to "Hit an error", "sign_in_location" to "Shared where they signed in",
 )
 

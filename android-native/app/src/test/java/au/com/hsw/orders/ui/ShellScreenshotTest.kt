@@ -77,7 +77,7 @@ class ShellScreenshotTest {
     private val monday = java.time.LocalDateTime.of(2026, 12, 14, 9, 0)
     private val needs = listOf(
         au.com.hsw.orders.domain.Notice("promo:s1:SHEL001:2026-12-10", au.com.hsw.orders.domain.NoticeLevel.Info, "New promotion buying period open now: SHEL001", "14 items on a promotional cost until 24 Dec. Ask George for the best promo buys.", au.com.hsw.orders.domain.Target("order", "s1", "SHEL001", "promo"), "Orders"),
-        au.com.hsw.orders.domain.Notice("copied", au.com.hsw.orders.domain.NoticeLevel.Bad, "2 orders copied for NAV and not marked ordered", null, au.com.hsw.orders.domain.Target("orders"), "Orders"),
+        au.com.hsw.orders.domain.Notice("copied", au.com.hsw.orders.domain.NoticeLevel.Bad, "2 orders copied for LS and not marked ordered", null, au.com.hsw.orders.domain.Target("orders"), "Orders"),
         au.com.hsw.orders.domain.Notice("closing", au.com.hsw.orders.domain.NoticeLevel.Warn, "Woden is closing: 14 items to take", null, au.com.hsw.orders.domain.Target("transfers"), "Transfers"),
     )
 

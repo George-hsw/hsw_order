@@ -19,6 +19,22 @@ class CustomerOrdersTest {
         assertEquals(emptyList<Pair<String, Int>>(), codeLines(null))
     }
 
+    // ---------- finding customer orders by supplier ----------
+    private val vendor = mapOf("A1" to "TANS001", "A2" to "MYHO001", "A3" to "TANS001", "A4" to null)
+    private val orderPayload = Json.parseToJsonElement("""{"lines":[{"code":"A2","qty":"1"},{"code":"A1","qty":"2"},{"code":"A3","qty":""},{"code":"A4","qty":"1"},{"code":"ZZ","qty":"1"},{"code":"","ownDescription":"Custom shelf"}]}""")
+
+    @Test fun listsEachSupplierOnceLeavingOutItemsWithNoSupplier() {
+        assertEquals(listOf("MYHO001", "TANS001"), suppliersOf(orderPayload) { vendor[it] })
+        assertEquals(emptyList<String>(), suppliersOf(Json.parseToJsonElement("{}")) { vendor[it] })
+    }
+
+    @Test fun matchesPartOfTheSupplierNumberInAnyCaseAndABlankSearchMatchesEverything() {
+        assertEquals(true, fromSupplier(listOf("MYHO001", "TANS001"), "tans"))
+        assertEquals(false, fromSupplier(listOf("MYHO001"), "TANS"))
+        assertEquals(false, fromSupplier(null, "TANS"))
+        assertEquals(true, fromSupplier(null, "  "))
+    }
+
     private fun need(id: String, store: String, code: String, qty: Int) = CustomerOrderNeed(id, store, "CO-1-$id", "Cust $id", "", listOf(NeedLine(code, qty, "", "V")))
 
     @Test fun groupsByItemForOneStoreOnly() {

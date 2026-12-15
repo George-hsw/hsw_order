@@ -64,6 +64,10 @@ import au.com.hsw.orders.data.Access
 import au.com.hsw.orders.domain.LabelJob
 import au.com.hsw.orders.domain.LabelTemplate
 import au.com.hsw.orders.domain.MAX_QTY
+import au.com.hsw.orders.domain.PRICE
+import au.com.hsw.orders.domain.customProblem
+import au.com.hsw.orders.domain.jsFixed
+import au.com.hsw.orders.domain.priceOf
 import au.com.hsw.orders.domain.PriceIndex
 import au.com.hsw.orders.domain.PriceItem
 import au.com.hsw.orders.domain.QueueItem
@@ -97,9 +101,12 @@ internal sealed interface LabelsAsk {
     data object Clear : LabelsAsk
     data object SpacesLeft : LabelsAsk
     data class Delete(val job: LabelJob) : LabelsAsk
+    /** Add your own item, or (with a line) change one already waiting. */
+    data class Own(val line: QueueItem? = null) : LabelsAsk
 }
 
 private const val SORT_KEY = "\u0000sort" // the To sort button in the type switch
+private const val PRICE_KEY = "\u0000price" // the Price updates button in the type switch
 
 /**
  * Labels: a print queue for price labels, shared by every device in the store and kept up to date live (items are added here or from
@@ -134,7 +141,9 @@ fun LabelsScreen(access: Access, onMessage: (String) -> Unit, vm: LabelsViewMode
                 scope.launch {
                     val st = vm.state.value
                     val now = LabelsView(st)
+                    // Not in the price list: an EX-APL item no store ranges is looked up online.
                     val it = findByScan(value, PriceIndex(st.items))
+                        ?: if (st.items.isNotEmpty()) try { vm.lookup(value) } catch (e: Exception) { e.unlessCancelled(); null } else null
                     when {
                         it == null -> {
                             Beep.miss(); scanning = false
@@ -159,7 +168,7 @@ fun LabelsScreen(access: Access, onMessage: (String) -> Unit, vm: LabelsViewMode
     when (val a = ask) {
         LabelsAsk.Clear -> ConfirmDialog(
             "Clear the queue?",
-            "The ${v.total} ${if (v.split) "${if (v.onToSort) "unsorted" else v.t.name} " else ""}${if (v.total == 1) "label" else "labels"} waiting will be removed${if (s.draft != null) "" else " on every device in this store"}.",
+            "The ${v.total} ${if (v.onPrice) "price update " else if (v.split) "${if (v.onToSort) "unsorted" else v.t.name} " else ""}${if (v.total == 1) "label" else "labels"} waiting will be removed${if (s.draft != null) "" else " on every device in this store"}.",
             "Clear queue", onConfirm = vm::clearAll, onDismiss = { ask = null }, danger = true,
         )
         LabelsAsk.SpacesLeft -> ConfirmDialog(
@@ -172,6 +181,7 @@ fun LabelsScreen(access: Access, onMessage: (String) -> Unit, vm: LabelsViewMode
             "${a.job.labelCount} ${if (a.job.labelCount == 1) "label" else "labels"} printed ${vm.whenPrinted(a.job.printedAt)}. This cannot be undone.",
             "Delete", onConfirm = { vm.deleteJob(a.job) }, onDismiss = { ask = null }, danger = true,
         )
+        is LabelsAsk.Own -> OwnItemDialog(a.line, onSave = { o -> vm.saveOwn(a.line, o).also { failed -> if (failed == null) ask = null } }, onClose = { ask = null })
         null -> Unit
     }
 }
@@ -201,9 +211,10 @@ internal fun LabelsBody(
                 if (stores.size > 1) Picker("Store", stores.map { it.id to it.name }, s.storeId, onStore)
                 TypeSwitch(
                     TEMPLATES.map { x -> Triple(x.id, x.name + (v.countIn(x.id).takeIf { it > 0 }?.let { " · $it" } ?: ""), x.hint) } +
-                        (if (v.split && v.toSort > 0) listOf(Triple(SORT_KEY, "To sort · ${v.toSort}", "")) else emptyList()),
-                    selected = if (v.onToSort) SORT_KEY else v.view.template,
-                ) { id -> if (id == SORT_KEY) vm.showToSort() else vm.changeTemplate(id) }
+                        (if (v.split && v.toSort > 0) listOf(Triple(SORT_KEY, "To sort · ${v.toSort}", "")) else emptyList()) +
+                        (if (s.draft == null && v.priceUpdates > 0) listOf(Triple(PRICE_KEY, "Price updates · ${v.priceUpdates}", "")) else emptyList()),
+                    selected = if (v.onPrice) PRICE_KEY else if (v.onToSort) SORT_KEY else v.view.template,
+                ) { id -> when (id) { SORT_KEY -> vm.showToSort(); PRICE_KEY -> vm.showPrice(); else -> vm.changeTemplate(id) } }
                 if (t.clearance) {
                     HswField("Usual discount %", v.view.defaultDiscount, vm::setDefaultDiscount, keyboard = KeyboardType.Decimal, imeAction = ImeAction.Done)
                 } else {
@@ -214,8 +225,8 @@ internal fun LabelsBody(
             }
         }
         when {
-            v.locked -> item(key = "mode") { NoteWithAction(buildBold("Scans go to ", t.name, ". Choose another type to swap."), "Unlock") { vm.setLocked(false) } }
-            v.asking && !v.onToSort -> item(key = "mode") { NoteWithAction(AnnotatedString("Each scan asks which label type."), "Lock scans to ${t.name}") { vm.setLocked(true) } }
+            v.locked -> item(key = "mode") { NoteWithAction(buildBold("Scans go to ", templateOf(v.view.template).name, ". Choose another type to swap."), "Unlock") { vm.setLocked(false) } }
+            v.asking && !v.plain -> item(key = "mode") { NoteWithAction(AnnotatedString("Each scan asks which label type."), "Lock scans to ${t.name}") { vm.setLocked(true) } }
             !v.separate && s.draft == null && v.separated > 0 -> item(key = "mode") {
                 Note("${v.separated} ${if (v.separated == 1) "label is" else "labels are"} waiting under a label type. Switch on Separate by label type to see ${if (v.separated == 1) "it" else "them"}.")
             }
@@ -224,13 +235,15 @@ internal fun LabelsBody(
             Column(verticalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
                 ItemFinder(
                     items = s.items, asking = v.asking, onScan = onScan, onMessage = onMessage,
-                    onPick = vm::pick, onAdd = { it, n -> vm.add(it.code, it.description, n) },
+                    onPick = vm::pick, onAdd = { it, n -> vm.add(it.code, it.description, n) }, lookup = vm::lookup,
                 )
                 val p = s.picked
                 MotionEnter(visible = v.asking && p != null) {
                     if (p != null) LabelCard(p, onAdd = { n, to, lock -> vm.addPicked(n, to, lock).also { ok -> if (ok) afterCard() } }, onSkip = { vm.skip(); afterCard() })
                 }
                 if (v.asking && s.note.isNotEmpty()) Note(s.note)
+                HswButton("Add your own item", { onAsk(LabelsAsk.Own()) }, primary = false, enabled = s.storeId.isNotEmpty())
+                Muted("For anything that is not on the system.")
             }
         }
 
@@ -244,17 +257,18 @@ internal fun LabelsBody(
             }
             else -> {
                 item(key = "sheet") {
-                    if (v.onToSort) Note("Choose a type for each item under Move to.")
+                    if (v.onPrice) Note("Sent by operations for a price change: the items your store has stock of. ${if (v.split) "Choose a type for each item under Move to." else "Add them to your labels to print them."}")
+                    else if (v.onToSort) Note("Choose a type for each item under Move to.")
                     else SheetNote(v.sheet.sheets, v.sheet.onLast, v.per, v.sheet.spaceLeft, t, v.startAt)
                 }
                 animatedItems(queue, key = { "${v.category}-${it.code}" }) { i ->
-                    QueueLine(i, t, v.split, v.category,
+                    QueueLine(i, t, v.split, v.category, v.onPrice,
                         onQty = { vm.setQty(i.code, it) }, onDiscount = { vm.setDiscount(i.code, it) },
-                        onMove = { to -> vm.move(i.code, to) }, onRemove = { vm.remove(i.code) })
+                        onMove = { to -> vm.move(i.code, to) }, onRemove = { vm.remove(i.code) }, onEdit = { onAsk(LabelsAsk.Own(i)) })
                 }
                 item(key = "actions") {
                     Column(verticalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
-                        if (!v.onToSort) {
+                        if (!v.plain) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(HswSize.spaceSm)) {
                                 Text("First label goes in position", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
                                 QtyBox(v.startAt.toString(), vm::typeStartAt, "First label goes in position")
@@ -262,8 +276,9 @@ internal fun LabelsBody(
                             Muted("of ${v.per}. Use this to carry on with a sheet that is already part used.")
                         }
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs), verticalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
-                            if (!v.onToSort) HswButton("Print ${v.total} ${if (v.total == 1) "label" else "labels"}", { if (v.sheet.spaceLeft > 0) onAsk(LabelsAsk.SpacesLeft) else vm.printAll() }, enabled = v.total != 0)
-                            if (!v.onToSort && v.sheet.spaceLeft > 0 && v.full.print.isNotEmpty()) HswButton("Print full sheets only (${v.full.print.size})", vm::printFull, primary = false)
+                            if (v.onPrice && !v.split) HswButton("Add all to labels", vm::addAllToList)
+                            if (!v.plain) HswButton("Print ${v.total} ${if (v.total == 1) "label" else "labels"}", { if (v.sheet.spaceLeft > 0) onAsk(LabelsAsk.SpacesLeft) else vm.printAll() }, enabled = v.total != 0)
+                            if (!v.plain && v.sheet.spaceLeft > 0 && v.full.print.isNotEmpty()) HswButton("Print full sheets only (${v.full.print.size})", vm::printFull, primary = false)
                             DangerButton("Clear queue", { onAsk(LabelsAsk.Clear) })
                         }
                     }
@@ -385,11 +400,15 @@ private fun CommitBox(value: String, label: String, keyboard: KeyboardType, onCo
 
 /** One waiting line, in the web's phone layout of the list: the description, then the item, price, discount, labels and where it goes. */
 @Composable
-private fun QueueLine(i: QueueItem, t: LabelTemplate, split: Boolean, category: String, onQty: (String) -> Unit, onDiscount: (String) -> Unit, onMove: (String) -> Unit, onRemove: () -> Unit) {
+private fun QueueLine(
+    i: QueueItem, t: LabelTemplate, split: Boolean, category: String, onPrice: Boolean, onQty: (String) -> Unit, onDiscount: (String) -> Unit, onMove: (String) -> Unit, onRemove: () -> Unit,
+    onEdit: () -> Unit,
+) {
     val bad = problemOf(i, t)
     val d = discountOf(i.discount)
     OrderCard {
         Text(i.description, style = MaterialTheme.typography.titleMedium)
+        if (i.custom) Text("Own item", color = HswColor.muted, style = MaterialTheme.typography.bodySmall)
         if (bad.isNotEmpty()) Text(bad, color = HswColor.error, style = MaterialTheme.typography.bodySmall)
         FactRow("Item", i.code)
         FactRow(if (t.clearance) "Was" else "Price", i.price?.let(::dollars) ?: "–")
@@ -398,8 +417,48 @@ private fun QueueLine(i: QueueItem, t: LabelTemplate, split: Boolean, category: 
             FactRow("Now", if (i.price != null && d != null) dollars(nowPrice(i.price, d)) else "–")
         }
         BoxRow("Labels") { CommitBox(i.qty.toString(), "Number of labels for ${i.code}", KeyboardType.Number, onQty) }
-        if (split) Picker("Move to", listOf("" to "To sort") + TEMPLATES.map { it.id to it.name }, category, onMove)
-        HswButton("Remove", onRemove, Modifier.padding(top = HswSize.space2xs), primary = false)
+        if (split) Picker("Move to", (if (onPrice) listOf(PRICE to "Price updates") else emptyList()) + listOf("" to "To sort") + TEMPLATES.map { it.id to it.name }, category, onMove)
+        FlowRow(Modifier.padding(top = HswSize.space2xs), horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs), verticalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
+            if (i.custom) HswButton("Edit", onEdit, primary = false)
+            if (onPrice && !split) HswButton("Add to labels", { onMove("") }, primary = false)
+            HswButton("Remove", onRemove, primary = false)
+        }
+    }
+}
+
+/** A label for something that is not on the system: staff type its item number, description and price themselves (the web CustomLabelDialog). */
+@Composable
+private fun OwnItemDialog(line: QueueItem?, onSave: suspend (OwnItem) -> String?, onClose: () -> Unit) {
+    var code by remember { mutableStateOf(line?.code ?: "") }
+    var description by remember { mutableStateOf(line?.description ?: "") }
+    var price by remember { mutableStateOf(line?.price?.let { jsFixed(it, 2) } ?: "") }
+    var qty by remember { mutableStateOf("1") }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
+    fun submit() {
+        if (busy) return
+        val n = minOf(MAX_QTY, qty.toIntOrNull() ?: 0)
+        val problem = customProblem(code, description, price).ifEmpty { if (line == null && n < 1) "Enter 1 label or more." else "" }
+        if (problem.isNotEmpty()) { error = problem; return }
+        val p = priceOf(price) ?: return
+        busy = true; error = ""
+        scope.launch {
+            val failed = try { onSave(OwnItem(code.trim().uppercase(), description.trim(), p, n)) } finally { busy = false }
+            if (failed != null) error = failed
+        }
+    }
+    HswDialog(if (line != null) "Change your own item" else "Add your own item", onClose) {
+        Muted("For anything that is not on the system. It prints like any other label.")
+        HswField("Item number", code, { code = it.take(60) })
+        HswField("Description", description, { description = it.take(250) })
+        HswField("Price (including GST)", price, { price = it }, keyboard = KeyboardType.Decimal, imeAction = if (line == null) ImeAction.Next else ImeAction.Done, onDone = { if (line != null) submit() })
+        if (line == null) HswField("Labels", qty, { qty = it.filter { c -> c in '0'..'9' }.take(2) }, keyboard = KeyboardType.Number, imeAction = ImeAction.Done, onDone = { submit() })
+        if (error.isNotEmpty()) Text(error, color = HswColor.error, style = MaterialTheme.typography.bodyMedium)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs, Alignment.End)) {
+            HswButton("Cancel", onClose, primary = false, enabled = !busy)
+            HswButton(if (busy) "Saving…" else if (line != null) "Save" else "Add", { submit() }, enabled = !busy)
+        }
     }
 }
 
@@ -433,7 +492,11 @@ private fun PastPrint(j: LabelJob, printed: String, by: String, onEdit: () -> Un
  * choosing an item hands it to the card instead.
  */
 @Composable
-private fun ItemFinder(items: List<PriceItem>, asking: Boolean, onScan: () -> Unit, onMessage: (String) -> Unit, onPick: (PriceItem) -> Unit, onAdd: suspend (PriceItem, Int) -> Boolean) {
+private fun ItemFinder(
+    items: List<PriceItem>, asking: Boolean, onScan: () -> Unit, onMessage: (String) -> Unit, onPick: (PriceItem) -> Unit, onAdd: suspend (PriceItem, Int) -> Boolean,
+    /** Looked up online when a code typed and entered is not in the price list (EX-APL items no store ranges). */
+    lookup: suspend (String) -> PriceItem?,
+) {
     var find by remember { mutableStateOf("") }
     var picked by remember { mutableStateOf<PriceItem?>(null) }
     var qty by remember { mutableStateOf("") }
@@ -470,7 +533,17 @@ private fun ItemFinder(items: List<PriceItem>, asking: Boolean, onScan: () -> Un
     } else {
         Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
             HswField("Find an item", find, { find = it }, Modifier.weight(1f), placeholder = "Type a code, barcode or name…", imeAction = ImeAction.Search, onDone = {
-                (findByScan(find, index) ?: matches.singleOrNull())?.let(::choose)
+                val exact = findByScan(find, index) ?: matches.singleOrNull()
+                if (exact != null) choose(exact)
+                else if (matches.isEmpty() && find.isNotBlank()) {
+                    val asked = find
+                    scope.launch {
+                        try {
+                            val it = lookup(asked)
+                            if (it != null) choose(it) else onMessage("${asked.trim()} is not an item we know.")
+                        } catch (e: Exception) { e.unlessCancelled(); onMessage("Could not look that item up. Check your connection and try again.") }
+                    }
+                }
             })
             HswButton("Scan", onScan, Modifier.heightIn(min = HswNative.field), primary = false, icon = ICON_SCAN)
         }

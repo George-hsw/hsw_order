@@ -6,7 +6,7 @@ Run `node scripts/gen-tokens.mjs` after any change to `src/tokens.css` in the we
 
 Design is the HSW design system, unchanged. Colours, spacing, radii and type come from `src/tokens.css` in the web repo; do not invent new ones.
 
-Last reviewed against web commit: `185c06b` (main).
+Last reviewed against web commit: `0b7f8f45` (main), for Android 0.1.7. The notes below that name `185c06b` describe how each area was first built.
 
 | Area (web `src/lib/sections.ts`) | Screens | Status | Matches web commit |
 |---|---|---|---|
@@ -168,3 +168,14 @@ Stock take, Stock counts, Count, Incoming transfers, Sends, the send planner and
 One deliberate difference from the web: on a phone the web's Order screen shows the "below minimum" flag twice, in the ledger and in the bar under it (its CSS hides the ledger's cost on phones but not the flag). The app shows it once, in the bottom bar.
 
 To make that possible, Order, Orders, the Builder, Documents, Reports, Price check and Labels each have an `internal fun …Body` that draws the screen from its state; the `…Screen` keeps the loading, the scanner and camera launchers, and the dialogs. Nothing they do or call changed. The design pass that went with it is in DESIGN-ANDROID.md, "Inside an area".
+
+## Android 0.1.7: brought up to web `0b7f8f45`
+- Staff-facing words say LS where they said NAV, as on the web (code names and comments keep nav).
+- Stock is LS's inventory: sales not yet posted are no longer taken off it (web migration 112). `actualStock` is gone, `noStock` and `coverStatus` take the inventory alone.
+- Item photos on Price check and in Order's Details (`data/ItemPhotos.kt`, `ui/screens/ItemPhoto.kt`): read through the `item-image` function when the item is opened, nothing stored, the latest 24 kept in memory. Shown at 80 dp (the web's phone size); pressing it opens it larger.
+- Labels: own items for anything not on the system, Price updates sent by operations (with the bell notice, kept live), and EX-APL items no store ranges found by scan or code (`nav_items`). Price check finds those items too.
+- Operations: the Labels tab under Send to stores sends price update labels to stores.
+- Customer order: an invoice's customer reference and the remittance line on the PDF; a customer order stays open after a deposit; Documents finds customer orders by supplier.
+- Order: Block at this store from Details (the store's manager), and MOQ sits after GP on each item.
+- The tour and George's waiting words match the web's.
+- Not ported here, and why: texting customers (the web's SmsDialog) is an admin-only pilot on the web; the phone-width layout fixes are web CSS.

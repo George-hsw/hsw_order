@@ -1,6 +1,9 @@
 package au.com.hsw.orders.data
 
 import au.com.hsw.orders.domain.LabelJob
+import au.com.hsw.orders.domain.LabelPush
+import au.com.hsw.orders.domain.PushItem
+import au.com.hsw.orders.domain.PushResult
 import au.com.hsw.orders.domain.PriceItem
 import au.com.hsw.orders.domain.QueueItem
 import au.com.hsw.orders.domain.Taken
@@ -29,6 +32,8 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
@@ -50,6 +55,7 @@ private data class QueueRow(
     val qty: Int = 0,
     val discount: String = "",
     val category: String = "",
+    val custom: Boolean = false,
 )
 
 @Serializable
@@ -78,10 +84,10 @@ class LabelsRepository @Inject constructor(private val client: SupabaseClient, p
 
     /** The labels waiting to be printed at a store, in the order they were added. */
     suspend fun labelQueue(storeId: String): List<QueueItem> =
-        client.from("label_queue").select(Columns.raw("item_code,description,price,barcode,qty,discount,category")) {
+        client.from("label_queue").select(Columns.raw("item_code,description,price,barcode,qty,discount,category,custom")) {
             filter { eq("store_id", storeId) }
             order("added_at", Order.ASCENDING); order("item_code", Order.ASCENDING)
-        }.rows<QueueRow>().map { QueueItem(it.itemCode, it.description, it.price, it.barcode, it.qty, it.discount, it.category) }
+        }.rows<QueueRow>().map { QueueItem(it.itemCode, it.description, it.price, it.barcode, it.qty, it.discount, it.category, it.custom) }
 
     /**
      * The whole queue whenever any device changes it, and when the channel joins (again). Only the newest answer is sent. A delete cannot be
@@ -94,13 +100,20 @@ class LabelsRepository @Inject constructor(private val client: SupabaseClient, p
         val r = client.postgrest.rpc("queue_label", buildJsonObject {
             put("p_store", storeId); put("p_item", item.code); put("p_description", item.description); put("p_price", item.price)
             put("p_barcode", item.barcode); put("p_qty", item.qty); put("p_category", item.category)
+            if (item.custom) put("p_custom", true)
         })
         return r.data.trim().toDoubleOrNull()?.toInt() ?: 0
     }
 
-    /** Changes a waiting line's number of labels or discount, in the normal list or under a label type. */
-    suspend fun setQueuedLabel(storeId: String, code: String, qty: Int?, discount: String?, category: String) {
-        client.from("label_queue").update(buildJsonObject { qty?.let { put("qty", it) }; discount?.let { put("discount", it) } }) {
+    /**
+     * Changes a waiting line's number of labels or discount, in the normal list or under a label type. An item staff typed in themselves can
+     * also have its number ([newCode]), description and price changed.
+     */
+    suspend fun setQueuedLabel(storeId: String, code: String, qty: Int?, discount: String?, category: String, newCode: String? = null, description: String? = null, price: Double? = null) {
+        client.from("label_queue").update(buildJsonObject {
+            qty?.let { put("qty", it) }; discount?.let { put("discount", it) }
+            newCode?.let { put("item_code", it) }; description?.let { put("description", it) }; price?.let { put("price", it) }
+        }) {
             filter { eq("store_id", storeId); eq("item_code", code); eq("category", category) }
         }
     }
@@ -157,6 +170,23 @@ class LabelsRepository @Inject constructor(private val client: SupabaseClient, p
     suspend fun deleteLabelJob(id: String) {
         client.from("label_jobs").delete { filter { eq("id", id) } }
     }
+
+    // ---------- Price update labels (operations) ----------
+
+    /** Operations: sends price update labels to these stores. A store gets only the items it has stock of, under Price updates in Labels. Returns the stores that got some. */
+    suspend fun pushPriceLabels(name: String, storeIds: List<String>, items: List<PushItem>): List<PushResult> =
+        client.postgrest.rpc("push_price_labels", buildJsonObject {
+            put("p_name", name)
+            put("p_stores", JsonArray(storeIds.map(::JsonPrimitive)))
+            put("p_items", buildJsonArray { items.forEach { i -> addJsonObject { put("code", i.code); put("description", i.description); put("price", i.price); put("barcode", i.barcode) } } })
+        }).rows<JsonObject>().map { PushResult(it.str("got_store").orEmpty(), it.num("got_items").toInt()) }
+
+    /** Operations: the price update lists sent before, newest first. */
+    suspend fun labelPushes(): List<LabelPush> =
+        client.from("label_pushes").select(Columns.ALL) {
+            order("sent_at", Order.DESCENDING)
+            limit(100)
+        }.rows()
 
     // ---------- The price list the item finder searches ----------
 

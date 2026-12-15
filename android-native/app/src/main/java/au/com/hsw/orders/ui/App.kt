@@ -254,6 +254,7 @@ private fun Shell(vm: AppViewModel, access: Access, onMessage: (String) -> Unit,
     // A notice's button: straight to the screen, and for the Order tab to the vendor and filter.
     fun goTarget(t: Target) {
         val j = if (t.view == "order" && t.vendor != null) OrderJump(t.storeId ?: access.stores.firstOrNull()?.id ?: "", t.vendor, "", when (t.show) { "low" -> Show.Low; "new" -> Show.New; "promo" -> Show.Promo; else -> null }) else null
+        if (t.view == "labels" && t.storeId != null) prefs.edit().putString(au.com.hsw.orders.ui.screens.STORE_KEY, t.storeId).apply() // Labels opens on the store last used
         goView(t.view, j)
     }
 
@@ -386,6 +387,7 @@ private fun Shell(vm: AppViewModel, access: Access, onMessage: (String) -> Unit,
     if (everywhere) SignOutEverywhereDialog(onConfirm = { everywhere = false; vm.signOut(everywhere = true) }, onDismiss = { everywhere = false })
     if (tour && access.works && !storeDevice) TourLayer(
         isAdmin = access.isAdmin, manager = access.stores.isNotEmpty() || access.isAdmin, orders = access.inbox.isNotEmpty(),
+        ops = access.isOps, george = au.com.hsw.orders.data.GeorgeBridge.available.value,
         onShow = { v -> if (v == null) goHome() else if (!(open == areaOfView(v) && start == v)) goView(v) },
         onClose = { tour = false; if (!seenOnAccount) markSeen() },
     )

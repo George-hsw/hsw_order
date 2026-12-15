@@ -17,8 +17,8 @@ enum class Side(val key: String) { Positive("positive"), Negative("negative") }
 
 val SIDE_LABEL = mapOf(Side.Positive to "Positive adjustment", Side.Negative to "Negative adjustment")
 val SIDE_HELP = mapOf(
-    Side.Positive to "Stock the shelf holds that the system does not. NAV adds it to the stock.",
-    Side.Negative to "Stock the system has that the shelf does not. NAV takes it off the stock.",
+    Side.Positive to "Stock the shelf holds that the system does not. LS adds it to the stock.",
+    Side.Negative to "Stock the system has that the shelf does not. LS takes it off the stock.",
 )
 
 /** Counted minus what the system said. Above zero is a gain, below zero a loss. */

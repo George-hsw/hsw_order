@@ -78,7 +78,7 @@ class NoticesTest {
         val stores = listOf(StoreRef("s1", "A"), StoreRef("s2", "B"), StoreRef("s3", "C"))
         val n = buildNotices(base(isAdmin = true, stores = stores).copy(syncs = listOf(fresh.copy(storeId = "s1", ok = false, message = "feed empty"), fresh.copy(storeId = "s2", ok = false, message = "x"), fresh.copy(storeId = "s3", finishedAt = iso(local(2026, 10, 5))))))
         assertEquals(listOf("syncfail", "stale"), n.map { it.key })
-        assertEquals("The NAV sync failed for 2 stores", n[0].title)
+        assertEquals("The LS sync failed for 2 stores", n[0].title)
     }
 
     @Test fun adminExtrasLateSalesReportsAndTheWorstFindingsCapped() {
@@ -185,6 +185,36 @@ class NoticesTest {
         assertEquals(listOf("need:s1:ANAS001"), buildNotices(base().copy(orderNeeds = listOf(need("ANAS001", 1, 40.0)), orders = open(710.0))).map { it.key }) // 750 reached
     }
 
+    // ---------- price update labels from operations ----------
+    private val sent = listOf("s1" to "2026-11-10T01:00:00Z", "s1" to "2026-11-11T02:00:00Z", "s2" to "2026-11-09T00:00:00Z")
+
+    @Test fun countsTheWaitingItemsForEachStoreWithWhenTheNewestWasSent() {
+        assertEquals(listOf(PriceLabelRef("s1", 2, "2026-11-11T02:00:00Z"), PriceLabelRef("s2", 1, "2026-11-09T00:00:00Z")), priceLabelRefs(sent))
+        assertEquals(emptyList<PriceLabelRef>(), priceLabelRefs(emptyList()))
+    }
+
+    @Test fun tellsTheStorePointingAtLabelsAndSaysNothingOnceNoneWait() {
+        val n = buildNotices(base().copy(priceLabels = priceLabelRefs(sent.take(2))))
+        assertEquals(1, n.size)
+        assertEquals(NoticeLevel.Warn, n[0].level); assertEquals("Labels", n[0].group)
+        assertEquals("Price update: 2 items need new labels", n[0].title); assertEquals(Target("labels", "s1"), n[0].go)
+        assertEquals("Price update: 1 item needs a new label", buildNotices(base().copy(priceLabels = listOf(PriceLabelRef("s1", 1, "x"))))[0].title)
+        assertEquals(emptyList<Notice>(), buildNotices(base().copy(priceLabels = emptyList())))
+    }
+
+    @Test fun namesTheStoreOfAPriceUpdateForSomeoneWithMoreThanOne() {
+        val n = buildNotices(base(stores = listOf(StoreRef("s1", "Artarmon"), StoreRef("s2", "Aspley"))).copy(priceLabels = priceLabelRefs(sent.drop(2))))
+        assertEquals("Price update: 1 item at Aspley needs a new label", n[0].title)
+    }
+
+    @Test fun aNewSendIsHeardOfAfterAnEarlierOneWasHidden() {
+        val first = buildNotices(base().copy(priceLabels = listOf(PriceLabelRef("s1", 2, "a"))))
+        val later = buildNotices(base().copy(priceLabels = listOf(PriceLabelRef("s1", 3, "b"))))
+        val hidden = mapOf(first[0].key to "2999-01-01T00:00:00.000Z")
+        assertEquals(0, visible(first, hidden, now).size)
+        assertEquals(1, visible(later, hidden, now).size)
+    }
+
     // ---------- stock offered by a closing store ----------
     private val tBase = NoticeInput(Instant.parse("2026-11-05T01:00:00Z"), false, listOf(StoreRef("s1", "Alpha")))
 
@@ -193,8 +223,8 @@ class NoticesTest {
         val t = n.filter { it.group == "Transfers" }
         assertEquals(listOf("transfer:r1", "transfer:r2"), t.map { it.key })
         assertEquals(NoticeLevel.Warn, t[0].level); assertEquals("Stock transfer from Parramatta to copy", t[0].title); assertEquals(Target("transfers", "s1"), t[0].go)
-        assertEquals("3 items, 14 units to receive. Copy it into NAV, then mark it done.", t[0].detail)
-        assertEquals("1 item, 1 unit to receive. Copy it into NAV, then mark it done.", t[1].detail)
+        assertEquals("3 items, 14 units to receive. Copy it into LS, then mark it done.", t[0].detail)
+        assertEquals("1 item, 1 unit to receive. Copy it into LS, then mark it done.", t[1].detail)
     }
 
     @Test fun namesTheStoreWhenThePersonWorksInMoreThanOne() {

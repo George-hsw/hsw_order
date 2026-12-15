@@ -131,7 +131,7 @@ class TransfersViewModel @Inject constructor(private val repo: ClosuresRepositor
                 if (!copy(text)) { reload(); _messages.emit("Could not copy. Select the lines and copy them by hand."); return@launch }
                 runCatching { repo.markCopied(req.id) }
                 val n = lines.count { (it.qtyAccepted ?: it.qtyRequested) > 0 }
-                _messages.emit("Copied $n lines. ${if (ordering) "Paste them into a NAV purchase order." else "Paste them into a NAV item journal."}")
+                _messages.emit("Copied $n lines. ${if (ordering) "Paste them into an LS purchase order." else "Paste them into an LS item journal."}")
                 reload()
             } catch (e: Exception) {
                 e.unlessCancelled()
@@ -201,7 +201,7 @@ internal fun TransfersBody(access: Access, s: TransfersState, vm: TransfersViewM
                 ScreenLead(
                     if (waiting > 0) "$waiting ${if (waiting == 1) "is" else "are"} waiting to be copied" else "Stock sent to your store by management",
                     detail = (if (waiting > 0) "Stock sent to your store by management. " else "") +
-                        "Open each one, copy the adjustment into NAV, then mark it done. If your store cannot take it, decline it and say why.",
+                        "Open each one, copy the adjustment into LS, then mark it done. If your store cannot take it, decline it and say why.",
                 )
                 if (multi) Picker("Store", listOf("" to "All my stores") + access.inbox.map { it.id to it.name }, s.filter, vm::setFilter, Modifier.fillMaxWidth())
             }
@@ -280,14 +280,14 @@ private fun RequestDialog(req: RequestRow, lines: List<RequestLineRow>, storeNam
         if (open && !s.declining) {
             FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs, Alignment.End), verticalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
                 if (req.status == "sent") HswButton("Decline", { vm.setDeclining(true) }, primary = false, enabled = !busy)
-                HswButton(if (req.copiedAt != null) "Copy for NAV again" else "Copy for NAV", {
+                HswButton(if (req.copiedAt != null) "Copy for LS again" else "Copy for LS", {
                     vm.copyForNav(req, lines) { text -> copyText(context, "Stock transfer", text) }
                 }, primary = req.status == "sent", enabled = !busy)
                 if (req.status == "accepted") HswButton("Mark done", { ask = TransferAsk.Done(req, ordering) }, enabled = !busy)
             }
             Muted(
-                (if (ordering) "Copy for NAV gives the item numbers and quantities. In NAV, order these items for $storeName, then paste the lines."
-                else "Copy for NAV gives the stock adjustment in the same columns as a stock take. In NAV, open an item journal for $storeName, paste the lines and post it.") +
+                (if (ordering) "Copy for LS gives the item numbers and quantities. In LS, order these items for $storeName, then paste the lines."
+                else "Copy for LS gives the stock adjustment in the same columns as a stock take. In LS, open an item journal for $storeName, paste the lines and post it.") +
                     (req.copiedAt?.let { " Copied ${transferWhen(it)}." } ?: ""),
             )
         }
@@ -296,7 +296,7 @@ private fun RequestDialog(req: RequestRow, lines: List<RequestLineRow>, storeNam
     when (val a = ask) {
         is TransferAsk.Decline -> ConfirmDialog("Decline this transfer?", "Management is told, and the stock is offered to other stores. You cannot change your answer afterwards.",
             "Decline it", onConfirm = { vm.decline(a.req) }, onDismiss = { ask = null }, danger = true)
-        is TransferAsk.Done -> ConfirmDialog("Mark it done?", "${if (a.ordering) "Do this once the items are ordered in NAV." else "Do this once the adjustment is posted in NAV."} It ends the transfer.",
+        is TransferAsk.Done -> ConfirmDialog("Mark it done?", "${if (a.ordering) "Do this once the items are ordered in LS." else "Do this once the adjustment is posted in LS."} It ends the transfer.",
             "Mark done", onConfirm = { vm.markDone(a.req) }, onDismiss = { ask = null })
         null -> Unit
     }

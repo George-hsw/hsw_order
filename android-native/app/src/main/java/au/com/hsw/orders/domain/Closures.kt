@@ -248,8 +248,8 @@ fun transferJournalText(lines: List<RequestLineRow>, date: LocalDate = LocalDate
 
 /** What a store sees for a request (label, chip): it copies the adjustment into NAV, then marks it done. */
 fun storeStatus(status: String, copiedAt: String?): Pair<String, String> = when (status) {
-    "sent" -> "To copy into NAV" to "warn"
-    "accepted" -> if (copiedAt != null) "Copied, to mark done" to "quote" else "To copy into NAV" to "warn"
+    "sent" -> "To copy into LS" to "warn"
+    "accepted" -> if (copiedAt != null) "Copied, to mark done" to "quote" else "To copy into LS" to "warn"
     "received" -> "Done" to "paid"
     "declined" -> "Declined" to "bad"
     else -> "Taken back" to ""
