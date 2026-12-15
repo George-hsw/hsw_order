@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import Scanner from './Scanner'
+import ItemPhoto from './ItemPhoto'
 import { useToast } from './Toast'
 import { api } from './lib/api'
 import { trackError, track } from './lib/analytics/track'
@@ -145,9 +146,12 @@ export default function PriceCheck({ stores, multi, onOrder, onQuote, onSales }:
       {p && it && (
         <section className="sheet viz-card priceitem">
           <div className="viz-head">
-            <div>
-              <h2>{it.description || it.code}</h2>
-              <p className="muted">{it.code}{it.barcode ? `, barcode ${it.barcode}` : ''}</p>
+            <div className="itemhead">
+              <ItemPhoto code={it.code} alt={`Photo of ${it.description || it.code}`} />
+              <div>
+                <h2>{it.description || it.code}</h2>
+                <p className="muted">{it.code}{it.barcode ? `, barcode ${it.barcode}` : ''}</p>
+              </div>
             </div>
             {results.length > 1 && <button type="button" className="btn" onClick={() => setPicked(null)}>Back to the list</button>}
           </div>

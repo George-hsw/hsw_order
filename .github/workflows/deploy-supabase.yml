@@ -47,6 +47,9 @@ jobs:
           CLICKSEND_API_KEY: ${{ secrets.CLICKSEND_API_KEY }}
           CLICKSEND_FROM: ${{ secrets.CLICKSEND_FROM }}
           CLICKSEND_LIVE: ${{ secrets.CLICKSEND_LIVE }}
+          DYN_IMAGES_URL: ${{ secrets.DYN_IMAGES_URL }}
+          DYN_USER: ${{ secrets.DYN_USER }}
+          DYN_ACCESS_KEY: ${{ secrets.DYN_ACCESS_KEY }}
         run: |
           # Email secrets are optional until the Resend sender is ready; skip them when empty.
           if [ -n "$RESEND_API_KEY" ] && [ -n "$MAIL_FROM" ]; then
@@ -66,6 +69,13 @@ jobs:
             echo "CLICKSEND_USERNAME / CLICKSEND_API_KEY not set: skipping text message secrets"
           fi
           supabase functions deploy send-sms --no-verify-jwt --yes
+          # Item photos, read from NAV when asked. Optional: until DYN_IMAGES_URL is set the app shows no photos.
+          if [ -n "$DYN_IMAGES_URL" ] && [ -n "$DYN_USER" ] && [ -n "$DYN_ACCESS_KEY" ]; then
+            supabase secrets set DYN_IMAGES_URL="$DYN_IMAGES_URL" DYN_USER="$DYN_USER" DYN_ACCESS_KEY="$DYN_ACCESS_KEY" --yes
+          else
+            echo "DYN_IMAGES_URL / DYN_USER / DYN_ACCESS_KEY not set: skipping item photo secrets"
+          fi
+          supabase functions deploy item-image --no-verify-jwt --yes
           supabase functions deploy manage-user --no-verify-jwt --yes
           # George. Each checks the caller itself; its secrets are set by hand in the Supabase dashboard.
           supabase functions deploy ai-chat --no-verify-jwt --yes

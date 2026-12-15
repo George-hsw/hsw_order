@@ -10,6 +10,9 @@ otp_expiry = 600
 [functions.manage-user]
 verify_jwt = false             # checks the caller is the admin itself (getUser)
 
+[functions.item-image]
+verify_jwt = false             # checks the caller is signed in itself (getUser), then reads the item's photo from NAV
+
 [functions.ai-chat]
 verify_jwt = false             # checks the caller itself (getUser) and then runs every query as that caller
 

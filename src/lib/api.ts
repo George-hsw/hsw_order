@@ -56,6 +56,8 @@ export interface OrdersApi {
   syncRuns(): Promise<SyncRun[]>
   /** Items matching a scanned barcode, an item number, or words from the name, with this store's stock. At most 30. everyItem (Labels, Price check): when no ranged item matches, EX-APL items no store ranges are looked in too. */
   findItems(storeId: string, query: string, everyItem?: boolean): Promise<Product[]>
+  /** The item's photo, read from NAV when asked (the item-image function). null when NAV has none or cannot be reached. */
+  itemImage(code: string): Promise<Blob | null>
   /** Customer orders still to be ordered from the vendor, for these stores, with each item's vendor at its store. */
   customerOrders(storeIds: string[]): Promise<CustomerOrderNeed[]>
   /** Move a customer order on (ordered, arrived, collected). */
@@ -106,8 +108,8 @@ export interface OrdersApi {
   subscribeLabelQueue(storeId: string, onQueue: (queue: QueueItem[]) => void): () => void
   /** Adds labels of an item to the store's queue (more of one already waiting). Returns how many labels are then waiting. */
   queueLabel(storeId: string, item: Omit<QueueItem, 'discount'>): Promise<number>
-  /** Changes a waiting line's number of labels or discount, in the normal list or in a Multi category. */
-  setQueuedLabel(storeId: string, code: string, change: { qty?: number; discount?: string }, category?: Category): Promise<void>
+  /** Changes a waiting line's number of labels or discount, in the normal list or in a Multi category. An item staff typed in themselves can also have its number, description and price changed. */
+  setQueuedLabel(storeId: string, code: string, change: { qty?: number; discount?: string; code?: string; description?: string; price?: number }, category?: Category): Promise<void>
   /** Takes printed or cleared quantities off the queue; a line with none left goes. */
   takeLabels(storeId: string, taken: { code: string; qty: number; category?: Category }[]): Promise<void>
   /** Moves a waiting line to another category, joining a line already there. */
@@ -140,6 +142,7 @@ const offline: OrdersApi = {
   listCounts: async () => notConnected(), openCount: async () => notConnected(), countLines: async () => notConnected(), saveCountLine: async () => notConnected(), subscribeCount: () => notConnected(),
   setCountStatus: async () => notConnected(), postCountSide: async () => notConnected(), deleteCount: async () => notConnected(), labelQueue: async () => notConnected(), subscribeLabelQueue: () => notConnected(), queueLabel: async () => notConnected(), setQueuedLabel: async () => notConnected(), takeLabels: async () => notConnected(), moveLabels: async () => notConnected(), labelSeparate: async () => notConnected(), subscribeLabelSeparate: () => notConnected(), setLabelSeparate: async () => notConnected(), listLabelJobs: async () => notConnected(), saveLabelJob: async () => notConnected(), deleteLabelJob: async () => notConnected(), uncounted: async () => notConnected(), zeroUncounted: async () => notConnected(),
   categories: async () => notConnected(), categoryRange: async () => notConnected(),
+  itemImage: async () => null,
 }
 
 export const api: OrdersApi = DEMO ? demoApi : supabase ? supabaseApi : offline

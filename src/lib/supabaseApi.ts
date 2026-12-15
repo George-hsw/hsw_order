@@ -35,10 +35,10 @@ const countLinesOf = async (countId: string): Promise<CountLine[]> =>
     .map((l) => ({ ...l, counted: Number(l.counted), system_qty: Number(l.system_qty), unit_cost: Number(l.unit_cost) }))
 
 async function labelQueueOf(storeId: string): Promise<QueueItem[]> {
-  const { data, error } = await db().from('label_queue').select('item_code,description,price,barcode,qty,discount,category').eq('store_id', storeId).order('added_at').order('item_code')
+  const { data, error } = await db().from('label_queue').select('item_code,description,price,barcode,qty,discount,category,custom').eq('store_id', storeId).order('added_at').order('item_code')
   if (error) throw new Error(error.message)
-  return ((data ?? []) as { item_code: string; description: string; price: number | string | null; barcode: string | null; qty: number; discount: string; category: Category }[])
-    .map((r) => ({ code: r.item_code, description: r.description, price: r.price === null ? null : Number(r.price), barcode: r.barcode ?? undefined, qty: r.qty, discount: r.discount, category: r.category }))
+  return ((data ?? []) as { item_code: string; description: string; price: number | string | null; barcode: string | null; qty: number; discount: string; category: Category; custom: boolean }[])
+    .map((r) => ({ code: r.item_code, description: r.description, price: r.price === null ? null : Number(r.price), barcode: r.barcode ?? undefined, qty: r.qty, discount: r.discount, category: r.category, ...(r.custom ? { custom: true } : {}) }))
 }
 
 async function labelSeparateOf(storeId: string): Promise<boolean> {
@@ -162,6 +162,12 @@ export const supabaseApi: OrdersApi = {
     const latest = new Map<string, SyncRun>() // newest first, so the first one seen per store is its latest
     for (const r of (data ?? []) as SyncRun[]) if (!latest.has(r.store_id)) latest.set(r.store_id, r)
     return [...latest.values()]
+  },
+
+  async itemImage(code) {
+    if (!supabase) return null
+    const { data, error } = await supabase.functions.invoke('item-image', { body: { code } })
+    return !error && data instanceof Blob && data.size > 0 ? data : null
   },
 
   async findItems(storeId, query, everyItem = false): Promise<Product[]> {
@@ -405,12 +411,12 @@ export const supabaseApi: OrdersApi = {
   },
 
   async queueLabel(storeId, item) {
-    const { data, error } = await db().rpc('queue_label', { p_store: storeId, p_item: item.code, p_description: item.description, p_price: item.price, p_barcode: item.barcode ?? null, p_qty: item.qty, p_category: item.category ?? '' })
+    const { data, error } = await db().rpc('queue_label', { p_store: storeId, p_item: item.code, p_description: item.description, p_price: item.price, p_barcode: item.barcode ?? null, p_qty: item.qty, p_category: item.category ?? '', ...(item.custom ? { p_custom: true } : {}) })
     if (error) throw new Error(error.message)
     return Number(data)
   },
-  async setQueuedLabel(storeId, code, change, category = '') {
-    const { error } = await db().from('label_queue').update(change).eq('store_id', storeId).eq('item_code', code).eq('category', category)
+  async setQueuedLabel(storeId, code, { code: to, ...change }, category = '') {
+    const { error } = await db().from('label_queue').update(to === undefined ? change : { ...change, item_code: to }).eq('store_id', storeId).eq('item_code', code).eq('category', category)
     if (error) throw new Error(error.message)
   },
   async takeLabels(storeId, taken) {
