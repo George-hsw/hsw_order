@@ -61,7 +61,7 @@ export default function ClosureSent({ d, stores, names, onBack, reload }: { d: C
                   <td data-label="Status"><span className={REQUEST_CHIP[r.status]}>{REQUEST_LABEL[r.status]}</span></td>
                   <td data-label="Asked" className="r">{unitsOf(r.id, 'qty_requested')} <small>({money(d.requestLines.filter((l) => l.request_id === r.id).reduce((n, l) => n + l.qty_requested * l.unit_cost, 0))})</small></td>
                   <td data-label="Accepted" className="r">{r.status === 'sent' || r.status === 'cancelled' ? '–' : <>{unitsOf(r.id, 'qty_accepted')} <small>({money(valueOf(r.id))})</small></>}</td>
-                  <td data-label="Answer">{r.status === 'declined' ? <>{r.decline_reason}<small className="sub">{person(r.responded_by)}, {whenText(r.responded_at)}</small></> : r.responded_at ? <small>{person(r.responded_by)}, {whenText(r.responded_at)}{r.received_at ? `. Received ${whenText(r.received_at)}` : r.copied_at ? '. Copied for NAV' : ''}</small> : <span className="muted">Not yet</span>}</td>
+                  <td data-label="Answer">{r.status === 'declined' ? <>{r.decline_reason}<small className="sub">{person(r.responded_by)}, {whenText(r.responded_at)}</small></> : r.responded_at ? <small>{person(r.responded_by)}, {whenText(r.responded_at)}{r.received_at ? `. Received ${whenText(r.received_at)}` : r.copied_at ? '. Copied for LS' : ''}</small> : <span className="muted">Not yet</span>}</td>
                   <td className="rowactions">{canTakeBack(r) && <button type="button" className="btn" onClick={() => void takeBack(r.id, storeName(r.to_store_id))}>Take back</button>}</td>
                 </tr>
               ))}</tbody>

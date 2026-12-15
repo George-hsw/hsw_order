@@ -125,7 +125,7 @@ export interface StockRow {
 }
 
 export type OrderStatus = 'open' | 'copied' | 'ordered'
-export const ORDER_STATUS_LABEL: Record<OrderStatus, string> = { open: 'Open', copied: 'Copied', ordered: 'Ordered in NAV' }
+export const ORDER_STATUS_LABEL: Record<OrderStatus, string> = { open: 'Open', copied: 'Copied', ordered: 'Ordered in LS' }
 
 export interface OrderRow {
   id: string

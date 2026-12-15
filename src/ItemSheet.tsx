@@ -65,7 +65,7 @@ export default function ItemSheet({ storeId, product, existing, conflict, refuse
           <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
         </button>
         <div className="itemhead">
-          <ItemPhoto code={item.code} alt={`Photo of ${item.description || item.code}`} />
+          <ItemPhoto code={item.code} name={item.description || item.code} />
           <div>
             <h2 id="sheet-title">{item.description}</h2>
             <p className="muted">

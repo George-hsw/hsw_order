@@ -94,7 +94,7 @@ function UsageAnalytics({ stores, people, onAi }: { stores: StoreRow[]; people: 
           <div className="kpis">
             <StatTile label="People who used it" value={String(sum.users)} ly={`${persons.filter((p) => p.active).length} active accounts`} />
             <StatTile label="Sign-ins" value={String(sum.sessions)} />
-            <StatTile label="Orders copied for NAV" value={String(sum.copied)} ly={`${sum.ordered} marked as ordered`} />
+            <StatTile label="Orders copied for LS" value={String(sum.copied)} ly={`${sum.ordered} marked as ordered`} />
             <StatTile label="Orders deleted" value={String(sum.deleted)} />
             <StatTile label="Errors" value={String(sum.errors)} ly={sum.errors ? 'See below' : 'None'} />
           </div>

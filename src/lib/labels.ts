@@ -26,8 +26,12 @@ export const TEMPLATES: Template[] = [
 export const templateOf = (id: TemplateId): Template => TEMPLATES.find((t) => t.id === id) ?? TEMPLATES[0]
 export const perSheet = (t: Template) => t.cols * t.rows
 
-/** Where a waiting line is: the normal list ('', called To sort when the store separates by type), or the label type it was sorted into. */
-export type Category = '' | TemplateId
+/** Price updates: items operations sent to the store for a price change, waiting to be given a label type. */
+export const PRICE = 'price' as const
+/** Where a line a store adds itself can wait: the normal list ('', called To sort when the store separates by type), or a label type. */
+export type Sorted = '' | TemplateId
+/** Where a waiting line is: one of those, or Price updates. */
+export type Category = Sorted | typeof PRICE
 
 /** One line in the print queue: an item and how many labels of it. */
 export interface QueueItem {

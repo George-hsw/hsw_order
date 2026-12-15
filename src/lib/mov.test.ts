@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { movCheck, movFor } from './mov'
 
 describe('minimum order value', () => {
-  it('belongs to the 3-letter code a NAV vendor number starts with', () => {
+  it('belongs to the 3-letter code an LS vendor number starts with', () => {
     expect(movFor('ANAS001')?.mov).toBe(750)
     expect(movFor('kesr001')?.mov).toBe(300)
     expect(movFor('JOSE001')?.mov).toBe(500)

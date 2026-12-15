@@ -3,7 +3,7 @@ import type { OrderNeed } from './suggest'
 import { api } from './api'
 import { findings, type AppEvent } from './analytics/model'
 import { loadEvents } from './analytics/api'
-import { badge, buildNotices, hideUntil, reminderNotices, visible, type Notice, type OpsRequestRef, type TransferRef } from './notifications'
+import { badge, buildNotices, hideUntil, reminderNotices, visible, type Notice, type OpsRequestRef, type PriceLabelRef, type TransferRef } from './notifications'
 import { closuresApi, type RequestLineRow, type RequestRow } from './closures/api'
 import { salesApi } from './sales/api'
 import { DEMO, supabase, type StoreRow } from './supabase'
@@ -121,7 +121,24 @@ export function useNotices({ isAdmin, isOps = false, stores, inbox = stores, ref
     return () => { live = false; off() }
   }, [isOps, refreshKey, tick])
 
-  const shown = useMemo(() => visible([...all, ...opsAll, ...reminders], new Map([...hidden, ...opsHidden]), new Date()), [all, opsAll, reminders, hidden, opsHidden])
+  // Price update labels operations sent to this person's stores. They load on their own, and again the moment some arrive or are dealt with.
+  // Operations and the admin sent them, so they are not told.
+  const [priceAll, setPriceAll] = useState<Notice[]>([])
+  useEffect(() => {
+    if (isAdmin || isOps || !ids.length) { setPriceAll([]); return }
+    let live = true
+    const load = () => {
+      within(api.priceLabelsWaiting(ids)).then((priceLabels: PriceLabelRef[]) => {
+        if (live) setPriceAll(buildNotices({ now: new Date(), isAdmin: false, stores: stores.map((s) => ({ id: s.id, name: s.name })), customerOrders: [], lowStock: [], newItems: [], orders: [], overdue: [], syncs: [], priceLabels }))
+      }).catch(() => undefined) // the bell simply has nothing about labels this time
+    }
+    load()
+    const off = api.subscribePriceLabels(load)
+    return () => { live = false; off() }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [idKey, isAdmin, isOps, refreshKey, tick])
+
+  const shown = useMemo(() => visible([...all, ...priceAll, ...opsAll, ...reminders], new Map([...hidden, ...opsHidden]), new Date()), [all, priceAll, opsAll, reminders, hidden, opsHidden])
 
   /** Hide these for a while: a day, or a week for information. They come back if the problem is still there. */
   const hide = useCallback((list: Notice[]) => {

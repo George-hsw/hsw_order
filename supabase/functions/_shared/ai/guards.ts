@@ -68,7 +68,7 @@ const BYE = /^\s*(?:(?:ok|okay|thanks|thank you|cheers)[,!.\s]+)?(?:good ?bye|by
 export const redact = (text: string): string => PII.reduce((t, p) => t.replace(new RegExp(p.re.source, `${p.re.flags.replace('g', '')}g`), '[removed]'), text)
 
 /** The app has no shipping or delivery tracking. Saying so beats answering a different question as if it were that one. */
-export const NO_SHIPPING = 'This app does not track shipping or delivery. A stock order is open, then copied for NAV, then ordered, and finally marked received. Ask which orders have been ordered in NAV.'
+export const NO_SHIPPING = 'This app does not track shipping or delivery. A stock order is open, then copied for LS, then ordered, and finally marked received. Ask which orders have been ordered in LS.'
 const ASKS_SHIPPING = /\b(orders?|deliver(y|ies))\b[^.?]*\b(shipped|dispatched|tracking|in transit)\b|\b(shipped|dispatched)\b[^.?]*\borders?\b|\btrack(ing)?\b[^.?]*\b(orders?|deliver(y|ies)|shipments?)\b/i
 
 export function checkInput(text: string): Verdict {

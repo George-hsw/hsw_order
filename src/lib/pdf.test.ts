@@ -20,6 +20,7 @@ describe('buildPdf', () => {
     q.lines[1] = { code: '', qty: '2', ownDescription: 'Custom wardrobe fit-out', ownPrice: '1000', discPct: '' }
     q.deliveryFee = '100'; q.installNote = 'two installers'; q.installFee = '210'; q.paid = '500'
     q.notes = 'Measurements to be confirmed on site.'
+    q.customerRef = 'PO 4471 kitchen'
     for (const docType of ['Quote', 'Tax Invoice'] as const) {
       q.docType = docType
       const c = compute(q, items, [store], settings, 1)
@@ -29,6 +30,31 @@ describe('buildPdf', () => {
       expect(doc.getNumberOfPages()).toBe(1)
       if (process.env.PDF_OUT) writeFileSync(`${process.env.PDF_OUT}-${docType.replace(' ', '')}.pdf`, Buffer.from(doc.output('arraybuffer')))
     }
+  })
+
+  it('prints the customer reference and the remittance line on an invoice only', () => {
+    const q = emptyQuote()
+    q.storeName = 'Mornington'; q.number = '1003'; q.date = '2026-01-10'
+    q.customer = { ...q.customer, name: 'Jo Smith', phone: '0400 000 000', email: 'jo@example.com', address: '1 Test St', suburb: 'Mornington VIC 3931' }
+    q.lines[0] = { code: 'ANA0001', qty: '1', ownDescription: '', ownPrice: '', discPct: '' }
+    const out = (docType: 'Quote' | 'Tax Invoice', customerRef: string, email: string) => {
+      const st = { ...store, email }
+      const qq = { ...q, docType, customerRef }
+      return buildPdf(qq, compute(qq, items, [st], settings, 1), settings, null).output()
+    }
+    const inv = out('Tax Invoice', '  PO 4471 kitchen  ', 'mornington@hsw.com.au')
+    expect(inv).toContain('Customer reference:')
+    expect(inv).toContain('PO 4471 kitchen')
+    expect(inv).toContain('Please send your remittance to mornington@hsw.com.au and accountsreceivable@hsw.com.au.')
+    const blank = out('Tax Invoice', '   ', '')
+    expect(blank).not.toContain('Customer reference')
+    expect(blank).toContain('Please send your remittance to accountsreceivable@hsw.com.au.')
+    const quote = out('Quote', 'PO 4471 kitchen', 'mornington@hsw.com.au')
+    expect(quote).not.toContain('Customer reference')
+    expect(quote).not.toContain('remittance')
+    // A saved invoice from before the field existed has no customerRef at all.
+    const old = { ...q, docType: 'Tax Invoice' as const } as Partial<typeof q>; delete old.customerRef
+    expect(buildPdf(old as typeof q, compute(old as typeof q, items, [store], settings, 1), settings, null).output()).not.toContain('Customer reference')
   })
 
   it('renders a measurements record with photos on one page, without items or totals', () => {

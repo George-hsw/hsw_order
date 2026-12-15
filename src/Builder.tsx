@@ -395,6 +395,11 @@ export default function Builder({ email, isAdmin, stores: storeRows, openDoc, ca
                 <label>Served by <small>first name</small>
                   <input name="servedBy" autoComplete="given-name" value={quote.servedBy} onChange={(e) => set('servedBy', e.target.value)} />
                 </label>
+                {isInvoice && (
+                  <label>Customer reference <small>optional, prints on the invoice</small>
+                    <input name="customerRef" autoComplete="off" maxLength={80} value={quote.customerRef} onChange={(e) => set('customerRef', e.target.value)} />
+                  </label>
+                )}
               </div>
             </section>
 

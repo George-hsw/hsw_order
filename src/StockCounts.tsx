@@ -13,7 +13,7 @@ import type { CountLine, CountStatus, CountSummary, StoreRow } from './lib/supab
 interface Props { multi: boolean; stores: StoreRow[]; names: Record<string, string> }
 
 const when = (iso: string) => new Date(iso).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric' })
-const STATUS_LABEL: Record<CountStatus, string> = { open: 'Counting', saved: 'Waiting for NAV', posted: 'In NAV' }
+const STATUS_LABEL: Record<CountStatus, string> = { open: 'Counting', saved: 'Waiting for LS', posted: 'In LS' }
 const STATUS_CHIP: Record<CountStatus, string> = { open: 'quote', saved: 'warn', posted: 'paid' }
 type Filter = 'all' | CountStatus
 
@@ -49,7 +49,7 @@ export default function StockCounts({ multi, stores, names }: Props) {
       </div>
 
       <div className="filters">
-        <input type="search" name="countSearch" aria-label="Search counts" placeholder="Search by vendor, category, NAV number, person or store…" value={q} onChange={(e) => setQ(e.target.value)} />
+        <input type="search" name="countSearch" aria-label="Search counts" placeholder="Search by vendor, category, LS number, person or store…" value={q} onChange={(e) => setQ(e.target.value)} />
         <div className="segmented" role="group" aria-label="Status">
           {(['all', 'open', 'saved', 'posted'] as const).map((s) => <button key={s} type="button" aria-pressed={status === s} onClick={() => setStatus(s)}>{s === 'all' ? 'All' : STATUS_LABEL[s]}</button>)}
         </div>
@@ -141,7 +141,7 @@ function CountDetail({ count, store, who, onClose, onChanged }: { count: CountSu
 
         <div className="actions">
           <button type="button" className="btn" onClick={onClose}>Close</button>
-          {lines.data && differences.length > 0 && <button type="button" className="btn primary" onClick={() => setNav(true)}>Copy for NAV</button>}
+          {lines.data && differences.length > 0 && <button type="button" className="btn primary" onClick={() => setNav(true)}>Copy for LS</button>}
         </div>
         {nav && lines.data && <CountNavDialog count={current} lines={lines.data} onChanged={(c) => { setCurrent({ ...current, ...c }); onChanged() }} onClose={() => setNav(false)} />}
       </div>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { MAX_QTY, TEMPLATES, addToQueue, buildLabelsPdf, customProblem, discountOf, priceOf, expand, inCategory, labelCount, moveInQueue, nowPrice, perSheet, problemOf, regroup, sheetState, splitFull, takeFromQueue, templateOf, type QueueItem } from './labels'
+import { MAX_QTY, PRICE, TEMPLATES, addToQueue, buildLabelsPdf, customProblem, discountOf, priceOf, expand, inCategory, labelCount, moveInQueue, nowPrice, perSheet, problemOf, regroup, sheetState, splitFull, takeFromQueue, templateOf, type QueueItem } from './labels'
 
 const item = (code: string, qty: number, over: Partial<QueueItem> = {}): QueueItem => ({ code, description: `Item ${code}`, price: 109, qty, discount: '', ...over })
 
@@ -161,5 +161,19 @@ describe('label colours match the Excel templates', () => {
   it('a shelf label is teal 176A72 only when Teal is chosen', () => {
     expect(pdfOf('shelf', true)).toMatch(TEAL)
     expect(pdfOf('shelf', false)).not.toMatch(TEAL)
+  })
+})
+
+describe('price updates sent by operations', () => {
+  const queue = [item('A', 2, { category: PRICE }), item('B', 1, { category: PRICE }), item('A', 3)]
+  it('wait in their own list, apart from the store’s own labels', () => {
+    expect(inCategory(queue, PRICE).map((i) => i.code)).toEqual(['A', 'B'])
+    expect(inCategory(queue, '').map((i) => i.code)).toEqual(['A'])
+  })
+  it('join a line already waiting when given a type or added to the list', () => {
+    const moved = moveInQueue(queue, 'A', PRICE, '')
+    expect(inCategory(moved, PRICE).map((i) => i.code)).toEqual(['B'])
+    expect(inCategory(moved, '').map((i) => [i.code, i.qty])).toEqual([['A', 5]])
+    expect(inCategory(moveInQueue(queue, 'B', PRICE, 'hook'), 'hook').map((i) => [i.code, i.qty])).toEqual([['B', 1]])
   })
 })

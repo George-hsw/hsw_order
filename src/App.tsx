@@ -39,6 +39,7 @@ const Tansel = lazy(() => import('./Tansel')) // carries the Tansel packer table
 const Closures = lazy(() => import('./Closures')) // operations only: carries the sheet reader
 const Transfers = lazy(() => import('./Transfers'))
 const Holds = lazy(() => import('./Holds')) // operations only
+const LabelPush = lazy(() => import('./LabelPush')) // operations only: carries the sheet reader
 const George = lazy(() => import('./George')) // the assistant: shows itself only when the server says it is on for this person
 
 type View = 'home' | Tab
@@ -179,6 +180,7 @@ function Shell({ session }: { session: Session }) {
     const t: Target = !manages && (to.view === 'order' || to.view === 'orders' || to.view === 'sales') ? { view: 'docs' } : to
     if (t.view === 'order' && t.vendor) setJump({ storeId: t.storeId ?? active[0]?.id ?? '', vendor: t.vendor, item: '', show: t.show })
     else setJump(null)
+    if (t.view === 'labels' && t.storeId) { try { localStorage.setItem('hsw-orders-store', t.storeId) } catch { /* ignore */ } } // Labels opens on the store last used
     setView(t.view)
   }
   const goHome = () => { setJump(null); setView('home') }
@@ -194,7 +196,7 @@ function Shell({ session }: { session: Session }) {
   }
   const openDocument = (d: DocRow) => { setOpenDoc(d); setBuilderKey((k) => k + 1); setView('new') }
   const tabBtn = (t: Tab, label: string) => (
-    <button key={t} type="button" className="tab" data-tour={t} aria-current={view === t ? 'page' : undefined} onClick={() => goTab(t)}>{label}{t === 'transfers' && waiting > 0 && <span className="tabbadge" role="status" aria-label={`${waiting} to copy into NAV`}>{waiting}</span>}</button>
+    <button key={t} type="button" className="tab" data-tour={t} aria-current={view === t ? 'page' : undefined} onClick={() => goTab(t)}>{label}{t === 'transfers' && waiting > 0 && <span className="tabbadge" role="status" aria-label={`${waiting} to copy into LS`}>{waiting}</span>}</button>
   )
   const area = view === 'home' ? null : areaOf(view)
   const works = isAdmin || active.length > 0
@@ -248,6 +250,7 @@ function Shell({ session }: { session: Session }) {
           : view === 'price' ? <PriceCheck stores={active} multi={multi} onQuote={quoteFrom} onOrder={manages ? (j) => { setJump(j); setView('order') } : undefined} onSales={manages ? (storeId, code) => { setSalesStart({ storeId, code }); setView('sales') } : undefined} />
           : view === 'closures' && isOps ? <Suspense fallback={<Loading />}><Closures names={names} /></Suspense>
           : view === 'holds' && isOps ? <Suspense fallback={<Loading />}><Holds /></Suspense>
+          : view === 'pushlabels' && isOps ? <Suspense fallback={<Loading />}><LabelPush names={names} /></Suspense>
           : view === 'transfers' && manages ? <Suspense fallback={<Loading />}><Transfers stores={inbox} multi={inbox.length > 1} names={names} /></Suspense>
           : view === 'tansel' ? <Suspense fallback={<Loading />}><Tansel stores={active} multi={multi} draftKey={`hsw-quote-draft:${email}`} onQuote={quoteFrom} /></Suspense>
           : view === 'sales' && manages ? <Sales key={salesStart ? `${salesStart.storeId}:${salesStart.code}` : 'sales'} start={salesStart} email={email} isAdmin={isAdmin} seesAll={isAdmin} stores={inbox} allStores={isAdmin ? allStores : inbox} onOrder={manages ? (j) => { setJump(j); setView('order') } : undefined} />

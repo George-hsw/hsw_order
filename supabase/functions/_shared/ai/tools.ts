@@ -354,7 +354,7 @@ export function buildTools(db: Db, analytics?: AnalyticsFns): Record<string, Too
 
   const get_stock: Tool = {
     def: { name: 'get_stock', params: { item_code: { type: 'string' } }, rowCap: 20, costFields: ['store_cost', 'normal_cost'], modelFields: ['item_code', 'actual_stock', 'qty_on_po', 'moq', 'cost_promo_until', 'ask'], modelRows: 20 },
-    spec: { name: 'get_stock', description: "Current stock for the store: one item by item_code, or the 20 lowest-stock items. actual_stock is the inventory in NAV. store_cost is what this store pays the vendor it orders from, ex GST (0 = no cost in NAV for that vendor). cost_promo_until, when set, means that cost is a purchasing promotion ending that day, and normal_cost is the cost after it.", parameters: { type: 'object', properties: { item_code: { type: 'string' } } } },
+    spec: { name: 'get_stock', description: "Current stock for the store: one item by item_code, or the 20 lowest-stock items. actual_stock is the inventory in LS. store_cost is what this store pays the vendor it orders from, ex GST (0 = no cost in LS for that vendor). cost_promo_until, when set, means that cost is a purchasing promotion ending that day, and normal_cost is the cost after it.", parameters: { type: 'object', properties: { item_code: { type: 'string' } } } },
     freshness: 'stock',
     whole: 'all',
     needsStore: (a) => typeof a.item_code !== 'string', // one item can be added up across stores; a lowest-stock list is one store's

@@ -42,7 +42,7 @@ export default function CountNavDialog({ count, lines, onChanged, onClose }: Pro
   const copy = async () => {
     if (!(await copyText(navAdjustText(lines, tab)))) return toast.error('Could not copy. Select the lines and copy them by hand.')
     setCopied((c) => (c.includes(tab) ? c : [...c, tab]))
-    toast.success(`Copied ${mine.length} ${mine.length === 1 ? 'line' : 'lines'}. Paste them into a NAV item journal as ${tab === 'positive' ? 'Positive Adjmt.' : 'Negative Adjmt.'} entries.`)
+    toast.success(`Copied ${mine.length} ${mine.length === 1 ? 'line' : 'lines'}. Paste them into an LS item journal as ${tab === 'positive' ? 'Positive Adjmt.' : 'Negative Adjmt.'} entries.`)
   }
 
   const record = async (e: React.FormEvent) => {
@@ -53,7 +53,7 @@ export default function CountNavDialog({ count, lines, onChanged, onClose }: Pro
       const next = await api.postCountSide(count.id, tab, ref.trim())
       onChanged(next)
       setRef('')
-      toast.success(next.status === 'posted' ? 'Both adjustments are entered in NAV. This count is complete.' : `${SIDE_LABEL[tab]} recorded.`)
+      toast.success(next.status === 'posted' ? 'Both adjustments are entered in LS. This count is complete.' : `${SIDE_LABEL[tab]} recorded.`)
       const other = sidesToPost(next, split)[0]
       if (other) setTab(other)
     } catch (err) { trackError('count nav', err); toast.error('Could not record that. Try again.') } finally { setBusy(false) }
@@ -65,8 +65,8 @@ export default function CountNavDialog({ count, lines, onChanged, onClose }: Pro
         <button type="button" className="modal-x" aria-label="Close" onClick={onClose}>
           <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
         </button>
-        <h2 id="countnav-title">Copy for NAV</h2>
-        <p className="muted">NAV takes gains and losses as two kinds of item journal entry. Copy one tab, paste it into an item journal, then do the other.</p>
+        <h2 id="countnav-title">Copy for LS</h2>
+        <p className="muted">LS takes gains and losses as two kinds of item journal entry. Copy one tab, paste it into an item journal, then do the other.</p>
 
         <div className="segmented" role="tablist" aria-label="Which adjustment" onKeyDown={onTabKey}>
           {SIDES.map((s) => (
@@ -83,7 +83,7 @@ export default function CountNavDialog({ count, lines, onChanged, onClose }: Pro
           <div className="state compact"><p>Nothing to adjust</p><p className="muted">No item came out {tab === 'positive' ? 'above' : 'below'} the system in this count.</p></div>
         ) : (
           <>
-            <p><b>{totals.lines} {totals.lines === 1 ? 'line' : 'lines'}, {fmtQty(totals.units)} units, {money(totals.value)}</b> at store cost {entered && <span className="chip paid">Entered in NAV</span>} {!entered && copied.includes(tab) && <span className="chip quote">Copied</span>}</p>
+            <p><b>{totals.lines} {totals.lines === 1 ? 'line' : 'lines'}, {fmtQty(totals.units)} units, {money(totals.value)}</b> at store cost {entered && <span className="chip paid">Entered in LS</span>} {!entered && copied.includes(tab) && <span className="chip quote">Copied</span>}</p>
             <div className="tablewrap">
               <table className="book detail">
                 <thead><tr><th>Item</th><th>Description</th><th className="r">Qty</th><th className="r">Cost</th></tr></thead>
@@ -102,12 +102,12 @@ export default function CountNavDialog({ count, lines, onChanged, onClose }: Pro
             <div className="actions"><button type="button" className="btn primary" onClick={() => void copy()}>{copied.includes(tab) ? 'Copy again' : `Copy ${SIDE_LABEL[tab].toLowerCase()}`}</button></div>
 
             {entered ? (
-              <p className="note">Entered in NAV as <span className="num">{entered}</span>.</p>
+              <p className="note">Entered in LS as <span className="num">{entered}</span>.</p>
             ) : (
               <form className="addperson" onSubmit={record}>
-                <h3>Entered in NAV?</h3>
+                <h3>Entered in LS?</h3>
                 <div className="grid one">
-                  <label>NAV journal batch or document number
+                  <label>LS journal batch or document number
                     <input name="navRef" autoComplete="off" value={ref} onChange={(e) => setRef(e.target.value)} placeholder="STOCKTAKE-001" />
                   </label>
                 </div>
@@ -120,7 +120,7 @@ export default function CountNavDialog({ count, lines, onChanged, onClose }: Pro
           </>
         )}
         </div>
-        {count.status === 'posted' && <p className="note">Both adjustments are entered in NAV. This count is complete.</p>}
+        {count.status === 'posted' && <p className="note">Both adjustments are entered in LS. This count is complete.</p>}
       </div>
     </Modal>
   )

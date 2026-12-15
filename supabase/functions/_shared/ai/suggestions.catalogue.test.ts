@@ -32,12 +32,12 @@ describe('every suggestion George offers is something the app can really answer'
   })
   it('the order and stock suggestions reach the order and stock lookups', () => {
     const orders = agents.find((a) => a.agent === 'orders')!
-    expect(rulePlan('Which orders have been ordered in NAV?', orders, () => true)).toMatchObject({ tool: 'get_orders', args: { status: 'ordered' } })
+    expect(rulePlan('Which orders have been ordered in LS?', orders, () => true)).toMatchObject({ tool: 'get_orders', args: { status: 'ordered' } })
     expect(rulePlan('Which items have the least stock on hand?', orders, () => true)).toMatchObject({ tool: 'get_stock' })
   })
   it('asked about shipping anyway, George says the app does not track it; procedures about shipping still get through', () => {
     for (const q of ['Which orders have shipped?', 'Has my order been dispatched?', 'Can I get tracking for the order?']) expect(checkInput(q)).toMatchObject({ ok: false, reason: NO_SHIPPING })
-    for (const q of ['What is the shipping procedure?', 'Which orders have been ordered in NAV?', 'What is the delivery fee on quote 12?']) expect(checkInput(q).ok, q).toBe(true)
+    for (const q of ['What is the shipping procedure?', 'Which orders have been ordered in LS?', 'What is the delivery fee on quote 12?']) expect(checkInput(q).ok, q).toBe(true)
     expect(checkInput('who are you')).toMatchObject({ reason: INTRODUCTION })
   })
 })

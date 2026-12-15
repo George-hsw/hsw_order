@@ -30,7 +30,7 @@ describe('variance and verdict', () => {
   })
 })
 
-describe('splitting a count into the two NAV journals', () => {
+describe('splitting a count into the two LS journals', () => {
   const lines = [line('B2', 9, 12), line('A1', 5, 2), line('C3', 4, 4), line('D4', 0, 7), line('E5', 3, 1)]
   it('sends gains to positive, losses to negative and leaves matches out', () => {
     const s = splitAdjustments(lines)
@@ -51,7 +51,7 @@ describe('splitting a count into the two NAV journals', () => {
   })
 })
 
-describe('copy for NAV', () => {
+describe('copy for LS', () => {
   const lines = [line('0042', 9, 12, 10, { uom: 'EACH', description: 'Tab\there' }), line('A1', 5, 2), line('C3', 4, 4)]
   const when = new Date(2026, 10, 13)
   it('writes tab-separated item journal lines for one side only, quantity as a positive size', () => {
@@ -63,7 +63,7 @@ describe('copy for NAV', () => {
     expect(navAdjustText(lines, 'positive', when, true).split('\n')[0]).toBe('Posting Date\tBarcode\tItem No.\tDescription\tUnit of Measure\tQuantity\tReason Code')
     expect(navAdjustText([line('C3', 4, 4)], 'negative', when)).toBe('')
   })
-  it('lists only the sides still to be entered in NAV', () => {
+  it('lists only the sides still to be entered in LS', () => {
     const split = splitAdjustments(lines)
     expect(sidesToPost({ nav_pos_ref: null, nav_neg_ref: null }, split)).toEqual(['positive', 'negative'])
     expect(sidesToPost({ nav_pos_ref: 'IJ-1', nav_neg_ref: null }, split)).toEqual(['negative'])

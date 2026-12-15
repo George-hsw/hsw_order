@@ -57,7 +57,7 @@ describe('item_outlook', () => {
     const r = await tools().item_outlook.run({ store_id: A, item_code: 'ECH100' }, sess)
     expect(r.rows[0]).toMatchObject({ item_code: 'ECH100', weeks_of_history: 13, rate_per_week: 7.2, recent_rate_per_week: 10, trend: 'up', next_13_weeks: 94, in_stock: 18, on_order: 6, stock_lasts_weeks: 3, cover_target_weeks: 8, suggested_order: 36, moq: 6 })
   })
-  it('stock is the NAV inventory: Qty. Sold not Posted is not taken off, whatever its sign', async () => {
+  it('stock is the LS inventory: Qty. Sold not Posted is not taken off, whatever its sign', async () => {
     const pos = buildTools(fakeDb({ ...data, store_stock: [{ ...(data.store_stock[0]), qty_sold_not_posted: 2 }] }))
     expect(((await pos.item_outlook.run({ store_id: A, item_code: 'ECH100' }, sess)).rows[0] as Row).in_stock).toBe(18)
   })

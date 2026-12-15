@@ -56,7 +56,7 @@ export default function Stores({ stores, people, members, onChanged }: Props) {
       <div className="pagehead">
         <div>
           <h1>Stores</h1>
-          <p className="muted">Using {activeCount} of {MAX_STORES} active stores. Open a store to see who is in it and edit its details. Add and manage people under Users. The last NAV sync shows for each store.</p>
+          <p className="muted">Using {activeCount} of {MAX_STORES} active stores. Open a store to see who is in it and edit its details. Add and manage people under Users. The last LS sync shows for each store.</p>
         </div>
         <div className="actions">
           <button type="button" className="btn primary" disabled={activeCount >= MAX_STORES} onClick={() => setOpenId('new')}>Add store</button>
@@ -65,7 +65,7 @@ export default function Stores({ stores, people, members, onChanged }: Props) {
 
       <div className="kpis">
         <StatTile label="Active stores" value={String(activeCount)} ly={`of ${MAX_STORES} allowed`} />
-        <StatTile label="NAV sync needs a look" value={syncProblems === null ? '…' : String(syncProblems)} ly="failed, late or never synced" />
+        <StatTile label="LS sync needs a look" value={syncProblems === null ? '…' : String(syncProblems)} ly="failed, late or never synced" />
         <StatTile label="Without a manager" value={String(noManager)} ly="active stores" />
         {chain && <StatTile label={`Sales, ${chain.label}`} value={money2(chain.ty)} delta={change(chain.ty, chain.ly)} ly={`${chain.stores} stores trading`} />}
       </div>

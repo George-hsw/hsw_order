@@ -92,7 +92,7 @@ describe('real tools', () => {
     expect(JSON.stringify(stripCosts(all.rows, t.def, { ...sess, roles: ['store'] }))).not.toContain('"cost"')
     expect(t.template!(forModel(all, t.def))).toContain('35 units')
   })
-  it('stock: actual stock is the NAV inventory, sold-not-posted is not taken off, lowest first, other store excluded', async () => {
+  it('stock: actual stock is the LS inventory, sold-not-posted is not taken off, lowest first, other store excluded', async () => {
     const { r } = await run('get_stock')
     expect((r.rows as Row[]).map((x) => [x.item_code, x.actual_stock])).toEqual([['X1', 14], ['X2', 24]])
     const one = await run('get_stock', { item_code: 'X1' })
@@ -151,7 +151,7 @@ describe('whole pipeline on the real tools', () => {
   })
   it('orders placed: plans status ordered, templated with no model call, and the screen rows are store A only', async () => {
     let calls = 0
-    const ev = await ask('which orders have been ordered in NAV', async () => { calls++; return { content: '', toolCalls: [], tokensIn: 0, tokensOut: 0 } })
+    const ev = await ask('which orders have been ordered in LS', async () => { calls++; return { content: '', toolCalls: [], tokensIn: 0, tokensOut: 0 } })
     expect(calls).toBe(0)
     expect(text(ev)).toContain('1 matching order, 30 units')
     const rows = JSON.stringify((ev.find((e) => e.type === 'tool_end') as { result: unknown }).result)

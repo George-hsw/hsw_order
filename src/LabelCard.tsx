@@ -1,15 +1,15 @@
 import { useState } from 'react'
-import { MAX_QTY, TEMPLATES, type Category, type TemplateId } from './lib/labels'
+import { MAX_QTY, TEMPLATES, type Sorted, type TemplateId } from './lib/labels'
 import type { Item } from './lib/quote'
 
 /** Asked after each scan or search while no type is locked: how many labels, and which type. One tap on a type adds them. */
-export default function LabelCard({ item, onAdd, onSkip }: { item: Item; onAdd: (qty: number, category: Category, lock: boolean) => Promise<boolean>; onSkip: () => void }) {
+export default function LabelCard({ item, onAdd, onSkip }: { item: Item; onAdd: (qty: number, category: Sorted, lock: boolean) => Promise<boolean>; onSkip: () => void }) {
   const [qty, setQty] = useState('1')
   const [lock, setLock] = useState(false)
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
   const n = Math.min(MAX_QTY, Math.floor(Number(qty)) || 0)
-  const add = async (category: Category) => {
+  const add = async (category: Sorted) => {
     setBusy(true); setFailed(false)
     if (!(await onAdd(n, category, lock))) { setBusy(false); setFailed(true) }
   }

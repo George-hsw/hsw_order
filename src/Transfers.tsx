@@ -42,7 +42,7 @@ export default function Transfers({ stores, multi, names }: Props) {
       <div className="pagehead">
         <div>
           <h1>Stock transfers</h1>
-          <p className="muted">Stock sent to your store by management. Open each one, copy the adjustment into NAV, then mark it done. If your store cannot take it, decline it and say why.{waiting > 0 ? ` ${waiting} ${waiting === 1 ? 'is' : 'are'} waiting to be copied.` : ''}</p>
+          <p className="muted">Stock sent to your store by management. Open each one, copy the adjustment into LS, then mark it done. If your store cannot take it, decline it and say why.{waiting > 0 ? ` ${waiting} ${waiting === 1 ? 'is' : 'are'} waiting to be copied.` : ''}</p>
         </div>
         {multi && (
           <div className="actions">
@@ -111,7 +111,7 @@ function RequestModal({ req, lines, storeName, multi, names, onClose, onChanged 
       if (req.status === 'sent') await closuresApi.respond(req.id, true, null, '')
       if (!(await copyText(text))) { onChanged(); return toast.error('Could not copy. Select the lines and copy them by hand.') }
       await closuresApi.markCopied(req.id).catch(() => undefined)
-      toast.success(`Copied ${lines.filter((l) => (l.qty_accepted ?? l.qty_requested) > 0).length} lines. ${ordering ? 'Paste them into a NAV purchase order.' : 'Paste them into a NAV item journal.'}`)
+      toast.success(`Copied ${lines.filter((l) => (l.qty_accepted ?? l.qty_requested) > 0).length} lines. ${ordering ? 'Paste them into an LS purchase order.' : 'Paste them into an LS item journal.'}`)
       onChanged()
     } catch (e) { toast.error(e instanceof Error ? e.message : 'Could not copy it. Try again.') } finally { setBusy(false) }
   }
@@ -122,7 +122,7 @@ function RequestModal({ req, lines, storeName, multi, names, onClose, onChanged 
     await run(() => closuresApi.respond(req.id, false, null, reason.trim()), 'Declined. Management has been told.')
   }
   const done = async () => {
-    if (!(await ask({ title: 'Mark it done?', body: <p>{ordering ? 'Do this once the items are ordered in NAV.' : 'Do this once the adjustment is posted in NAV.'} It ends the transfer.</p>, confirmLabel: 'Mark done' }))) return
+    if (!(await ask({ title: 'Mark it done?', body: <p>{ordering ? 'Do this once the items are ordered in LS.' : 'Do this once the adjustment is posted in LS.'} It ends the transfer.</p>, confirmLabel: 'Mark done' }))) return
     await run(() => closuresApi.markReceived(req.id), 'Marked done.')
   }
 
@@ -159,7 +159,7 @@ function RequestModal({ req, lines, storeName, multi, names, onClose, onChanged 
         {open && !declining && (
           <div className="actions">
             {req.status === 'sent' && <button type="button" className="btn" onClick={() => setDeclining(true)} disabled={busy}>Decline</button>}
-            <button type="button" className={'btn' + (req.status === 'sent' ? ' primary' : '')} onClick={() => void copyForNav()} disabled={busy}>{req.copied_at ? 'Copy for NAV again' : 'Copy for NAV'}</button>
+            <button type="button" className={'btn' + (req.status === 'sent' ? ' primary' : '')} onClick={() => void copyForNav()} disabled={busy}>{req.copied_at ? 'Copy for LS again' : 'Copy for LS'}</button>
             {req.status === 'accepted' && <button type="button" className="btn primary" onClick={() => void done()} disabled={busy}>Mark done</button>}
           </div>
         )}
@@ -170,8 +170,8 @@ function RequestModal({ req, lines, storeName, multi, names, onClose, onChanged 
           </div>
         )}
         {open && !declining && <p className="muted">{ordering
-          ? `Copy for NAV gives the item numbers and quantities. In NAV, order these items for ${storeName}, then paste the lines.`
-          : `Copy for NAV gives the stock adjustment in the same columns as a stock take. In NAV, open an item journal for ${storeName}, paste the lines and post it.`}{req.copied_at ? ` Copied ${dateText(req.copied_at)}.` : ''}</p>}
+          ? `Copy for LS gives the item numbers and quantities. In LS, order these items for ${storeName}, then paste the lines.`
+          : `Copy for LS gives the stock adjustment in the same columns as a stock take. In LS, open an item journal for ${storeName}, paste the lines and post it.`}{req.copied_at ? ` Copied ${dateText(req.copied_at)}.` : ''}</p>}
       </div>
       {confirmDialog}
     </Modal>

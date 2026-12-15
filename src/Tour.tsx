@@ -13,7 +13,7 @@ type Scene = 'welcome' | 'build' | 'scan' | 'phone' | 'send' | 'docs' | 'sales' 
 // tab: move the app there first and point at its tab. target: point at this control (data-tourtarget) instead.
 interface Step { title: string; body: string; scene: Scene; tab?: Tab; target?: string }
 
-const ORDER_ONLY = ['Type a quantity, or scan', 'Hold it and start the next', 'Copy into NAV'] // Order steps that open no tab of their own
+const ORDER_ONLY = ['Type a quantity, or scan', 'Hold it and start the next', 'Copy into LS'] // Order steps that open no tab of their own
 
 /** What each person is shown, in order. The steps they cannot use are left out. */
 function stepsFor({ isAdmin, manager, orders = true }: Pick<Props, 'isAdmin' | 'manager' | 'orders'>): Step[] {
@@ -24,8 +24,8 @@ function stepsFor({ isAdmin, manager, orders = true }: Pick<Props, 'isAdmin' | '
     { scene: 'scan', tab: 'order', target: 'vendor', title: 'Choose a vendor', body: 'A purchase order is made for one vendor. Pick the vendor and the whole range your store orders from them is listed, with stock, what is on order and the MOQ. A Suggested order panel works out what to order from recent sales: press Fill, then change any quantity.' },
     { scene: 'build', target: 'scan', title: 'Type a quantity, or scan', body: 'Type how many to order beside each item and press Enter to move to the next one, or tap Scan to jump to one. In stock already has sales not yet posted taken off, and a purple No stock tag marks an item with none. It saves as you go, and a repeat scan never doubles a line.' },
     { scene: 'phone', title: 'Hold it and start the next', body: 'Save and start another order leaves this vendor on hold. Pick it again later under Orders in progress. The phone and the computer show the same order.' },
-    { scene: 'send', target: 'copy', title: 'Copy into NAV', body: 'When the order looks right, choose Copy for NAV and paste it into the NAV purchase order for that vendor. Then record the NAV order number.' },
-    { scene: 'docs', tab: 'orders', title: 'Find past orders in Orders', body: 'Each order shows its status and NAV number. Open one to see its lines, or copy it for NAV again.' },
+    { scene: 'send', target: 'copy', title: 'Copy into LS', body: 'When the order looks right, choose Copy for LS and paste it into the LS purchase order for that vendor. Then record the LS order number.' },
+    { scene: 'docs', tab: 'orders', title: 'Find past orders in Orders', body: 'Each order shows its status and LS number. Open one to see its lines, or copy it for LS again.' },
   ]
   steps.push({ scene: 'docs', target: 'bell', title: 'The bell', body: 'The bell at the top lists what needs attention: customers waiting on an order, items to order, overdue invoices. Head office sees counts instead of every item. Press Open to go straight to it, or Hide to put it away for a day.' })
   steps.push({ scene: 'docs', tab: 'new', title: 'Customer orders', body: 'For something a customer wants that is not in stock, make a Customer Order under Customer order and take a deposit. The Order tab and Home remind you until it is marked ordered.' })

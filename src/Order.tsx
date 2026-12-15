@@ -579,7 +579,7 @@ export default function Order({ email, isAdmin = false, multi, stores, names, on
           <div className="actions"><button type="button" className="btn" onClick={() => setAttempt((a) => a + 1)}>Try again</button></div></div>
       )}
 
-      {cat && stale && <p className="note bad">This store’s stock has not refreshed since {synced ? new Date(synced).toLocaleDateString('en-AU', { weekday: 'long' }) : 'it was set up'}. Check the figures against NAV before you order.</p>}
+      {cat && stale && <p className="note bad">This store’s stock has not refreshed since {synced ? new Date(synced).toLocaleDateString('en-AU', { weekday: 'long' }) : 'it was set up'}. Check the figures against LS before you order.</p>}
 
       {cat && !vendor && (
         <>
@@ -610,7 +610,7 @@ export default function Order({ email, isAdmin = false, multi, stores, names, on
           )}
           <div className={vendors.length > 0 && needList && needList.length > 0 ? 'state compact' : 'state'}>
             <p>{vendors.length === 0 ? 'No items for this store yet' : 'Choose a vendor to start an order'}</p>
-            <p className="muted">{vendors.length === 0 ? 'Stock appears here after the nightly sync from NAV.' : 'A purchase order is made for one vendor. Pick one above and its whole range for this store is listed.'}</p>
+            <p className="muted">{vendors.length === 0 ? 'Stock appears here after the nightly sync from LS.' : 'A purchase order is made for one vendor. Pick one above and its whole range for this store is listed.'}</p>
           </div>
           {needs.length > 0 && (
             <section className="block">
@@ -675,8 +675,8 @@ export default function Order({ email, isAdmin = false, multi, stores, names, on
               </ul>
             </div>
           )}
-          {order?.status === 'copied' && !editedAfterCopy && <p className="note">This order has been copied for NAV. Enter the NAV order number when it is done.</p>}
-          {editedAfterCopy && <p className="note bad">Lines changed after this order was copied. Copy it again before you use it in NAV.</p>}
+          {order?.status === 'copied' && !editedAfterCopy && <p className="note">This order has been copied for LS. Enter the LS order number when it is done.</p>}
+          {editedAfterCopy && <p className="note bad">Lines changed after this order was copied. Copy it again before you use it in LS.</p>}
 
           <div className="workspace wide">
             <div className="sheet">
@@ -784,11 +784,11 @@ export default function Order({ email, isAdmin = false, multi, stores, names, on
                                 {p.item.description}
                                 <span className="tags">
                                   {noOrder(p) && <Tag tone="error" tip={noOrder(p)!}>{p.item.status.trim().toUpperCase()}: not orderable</Tag>}
-                                  {isTos(p) && !noOrder(p) && <Tag tone="warn" tip="NAV status TOS.">TOS</Tag>}
-                                  {isNew(p) && <Tag tone="ok" tip="NAV marks this as a new item. See whether the store wants it.">New</Tag>}
+                                  {isTos(p) && !noOrder(p) && <Tag tone="warn" tip="LS status TOS.">TOS</Tag>}
+                                  {isNew(p) && <Tag tone="ok" tip="LS marks this as a new item. See whether the store wants it.">New</Tag>}
                                   {blockedCodes.has(p.item.code) && <Tag tone="error" tip={`Blocked at this store (see Store preferences).${l ? ' Set the quantity to 0 to take it off the order.' : ''}`}>Blocked here</Tag>}
                                   {p.stock?.cost_promo_until
-                                    ? <Tag tone="promo" tip={`Promotional cost ${money(p.stock.store_cost)} ex GST until ${dayLabel(p.stock.cost_promo_until)}, from NAV's purchase prices. The normal cost applies after that.`}>Promo cost until {dayLabel(p.stock.cost_promo_until)}</Tag>
+                                    ? <Tag tone="promo" tip={`Promotional cost ${money(p.stock.store_cost)} ex GST until ${dayLabel(p.stock.cost_promo_until)}, from LS's purchase prices. The normal cost applies after that.`}>Promo cost until {dayLabel(p.stock.cost_promo_until)}</Tag>
                                     : p.item.promotion && <Tag tone="promo" tip="The supplier has this item on promotion, so it may be cheaper to buy now.">Promotion</Tag>}
                                   {(waiting.get(p.item.code) ?? []).map((w) => <Tag key={w.id} tone="error" tip={`Customer order ${w.doc_number}: ${w.qty} for ${w.customer_name}. Add it to this order, then mark the customer order as ordered.`}>Customer: {w.qty}</Tag>)}
                                   {(() => { const sg = suggestions.get(p.item.code); if (sg && sg.qty > 0) return <Tag tone="warn" tip={sg.why}>{sg.hold ? `Your call: ${sg.qty}` : `${ins?.low ? 'Low, ' : ''}suggest ${sg.qty}`}</Tag>; if (!(ins?.low && orderable(p))) return null; const weekly13 = rates?.series?.get(p.item.code) ?? []; return <Tag tone="warn" tip={lowWhy({ inventory: p.stock?.inventory ?? 0, onOrder: ins.have - Math.max(0, p.stock?.inventory ?? 0), sold: soldOver(weekly13, CHART_WEEKS), weeks: Math.min(rates?.weeks ?? 0, CHART_WEEKS), cover: ins.cover, target })}>{lowLabel(ins.cover)}</Tag> })()}
@@ -844,7 +844,7 @@ export default function Order({ email, isAdmin = false, multi, stores, names, on
                   <dt>Stock</dt><dd>{syncedLabel(synced).replace('Stock ', '')}</dd>
                 </dl>
                 <div className="actions">
-                  <button type="button" data-tourtarget="copy" className={'btn primary wide' + (t.lines ? '' : ' blocked')} aria-disabled={!t.lines} onClick={() => t.lines && setCopyOpen(true)}>Copy for NAV</button>
+                  <button type="button" data-tourtarget="copy" className={'btn primary wide' + (t.lines ? '' : ' blocked')} aria-disabled={!t.lines} onClick={() => t.lines && setCopyOpen(true)}>Copy for LS</button>
                   <button type="button" className="btn wide" onClick={holdAndNext}>Save and start another order</button>
                 </div>
                 {holds.length > 0 && (
@@ -859,7 +859,7 @@ export default function Order({ email, isAdmin = false, multi, stores, names, on
 
           <div className="stickybar">
             <div><small>{vendor}: {t.lines} {t.lines === 1 ? 'line' : 'lines'}, {t.units} units</small><b className="num">{money(t.cost)}</b>{moqShort > 0 && <small className="chk error">MOQ not met on {moqShort}</small>}{mov && !mov.met && <MovFlag check={mov} total={t.cost} float />}</div>
-            <button type="button" data-tourtarget="copy" className={'btn primary' + (t.lines ? '' : ' blocked')} aria-disabled={!t.lines} onClick={() => t.lines && setCopyOpen(true)}>Copy for NAV</button>
+            <button type="button" data-tourtarget="copy" className={'btn primary' + (t.lines ? '' : ' blocked')} aria-disabled={!t.lines} onClick={() => t.lines && setCopyOpen(true)}>Copy for LS</button>
           </div>
 
           {sheet && (

@@ -237,7 +237,7 @@ table.book.docs td[data-label="Number"], table.book.docs td[data-label="Due"] { 
 }
 @media (max-width: 44rem) {
   .bar { flex-wrap: wrap; gap: var(--space-xs) var(--space-md); min-height: 0; padding-block: var(--space-sm); } .logo { height: 28px; }
-  nav { order: 3; flex-basis: 100%; gap: 0; } .tab { flex: 1 1 0; min-width: 0; padding: 0 var(--space-2xs); font-size: var(--text-sm); }
+  nav { order: 3; flex-basis: 100%; gap: 0; } .tab { flex: 1 1 0; min-width: min-content; padding: 0 var(--space-2xs); font-size: var(--text-sm); } /* equal tabs, but never narrower than the longest word in one */
   .filters .segmented button { padding: 0 var(--space-2xs); font-size: var(--text-sm); white-space: nowrap; }
   .who { margin-left: auto; } .who-name, .who small { display: none; }
   .block { padding: var(--space-md); }
@@ -276,18 +276,19 @@ table.book.docs td[data-label="Number"], table.book.docs td[data-label="Due"] { 
   table.book tr.totalrow td { background: var(--color-paper-3); border-top: 0; }
 
   /* Documents: number and status, customer, store and who, the money, then the buttons */
-  table.book.docs td[data-label="Number"] { grid-column: span 4; order: 1; }
-  table.book.docs td[data-label="Status"] { grid-column: span 2; order: 2; }
+  table.book.docs td[data-label="Number"] { grid-column: span 3; order: 1; }
+  table.book.docs td[data-label="Status"] { grid-column: span 3; order: 2; } /* half the card: "Deposit received" does not fit a third */
   table.book.docs td[data-label="Customer"] { grid-column: 1 / -1; order: 3; font-weight: 600; }
   table.book.docs td[data-label="Store"] { grid-column: span 3; order: 4; }
   table.book.docs td[data-label="By"] { grid-column: span 3; order: 5; }
   table.book.docs td[data-label="Total"] { grid-column: span 2; order: 6; }
-  table.book.docs td[data-label="Paid"] { grid-column: span 2; order: 7; }
+  table.book.docs td[data-label="Paid"], table.book.docs td[data-label="Deposit"] { grid-column: span 2; order: 7; }
   table.book.docs td[data-label="Balance"] { grid-column: span 2; order: 8; }
   table.book.docs td[data-label="Due"] { grid-column: 1 / -1; order: 9; }
   table.book.docs td.qpay { grid-column: span 3; }
-  table.book.docs tr:has(td.na) td[data-label="Total"] { grid-column: 1 / -1; }
-  table.book.docs td.rowactions { grid-column: 1 / -1; order: 10; }
+  table.book.docs tr:has(td.na) td[data-label="Total"], table.book.docs tr:has(td.qpay) td[data-label="Total"] { grid-column: 1 / -1; } /* a quote: the total on its own row, then deposit and balance as halves */
+  table.book.docs td.rowactions { grid-column: 1 / -1; order: 10; flex-wrap: wrap; }
+  table.book.docs td.rowactions .btn { flex-basis: 40%; } /* two buttons a row: four side by side cut their words off */
   table.book.docs td[data-label="Number"]::before, table.book.docs td[data-label="Customer"]::before, table.book.docs td[data-label="Status"]::before { display: none; }
 
 
@@ -311,6 +312,17 @@ table.book.docs td[data-label="Number"], table.book.docs td[data-label="Due"] { 
   table.book.stores td[data-label="ABN"] { grid-column: span 2; order: 5; }
   table.book.stores td[data-label="Managers"] { grid-column: 1 / -1; order: 6; }
   table.book.stores td[data-label="Store"]::before { display: none; }
+  /* Always in stock, the Hold tab of an order, and past label prints: the name on top, then the figures, every row adding up to six. */
+  table.book.holds td[data-label="Description"], table.book.holdlist td[data-label="Description"] { grid-column: 1 / -1; order: 1; font-weight: 600; }
+  table.book.holds td[data-label="Description"]::before, table.book.holdlist td[data-label="Description"]::before { display: none; }
+  table.book.holds td[data-label="Item"], table.book.holds td[data-label="Minimum"], table.book.holdlist td[data-label="Item"], table.book.holdlist td[data-label="Minimum"] { grid-column: span 3; order: 2; }
+  table.book.holds td[data-label="Store"] { grid-column: span 4; order: 3; }
+  table.book.holds td.rowactions { grid-column: span 2; order: 3; }
+  table.book.holdlist td[data-label="In stock"], table.book.holdlist td[data-label="On order"], table.book.holdlist td[data-label="To order"] { grid-column: span 2; order: 3; }
+  table.book.jobs td[data-label="Printed"], table.book.jobs td[data-label="By"] { grid-column: span 3; order: 1; }
+  table.book.jobs td[data-label="Type"], table.book.jobs td[data-label="Labels"] { grid-column: span 3; order: 2; }
+  table.book.jobs td[data-label="Items"] { grid-column: 1 / -1; order: 3; }
+  table.book.jobs td.rowactions { grid-column: 1 / -1; order: 4; }
   table.book.users td[data-label="Person"] { grid-column: span 4; order: 1; font-size: var(--text-md); }
   table.book.users td.rowactions { grid-column: span 2; order: 2; }
   table.book.users td[data-label="Access"] { grid-column: span 3; order: 3; }
@@ -325,22 +337,32 @@ table.book.docs td[data-label="Number"], table.book.docs td[data-label="Due"] { 
   table.book.transfers td.rowactions { grid-column: span 2; order: 2; }
   table.book.transfers td[data-label="To"], table.book.transfers td[data-label="Status"], table.book.transfers td[data-label="Offered"], table.book.transfers td[data-label="Quantity"], table.book.transfers td[data-label="Sent"] { grid-column: span 3; order: 3; }
   table.book.transfers td[data-label="From"]::before { display: none; }
+  table.book.transfers tr:not(:has(td[data-label="To"])) td[data-label="Sent"] { grid-column: 1 / -1; } /* one store: three figures, so the last takes the row */
   table.book.tlines td[data-label="Item"] { grid-column: 1 / -1; order: 1; font-size: var(--text-md); }
   table.book.tlines td[data-label="Offered"], table.book.tlines td[data-label="You take"], table.book.tlines td[data-label="Accepted"] { grid-column: span 3; order: 2; }
   table.book.tlines td[data-label="Item"]::before { display: none; }
+  table.book.tlines td[data-label="Quantity"] { grid-column: 1 / -1; order: 2; }
   table.book.alloc td[data-label="Item"] { grid-column: 1 / -1; order: 1; font-size: var(--text-md); }
   table.book.alloc td[data-label="Available"], table.book.alloc td[data-label="Store needs"], table.book.alloc td[data-label="Suggested"] { grid-column: span 2; order: 2; }
   table.book.alloc td[data-label="Sending"] { grid-column: 1 / -1; order: 3; }
   table.book.alloc td[data-label="Item"]::before { display: none; }
+  table.book.alloc tr:not(:has(td[data-label="Available"])) td[data-label="Store needs"] { grid-column: 1 / -1; } /* asking stores to hold: no Available or Suggested beside it */
   table.book.items td[data-label="Item"] { grid-column: span 4; order: 1; font-size: var(--text-md); }
   table.book.items td.rowactions { grid-column: span 2; order: 2; }
   table.book.items td[data-label="Available"], table.book.items td[data-label="Left over"] { grid-column: span 3; order: 3; }
   table.book.items td[data-label="Going to"] { grid-column: 1 / -1; order: 4; }
   table.book.items td[data-label="Item"]::before { display: none; }
+  table.book.items td[data-label="Quantity"] { grid-column: 1 / -1; order: 3; }
+  table.book.items td[data-label="Price"] { grid-column: 1 / -1; order: 3; }
+  table.book.pushes td[data-label="Name"] { grid-column: 1 / -1; order: 1; font-size: var(--text-md); }
+  table.book.pushes td[data-label="Name"]::before { display: none; }
+  table.book.pushes td[data-label="Sent"] { grid-column: 1 / -1; order: 2; }
+  table.book.pushes td[data-label="Items"], table.book.pushes td[data-label="Stores with labels"] { grid-column: span 3; order: 3; }
   table.book.sentreq td[data-label="Store"] { grid-column: span 4; order: 1; font-size: var(--text-md); }
   table.book.sentreq td.rowactions { grid-column: span 2; order: 2; }
-  table.book.sentreq td[data-label="Status"], table.book.sentreq td[data-label="Asked"], table.book.sentreq td[data-label="Accepted"] { grid-column: span 2; order: 3; }
-  table.book.sentreq td[data-label="Answer"] { grid-column: 1 / -1; order: 4; }
+  table.book.sentreq td[data-label="Status"] { grid-column: 1 / -1; order: 3; } /* its own row: "Waiting for the store" does not fit a third */
+  table.book.sentreq td[data-label="Asked"], table.book.sentreq td[data-label="Accepted"] { grid-column: span 3; order: 4; }
+  table.book.sentreq td[data-label="Answer"] { grid-column: 1 / -1; order: 5; }
   table.book.sentreq td[data-label="Store"]::before { display: none; }
   table.book.leftover td[data-label="Item"] { grid-column: 1 / -1; order: 1; font-size: var(--text-md); }
   table.book.leftover td[data-label="On the sheet"], table.book.leftover td[data-label="With stores"], table.book.leftover td[data-label="Left over"] { grid-column: span 2; order: 2; }
@@ -485,8 +507,9 @@ table.book.range tr.ordering input.qty { border-color: var(--color-accent-edge);
   .segmented button, .rowactions .btn, .person-actions .btn, .person-actions select, .onhold .quiet { min-height: var(--hit); }
 
   /* The vendor's range: code and name, the three stock figures, cost and quantity, then Details. Every row adds up to six columns. */
-  table.book.range td[data-label="Item"] { grid-column: span 2; order: 1; }
-  table.book.range td[data-label="Description"] { grid-column: span 4; order: 2; font-weight: 600; }
+  table.book.range td[data-label="Item"] { grid-column: span 3; order: 1; }
+  table.book.range td[data-label="Company rank"] { grid-column: span 3; order: 1; } /* beside the item number, so every row still adds up to six */
+  table.book.range td[data-label="Description"] { grid-column: span 6; order: 2; font-weight: 600; }
   table.book.range td[data-label="Description"]::before { display: none; }
   table.book.range td[data-label="In stock"] { grid-column: span 2; order: 3; }
   table.book.range td[data-label="On order"] { grid-column: span 2; order: 4; }
@@ -507,7 +530,7 @@ table.book.range tr.ordering input.qty { border-color: var(--color-accent-edge);
   table.book.orders:not(:has(td[data-label="Store"])) td[data-label="Vendor"] { grid-column: span 6; }
   table.book.orders td[data-label="By"] { grid-column: 1 / -1; order: 4; }
   table.book.orders td[data-label="Lines"], table.book.orders td[data-label="Units"], table.book.orders td[data-label="Cost"] { grid-column: span 2; order: 5; }
-  table.book.orders td[data-label="NAV order"] { grid-column: 1 / -1; order: 6; }
+  table.book.orders td[data-label="LS order"] { grid-column: 1 / -1; order: 6; }
   table.book.orders td.rowactions { grid-column: 1 / -1; order: 7; }
   table.book.orders td[data-label="Started"]::before, table.book.orders td[data-label="Status"]::before { display: none; }
 
@@ -546,6 +569,7 @@ table.book.range tr.ordering input.qty { border-color: var(--color-accent-edge);
   /* Stores: name and Open, code and people, then the sync result and the managers each on their own row */
   table.book.stores td[data-label="Code"] { grid-column: span 3; order: 3; }
   table.book.stores td[data-label="People"] { grid-column: span 3; order: 4; }
+  table.book.stores td[data-label="ABN"] { grid-column: 1 / -1; } /* its own row, like Last sync: two columns left a gap beside it */
   table.book.stores td[data-label="Last sync"] { grid-column: 1 / -1; order: 5; }
   table.book.stores td[data-label="Managers"] { grid-column: 1 / -1; order: 6; }
 }
@@ -601,7 +625,7 @@ table.book.range tr.ordering input.qty { border-color: var(--color-accent-edge);
 .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: var(--space-sm); }
 .stat { padding: var(--space-md); background: var(--color-paper-2); border: var(--rule-hair) solid var(--color-rule); border-radius: var(--radius-card); min-width: 0; }
 .stat-label { color: var(--color-muted); font-size: var(--text-sm); }
-.stat-value { font-family: var(--font-display); font-size: var(--text-display-s); font-weight: 600; letter-spacing: var(--tracking-display); line-height: 1.2; margin: var(--space-3xs) 0; font-variant-numeric: tabular-nums; }
+.stat-value { font-family: var(--font-display); font-size: var(--text-display-s); font-weight: 600; letter-spacing: var(--tracking-display); line-height: 1.2; margin: var(--space-3xs) 0; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .stat-ly { color: var(--color-muted); font-size: var(--text-sm); margin-top: var(--space-3xs); }
 .delta { font-size: var(--text-sm); font-weight: 600; display: inline-block; }
 .delta small { font-weight: 400; }
@@ -774,7 +798,7 @@ button, a, select, summary, label { touch-action: manipulation; }
 .bar .who { margin-inline-start: auto; }
 .hometiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: var(--space-md); margin-top: var(--space-md); }
 .hometile { align-content: start; min-height: 8rem; padding: var(--space-md); }
-@media (max-width: 44rem) { .hometiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } .hometile { aspect-ratio: 1; min-height: 0; } } /* two square tiles per row on every phone; a tile with long text grows taller rather than clipping */
+@media (max-width: 44rem) { .hometiles { grid-template-columns: repeat(2, minmax(0, 1fr)); container-type: inline-size; } .hometile { min-height: calc((100cqi - var(--space-md)) / 2); } } /* two square tiles per row on every phone: at least as tall as the column is wide. A tile with long text grows taller rather than clipping, and its neighbour in the row grows with it */
 .hometile.last { border-color: var(--color-accent-edge); }
 @media (max-width: 44rem) {
   /* Home has no tab bar, so the page does not leave room for one. */
@@ -802,6 +826,10 @@ button, a, select, summary, label { touch-action: manipulation; }
 .itemhead > div { min-width: 0; flex: 1; }
 .itemphoto { flex: none; width: 7rem; height: 7rem; object-fit: contain; background: var(--color-paper-2); border: var(--rule-hair) solid var(--color-rule); border-radius: var(--radius-card); }
 @media (max-width: 44rem) { .itemphoto { width: 5rem; height: 5rem; } }
+/* The photo is a button: pressing it opens the same photo larger in a popup. */
+.itemphoto-btn { flex: none; display: block; padding: 0; border: 0; background: none; border-radius: var(--radius-card); cursor: zoom-in; }
+.itemphoto-btn:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.itemphoto-big { display: block; width: 100%; height: auto; max-height: 70svh; object-fit: contain; background: var(--color-paper-2); border: var(--rule-hair) solid var(--color-rule); border-radius: var(--radius-card); }
 .pricetags { display: flex; flex-wrap: wrap; gap: var(--space-2xs); margin: var(--space-sm) 0 0; }
 .pricenow { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-sm); }
 .pricenow s { font-size: var(--text-lg); color: var(--color-muted); }

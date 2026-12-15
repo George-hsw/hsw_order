@@ -1,5 +1,6 @@
-import { addToQueue, labelCount, takeFromQueue, type LabelJob, type QueueItem, categoryOf, inCategory, moveInQueue } from './labels'
-import { codeLines, type CustomerOrderNeed, type Fulfilment } from './customerOrders'
+import { PRICE, addToQueue, labelCount, takeFromQueue, type LabelJob, type QueueItem, categoryOf, inCategory, moveInQueue } from './labels'
+import type { LabelPush } from './labelPush'
+import { codeLines, suppliersOf, type CustomerOrderNeed, type Fulfilment } from './customerOrders'
 import { DEFAULT_COVER, coverFor, loadedWeeksOf, stockInsight } from './insights'
 import { salesApi } from './sales/api'
 import type { Counted } from './notifications'
@@ -41,9 +42,12 @@ const hiddenNotices = new Map<string, string>() // notices hidden this session i
 const fulfilled = new Map<string, Fulfilment>() // demo customer orders moved on this session
 const storeName = (id: string) => demoStores().find((s) => s.id === id)?.name ?? ''
 let labelJobs: LabelJob[] = []
+const labelPushes: LabelPush[] = []
 const labelQueues = new Map<string, QueueItem[]>()
 const queueSubs = new Map<string, Set<(q: QueueItem[]) => void>>()
-const setQueue = (storeId: string, q: QueueItem[]) => { labelQueues.set(storeId, q); queueSubs.get(storeId)?.forEach((cb) => cb(q)) }
+const priceSubs = new Set<() => void>()
+const priceSent = new Map<string, string>() // per store, when price update labels were last sent
+const setQueue = (storeId: string, q: QueueItem[]) => { labelQueues.set(storeId, q); queueSubs.get(storeId)?.forEach((cb) => cb(q)); priceSubs.forEach((cb) => cb()) }
 const separated = new Set<string>() // stores keeping a list for each label type
 const wait = <T,>(v: T) => new Promise<T>((r) => setTimeout(() => r(v), 120))
 
@@ -107,7 +111,7 @@ export const demoApi: OrdersApi = {
   async deleteOrder(orderId) {
     const i = orders.findIndex((o) => o.id === orderId)
     if (i < 0) throw new Error('No such order')
-    if (orders[i].status === 'ordered') throw new Error('An order ordered in NAV is kept as a record')
+    if (orders[i].status === 'ordered') throw new Error('An order ordered in LS is kept as a record')
     orders.splice(i, 1)
     lines.delete(orderId)
     return wait(undefined)
@@ -142,6 +146,10 @@ export const demoApi: OrdersApi = {
     const hits = exact ? [exact] : searchItems(items, query, 30)
     const stock = demoStock(storeId)
     return wait(hits.map((item) => ({ item, stock: stock.find((s) => s.item_code === item.code) })))
+  },
+  orderSuppliers(docs) {
+    const items = demoItems()
+    return wait(new Map(docs.map((d) => [d.id, suppliersOf(d.payload, (code) => demoStock(d.store_id).find((s) => s.item_code === code)?.vendor_no ?? items.find((i) => i.code === code)?.vendor_no)])))
   },
   customerOrders(storeIds) {
     const items = demoItems()
@@ -270,9 +278,9 @@ export const demoApi: OrdersApi = {
   },
   async setCountStatus(countId, status) {
     const c = counts.find((x) => x.id === countId)!
-    if (c.status === 'posted') throw new Error('This count has already been posted in NAV')
+    if (c.status === 'posted') throw new Error('This count has already been posted in LS')
     if (status === 'saved') { if (!(cLines.get(countId) ?? []).length) throw new Error('Count at least one item first'); c.status = 'saved'; c.saved_at ??= new Date().toISOString() }
-    else { if (c.nav_pos_ref || c.nav_neg_ref) throw new Error('An adjustment has already been entered in NAV'); c.status = 'open'; c.saved_at = null }
+    else { if (c.nav_pos_ref || c.nav_neg_ref) throw new Error('An adjustment has already been entered in LS'); c.status = 'open'; c.saved_at = null }
     return wait({ ...c })
   },
   async postCountSide(countId, side, ref) {
@@ -310,10 +318,30 @@ export const demoApi: OrdersApi = {
     return wait(saved)
   },
   async deleteLabelJob(id) { labelJobs = labelJobs.filter((j) => j.id !== id); await wait(null) },
+  async pushPriceLabels(name, storeIds, items) {
+    const got = [...new Set(storeIds)].flatMap((storeId) => {
+      const inStock = new Set(demoStock(storeId).filter((s) => s.inventory > 0).map((s) => s.item_code))
+      const mine = items.filter((i) => inStock.has(i.code))
+      if (!mine.length) return []
+      const q = labelQueues.get(storeId) ?? []
+      const waiting = new Set(inCategory(q, PRICE).map((i) => i.code))
+      priceSent.set(storeId, new Date().toISOString())
+      setQueue(storeId, [
+        ...q.map((l) => { const i = categoryOf(l) === PRICE ? mine.find((x) => x.code === l.code) : undefined; return i ? { ...l, description: i.description, price: i.price, barcode: i.barcode } : l }),
+        ...mine.filter((i) => !waiting.has(i.code)).map((i): QueueItem => ({ code: i.code, description: i.description, price: i.price, barcode: i.barcode, qty: 1, discount: '', category: PRICE })),
+      ])
+      return [{ store_id: storeId, items: mine.length }]
+    })
+    labelPushes.unshift({ id: 'dp-' + (labelPushes.length + 1), name, sent_by: 'demo@hsw.com.au', sent_at: new Date().toISOString(), item_count: items.length, asked_count: new Set(storeIds).size, store_count: got.length, label_count: got.reduce((n, g) => n + g.items, 0) })
+    return wait(got)
+  },
+  async labelPushes() { return wait([...labelPushes]) },
+  async priceLabelsWaiting(storeIds) { return wait(storeIds.flatMap((id) => { const n = inCategory(labelQueues.get(id) ?? [], PRICE).length; return n ? [{ store_id: id, items: n, latest: priceSent.get(id) ?? '' }] : [] })) },
+  subscribePriceLabels(cb) { priceSubs.add(cb); return () => { priceSubs.delete(cb) } },
   async deleteCount(countId) {
     const i = counts.findIndex((x) => x.id === countId)
     if (i < 0) throw new Error('No such count')
-    if (counts[i].status === 'posted') throw new Error('A count posted in NAV is kept as a record')
+    if (counts[i].status === 'posted') throw new Error('A count posted in LS is kept as a record')
     counts.splice(i, 1)
     cLines.delete(countId)
     await wait(null)

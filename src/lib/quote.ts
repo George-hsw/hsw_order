@@ -66,6 +66,7 @@ export interface QuoteInput {
   date: string // yyyy-mm-dd
   validUntil: string // quotes: yyyy-mm-dd, blank = date + the default validity days
   servedBy: string
+  customerRef: string // tax invoices: the customer's own reference (a PO number, a job name), printed by the invoice number when given
   customer: {
     name: string
     company: string
@@ -106,6 +107,7 @@ export const emptyQuote = (): QuoteInput => ({
   date: todayISO(),
   validUntil: '',
   servedBy: '',
+  customerRef: '',
   customer: { name: '', company: '', abn: '', phone: '', email: '', address: '', suburb: '', deliverTo: '' },
   lines: Array.from({ length: MAX_LINES }, emptyLine),
   deliveryFee: '',

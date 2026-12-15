@@ -76,8 +76,8 @@ export function transferJournalText(lines: Pick<RequestLineRow, 'item_code' | 'd
 
 /** What a store sees for a request: it copies the adjustment into NAV, then marks it done. */
 export function storeStatus(r: Pick<RequestRow, 'status' | 'copied_at'>): { label: string; chip: string } {
-  if (r.status === 'sent') return { label: 'To copy into NAV', chip: 'chip warn' }
-  if (r.status === 'accepted') return r.copied_at ? { label: 'Copied, to mark done', chip: 'chip quote' } : { label: 'To copy into NAV', chip: 'chip warn' }
+  if (r.status === 'sent') return { label: 'To copy into LS', chip: 'chip warn' }
+  if (r.status === 'accepted') return r.copied_at ? { label: 'Copied, to mark done', chip: 'chip quote' } : { label: 'To copy into LS', chip: 'chip warn' }
   if (r.status === 'received') return { label: 'Done', chip: 'chip paid' }
   if (r.status === 'declined') return { label: 'Declined', chip: 'chip bad' }
   return { label: 'Taken back', chip: 'chip' }

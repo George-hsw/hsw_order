@@ -48,7 +48,7 @@ export default function Orders({ multi, stores, names, refreshKey }: Props) {
   const markReceived = async (o: OrderSummary) => {
     if (!(await ask({
       title: `Mark the ${o.vendor_no} order received?`,
-      body: <p>This records that {o.stores?.name ?? 'the store'} received it. It does not change anything in NAV.</p>,
+      body: <p>This records that {o.stores?.name ?? 'the store'} received it. It does not change anything in LS.</p>,
       confirmLabel: 'Mark received',
     }))) return
     try {
@@ -78,7 +78,7 @@ export default function Orders({ multi, stores, names, refreshKey }: Props) {
       </div>
 
       <div className="filters">
-        <input type="search" name="orderSearch" aria-label="Search orders" placeholder="Search by vendor, NAV number, person or store…" value={q} onChange={(e) => setQ(e.target.value)} />
+        <input type="search" name="orderSearch" aria-label="Search orders" placeholder="Search by vendor, LS number, person or store…" value={q} onChange={(e) => setQ(e.target.value)} />
         <div className="segmented" role="group" aria-label="Status">
           {(['all', 'open', 'copied', 'ordered', 'received'] as const).map((s) => (
             <button key={s} type="button" aria-pressed={status === s} onClick={() => setStatus(s)}>{s === 'all' ? 'All' : s === 'ordered' ? 'On the way' : s === 'received' ? 'Received' : ORDER_STATUS_LABEL[s]}</button>
@@ -97,7 +97,7 @@ export default function Orders({ multi, stores, names, refreshKey }: Props) {
       ) : (
         <div className="tablewrap">
           <table className="book orders">
-            <thead><tr><th>Started</th>{multi && <th>Store</th>}<th>Vendor</th><th>By</th><th>Status</th><th className="r">Lines</th><th className="r">Units</th><th className="r">Cost</th><th>NAV order</th><th><span className="visually-hidden">Actions</span></th></tr></thead>
+            <thead><tr><th>Started</th>{multi && <th>Store</th>}<th>Vendor</th><th>By</th><th>Status</th><th className="r">Lines</th><th className="r">Units</th><th className="r">Cost</th><th>LS order</th><th><span className="visually-hidden">Actions</span></th></tr></thead>
             <tbody>
               {shown.map((o) => (
                 <tr key={o.id}>
@@ -109,7 +109,7 @@ export default function Orders({ multi, stores, names, refreshKey }: Props) {
                   <td data-label="Lines" className="r num">{o.lines}</td>
                   <td data-label="Units" className="r num">{o.units}</td>
                   <td data-label="Cost" className="r num">{money(o.cost)}</td>
-                  <td data-label="NAV order">{o.nav_ref ? <span className="num">{o.nav_ref}</span> : <span className="muted">Not yet</span>}</td>
+                  <td data-label="LS order">{o.nav_ref ? <span className="num">{o.nav_ref}</span> : <span className="muted">Not yet</span>}</td>
                   <td className="rowactions">
                     {o.status === 'ordered' && !o.received_at && <button type="button" className="btn primary" onClick={() => markReceived(o)}>Mark received</button>}
                     <button type="button" className="btn" onClick={() => setOpenId(o.id)}>Open</button>
@@ -154,7 +154,7 @@ function OrderDetail({ order, who, onClose, onMarkReceived }: { order: OrderSumm
           <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
         </button>
         <h2 id="order-title">{order.stores?.name}, {order.vendor_no}, {when(order.created_at)}</h2>
-        <p className="muted"><StatusChip status={order.status} received={received} /> Started by {who(order.created_by)}{order.nav_ref ? <>, NAV order <span className="num">{order.nav_ref}</span></> : null}</p>
+        <p className="muted"><StatusChip status={order.status} received={received} /> Started by {who(order.created_by)}{order.nav_ref ? <>, LS order <span className="num">{order.nav_ref}</span></> : null}</p>
 
         {received && <p className="muted">Received {when(order.received_at!)} by {who(order.received_by ?? null)}.</p>}
         {failed ? (
@@ -182,7 +182,7 @@ function OrderDetail({ order, who, onClose, onMarkReceived }: { order: OrderSumm
                   </tbody>
                 </table>
               </div>
-              <div className="actions"><button type="button" className="btn" onClick={() => copy(g.vendor)}>Copy {g.vendor} for NAV</button></div>
+              <div className="actions"><button type="button" className="btn" onClick={() => copy(g.vendor)}>Copy {g.vendor} for LS</button></div>
             </section>
           ))
         )}

@@ -7,7 +7,7 @@ describe('sections', () => {
     expect(new Set(all).size).toBe(all.length)
   })
   it('finds the area of a tab', () => {
-    const cases: [Tab, string][] = [['new', 'quote'], ['docs', 'quote'], ['order', 'order'], ['price', 'price'], ['labels', 'labels'], ['tansel', 'quote'], ['orders', 'order'], ['sales', 'sales'], ['analytics', 'admin'], ['stores', 'admin'], ['closures', 'transfer'], ['transfers', 'transfer']]
+    const cases: [Tab, string][] = [['new', 'quote'], ['docs', 'quote'], ['order', 'order'], ['price', 'price'], ['labels', 'labels'], ['tansel', 'quote'], ['orders', 'order'], ['sales', 'sales'], ['analytics', 'admin'], ['stores', 'admin'], ['closures', 'transfer'], ['transfers', 'transfer'], ['pushlabels', 'transfer']]
     for (const [tab, area] of cases) expect(areaOf(tab).id).toBe(area)
   })
   it('shows each role its own areas', () => {
@@ -27,9 +27,9 @@ describe('sections', () => {
     const transfer = AREAS.find((a) => a.id === 'transfer')!
     expect(visibleTabs(transfer, true, false, true).map((t) => t.tab)).toEqual(['transfers'])
     expect(visibleTabs(transfer, true).map((t) => t.tab)).toEqual([]) // store staff
-    expect(visibleTabs(transfer, true, true, true).map((t) => t.tab)).toEqual(['transfers', 'closures', 'holds'])
-    expect(visibleTabs(transfer, true, true).map((t) => t.tab)).toEqual(['closures', 'holds']) // operations who manages no store
-    expect(visibleTabs(transfer, false, true).map((t) => t.tab)).toEqual(['closures', 'holds']) // operations with no store of their own
+    expect(visibleTabs(transfer, true, true, true).map((t) => t.tab)).toEqual(['transfers', 'closures', 'holds', 'pushlabels'])
+    expect(visibleTabs(transfer, true, true).map((t) => t.tab)).toEqual(['closures', 'holds', 'pushlabels']) // operations who manages no store
+    expect(visibleTabs(transfer, false, true).map((t) => t.tab)).toEqual(['closures', 'holds', 'pushlabels']) // operations with no store of their own
     expect(visibleTabs(transfer, false).map((t) => t.tab)).toEqual([])
     expect(visibleTabs(AREAS.find((a) => a.id === 'order')!, true, true).map((t) => t.tab)).toEqual(['order', 'orders'])
   })

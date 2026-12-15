@@ -32,6 +32,17 @@ export interface OverdueInvoice { store_id: string; doc_number: string; customer
 export interface TransferRef { id: string; store_id: string; from_store_name: string; lines: number; units: number }
 /** A request that a store has answered or received, as operations hears of it. */
 export interface OpsRequestRef { id: string; closure_name: string; from_store_name: string; to_store_name: string; status: string; decline_reason: string; at: string | null }
+/** Price update labels operations sent that still wait at a store. `latest` is when the newest was sent, so a new send is heard of even after an earlier one was hidden. */
+export interface PriceLabelRef { store_id: string; items: number; latest: string }
+/** One per store from its waiting price update lines. */
+export function priceLabelRefs(rows: { store_id: string; added_at: string }[]): PriceLabelRef[] {
+  const by = new Map<string, PriceLabelRef>()
+  for (const r of rows) {
+    const p = by.get(r.store_id) ?? { store_id: r.store_id, items: 0, latest: '' }
+    by.set(r.store_id, { store_id: r.store_id, items: p.items + 1, latest: r.added_at > p.latest ? r.added_at : p.latest })
+  }
+  return [...by.values()]
+}
 export interface SyncRef { store_id: string; finished_at: string; ok: boolean; message: string | null }
 
 export interface NoticeInput {
@@ -48,6 +59,7 @@ export interface NoticeInput {
   syncs: SyncRef[]
   transfers?: TransferRef[] // requests waiting for an answer
   opsRequests?: OpsRequestRef[] // for operations: every request, so a store's answer is heard of
+  priceLabels?: PriceLabelRef[] // price update labels waiting at the person's stores
   staleAfterHours?: number
   summary?: boolean // operations and admin: counts instead of one line per order, invoice or vendor
   // admin extras
@@ -91,11 +103,11 @@ export function buildNotices(i: NoticeInput): Notice[] {
     const toOrder = i.orderNeeds?.filter((n) => n.items > 0) ?? []
     if (toOrder.length) out.push({ key: 'sum:toorder', level: toOrder.some((n) => n.customers > 0) ? 'bad' : 'warn', group: 'Orders', title: `${plural(toOrder.reduce((a, n) => a + n.items, 0), 'item')} to order from ${plural(storesOf(toOrder.map((n) => n.vendor_no)), 'vendor')}${ofStores(toOrder.map((n) => n.store_id))}`, detail: `About ${money(toOrder.reduce((a, n) => a + n.cost, 0))} at cost. Open Order to review the prepared orders.`, go: { view: 'order' } })
     const copied = i.orders.filter((o) => o.status === 'copied' && o.copied_at && dayCount(new Date(o.copied_at), i.now) >= COPIED_DAYS)
-    if (copied.length) out.push({ key: 'sum:copied', level: 'warn', group: 'Orders', title: `${plural(copied.length, 'order')} copied ${COPIED_DAYS}+ days ago, not marked ordered${ofStores(copied.map((o) => o.store_id))}`, detail: 'The store should enter the NAV order number, or delete the order.', go: { view: 'order' } })
+    if (copied.length) out.push({ key: 'sum:copied', level: 'warn', group: 'Orders', title: `${plural(copied.length, 'order')} copied ${COPIED_DAYS}+ days ago, not marked ordered${ofStores(copied.map((o) => o.store_id))}`, detail: 'The store should enter the LS order number, or delete the order.', go: { view: 'order' } })
     const open = i.orders.filter((o) => o.status === 'open')
     if (open.length) out.push({ key: 'sum:open', level: 'info', group: 'Orders', title: `${plural(open.length, 'order')} being prepared${ofStores(open.map((o) => o.store_id))}`, go: { view: 'order' } })
     const fresh = i.newItems.reduce((a, l) => a + l.items, 0)
-    if (fresh) out.push({ key: 'sum:new', level: 'info', group: 'Stock', title: `${plural(fresh, 'new item')} from NAV`, go: { view: 'order' } })
+    if (fresh) out.push({ key: 'sum:new', level: 'info', group: 'Stock', title: `${plural(fresh, 'new item')} from LS`, go: { view: 'order' } })
     const sus = (i.findings ?? []).filter((x) => x.severity !== 'low')
     if (sus.length) {
       const high = sus.filter((x) => x.severity === 'high').length
@@ -120,8 +132,19 @@ export function buildNotices(i: NoticeInput): Notice[] {
     out.push({
       key: `transfer:${t.id}`, level: 'warn', group: 'Transfers',
       title: t.from_store_name ? `Stock transfer from ${t.from_store_name}${at(t.store_id)} to copy` : `Management asks you${at(t.store_id)} to order items`,
-      detail: `${plural(t.lines, 'item')}, ${plural(t.units, 'unit')} ${t.from_store_name ? 'to receive' : 'to order'}. Copy it into NAV, then mark it done.`,
+      detail: `${plural(t.lines, 'item')}, ${plural(t.units, 'unit')} ${t.from_store_name ? 'to receive' : 'to order'}. Copy it into LS, then mark it done.`,
       go: { view: 'transfers', storeId: t.store_id },
+    })
+  }
+
+  // Price update labels from operations: there until the store has given every item a label type, or removed it.
+  for (const p of i.priceLabels ?? []) {
+    if (p.items < 1) continue
+    out.push({
+      key: `pricelabels:${p.store_id}:${p.latest}`, level: 'warn', group: 'Labels',
+      title: `Price update: ${plural(p.items, 'item')}${at(p.store_id)} ${p.items === 1 ? 'needs a new label' : 'need new labels'}`,
+      detail: 'Sent by operations for a price change. Open Labels, choose Price updates, then print.',
+      go: { view: 'labels', storeId: p.store_id },
     })
   }
 
@@ -133,7 +156,7 @@ export function buildNotices(i: NoticeInput): Notice[] {
       key: `closure:${r.id}:${r.status}`, level: r.status === 'declined' ? 'warn' : 'info', group: 'Transfers',
       title: r.from_store_name ? `${r.to_store_name || 'A store'} ${r.status} stock from ${r.from_store_name}` : `${r.to_store_name || 'A store'} ${r.status} your request to order items`,
       detail: r.status === 'declined' ? `${r.closure_name}.${r.decline_reason ? ` They said: ${r.decline_reason}.` : ''} Offer it to another store.`
-        : r.status === 'accepted' ? `${r.closure_name}. They will copy it into NAV and tell you when it is ${r.from_store_name ? 'received' : 'done'}.` : `${r.closure_name}. It is ${r.from_store_name ? 'received' : 'done'}.`,
+        : r.status === 'accepted' ? `${r.closure_name}. They will copy it into LS and tell you when it is ${r.from_store_name ? 'received' : 'done'}.` : `${r.closure_name}. It is ${r.from_store_name ? 'received' : 'done'}.`,
       go: { view: 'closures' },
     })
   }
@@ -195,17 +218,17 @@ export function buildNotices(i: NoticeInput): Notice[] {
     else if (i.now.getTime() - new Date(r.finished_at).getTime() > staleH * 36e5) stale.push(s)
   }
   if (i.isAdmin) {
-    if (failed.length) out.push({ key: 'syncfail', level: 'bad', group: 'Admin', title: `The NAV sync failed for ${plural(failed.length, 'store')}`, detail: failed.slice(0, 5).map((s) => s.name).join(', ') + (failed.length > 5 ? ' and more' : '') + '. Stores shows the reason.', go: { view: 'stores' } })
-    if (stale.length) out.push({ key: 'stale', level: 'warn', group: 'Admin', title: `${plural(stale.length, 'store')} ${stale.length === 1 ? 'has' : 'have'} not refreshed from NAV`, detail: stale.slice(0, 5).map((s) => s.name).join(', ') + (stale.length > 5 ? ' and more' : '') + '.', go: { view: 'stores' } })
+    if (failed.length) out.push({ key: 'syncfail', level: 'bad', group: 'Admin', title: `The LS sync failed for ${plural(failed.length, 'store')}`, detail: failed.slice(0, 5).map((s) => s.name).join(', ') + (failed.length > 5 ? ' and more' : '') + '. Stores shows the reason.', go: { view: 'stores' } })
+    if (stale.length) out.push({ key: 'stale', level: 'warn', group: 'Admin', title: `${plural(stale.length, 'store')} ${stale.length === 1 ? 'has' : 'have'} not refreshed from LS`, detail: stale.slice(0, 5).map((s) => s.name).join(', ') + (stale.length > 5 ? ' and more' : '') + '.', go: { view: 'stores' } })
   } else {
-    for (const s of [...failed, ...stale]) out.push({ key: `stale:${s.id}`, level: 'warn', group: 'Stock', title: `Stock${multi ? ` at ${s.name}` : ''} has not refreshed`, detail: 'Check the figures against NAV before you order.' })
+    for (const s of [...failed, ...stale]) out.push({ key: `stale:${s.id}`, level: 'warn', group: 'Stock', title: `Stock${multi ? ` at ${s.name}` : ''} has not refreshed`, detail: 'Check the figures against LS before you order.' })
   }
 
   // Orders.
   for (const o of i.summary ? [] : i.orders) {
     if (o.status !== 'copied' || !o.copied_at) continue
     const days = dayCount(new Date(o.copied_at), i.now)
-    if (days >= COPIED_DAYS) out.push({ key: `copied:${o.store_id}:${o.vendor_no}`, level: 'warn', group: 'Orders', title: `${o.vendor_no} order${at(o.store_id)} was copied ${days} days ago`, detail: 'Enter the NAV order number and mark it ordered, or delete it if it was not used.', go: { view: 'order', storeId: o.store_id, vendor: o.vendor_no } })
+    if (days >= COPIED_DAYS) out.push({ key: `copied:${o.store_id}:${o.vendor_no}`, level: 'warn', group: 'Orders', title: `${o.vendor_no} order${at(o.store_id)} was copied ${days} days ago`, detail: 'Enter the LS order number and mark it ordered, or delete it if it was not used.', go: { view: 'order', storeId: o.store_id, vendor: o.vendor_no } })
   }
 
   // A purchasing promotion just opened: the managers who order hear of it, one line per vendor, for 7 days. The key matches the push's
@@ -219,7 +242,7 @@ export function buildNotices(i: NoticeInput): Notice[] {
   // Information.
   const fresh = biggest(i.summary ? [] : i.newItems)
   for (const l of fresh.slice(0, NEW_CAP)) {
-    out.push({ key: `new:${l.store_id}:${l.vendor_no}`, level: 'info', group: 'Stock', title: `${plural(l.items, 'new item')} in ${l.vendor_no}${at(l.store_id)}`, detail: 'NAV marks them as new. See whether the store wants them.', go: { view: 'order', storeId: l.store_id, vendor: l.vendor_no, show: 'new' } })
+    out.push({ key: `new:${l.store_id}:${l.vendor_no}`, level: 'info', group: 'Stock', title: `${plural(l.items, 'new item')} in ${l.vendor_no}${at(l.store_id)}`, detail: 'LS marks them as new. See whether the store wants them.', go: { view: 'order', storeId: l.store_id, vendor: l.vendor_no, show: 'new' } })
   }
   if (fresh.length > NEW_CAP) out.push({ key: 'new:more', level: 'info', group: 'Stock', title: `${plural(fresh.length - NEW_CAP, 'more vendor')} with new items`, detail: `${fresh.slice(NEW_CAP).reduce((a, l) => a + l.items, 0)} new items in all.`, go: { view: 'order' } })
 

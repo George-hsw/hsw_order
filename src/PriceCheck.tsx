@@ -147,7 +147,7 @@ export default function PriceCheck({ stores, multi, onOrder, onQuote, onSales }:
         <section className="sheet viz-card priceitem">
           <div className="viz-head">
             <div className="itemhead">
-              <ItemPhoto code={it.code} alt={`Photo of ${it.description || it.code}`} />
+              <ItemPhoto code={it.code} name={it.description || it.code} />
               <div>
                 <h2>{it.description || it.code}</h2>
                 <p className="muted">{it.code}{it.barcode ? `, barcode ${it.barcode}` : ''}</p>
@@ -157,14 +157,14 @@ export default function PriceCheck({ stores, multi, onOrder, onQuote, onSales }:
           </div>
 
           {(status && status !== 'ACTIVE') || it.blocked || it.promotion || offer ? (
-            <p className="pricetags">{offer && <span className="chip paid">On offer</span>}{it.promotion && <span className="chip paid">On promotion</span>}{status && status !== 'ACTIVE' && <span className="chip">{status === 'NEW' ? 'New item' : status}</span>}{it.blocked && <span className="chip warn">Blocked in NAV</span>}</p>
+            <p className="pricetags">{offer && <span className="chip paid">On offer</span>}{it.promotion && <span className="chip paid">On promotion</span>}{status && status !== 'ACTIVE' && <span className="chip">{status === 'NEW' ? 'New item' : status}</span>}{it.blocked && <span className="chip warn">Blocked in LS</span>}</p>
           ) : null}
           <div className="bigprice">
             <span className="pricenow">
               <b className="num">{price !== null ? money(price) : 'No price'}</b>
               {offer && rrp !== null && rrp > offer.price && <s className="num" aria-label={`Regular price ${money(rrp)}`}>{money(rrp)}</s>}
             </span>
-            <small className="muted">{offer ? `${offer.name}${rrp !== null && rrp > offer.price ? `, save ${money(Math.round((rrp - offer.price) * 100) / 100)}` : ''}${untilText(offer) ? `, ${untilText(offer)}` : ''}` : price !== null ? 'Regular price including GST' : 'This item has no price in NAV'}</small>
+            <small className="muted">{offer ? `${offer.name}${rrp !== null && rrp > offer.price ? `, save ${money(Math.round((rrp - offer.price) * 100) / 100)}` : ''}${untilText(offer) ? `, ${untilText(offer)}` : ''}` : price !== null ? 'Regular price including GST' : 'This item has no price in LS'}</small>
           </div>
           {memberOffer && (
             <div className="memberprice">

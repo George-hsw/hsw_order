@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { MAX_REMINDER_NOTICES, badge, buildNotices, hideUntil, lastSunday, reminderNotices, salesWeekMissing, visible, type NoticeInput } from './notifications'
+import { MAX_REMINDER_NOTICES, badge, buildNotices, hideUntil, lastSunday, reminderNotices, salesWeekMissing, priceLabelRefs, visible, type NoticeInput } from './notifications'
 
 const now = new Date(2026, 10, 11, 10, 0) // Wednesday 11 Nov 2026
 const base = (over: Partial<NoticeInput> = {}): NoticeInput => ({
@@ -67,7 +67,7 @@ describe('buildNotices', () => {
     const stores = [{ id: 's1', name: 'A' }, { id: 's2', name: 'B' }, { id: 's3', name: 'C' }]
     const n = buildNotices(base({ isAdmin: true, stores, syncs: [{ ...fresh, store_id: 's1', ok: false, message: 'feed empty' }, { ...fresh, store_id: 's2', ok: false, message: 'x' }, { ...fresh, store_id: 's3', finished_at: new Date(2026, 10, 5).toISOString() }] }))
     expect(n.map((x) => x.key)).toEqual(['syncfail', 'stale'])
-    expect(n[0].title).toBe('The NAV sync failed for 2 stores')
+    expect(n[0].title).toBe('The LS sync failed for 2 stores')
   })
 
   it('admin extras: late Sales reports and the worst unusual-activity findings, capped', () => {
@@ -176,8 +176,8 @@ describe('stock offered by a closing store', () => {
     const t = n.filter((x) => x.group === 'Transfers')
     expect(t.map((x) => x.key)).toEqual(['transfer:r1', 'transfer:r2'])
     expect(t[0]).toMatchObject({ level: 'warn', title: 'Stock transfer from Parramatta to copy', go: { view: 'transfers', storeId: 's1' } })
-    expect(t[0].detail).toBe('3 items, 14 units to receive. Copy it into NAV, then mark it done.')
-    expect(t[1].detail).toBe('1 item, 1 unit to receive. Copy it into NAV, then mark it done.')
+    expect(t[0].detail).toBe('3 items, 14 units to receive. Copy it into LS, then mark it done.')
+    expect(t[1].detail).toBe('1 item, 1 unit to receive. Copy it into LS, then mark it done.')
   })
   it('names the store when the person works in more than one', () => {
     const n = buildNotices({ ...base, stores: [{ id: 's1', name: 'Alpha' }, { id: 's2', name: 'Beta' }], transfers: [{ id: 'r1', store_id: 's2', from_store_name: 'Parramatta', lines: 2, units: 5 }] })
@@ -256,5 +256,31 @@ describe('a purchasing promotion just opened', () => {
   })
   it('is left out of the operations summary', () => {
     expect(buildNotices(base({ newPromos: [promo], summary: true })).some((x) => x.key.startsWith('promo:'))).toBe(false)
+  })
+})
+
+describe('price update labels from operations', () => {
+  const rows = [{ store_id: 's1', added_at: '2026-11-10T01:00:00Z' }, { store_id: 's1', added_at: '2026-11-11T02:00:00Z' }, { store_id: 's2', added_at: '2026-11-09T00:00:00Z' }]
+  it('counts the waiting items for each store, with when the newest was sent', () => {
+    expect(priceLabelRefs(rows)).toEqual([{ store_id: 's1', items: 2, latest: '2026-11-11T02:00:00Z' }, { store_id: 's2', items: 1, latest: '2026-11-09T00:00:00Z' }])
+    expect(priceLabelRefs([])).toEqual([])
+  })
+  it('tells the store, pointing at Labels, and says nothing once none wait', () => {
+    const n = buildNotices(base({ priceLabels: priceLabelRefs(rows.slice(0, 2)) }))
+    expect(n).toHaveLength(1)
+    expect(n[0]).toMatchObject({ level: 'warn', group: 'Labels', title: 'Price update: 2 items need new labels', go: { view: 'labels', storeId: 's1' } })
+    expect(buildNotices(base({ priceLabels: [{ store_id: 's1', items: 1, latest: 'x' }] }))[0].title).toBe('Price update: 1 item needs a new label')
+    expect(buildNotices(base({ priceLabels: [] }))).toEqual([])
+  })
+  it('names the store for someone with more than one', () => {
+    const n = buildNotices(base({ stores: [{ id: 's1', name: 'Artarmon' }, { id: 's2', name: 'Aspley' }], priceLabels: priceLabelRefs(rows.slice(2)) }))
+    expect(n[0].title).toBe('Price update: 1 item at Aspley needs a new label')
+  })
+  it('a new send is heard of after an earlier one was hidden', () => {
+    const first = buildNotices(base({ priceLabels: [{ store_id: 's1', items: 2, latest: 'a' }] }))
+    const later = buildNotices(base({ priceLabels: [{ store_id: 's1', items: 3, latest: 'b' }] }))
+    const hidden = new Map([[first[0].key, '2999-01-01T00:00:00.000Z']])
+    expect(visible(first, hidden, now)).toHaveLength(0)
+    expect(visible(later, hidden, now)).toHaveLength(1)
   })
 })

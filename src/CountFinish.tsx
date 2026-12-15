@@ -45,7 +45,7 @@ export default function CountFinish({ count, lines, canManage, onRecount, onBack
     const n = uncounted.data?.total ?? 0
     if (!(await ask({
       title: `Treat ${n} ${n === 1 ? 'item' : 'items'} as zero?`,
-      body: <p>Every item with stock on the system that was not scanned will be counted as 0, so NAV gets a negative adjustment for all of it. Only do this if the whole store really has been counted.</p>,
+      body: <p>Every item with stock on the system that was not scanned will be counted as 0, so LS gets a negative adjustment for all of it. Only do this if the whole store really has been counted.</p>,
       confirmLabel: 'Treat as zero', danger: true,
     }))) return
     setBusy(true)

@@ -29,6 +29,17 @@ export function codeLines(payload: unknown): { code: string; qty: number }[] {
   return [...out].map(([code, qty]) => ({ code, qty }))
 }
 
+/** The suppliers a customer order's items come from, each once, in order. `vendorOf` gives an item's vendor at the order's store. */
+export function suppliersOf(payload: unknown, vendorOf: (code: string) => string | null | undefined): string[] {
+  return [...new Set(codeLines(payload).map((l) => vendorOf(l.code)).filter((v): v is string => !!v))].sort()
+}
+
+/** Whether a customer order has an item from the supplier searched for (part of the supplier number, any case). Blank finds every order. */
+export const fromSupplier = (suppliers: string[] | undefined, search: string): boolean => {
+  const t = search.trim().toUpperCase()
+  return !t || (suppliers ?? []).some((v) => v.toUpperCase().includes(t))
+}
+
 /** For one store: every item a customer is waiting on, with who and how many. */
 export function needsByItem(needs: CustomerOrderNeed[], storeId: string): Map<string, { id: string; doc_number: string; customer_name: string; qty: number }[]> {
   const m = new Map<string, { id: string; doc_number: string; customer_name: string; qty: number }[]>()

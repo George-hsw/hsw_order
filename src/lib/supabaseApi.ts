@@ -1,6 +1,7 @@
-import { type LabelJob, type QueueItem, type Category } from './labels'
-import { codeLines, type CustomerOrderNeed } from './customerOrders'
-import type { Counted, OverdueInvoice, PromoCounted } from './notifications'
+import { PRICE, type LabelJob, type QueueItem, type Category } from './labels'
+import type { LabelPush } from './labelPush'
+import { codeLines, suppliersOf, type CustomerOrderNeed } from './customerOrders'
+import { priceLabelRefs, type Counted, type OverdueInvoice, type PromoCounted } from './notifications'
 import { DEFAULT_COVER } from './insights'
 import { persistGet, persistSet } from './persist'
 import { countOpt, readAll } from './readAll'
@@ -219,6 +220,24 @@ export const supabaseApi: OrdersApi = {
     return ((data ?? []) as { store_id: string; vendor_no: string; items: number; units: number | string; cost: number | string; held: number; customers: number }[])
       .map((r) => ({ store_id: r.store_id, vendor_no: r.vendor_no, items: Number(r.items), units: Number(r.units), cost: Number(r.cost), held: Number(r.held), customers: Number(r.customers) }))
   },
+  async orderSuppliers(docs) {
+    const codes = [...new Set(docs.flatMap((d) => codeLines(d.payload).map((l) => l.code)))]
+    const storeIds = [...new Set(docs.map((d) => d.store_id))]
+    const own = new Map<string, string | null>(), at = new Map<string, string | null>()
+    for (let n = 0; n < codes.length; n += 150) { // in batches, so a long list of items still fits in one request
+      const part = codes.slice(n, n + 150)
+      const [items, stock] = await Promise.all([
+        db().from('items').select('code,vendor_no').in('code', part),
+        db().from('store_stock').select('store_id,item_code,vendor_no').in('store_id', storeIds).in('item_code', part),
+      ])
+      if (items.error) throw new Error(items.error.message)
+      if (stock.error) throw new Error(stock.error.message)
+      for (const i of (items.data ?? []) as { code: string; vendor_no: string | null }[]) own.set(i.code, i.vendor_no)
+      for (const s of (stock.data ?? []) as { store_id: string; item_code: string; vendor_no: string | null }[]) at.set(s.store_id + '|' + s.item_code, s.vendor_no)
+    }
+    return new Map(docs.map((d) => [d.id, suppliersOf(d.payload, (code) => at.get(d.store_id + '|' + code) ?? own.get(code))]))
+  },
+
   async customerOrders(storeIds): Promise<CustomerOrderNeed[]> {
     if (!storeIds.length) return []
     const { data, error } = await db().from('documents').select('id,store_id,doc_number,customer_name,created_at,payload')
@@ -460,6 +479,31 @@ export const supabaseApi: OrdersApi = {
   async deleteLabelJob(id) {
     const { error } = await db().from('label_jobs').delete().eq('id', id)
     if (error) throw new Error(error.message)
+  },
+  async pushPriceLabels(name, storeIds, items) {
+    const { data, error } = await db().rpc('push_price_labels', { p_name: name, p_stores: storeIds, p_items: items.map((i) => ({ code: i.code, description: i.description, price: i.price, barcode: i.barcode ?? null })) })
+    if (error) throw new Error(error.message)
+    return ((data ?? []) as { got_store: string; got_items: number }[]).map((r) => ({ store_id: r.got_store, items: r.got_items }))
+  },
+  async labelPushes() {
+    const { data, error } = await db().from('label_pushes').select('*').order('sent_at', { ascending: false }).limit(100)
+    if (error) throw new Error(error.message)
+    return (data ?? []) as LabelPush[]
+  },
+  async priceLabelsWaiting(storeIds) {
+    if (!storeIds.length) return []
+    const { data, error } = await db().from('label_queue').select('store_id,added_at').eq('category', PRICE).in('store_id', storeIds)
+    if (error) throw new Error(error.message)
+    return priceLabelRefs((data ?? []) as { store_id: string; added_at: string }[])
+  },
+  subscribePriceLabels(onChange) {
+    // A delete cannot be filtered in Realtime, so every delete the person may see asks for a fresh count.
+    const channel = db()
+      .channel('price-labels')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'label_queue', filter: `category=eq.${PRICE}` }, onChange)
+      .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'label_queue' }, onChange)
+      .subscribe()
+    return () => { void db().removeChannel(channel) }
   },
   async deleteCount(countId) {
     const { error } = await db().rpc('delete_count', { p_count: countId })
