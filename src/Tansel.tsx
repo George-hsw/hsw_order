@@ -142,8 +142,8 @@ export default function Tansel({ stores, multi, draftKey, onQuote }: { stores: S
           )}
           {fam === 'baskets' && (
             <label>Basket depth
-              <select name="basketDepth" value={String(c.depthChoice)} onChange={(e) => set({ depthChoice: e.target.value === 'auto' ? 'auto' : (Number(e.target.value) as 485 | 400 | 600) })}>
-                <option value="auto">Auto</option><option value="485">485 (standard, in stock)</option><option value="400">400 (special order)</option><option value="600">600 (special order)</option>
+              <select name="basketDepth" value={String(c.depthChoice)} onChange={(e) => set({ depthChoice: e.target.value === 'auto' ? 'auto' : (Number(e.target.value) as 485 | 400 | 600 | 700) })}>
+                <option value="auto">Auto</option><option value="485">485 (standard, in stock)</option><option value="400">400 (made to order)</option><option value="600">600 (made to order)</option><option value="700">700 (made to order)</option>
               </select>
               <small className="muted">Leave on Auto. Choose 485 if the customer only wants stock items.</small>
             </label>
@@ -272,8 +272,8 @@ export default function Tansel({ stores, multi, draftKey, onQuote }: { stores: S
         <ul>
           <li>Measure the inside of the cabinet at its narrowest point. The result is only as good as the measurements, so if in doubt, measure again.</li>
           <li>Leave Mount on Recommended and Depth on Auto unless the customer asks for something different.</li>
-          <li>400 and 600 deep baskets are special order. Confirm with Tansel before promising the customer. For stock items only, choose 485.</li>
-          <li>600 deep baskets only go up to 550 wide. In a deep, wide cabinet it picks 485 deep. If the customer wants 600 deep, choose 2 baskets side by side.</li>
+          <li>400, 600 and 700 deep baskets are made to order by Tansel, so allow extra time for delivery. For stock items only, choose 485.</li>
+          <li>The deeper baskets (400, 600 and 700) come in 300 to 550 wide only. In a cabinet that needs a narrower or wider basket it picks 485 deep. If the customer wants the deeper baskets in a wide cabinet, choose 2 baskets side by side.</li>
           <li>Battens lower the weight limit: drawers are rated 40 kg, but 30 kg when battens are used. Tell the customer.</li>
           <li>Hinges: the spacer slides clear hinges up to about 25 mm. Bigger hinges are packed out with battens. Leave the hinge box blank and it assumes 25 mm.</li>
           <li>Under-sink racks: the finder cannot see the pipes. Check the plumbing and the sink bowl before ordering.</li>
