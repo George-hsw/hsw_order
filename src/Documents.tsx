@@ -228,7 +228,7 @@ export default function Documents({ isAdmin, showBy, canPay, names, refreshKey, 
                       {nextOf(d) && !d.archived_at && <button type="button" className="btn" disabled={stepping === d.id} onClick={() => step(d)}>{nextOf(d)!.label}</button>}
                       {canUndo(d) && !d.archived_at && <button type="button" className="btn" disabled={stepping === d.id} onClick={() => undoOrdered(d)}>Undo ordered</button>}
                       {canText(d) && <button type="button" className="btn" onClick={() => setTexting({ doc: d })}>Text customer</button>}
-                      {bal > 0 && d.status !== 'void' && canPay(d.store_id) && <button type="button" className="btn primary" onClick={() => setPaying(d)}>{inv ? 'Record payment' : 'Record deposit'}</button>}
+                      {bal > 0 && d.status !== 'void' && !d.archived_at && canPay(d.store_id) && <button type="button" className="btn primary" onClick={() => setPaying(d)}>{inv ? 'Record payment' : 'Record deposit'}</button>}
                       {inv && paid === 0 && d.status === 'open' && !d.archived_at && <button type="button" className="btn danger" disabled={stepping === d.id} onClick={() => archive(d, true)}>Archive</button>}
                       {d.archived_at && <button type="button" className="btn" disabled={stepping === d.id} onClick={() => archive(d, false)}>Restore</button>}
                       {!inv && paid === 0 && <button type="button" className="btn danger" disabled={deleting === d.id} onClick={() => deleteQuote(d)}>{deleting === d.id ? 'Deleting…' : 'Delete'}</button>}

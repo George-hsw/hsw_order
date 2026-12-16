@@ -683,7 +683,9 @@ export function buildTools(db: Db, analytics?: AnalyticsFns): Record<string, Too
 
   // ---------- Quote supporter: lookups only. What is saved, what is owed, what is in stock now. It promises nothing. ----------
   const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Australia/Melbourne' })
-  const DOC_COLS = 'id,doc_type,doc_number,status,total_cents,due_date,created_at,fulfilment,customer_name,valid_until:payload->>validUntil,customer_ref:payload->>customerRef'
+  const DOC_COLS = 'id,doc_type,doc_number,status,total_cents,due_date,created_at,fulfilment,archived_at,customer_name,valid_until:payload->>validUntil,customer_ref:payload->>customerRef'
+  /** An archived invoice (123) is out of every list, count and total, as it is in Documents and Reports. */
+  const live = (r: Row) => !r.archived_at
   const asDoc = (r: Row): DocRow => ({ id: String(r.id), doc_type: String(r.doc_type), doc_number: String(r.doc_number), status: String(r.status), total_cents: num(r.total_cents), due_date: (r.due_date as string) ?? null, created_at: String(r.created_at ?? ''), fulfilment: (r.fulfilment as string) ?? null, customer_name: String(r.customer_name ?? ''), payload: { validUntil: String(r.valid_until ?? ''), lines: Array.isArray(r.lines) ? (r.lines as never) : [] } })
   const payments = async (store: unknown, ids?: string[]): Promise<{ document_id: string; amount_cents: number; kind?: string; paid_on?: string }[]> => {
     const query = () => { const q = inStore(db.from('payments').select('document_id,amount_cents,kind,paid_on'), store); return ids ? q.in('document_id', ids) : q }
@@ -730,7 +732,7 @@ export function buildTools(db: Db, analytics?: AnalyticsFns): Record<string, Too
       if (typeof a.status === 'string' && (STATUSES as readonly string[]).includes(a.status)) q = q.eq('status', a.status)
       const who = typeof a.customer === 'string' ? a.customer.replace(/[^A-Za-z0-9' -]/g, ' ').trim().slice(0, 40) : ''
       if (who.length >= 2) q = q.ilike('customer_name', `%${who}%`)
-      const raw = await ok<Row[]>(q.order('created_at', { ascending: false }).limit(200))
+      const raw = (await ok<Row[]>(q.order('created_at', { ascending: false }).limit(200))).filter(live)
       const keep = supplier ? await fromSupplier(a.store_id, raw, supplier) : null
       const docs = raw.map(asDoc).filter((d) => !keep || keep.has(d.id))
       const pays = docs.length ? await payments(a.store_id, docs.map((d) => d.id)) : []
@@ -785,7 +787,7 @@ export function buildTools(db: Db, analytics?: AnalyticsFns): Record<string, Too
     whenEmpty: 'There are no saved quotes or invoices yet.',
     run: async (a): Promise<ToolResult> => {
       const saved = () => inStore(db.from('documents').select(DOC_COLS), a.store_id).in('doc_type', [...QUOTE_TYPES])
-      const docs = (a.store_id ? await ok<Row[]>(saved().limit(2000)) : await allRows<Row>(() => saved().order('id', { ascending: true }))).map(asDoc)
+      const docs = (a.store_id ? await ok<Row[]>(saved().limit(2000)) : await allRows<Row>(() => saved().order('id', { ascending: true }))).filter(live).map(asDoc)
       if (!docs.length) return { rows: [], as_of: nowIso(), row_count: 0 }
       const s = summariseDocs(docs, await payments(a.store_id), today())
       return { rows: s.rows, as_of: nowIso(), row_count: s.rows.length, summary: s.summary }
@@ -835,7 +837,7 @@ export function buildTools(db: Db, analytics?: AnalyticsFns): Record<string, Too
       const nowMs = Date.now(), t = today()
       const skipped: string[] = []
       const [docs, pays, openOrders, stock, sync, weeks, rem] = await Promise.allSettled([
-        (async () => ok<Row[]>(db.from('documents').select(DOC_COLS).eq('store_id', a.store_id).in('doc_type', [...QUOTE_TYPES]).limit(2000)))(), // a failing source (even one that throws at once) is named in the list, never fatal
+        (async () => (await ok<Row[]>(db.from('documents').select(DOC_COLS).eq('store_id', a.store_id).in('doc_type', [...QUOTE_TYPES]).limit(2000))).filter(live))(), // a failing source (even one that throws at once) is named in the list, never fatal
         (async () => payments(a.store_id))(), // a failing source (even one that throws at once) is named in the list, never fatal
         (async () => ok<Row[]>(db.from('order_summaries').select('status,created_at').eq('store_id', a.store_id).eq('status', 'open').limit(500)))(), // a failing source (even one that throws at once) is named in the list, never fatal
         (async () => allRows<Row>(() => db.from('store_stock').select('inventory').eq('store_id', a.store_id).order('item_code', { ascending: true })))(), // a failing source (even one that throws at once) is named in the list, never fatal
