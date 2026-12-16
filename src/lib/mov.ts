@@ -2,7 +2,6 @@
 // From "AU Supplier Terms And Conditions 2026". The table is keyed by the LS vendor number; the HSW supplier code is in the comment.
 // Under the MOV the app warns and still lets the person go ahead (the same as MOQ), and holds the suggestion back from the bell.
 // The order's vendor number decides the MOV, not the item code: JOS20099 is Joseph Joseph but comes from My Home Storage, so MYHO001's MOV applies.
-// Not matched to an LS vendor number yet, so not here: EVO Lifestyle Products (CRS, the Scrub Daddy range) $350.
 // Key Sun Laboratories takes over SpaceVac items from McGloins-Supertex (MCGL001) in February 2027, at a $200 MOV: add its vendor number then.
 /** LS vendor number → MOV in dollars ex GST, and what happens if it is not met (a fee or a levy), when the supplier says so. */
 export const MOV: Record<string, { mov: number; note?: string }> = {
@@ -11,6 +10,7 @@ export const MOV: Record<string, { mov: number; note?: string }> = {
   ANAS001: { mov: 750 }, // ANA Anasazi Trading
   BETT002: { mov: 250 }, // BET Better Living Products
   BUDE001: { mov: 324 }, // BUD Buderim Bucket Company
+  COMB001: { mov: 350 }, // CRS EVO Lifestyle Products, the Scrub Daddy range and others
   DKSH001: { mov: 750 }, // ZLS DKSH Australia
   DONA002: { mov: 400 }, // DNE Donaldson Enterprises
   EHIA001: { mov: 275 }, // FIS EHI Australia

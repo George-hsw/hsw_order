@@ -8,6 +8,7 @@ describe('minimum order value', () => {
     expect(movFor('EHIA001')?.mov).toBe(275) // FIS: its vendor number does not start with its HSW code
     expect(movFor('EVOL001')?.mov).toBe(300) // Evolve Lifewares (EvoVac), not EVO Lifestyle's $350
     expect(movFor('SMCI001')?.mov).toBe(400) // Seymours, HSW code STE
+    expect(movFor('COMB001')?.mov).toBe(350) // EVO Lifestyle, HSW code CRS
     expect(movFor('PHIL001')?.mov).toBe(150) // Shelta (SHL)
     expect(movFor('SHEL001')?.mov).toBe(400) // Sheldon & Hammond (BRB)
     expect(movFor('FRID002')?.mov).toBe(350)
@@ -19,7 +20,7 @@ describe('minimum order value', () => {
   it('is null for a vendor with none, or no vendor', () => {
     expect(movFor('ZZZ0001')).toBeNull()
     expect(movFor('ANAS002')).toBeNull() // another vendor number with the same letters is a different vendor
-    expect(movFor('COMB001')).toBeNull() // in LS but not on the terms list
+    expect(movFor('BLOO001')).toBeNull() // in LS but not on the terms list
     expect(movFor('')).toBeNull()
     expect(movFor(null)).toBeNull()
     expect(movFor('constructor')).toBeNull() // not a code just because it is a property of every object
