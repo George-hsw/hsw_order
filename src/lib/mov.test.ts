@@ -6,7 +6,8 @@ describe('minimum order value', () => {
     expect(movFor('ANAS001')?.mov).toBe(750)
     expect(movFor(' kest001 ')?.mov).toBe(300)
     expect(movFor('EHIA001')?.mov).toBe(275) // FIS: its vendor number does not start with its HSW code
-    expect(movFor('EVOL001')?.mov).toBe(350) // EVO Lifestyle (CRS), not Evolve's $300
+    expect(movFor('EVOL001')?.mov).toBe(300) // Evolve Lifewares (EvoVac), not EVO Lifestyle's $350
+    expect(movFor('SMCI001')?.mov).toBe(400) // Seymours, HSW code STE
     expect(movFor('PHIL001')?.mov).toBe(150) // Shelta (SHL)
     expect(movFor('SHEL001')?.mov).toBe(400) // Sheldon & Hammond (BRB)
     expect(movFor('FRID002')?.mov).toBe(350)

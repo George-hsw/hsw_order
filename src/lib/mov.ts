@@ -1,7 +1,9 @@
 // Minimum order value (MOV): the least a supplier accepts on one order, in dollars excluding GST.
 // From "AU Supplier Terms And Conditions 2026". The table is keyed by the LS vendor number; the HSW supplier code is in the comment.
 // Under the MOV the app warns and still lets the person go ahead (the same as MOQ), and holds the suggestion back from the bell.
-// Not in LS yet, so not here: Evolve Lifewares (Everloc, EVO) $300, Seymours (STE) $400, Key Sun Laboratories (SpaceVac) $200.
+// The order's vendor number decides the MOV, not the item code: JOS20099 is Joseph Joseph but comes from My Home Storage, so MYHO001's MOV applies.
+// Not matched to an LS vendor number yet, so not here: EVO Lifestyle Products (CRS, the Scrub Daddy range) $350.
+// Key Sun Laboratories takes over SpaceVac items from McGloins-Supertex (MCGL001) in February 2027, at a $200 MOV: add its vendor number then.
 /** LS vendor number → MOV in dollars ex GST, and what happens if it is not met (a fee or a levy), when the supplier says so. */
 export const MOV: Record<string, { mov: number; note?: string }> = {
   '3P001': { mov: 300 }, // EVR 3P Pty Ltd
@@ -12,7 +14,7 @@ export const MOV: Record<string, { mov: number; note?: string }> = {
   DKSH001: { mov: 750 }, // ZLS DKSH Australia
   DONA002: { mov: 400 }, // DNE Donaldson Enterprises
   EHIA001: { mov: 275 }, // FIS EHI Australia
-  EVOL001: { mov: 350 }, // CRS EVO Lifestyle Products
+  EVOL001: { mov: 300 }, // EVO Evolve Lifewares (Everloc), the EvoVac range
   EZIF001: { mov: 400 }, // EFP Ezi Floor Products
   FACK001: { mov: 250 }, // CPS Fackelmann Housewares
   FRID002: { mov: 350 }, // FTG Fridge-To-Go Australasia
@@ -30,6 +32,7 @@ export const MOV: Record<string, { mov: number; note?: string }> = {
   MYHO001: { mov: 2000 }, // My Home Storage
   PHIL001: { mov: 150 }, // SHL Phillips and House (Shelta)
   SHEL001: { mov: 400 }, // BRB Sheldon & Hammond
+  SMCI001: { mov: 400 }, // STE Seymours (SMC International, Seymours Marketing Company): Sterilite (STE…) and Elfa (E and 6 or 7 digits)
   TANS001: { mov: 750, note: '$24.95 shipping fee if under' }, // TAN Tansel
   THER001: { mov: 300 }, // THR Thermos
   THUR001: { mov: 400 }, // THU Thurlby Herb Farm
