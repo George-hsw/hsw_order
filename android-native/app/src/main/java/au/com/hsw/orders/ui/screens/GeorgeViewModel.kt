@@ -15,6 +15,7 @@ import androidx.lifecycle.viewModelScope
 import au.com.hsw.orders.data.FunctionError
 import au.com.hsw.orders.data.GeorgeBridge
 import au.com.hsw.orders.data.GeorgePhotos
+import au.com.hsw.orders.data.Usage
 import au.com.hsw.orders.data.GeorgeReminders
 import au.com.hsw.orders.data.GeorgeRepository
 import au.com.hsw.orders.data.GeorgeSound
@@ -492,11 +493,15 @@ class GeorgeViewModel @Inject constructor(
                 val audio = r.stop()
                 if (mine != turnNo) return@launch
                 if (audio == null) { pause("Nothing was recorded. Tap the star to try again."); return@launch }
+                val t0 = System.currentTimeMillis()
                 val words = repo.api.transcribe(audio)
+                val t1 = System.currentTimeMillis()
                 if (mine != turnNo) return@launch
                 heard = words; reply = ""
                 val said = answerAloud(words)
+                val t2 = System.currentTimeMillis()
                 if (mine != turnNo || said == null) return@launch
+                Usage.track("voice_turn", mapOf("transcribe_ms" to (t1 - t0), "answer_ms" to (t2 - t1))) // where the wait goes, for tuning
                 val line = aussie(said.text, said.plain, answered++)
                 reply = line; talkStage = TalkStage.Speaking
                 aloud(if (said.check) "$line Have a squiz in the chat." else line) { if (mine == turnNo) { if (said.check) stopTalk() else listen() } }
@@ -517,7 +522,9 @@ class GeorgeViewModel @Inject constructor(
     // George's natural voice; the phone's own voice takes over if it cannot be had.
     private fun aloud(say: String, after: () -> Unit) {
         var silent = false
-        sound.say(say, { piece -> repo.api.speech(piece, "george") }, { if (silent) pause(NO_VOICE) else after() }, { silent = true })
+        val asked = System.currentTimeMillis()
+        var first = true
+        sound.say(say, { piece -> repo.api.speech(piece, "george").also { if (first) { first = false; Usage.track("voice_speech", mapOf("first_piece_ms" to (System.currentTimeMillis() - asked))) } } }, { if (silent) pause(NO_VOICE) else after() }, { silent = true })
         if (barge) watchForBarge(turnNo)
     }
 

@@ -433,7 +433,9 @@ private fun AreaContent(
 private fun IdleWatch(prefs: android.content.SharedPreferences, onWarn: (Int) -> Unit, onExpired: () -> Unit) {
     val warn by rememberUpdatedState(onWarn)
     val expired by rememberUpdatedState(onExpired)
-    val state = remember { IdleState() }
+    // Opening the app counts as activity, and it must be written down before the first check: the check below runs as soon as this is on screen, and
+    // reading the old last-active time (left from before the update, or from the last session) would sign the person out two seconds after signing in.
+    val state = remember { val now = System.currentTimeMillis(); prefs.edit().putLong(IDLE_KEY, now).apply(); IdleState().also { it.lastWrite = now } }
     fun read() = prefs.getLong(IDLE_KEY, 0L).takeIf { it > 0 } ?: System.currentTimeMillis()
     fun check() {
         val now = System.currentTimeMillis()
@@ -444,8 +446,6 @@ private fun IdleWatch(prefs: android.content.SharedPreferences, onWarn: (Int) ->
         }
     }
     LaunchedEffect(Unit) {
-        val now = System.currentTimeMillis()
-        prefs.edit().putLong(IDLE_KEY, now).apply(); state.lastWrite = now
         IdleTouches.events.collect {
             val t = System.currentTimeMillis()
             if (t - state.lastWrite >= 15_000L) { state.lastWrite = t; prefs.edit().putLong(IDLE_KEY, t).apply(); state.warned = false }

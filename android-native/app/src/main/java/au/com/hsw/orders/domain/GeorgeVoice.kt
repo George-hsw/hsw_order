@@ -5,7 +5,7 @@ package au.com.hsw.orders.domain
 
 const val MAX_RECORD_SECONDS = 60
 
-private const val PAUSE_MS = 1500 // this much quiet after speech ends the question: long enough to think mid-sentence
+private const val PAUSE_MS = 1000 // this much quiet after speech ends the question: long enough for a breath, short enough that George answers promptly
 private const val GIVE_UP_MS = 8000 // this long with no speech at all ends the turn with nothing sent
 private const val BURST_MS = 150 // a shorter burst of sound is a click or a knock and counts for nothing
 private const val SPEECH_MS = 350 // this much speech in all before a recording is worth sending
@@ -67,7 +67,7 @@ fun speakable(text: String): String = text.replace(Regex("\\[\\d+]"), "").replac
 fun pieces(text: String): List<String> {
     val words = speakable(text)
     if (words.isEmpty()) return emptyList()
-    val cut = if (words.length > 160) Regex("[.!?] (?=[A-Z])").findAll(words).map { it.range.first + 1 }.firstOrNull { it >= 40 } else null
+    val cut = if (words.length > 110) Regex("[.!?] (?=[A-Z])").findAll(words).map { it.range.first + 1 }.firstOrNull { it >= 25 } else null // a short first piece is made and starts playing sooner
     return if (cut != null) listOf(words.substring(0, cut), words.substring(cut + 1)) else listOf(words)
 }
 

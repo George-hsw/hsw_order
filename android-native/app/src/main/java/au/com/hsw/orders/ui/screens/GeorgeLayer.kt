@@ -75,6 +75,7 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
@@ -447,13 +448,16 @@ private fun IconBox(icon: androidx.compose.ui.graphics.vector.ImageVector, label
 private fun TalkView(vm: GeorgeViewModel, reduced: Boolean, modifier: Modifier) {
     val stage = vm.talkStage
     val motion = rememberInfiniteTransition(label = "talk")
-    val turn by motion.animateFloat(0f, 360f, infiniteRepeatable(tween(HswDuration.durLong * 6, easing = LinearEasing)), label = "turn")
-    val beat by motion.animateFloat(0.96f, 1.18f, infiniteRepeatable(tween(HswDuration.durLong), RepeatMode.Reverse), label = "beat")
-    val ripple by motion.animateFloat(0.72f, 1f, infiniteRepeatable(tween(HswDuration.durLong * 3 / 2), RepeatMode.Reverse), label = "ripple")
-    val level = if (reduced) 0f else vm.level
-    val outer = if (!reduced && stage == TalkStage.Speaking) ripple else if (reduced) 0.86f else 0.72f + level * 0.28f
-    val inner = if (!reduced && stage == TalkStage.Speaking) ripple else if (reduced) 0.86f else 0.82f + level * 0.3f
-    val starScale = if (!reduced && stage == TalkStage.Speaking) beat else if (reduced) 1f else 1f + level * 0.2f
+    // The animated values are read inside graphicsLayer (when drawing), never here: read here, the whole screen would be rebuilt every frame and the
+    // microphone level 20 times a second, which made talk mode stutter and lag behind.
+    val turn = motion.animateFloat(0f, 360f, infiniteRepeatable(tween(HswDuration.durLong * 6, easing = LinearEasing)), label = "turn")
+    val beat = motion.animateFloat(0.96f, 1.18f, infiniteRepeatable(tween(HswDuration.durLong), RepeatMode.Reverse), label = "beat")
+    val ripple = motion.animateFloat(0.72f, 1f, infiniteRepeatable(tween(HswDuration.durLong * 3 / 2), RepeatMode.Reverse), label = "ripple")
+    val speaking = !reduced && stage == TalkStage.Speaking
+    val thinking = !reduced && stage == TalkStage.Thinking
+    val outer = { if (speaking) ripple.value else if (reduced) 0.86f else 0.72f + vm.level * 0.28f }
+    val inner = { if (speaking) ripple.value else if (reduced) 0.86f else 0.82f + vm.level * 0.3f }
+    val starScale = { if (speaking) beat.value else if (reduced) 1f else 1f + vm.level * 0.2f }
     val enabled = stage != TalkStage.Starting && stage != TalkStage.Thinking
     Column(
         modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(HswSize.spaceMd),
@@ -463,9 +467,9 @@ private fun TalkView(vm: GeorgeViewModel, reduced: Boolean, modifier: Modifier) 
             Modifier.size(176.dp).clip(CircleShape).clickable(enabled = enabled, role = Role.Button) { vm.tapOrb() }.semantics { contentDescription = stage.tap },
             contentAlignment = Alignment.Center,
         ) {
-            Box(Modifier.fillMaxSize().scale(outer).background(HswColor.accentSoft, CircleShape))
-            Box(Modifier.fillMaxSize().padding(HswSize.spaceLg).scale(inner).background(lerp(HswColor.paper2, HswColor.accent, 0.28f), CircleShape))
-            GeorgeStar(Modifier.size(72.dp).scale(starScale).rotate(if (!reduced && stage == TalkStage.Thinking) turn else 0f), color = if (stage == TalkStage.Paused) HswColor.muted else HswColor.accent)
+            Box(Modifier.fillMaxSize().graphicsLayer { val s = outer(); scaleX = s; scaleY = s }.background(HswColor.accentSoft, CircleShape))
+            Box(Modifier.fillMaxSize().padding(HswSize.spaceLg).graphicsLayer { val s = inner(); scaleX = s; scaleY = s }.background(lerp(HswColor.paper2, HswColor.accent, 0.28f), CircleShape))
+            GeorgeStar(Modifier.size(72.dp).graphicsLayer { val s = starScale(); scaleX = s; scaleY = s; rotationZ = if (thinking) turn.value else 0f }, color = if (stage == TalkStage.Paused) HswColor.muted else HswColor.accent)
         }
         Text(stage.says, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, fontWeight = FontWeight.SemiBold)
         if (vm.problem.isNotEmpty()) Text(vm.problem)

@@ -146,7 +146,7 @@ class GeorgeTest {
         return TurnVerdict.Wait to ms
     }
 
-    @Test fun sendsOnceThePersonHasSpokenThenPaused() { assertEquals(TurnVerdict.Send to 3950, hear(0.005 to 1000, 0.2 to 1500, 0.005 to 3000)) }
+    @Test fun sendsOnceThePersonHasSpokenThenPaused() { assertEquals(TurnVerdict.Send to 3450, hear(0.005 to 1000, 0.2 to 1500, 0.005 to 3000)) }
     @Test fun keepsListeningThroughABreath() { assertEquals(TurnVerdict.Wait, hear(0.2 to 800, 0.005 to 800, 0.2 to 800).first) }
     @Test fun givesUpWhenNobodySpeaksAndIgnoresAClick() {
         assertEquals(TurnVerdict.Quit to 8000, hear(0.005 to 9000)); assertEquals(TurnVerdict.Quit, hear(0.005 to 500, 0.4 to 50, 0.005 to 9000).first)
@@ -155,7 +155,7 @@ class GeorgeTest {
         val knocks = (1..8).flatMap { listOf(0.4 to 100, 0.005 to 600) }
         assertEquals(TurnVerdict.Quit, hear(0.005 to 500, *knocks.toTypedArray(), 0.005 to 9000).first)
     }
-    @Test fun letsAPersonPauseToThink() { assertEquals(TurnVerdict.Wait, hear(0.2 to 700, 0.005 to 1300, 0.2 to 700).first) }
+    @Test fun letsAPersonPauseToThink() { assertEquals(TurnVerdict.Wait, hear(0.2 to 700, 0.005 to 700, 0.2 to 700).first) }
     @Test fun hearsSpeechOverShopNoise() { assertEquals(TurnVerdict.Send, hear(0.03 to 1000, 0.2 to 1000, 0.03 to 3000).first) }
 
     @Test fun addsALocalOpenerWithoutTouchingTheWords() {
