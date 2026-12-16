@@ -156,8 +156,8 @@ describe('what needs ordering', () => {
     expect(buildNotices(base({ orderNeeds: [need('V1', 0, 0, 0, 2)] }))).toEqual([])
   })
   it('holds back a suggestion under the vendor’s minimum order value, but not one that reaches it', () => {
-    const n = buildNotices(base({ orderNeeds: [need('ANAS001', 3, 600), need('KESR001', 3, 300), need('V1', 2, 20)] })) // ANA needs 750, KES 300, V1 has none
-    expect(n.map((x) => x.key)).toEqual(['need:s1:KESR001', 'need:s1:V1'])
+    const n = buildNotices(base({ orderNeeds: [need('ANAS001', 3, 600), need('KEST001', 3, 300), need('V1', 2, 20)] })) // ANA needs 750, KES 300, V1 has none
+    expect(n.map((x) => x.key)).toEqual(['need:s1:KEST001', 'need:s1:V1'])
   })
   it('does not hold back under-minimum needs when a customer is waiting', () => {
     expect(buildNotices(base({ orderNeeds: [need('ANAS001', 1, 40, 1)] })).map((x) => x.key)).toEqual(['need:s1:ANAS001'])
