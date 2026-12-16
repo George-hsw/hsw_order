@@ -12,12 +12,21 @@ const CHOICES: Record<Row['key'], [string, string][]> = {
 /** What the person asked George to remember, theirs alone: change it or remove it. Nothing is shown until there is something. */
 export default function GeorgeMemory() {
   const [rows, setRows] = useState<Row[]>([])
+  const [notes, setNotes] = useState<{ id: string; text: string }[]>([]) // what they asked George to keep in mind, in their own words
   const toast = useToast()
   useEffect(() => {
     let live = true
     void supabase?.from('ai_memory').select('key,value').order('key').then((r) => { if (live && r.data) setRows(r.data as Row[]) })
+    void supabase?.from('ai_notes').select('id,text').order('created_at').then((r) => { if (live && r.data) setNotes(r.data as { id: string; text: string }[]) })
     return () => { live = false }
   }, [])
+
+  async function forgetNote(id: string) {
+    const r = await supabase!.from('ai_notes').delete().eq('id', id)
+    if (r.error) { toast.error('Could not forget that.'); return }
+    setNotes((all) => all.filter((x) => x.id !== id))
+    toast.success('Forgotten.')
+  }
 
   async function change(row: Row, value: string) {
     const r = await supabase!.from('ai_memory').update({ value, updated_at: new Date().toISOString() }).eq('key', row.key)
@@ -31,7 +40,7 @@ export default function GeorgeMemory() {
     toast.success('Forgotten.')
   }
 
-  if (!rows.length) return null
+  if (!rows.length && !notes.length) return null
   return (
     <>
       <p className="muted">What George remembers for you.</p>
@@ -44,6 +53,11 @@ export default function GeorgeMemory() {
             </select>
           </label>
           <button type="button" className="quiet" aria-label={`Forget: ${LABEL[row.key]}`} onClick={() => void forget(row)}>Forget</button>
+        </li>
+      ))}{notes.map((n) => (
+        <li key={n.id}>
+          <span>{n.text}</span>
+          <button type="button" className="quiet" aria-label={`Forget: ${n.text}`} onClick={() => void forgetNote(n.id)}>Forget</button>
         </li>
       ))}</ul>
     </>

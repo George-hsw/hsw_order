@@ -3,6 +3,7 @@
 import { callModel } from './gateway.ts'
 import { aiError, errorDetail, errorEvent, providerError } from './errors.ts'
 import { CONVERSATION_RULE, STYLE_RULE } from './chats.ts'
+import { notesBlock } from './memory.ts'
 import type { GatewayOpts } from './gateway.ts'
 import { looksLikeFollowUp, resolveFollowUp } from './followup.ts'
 import { cautionFor } from './quotes.ts'
@@ -79,6 +80,8 @@ export interface Deps {
   rewrite?: boolean
   /** A model reads the message with the conversation first and chooses the lookup (understand.ts). Off, or on any problem, the question is matched by rules. */
   understand?: boolean
+  /** What the person asked George to keep in mind across chats (memory.ts): background for the models, never a source of a figure. */
+  notes?: string[]
   /** A step already understood (the second half of a two-part message). */
   preset?: Step
   /** A question to send back before anything runs (the store meant is unclear). */
@@ -173,7 +176,7 @@ async function* runChatInner(message: string, s: Session, d: Deps, now: () => nu
   if (d.understand && !preset && !s.compare) {
     const tRead = now()
     const read = await understand(message, {
-      history: d.history ?? [], past: d.past ?? [], otherStores: d.otherStores, gateway: d.gateway,
+      history: d.history ?? [], past: d.past ?? [], notes: d.notes ?? [], otherStores: d.otherStores, gateway: d.gateway,
       agents: d.agents.map((a) => activeAgent(d.agents, a.agent)).filter((a, i, all): a is AgentRow => !!a && all.indexOf(a) === i && canUseAgent(a, s)),
       paramsOf: (t) => d.tools[t]?.def.params ?? {}, specOf: (t) => d.tools[t]?.spec,
       screen: [`Today is ${new Date(now()).toLocaleDateString('en-AU', { timeZone: 'Australia/Melbourne', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}.`, d.pageAgent ? `Screen open: ${d.pageAgent}.` : '', s.scopeLabel ? `Asking about: ${s.scopeLabel}.` : '', d.screenVendor ? `Vendor chosen on screen: ${d.screenVendor}.` : ''].filter(Boolean).join(' '),
@@ -211,7 +214,7 @@ async function* runChatInner(message: string, s: Session, d: Deps, now: () => nu
 
   // The conversation goes the usual way a chat API takes it: instructions, the earlier turns, then this question. The answer check still accepts figures only from this question's data.
   const past = d.past ?? []
-  const messages: ChatMessage[] = [{ role: 'system', content: d.prompt(agent) + STYLE_RULE + (past.length ? CONVERSATION_RULE : '') }, ...past, { role: 'user', content: asked }]
+  const messages: ChatMessage[] = [{ role: 'system', content: d.prompt(agent) + STYLE_RULE + (past.length ? CONVERSATION_RULE : '') + notesBlock(d.notes ?? []) }, ...past, { role: 'user', content: asked }]
   const specs = agent.allowed_tools.map((n) => d.tools[n]?.spec).filter((x): x is ToolSpec => !!x)
   const used: Used[] = [] // every tool that ran, for the sources shown under the answer
   const seen: ToolResult[] = [] // exactly what the model was shown: the output check holds it to this and nothing else

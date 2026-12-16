@@ -1424,3 +1424,5 @@ label.btn[aria-disabled="true"] { opacity: 0.5; pointer-events: none; }
 }
 /* Up and Down in an order quantity scroll its row into view: these keep it clear of the top bar and headings above, and the action and tab bars below */
 table.book.range tbody tr { scroll-margin-top: calc(64px + var(--space-xl)); scroll-margin-bottom: calc(var(--tabbar) + var(--actionbar, 0px) + var(--space-md)); }
+/* A note George keeps, in the person's own words: long ones wrap inside the row. */
+.george-history li > span { min-width: 0; overflow-wrap: anywhere; }

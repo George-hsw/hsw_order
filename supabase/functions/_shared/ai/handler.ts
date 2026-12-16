@@ -24,8 +24,9 @@ import { checkAgents, checkModels } from './config.ts'
 import type { ConfigProblem } from './config.ts'
 import { TurnRecorder, isUuid, memoryFrom, storeFrom, lastTurnFrom, reportFrom, lastAgentFrom, conversationFrom } from './chats.ts'
 import { answersAsk, resolveScope } from './scope.ts'
-import { applyPrefs, continueReport, memoryReply, parseMemory } from './memory.ts'
+import { applyPrefs, continueReport, memoryReply, noteProblem, parseMemory } from './memory.ts'
 import type { Prefs } from './memory.ts'
+import { mentionsOtherStore } from './guards.ts'
 import { buildTools, sessionFor } from './tools.ts'
 import type { AnalyticsFns, Db } from './tools.ts'
 import type { AgentRow, ChatEvent, ChatMessage, DataClass, ModelRow, Provider, ModelReply } from './types.ts'
@@ -152,11 +153,21 @@ async function handleChatInner(req: Request, d: HandlerDeps): Promise<Response> 
   // Memory (memory.ts), all in code: "remember…", "forget…" and "what do you remember" are answered here, as the caller, with their own rows only.
   const memory = typeof body.message === 'string' ? parseMemory(body.message) : null
   const prefs = async (): Promise<Prefs> => Object.fromEntries(((await db.from('ai_memory').select('key,value').eq('user_id', user.id)).data ?? []).map((r: { key: string; value: string }) => [r.key, r.value]))
+  // Their notes, oldest first (ai_notes, their own rows only): background for the models, and listed when they ask what is remembered.
+  let notes: string[] = []
+  try { notes = (((await db.from('ai_notes').select('text').eq('user_id', user.id).order('created_at', { ascending: true }).limit(20)).data ?? []) as { text: unknown }[]).map((n) => n.text).filter((t): t is string => typeof t === 'string') } catch { /* no notes: George answers without them */ }
   if (memory) {
     let saved: { error: unknown } = { error: null }
+    let refused = ''
+    if (memory.kind === 'note') {
+      const others: string[] = await Promise.resolve(db.rpc('ai_other_store_names')).then((r: { data: string[] | null }) => r.data ?? [], () => [])
+      refused = notes.includes(memory.text) ? '' : noteProblem(memory.text, notes.length, (t) => mentionsOtherStore(t, others))
+      if (!refused && !notes.includes(memory.text)) saved = await db.from('ai_notes').insert({ user_id: user.id, text: memory.text })
+    }
+    if (memory.kind === 'forget' && !memory.key) await db.from('ai_notes').delete().eq('user_id', user.id)
     if (memory.kind === 'set') saved = await db.from('ai_memory').upsert(memory.items.map((i) => ({ user_id: user.id, key: i.key, value: i.value, updated_at: new Date().toISOString() })), { onConflict: 'user_id,key' })
     if (memory.kind === 'forget') { const del = db.from('ai_memory').delete().eq('user_id', user.id); saved = await (memory.key ? del.eq('key', memory.key) : del) }
-    askFirst = saved.error ? 'I could not save that just now. Please try again.' : memoryReply(memory, memory.kind === 'list' ? await prefs() : {})
+    askFirst = refused || (saved.error ? 'I could not save that just now. Please try again.' : memoryReply(memory, memory.kind === 'list' ? await prefs() : {}, notes))
     turnStore = keptStore
   }
   if (many && typeof body.message === 'string' && !memory) {
@@ -294,7 +305,7 @@ async function handleChatInner(req: Request, d: HandlerDeps): Promise<Response> 
           // A saved agent row may still name a tool the app no longer has: it is never offered to a model.
           agents: checkAgents(usable, Object.keys(tools)).rows, tools, prompt: (a) => (PROMPTS[`${a.agent}@${a.prompt_version}`] ?? '') + toneBlock(tone),
           audit, usage: () => ({ request: 0, userDay: Number(usage.user_day), storeMonth: Number(usage.store_month), globalMonth: Number(usage.global_month) }), caps,
-          rate: d.rate, cache: d.cache, dataVersion, otherStores: others, history, past, pageAgent, screenVendor, rewrite: true, understand: understandOn,
+          rate: d.rate, cache: d.cache, dataVersion, otherStores: others, history, past, pageAgent, screenVendor, rewrite: true, understand: understandOn, notes,
           lastAgent: isAgentName(lastAgent) ? lastAgent : null, askFirst, onUnderstood: (q) => { recorder.understood = q },
           // One trace per request, however it ended: written as the caller (row-level security ties it to them) and optionally sent on as OpenTelemetry.
           trace: (t, startedAt) => {

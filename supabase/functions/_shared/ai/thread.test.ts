@@ -56,3 +56,25 @@ describe('a how-to about a screen goes to that screen', () => {
     expect(keywordRoute('how do I open the store')).toBe('ops')
   })
 })
+
+describe('notes reach the step that reads the message', () => {
+  it('a code from a note may be used in the question; one from nowhere may not', async () => {
+    const { understand } = await import('./understand')
+    const agent = { agent: 'orders', version: 1, status: 'active', allowed_roles: ['manager'], allowed_tools: ['get_orders'], model_alias: 'chat-primary', prompt_version: '1', limits: { max_tool_calls: 6, deadline_s: 30, tool_timeout_s: 10 } } as never
+    const run = async (notes: string[]) => {
+      const sent: string[] = []
+      const provider: Provider = async (_m, req) => { sent.push(JSON.stringify(req.messages)); return { content: '', toolCalls: [{ id: '1', name: 'get_orders', args: { question: 'What do I need to order from supplier ANAS001?' } }], tokensIn: 1, tokensOut: 1 } }
+      const read = await understand('what do I need to order from my main supplier', {
+        history: [], past: [], notes, otherStores: [], agents: [agent], paramsOf: () => ({}), specOf: () => ({ name: 'get_orders', description: 'orders', parameters: { type: 'object', properties: {} } }),
+        screen: '', findItems: async () => [], gateway: { models: [model('chat-primary')], providers: { a: provider }, dataClass: 'synthetic', timeoutMs: 500 },
+      })
+      return { read, sent: sent.join(' ') }
+    }
+    const withNote = await run(['My main supplier is ANAS001'])
+    expect(withNote.sent).toContain('My main supplier is ANAS001')
+    expect(withNote.read).toMatchObject({ steps: [{ tool: 'get_orders', question: 'What do I need to order from supplier ANAS001?' }] })
+    const without = await run([])
+    expect(without.sent).not.toContain('<notes>What')
+    expect(without.read).toBeNull() // a supplier number nobody gave: the question goes the older way instead
+  })
+})
