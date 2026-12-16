@@ -32,4 +32,31 @@ describe('promo_buys', () => {
     const text = t.template!(r)
     expect(numbersIn(text)).toEqual(expect.arrayContaining([2, 76, 116]))
   })
+  // Many suppliers on promotion at once: reading them all together ran past the time allowed, and George said the data was unavailable.
+  it('reads only the vendors with the most promo items, a few at a time, and names the rest', async () => {
+    const many = Array.from({ length: 10 }, (_, v) => Array.from({ length: 10 - v }, (_, k) => ({ item_code: `I${v}-${k}`, vendor_no: `V${v}`, store_cost: 8, normal_cost: 10, cost_promo_until: day(13) }))).flat()
+    const base = db()
+    const read: string[] = []
+    let together = 0, most = 0
+    const stockQuery = () => { const c: Record<string, unknown> = {}; for (const m of ['select', 'eq', 'gte', 'gt', 'order', 'limit', 'in']) c[m] = () => c; c.range = () => Promise.resolve({ data: many, error: null }); c.then = (r: (v: unknown) => unknown) => Promise.resolve({ data: many, error: null }).then(r); return c }
+    const items = () => { const c: Record<string, unknown> = {}; for (const m of ['select', 'eq', 'order', 'limit']) c[m] = () => c; c.in = (_k: string, codes: string[]) => ({ then: (r: (v: unknown) => unknown) => Promise.resolve({ data: codes.map((code) => ({ code, status: 'ACTIVE' })), error: null }).then(r) }); return c }
+    const d = {
+      from: (t: string) => (t === 'store_stock' ? stockQuery() : t === 'items' ? items() : base.from(t)),
+      rpc: async (_f: string, p: { p_vendor: string }) => {
+        read.push(p.p_vendor); together++; most = Math.max(most, together)
+        await new Promise((r) => setTimeout(r, 5)); together--
+        return { data: many.filter((m) => m.vendor_no === p.p_vendor).map((m) => ({ ...input(m.item_code), vendor_no: m.vendor_no })), error: null }
+      },
+    }
+    const t = buildTools(d as never).promo_buys
+    const r = await t.run({ store_id: 'c' } as never)
+    expect(read).toEqual(['V0', 'V1', 'V2', 'V3', 'V4', 'V5'])
+    expect(most).toBeLessThanOrEqual(3)
+    expect((r.rows[0] as { vendor_no: string }).vendor_no).toBe('V0')
+    expect(r.note).toContain('Also on promotion, not worked out here: V6, V7, V8, V9.')
+    read.length = 0
+    const one = await t.run({ store_id: 'c', vendor_no: 'v8' } as never)
+    expect(read).toEqual(['V8'])
+    expect((one.rows[0] as { vendor_no: string }).vendor_no).toBe('V8')
+  })
 })

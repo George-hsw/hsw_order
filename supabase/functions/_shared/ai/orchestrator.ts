@@ -241,9 +241,10 @@ async function* runChatInner(message: string, s: Session, d: Deps, now: () => nu
       try {
         const run = () => withTimeout(tool.run(a.args, s), agent!.limits.tool_timeout_s * 1000)
         try { out = await run() } catch { out = await run() } // one retry, reads only
-      } catch {
+      } catch (e) {
         const err = aiError('tool_failed', { tool: name })
-        await d.audit({ traceId, agent: agent!.agent, tool: name, outcome: 'error', detail: errorDetail(err) })
+        // why: the lookup's own error (a timeout, or the database's message), kept in the audit log so a failure can be traced. Never shown to the person.
+        await d.audit({ traceId, agent: agent!.agent, tool: name, outcome: 'error', detail: { ...errorDetail(err), why: String((e as Error)?.message ?? e).slice(0, 200) } })
         yield errorEvent(err)
         return null
       }

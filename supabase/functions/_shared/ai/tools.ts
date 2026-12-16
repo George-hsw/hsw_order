@@ -523,6 +523,8 @@ export function buildTools(db: Db, analytics?: AnalyticsFns): Record<string, Too
   }
 
   // ---------- Best promo buys: items on a purchasing promotion worth stocking up on (promo.ts), as a DRAFT for one vendor ----------
+  const PROMO_VENDORS = 6 // how many vendors' promotions are worked out when none is named
+  const PROMO_AT_ONCE = 3 // and how many of those reads run together
   const promo_buys: Tool = {
     def: { name: 'promo_buys', params: { vendor_no: { type: 'string' } }, rowCap: MAX_LINES, costFields: ['unit_cost', 'normal_cost', 'saving_each', 'total_saving'], modelFields: ['item_code', 'description', 'qty', 'sold_13', 'in_stock', 'on_order', 'forecast', 'until', 'ask'], modelRows: MAX_LINES },
     spec: { name: 'promo_buys', description: 'The best items to buy while their purchase cost is on promotion: for each, the saving against the normal cost, units sold in the last 13 weeks, stock on hand and on order, and a forecast to the end of the promotion plus 8 weeks, with a suggested quantity rounded to the box. Ranked by total saving. Prepares a draft for one vendor (vendor_no, else the one that saves most) that the person must confirm.', parameters: { type: 'object', properties: { vendor_no: { type: 'string' } } } },
@@ -538,10 +540,18 @@ export function buildTools(db: Db, analytics?: AnalyticsFns): Record<string, Too
       // The store's promotional costs: only its own vendor's cost is ever stored (the sync), so another vendor's price never reaches here.
       const promo = await allRows<Row>(() => db.from('store_stock').select('item_code,vendor_no,store_cost,normal_cost,cost_promo_until').eq('store_id', a.store_id).gte('cost_promo_until', today).gt('store_cost', 0).order('item_code', { ascending: true }))
       const byCode = new Map(promo.map((r) => [String(r.item_code), r]))
-      const vendors = [...new Set(promo.map((r) => String(r.vendor_no ?? '')).filter(Boolean))].slice(0, 25)
-      if (!vendors.length) return { rows: [], as_of, row_count: 0 }
+      // Vendors with the most items on promotion first. Each one costs a read of the store's 13 weeks of sales, so with many suppliers on promotion
+      // at once working them all out together ran past the time allowed and the answer failed. A named vendor is the only one read; otherwise the
+      // few with the most promo items are read, a few at a time, and the rest are named so they can be asked for.
+      const counts = new Map<string, number>()
+      for (const r of promo) { const v = String(r.vendor_no ?? ''); if (v) counts.set(v, (counts.get(v) ?? 0) + 1) }
+      const ranked = [...counts].sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0])).map(([v]) => v)
+      if (!ranked.length) return { rows: [], as_of, row_count: 0 }
+      const vendors = asked ? (counts.has(asked) ? [asked] : []) : ranked.slice(0, PROMO_VENDORS)
+      const unread = asked ? [] : ranked.slice(PROMO_VENDORS)
       // The same facts the Order supporter drafts from (ai_order_inputs: 13 weeks of sales, stock, on order, in the open order, MOQ), promo items only.
-      const inputs = (await Promise.all(vendors.map((v) => ok<Row[]>(db.rpc('ai_order_inputs', { p_store: a.store_id, p_vendor: v }))))).flat().filter((r) => byCode.has(String(r.item_code)))
+      const inputs: Row[] = []
+      for (let i = 0; i < vendors.length; i += PROMO_AT_ONCE) inputs.push(...(await Promise.all(vendors.slice(i, i + PROMO_AT_ONCE).map((v) => ok<Row[]>(db.rpc('ai_order_inputs', { p_store: a.store_id, p_vendor: v }))))).flat().filter((r) => byCode.has(String(r.item_code))))
       const statuses = new Map<string, string>()
       const codes = inputs.map((r) => String(r.item_code))
       for (let i = 0; i < codes.length; i += 200) for (const r of await ok<Row[]>(db.from('items').select('code,status').in('code', codes.slice(i, i + 200)))) statuses.set(String(r.code), String(r.status ?? ''))
@@ -563,7 +573,11 @@ export function buildTools(db: Db, analytics?: AnalyticsFns): Record<string, Too
       const saving = Math.round(lines.reduce((t, l) => t + l.total_saving, 0) * 100) / 100
       return {
         rows: lines, as_of, row_count: lines.length, summary: { lines: lines.length, units, total_saving: saving, other_vendors: others.length, after_weeks: AFTER_WEEKS },
-        ...(others.length ? { note: `Other vendors with promo buys: ${others.slice(0, 5).map((t) => `${t.vendor_no} (${t.lines} item${t.lines === 1 ? '' : 's'}, save $${t.total_saving.toFixed(2)})`).join(', ')}${others.length > 5 ? ` and ${others.length - 5} more` : ''}. Ask for "best promo buys for" a vendor to draft theirs.` } : {}),
+        ...(others.length || unread.length ? { note: [
+          others.length ? `Other vendors with promo buys: ${others.slice(0, 5).map((t) => `${t.vendor_no} (${t.lines} item${t.lines === 1 ? '' : 's'}, save $${t.total_saving.toFixed(2)})`).join(', ')}${others.length > 5 ? ` and ${others.length - 5} more` : ''}.` : '',
+          unread.length ? `Also on promotion, not worked out here: ${unread.slice(0, 8).join(', ')}${unread.length > 8 ? ` and ${unread.length - 8} more` : ''}.` : '',
+          'Ask for "best promo buys for" a vendor to draft theirs.',
+        ].filter(Boolean).join(' ') } : {}),
         draft: { id: String(saved[0].id), kind: 'order', store_id: String(a.store_id), vendor_no: vendor, skipped: 0, tags: [] },
       }
     },

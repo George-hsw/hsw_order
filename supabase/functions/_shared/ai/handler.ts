@@ -1,6 +1,7 @@
 // The whole request handler, with every outside thing handed in (auth, database, provider keys, clock), so it runs the same in the edge
 // function and in tests. The edge function (ai-chat/index.ts) only wires in the real Deno pieces.
 import { Breaker, chainFor } from './gateway.ts'
+import type { GatewayOpts } from './gateway.ts'
 import type { Cache } from './cache.ts'
 import { runChat } from './orchestrator.ts'
 import type { AuditRow } from './orchestrator.ts'
@@ -12,7 +13,8 @@ import { shouldSample } from './judge.ts'
 import { isAgentName } from './router.ts'
 import { exportOtlp } from './trace.ts'
 import { MAX_IMAGE_CHARS, describePhoto, validImage, withPhoto } from './photo.ts'
-import { synthesize, transcribe, validAudio, validSpeech } from './voice.ts'
+import { CHECK_THE_CHAT, aussie, pieces, synthesize, transcribe, validAudio, validSpeak, validSpeech } from './voice.ts'
+import type { Said } from './voice.ts'
 import { spaceTools } from './space.ts'
 import { embedFor, ragTools } from './rag.ts'
 import { modelRerank } from './rerank.ts'
@@ -82,12 +84,14 @@ async function handleChatInner(req: Request, d: HandlerDeps): Promise<Response> 
 
   const raw = await req.text()
   if (raw.length > MAX_IMAGE_CHARS + MAX_BODY) return reply(413, { error: 'Too large' })
-  let body: { message?: unknown; store_id?: unknown; suggestions?: unknown; image?: unknown; chat_id?: unknown; page?: unknown; screen_changed?: unknown; vendor_no?: unknown; measure?: unknown; audio?: unknown; speech?: unknown }
+  let body: { message?: unknown; store_id?: unknown; suggestions?: unknown; image?: unknown; chat_id?: unknown; page?: unknown; screen_changed?: unknown; vendor_no?: unknown; measure?: unknown; audio?: unknown; speech?: unknown; speak?: unknown }
   try { body = JSON.parse(raw) } catch { return reply(raw.length > MAX_BODY ? 413 : 400, { error: raw.length > MAX_BODY ? 'Too large' : 'Bad request' }) }
   const wantsChips = body.suggestions === true
   const wantsMeasure = body.measure === true // a camera photo to measure: no question, one photo
   const wantsVoice = body.audio !== undefined // a recording to turn into words: no question yet
   const wantsSpeech = body.speech !== undefined // words to be spoken aloud: an answer already on the person's screen
+  // Talk mode: say this question's answer aloud in the same request, so the phone does not make a second one for the recording. Anything else is ignored.
+  const speak = validSpeak(body.speak) ? body.speak : null
   if (wantsSpeech && !validSpeech(body.speech)) return reply(400, { error: 'That cannot be spoken.' })
   // Which screen the person is on, as the name of that screen's agent. It is a hint only; anything that is not a real agent name is ignored.
   const pageAgent = isAgentName(body.page) ? body.page : undefined
@@ -283,6 +287,33 @@ async function handleChatInner(req: Request, d: HandlerDeps): Promise<Response> 
       const recorder = new TurnRecorder()
       recorder.store = turnStore
       if (!memory && typeof body.message === 'string' && question !== body.message && typeof body.image !== 'string') recorder.understood = question
+      // Talk mode: what the answer says, gathered the way the screen gathers it, and the clips being made for it.
+      let words = '', instead = '', held = false, check = false
+      const hear = (e: ChatEvent) => {
+        if (e.type === 'token') words = words ? `${words} ${e.text}` : e.text
+        else if (e.type === 'no_answer') { held = true; check = false }
+        else if (e.type === 'breakpoint') { instead = e.reason; held = true }
+        else if (e.type === 'guardrail_block') { if (e.layer !== 'output') instead = e.reason; held = true }
+        else if (e.type === 'error') { instead = e.message; held = true }
+        else if (e.type === 'tool_end' && (e.result.draft != null || e.result.reminder != null)) check = true
+      }
+      let clips: { line: string; check: boolean; parts: string[]; made: Promise<Said>[] } | null = null
+      // Started the moment the answer is complete, before the chat is saved, so the voice is being made while the rest of the turn is tidied up.
+      const startSpeech = () => {
+        if (!speak || clips) return
+        const line = aussie(words.trim() || instead, !held, speak.turn)
+        const parts = pieces(check ? `${line} ${CHECK_THE_CHAT}` : line)
+        if (!parts.length) return
+        if (!checkCaps({ userDay: Number(usage.user_day), storeMonth: Number(usage.store_month), globalMonth: Number(usage.global_month), request: 0 }, d.env.caps ?? DEFAULT_CAPS).ok) return
+        const gw: GatewayOpts = { models, providers, dataClass: d.env.dataClass, timeoutMs: d.env.timeoutMs ?? 15_000, breaker: d.breaker, onFallback: (f) => d.onFallback?.(`${f.alias}: ${f.from} -> ${f.to ?? 'none'} (${f.reason})`) }
+        clips = { line, check, parts, made: parts.map((text) => {
+          const started = Date.now()
+          return synthesize({ text, voice: speak.voice }, gw).catch((): Said => ({ ok: false, why: 'failed' })).then((said) => {
+            audit({ traceId: '', agent: '', tool: 'speech', outcome: said.ok ? 'ok' : 'error', tokensIn: said.ok ? said.tokensIn : undefined, costUsd: said.ok ? said.costUsd : undefined, detail: { ms: Date.now() - started, inline: true, ...(said.ok ? { model: said.model } : { error: said.why }) } })
+            return said
+          })
+        }) }
+      }
       let saved = false
       const saveTurn = async () => {
         saved = true
@@ -319,8 +350,11 @@ async function handleChatInner(req: Request, d: HandlerDeps): Promise<Response> 
           },
           // Judging happens later in a background job, so the person never waits for it. Only minimised evidence is queued, and it is cleared when done.
           onAnswer: (a) => { if (shouldSample(a.traceId, d.judgeRate ?? 0.05)) auditRows.push(Promise.resolve(db.from('ai_jobs').insert({ kind: 'judge', payload: { trace_id: a.traceId, agent: a.agent, question: a.question, answer: a.answer, evidence: a.evidence, judged: a.model } })).catch(() => {})) },
-        })) { recorder.feed(e); if (e.type === 'end') await saveTurn(); send(e) }
+        })) { recorder.feed(e); hear(e); if (e.type === 'end') { startSpeech(); await saveTurn() } send(e) }
         if (!saved) await saveTurn() // a lookup that could not be run ends without 'end': the question is still part of the chat
+        // The clips, in order, each as soon as it is ready. One that could not be made is sent without audio: the app has its own ways to say it.
+        const c = clips as { line: string; check: boolean; parts: string[]; made: Promise<Said>[] } | null
+        if (c) for (let i = 0; i < c.parts.length; i++) { const said = await c.made[i]; send({ type: 'speech', index: i, of: c.parts.length, line: c.line, piece: c.parts[i], check: c.check, ...(said.ok ? { audio: said.audio } : {}) }) }
       } catch {
         send(errorEvent(aiError('internal')))
       } finally {

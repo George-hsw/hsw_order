@@ -87,4 +87,7 @@ export type ChatEvent =
   | { type: 'confidence'; value: number; level: 'high' | 'medium' | 'low'; reasons: string[] }
   | { type: 'end'; traceId: string; tokensIn: number; tokensOut: number; costUsd: number; latencyMs: number; model: string; degraded: boolean }
   | { type: 'chat'; chatId: string }
+  // Talk mode only (the request asked for it): the answer said aloud, one event per piece, after `end`. line: what is said, as the screen shows it.
+  // audio: an mp3 in base64, left out when that piece could not be made (the app then asks for it itself, or uses the phone's own voice).
+  | { type: 'speech'; index: number; of: number; line: string; piece: string; check: boolean; audio?: string }
   | { type: 'error'; message: string; category: 'input' | 'permission' | 'tool' | 'provider' | 'config' | 'timeout' | 'internal'; code: string; retryable: boolean } // see errors.ts

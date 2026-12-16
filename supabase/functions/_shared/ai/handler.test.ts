@@ -408,3 +408,55 @@ describe('the store chosen on the screen, for a person who sees many', () => {
   })
   it('ignores a store that is not one of theirs', async () => { expect(await answeredFor({ store_id: CHAT })).not.toBe(CHAT) })
 })
+
+describe('talk mode: the answer said aloud in the same request', () => {
+  const speakRow = { alias: 'speak', fallback_rank: 1, provider: 'openrouter', model_id: 'elevenlabs/eleven-flash-v2.5', data_class: 'synthetic', supports_tools: false, cost_in_per_m: 40, cost_out_per_m: 0, status: 'active', approved: true }
+  // The usual fake model for the answer, and a voice service that says what it was asked to say (or fails).
+  const talking = (voiceWorks = true) => {
+    const base = mk()
+    const spoken: string[] = []
+    const inner = base.deps.fetchImpl!
+    const fetchImpl = (async (url: string, init: { body: string }) => {
+      if (String(url).includes('/audio/speech')) {
+        spoken.push((JSON.parse(init.body) as { input: string }).input)
+        return voiceWorks ? new Response(new Uint8Array([1, 2, 3]), { headers: { 'content-type': 'audio/mpeg' } }) : new Response('{}', { status: 500 })
+      }
+      return inner(url, init as RequestInit)
+    }) as unknown as typeof fetch
+    const db = base.deps.dbFor('good')
+    const from = db.from.bind(db)
+    db.from = ((name: string) => { const b = from(name) as { then: (res: (v: { data: unknown[] }) => unknown) => unknown }; if (name !== 'ai_models') return b; const then = b.then.bind(b); b.then = (res) => then((v) => res({ ...v, data: [...v.data, speakRow] })); return b }) as typeof db.from
+    return { deps: { ...base.deps, fetchImpl, env: { dataClass: 'synthetic' as const, openrouterKey: 'k' } }, spoken, inserted: base.inserted }
+  }
+
+  it('sends the clips after the answer, with the line as it is said', async () => {
+    const { deps, spoken, inserted } = talking()
+    const ev = await events(await handleChat(post({ message: 'What were our sales last week?', speak: { voice: 'george', turn: 0 } }), deps))
+    const types = ev.map((e) => e.type)
+    const speech = ev.filter((e) => e.type === 'speech')
+    expect(speech).toHaveLength(1)
+    expect(types.indexOf('speech')).toBeGreaterThan(types.indexOf('end'))
+    const answer = ev.filter((e) => e.type === 'token').map((e) => e.data.text).join(' ').trim()
+    expect(speech[0].data).toMatchObject({ index: 0, of: 1, line: `Righto. ${answer}`, check: false, audio: 'AQID' })
+    expect(spoken).toEqual([speech[0].data.piece])
+    expect(inserted.some((r) => r.table === 'ai_audit' && r.tool === 'speech' && r.outcome === 'ok')).toBe(true)
+  })
+  it('says nothing unless the request asks, and ignores a voice it does not know', async () => {
+    for (const body of [{ message: 'What were our sales last week?' }, { message: 'What were our sales last week?', speak: { voice: 'nobody', turn: 0 } }]) {
+      const { deps, spoken } = talking()
+      const ev = await events(await handleChat(post(body), deps))
+      expect(ev.some((e) => e.type === 'speech')).toBe(false)
+      expect(ev.some((e) => e.type === 'end')).toBe(true)
+      expect(spoken).toEqual([])
+    }
+  })
+  it('still answers when the voice cannot be made: the clip comes without audio', async () => {
+    const { deps } = talking(false)
+    const ev = await events(await handleChat(post({ message: 'What were our sales last week?', speak: { voice: 'george', turn: 1 } }), deps))
+    const speech = ev.filter((e) => e.type === 'speech')
+    expect(ev.some((e) => e.type === 'end')).toBe(true)
+    expect(speech).toHaveLength(1)
+    expect(speech[0].data.audio).toBeUndefined()
+    expect(speech[0].data.line.startsWith('No worries. ')).toBe(true)
+  })
+})
