@@ -301,7 +301,7 @@ export const supabaseApi: OrdersApi = {
     if (!storeIds.length) return []
     const today = new Date().toLocaleDateString('en-CA')
     const { data, error } = await db().from('documents').select('store_id,doc_number,customer_name,total_cents,due_date,payments(amount_cents)')
-      .eq('doc_type', 'Tax Invoice').in('status', ['open', 'part_paid']).lt('due_date', today).in('store_id', storeIds).order('due_date').limit(300)
+      .eq('doc_type', 'Tax Invoice').is('archived_at', null).in('status', ['open', 'part_paid']).lt('due_date', today).in('store_id', storeIds).order('due_date').limit(300)
     if (error) throw new Error(error.message)
     return ((data ?? []) as { store_id: string; doc_number: string; customer_name: string; total_cents: number; due_date: string; payments: { amount_cents: number }[] }[])
       .map((d) => ({ store_id: d.store_id, doc_number: d.doc_number, customer_name: d.customer_name, due_date: d.due_date, balance_cents: d.total_cents - d.payments.reduce((a, p) => a + p.amount_cents, 0) }))

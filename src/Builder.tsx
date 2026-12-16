@@ -226,6 +226,7 @@ export default function Builder({ email, isAdmin, stores: storeRows, openDoc, ca
     if (!quote.customer.name.trim()) {
       toast.error('Enter the customer name before saving.'); return false
     }
+    if (isOrder && !quote.servedBy.trim()) { toast.error('Enter who served the customer (Served by) before saving a customer order.'); return false }
     if (hasPayments && c.totalCents < paidCents) { toast.error(`The total cannot be less than the ${money(paidCents)} already paid.`); return false }
     // A new document gets the store's next number now, so abandoned drafts never use one up.
     if (!docId && !quote.number.trim() && !numberRef.current) {
@@ -392,8 +393,8 @@ export default function Builder({ email, isAdmin, stores: storeRows, openDoc, ca
                     <input name="validUntil" type="date" value={quote.validUntil || validDefault} onChange={(e) => set('validUntil', e.target.value)} />
                   </label>
                 )}
-                <label>Served by <small>first name</small>
-                  <input name="servedBy" autoComplete="given-name" value={quote.servedBy} onChange={(e) => set('servedBy', e.target.value)} />
+                <label>Served by <small>{isOrder ? 'first name, required' : 'first name'}</small>
+                  <input name="servedBy" autoComplete="given-name" aria-required={isOrder} value={quote.servedBy} onChange={(e) => set('servedBy', e.target.value)} />
                 </label>
                 {isInvoice && (
                   <label>Customer reference <small>optional, prints on the invoice</small>

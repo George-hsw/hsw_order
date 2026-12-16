@@ -8,6 +8,8 @@ export const NEXT_STEP: Partial<Record<Fulfilment, { to: Fulfilment; label: stri
   ordered: { to: 'arrived', label: 'Mark arrived' },
   arrived: { to: 'collected', label: 'Mark collected' },
 }
+/** An invoice has no fulfilment until it is marked ordered; undoing that clears it. A customer order goes back to to_order. */
+export const UNDO_ORDERED = (docType: string): Fulfilment | null => (docType === 'Customer Order' ? 'to_order' : null)
 export const FULFILMENT_CHIP: Record<Fulfilment, string> = { to_order: 'warn', ordered: 'quote', arrived: 'paid', collected: '' }
 
 export interface NeedLine { code: string; qty: number; description: string; vendor: string | null }

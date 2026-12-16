@@ -36,6 +36,7 @@ export default function Reports({ isAdmin, stores, names }: Props) {
     const { data, error } = await supabase
       .from('documents')
       .select('store_id,created_by,doc_type,total_cents,status,created_at,payments(amount_cents)')
+      .is('archived_at', null) // archived invoices are left out of every total
       .order('created_at', { ascending: false })
       .limit(5000)
     if (error) { setFailed(error.message); toast.error(error.message) } else setDocs(data as unknown as Doc[])
