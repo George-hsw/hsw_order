@@ -71,4 +71,7 @@ fun pieces(text: String): List<String> {
     return if (cut != null) listOf(words.substring(0, cut), words.substring(cut + 1)) else listOf(words)
 }
 
+/** Said after an answer that came with something to look at and save. */
+const val CHECK_THE_CHAT = "Have a squiz in the chat."
+
 const val NO_VOICE = "I could not say that aloud: no voice is available on this device. The answer is in the chat."

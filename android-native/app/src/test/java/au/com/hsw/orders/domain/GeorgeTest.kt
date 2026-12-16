@@ -175,6 +175,11 @@ class GeorgeTest {
         val two = pieces(long)
         assertEquals(2, two.size); assertEquals("In week 21 you sold $32,084.66 across the whole store.", two[0]); assertEquals(long, two.joinToString(" "))
     }
+    @Test fun readsASpokenPieceSentWithTheAnswer() {
+        val (events, rest) = parseSse("event: speech\ndata: {\"type\":\"speech\",\"index\":0,\"of\":2,\"line\":\"Righto. Sales were up.\",\"piece\":\"Righto.\",\"check\":true,\"audio\":\"AQID\"}\n\nevent: speech\ndata: {\"type\":\"speech\",\"index\":1,\"of\":2,\"line\":\"x\",\"piece\":\"y\",\"check\":false}\n\n")
+        assertEquals("", rest)
+        assertEquals(listOf(GeorgeEvent.Speech(0, 2, "Righto. Sales were up.", "Righto.", true, "AQID"), GeorgeEvent.Speech(1, 2, "x", "y", false, null)), events)
+    }
     @Test fun doesNotReadMarkersOrMarkup() { assertEquals("Sales were up . Good news.", speakable("Sales were up [1]. **Good** news.")) }
     @Test fun talkingOverGeorgeNeedsLoudAndLasting() {
         val w = bargeWatcher()

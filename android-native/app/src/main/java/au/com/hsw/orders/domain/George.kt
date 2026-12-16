@@ -44,6 +44,8 @@ sealed interface GeorgeEvent {
     data class Confidence(val value: Double, val level: String, val reasons: List<String>) : GeorgeEvent
     data class End(val degraded: Boolean, val model: String) : GeorgeEvent
     data class Chat(val chatId: String) : GeorgeEvent
+    /** Talk mode: one piece of the answer said aloud, sent after the answer in the same reply. audio: an mp3 in base64, null when it could not be made. */
+    data class Speech(val index: Int, val of: Int, val line: String, val piece: String, val check: Boolean, val audio: String?) : GeorgeEvent
     data class Error(val message: String, val category: String?, val code: String?, val retryable: Boolean?) : GeorgeEvent
 }
 
@@ -83,6 +85,7 @@ fun eventOf(o: JsonObject): GeorgeEvent? = when (o.s("type")) {
     "confidence" -> GeorgeEvent.Confidence(o.d("value") ?: 0.0, o.s("level") ?: "high", o.strings("reasons"))
     "end" -> GeorgeEvent.End(o.b("degraded") == true, o.s("model") ?: "")
     "chat" -> GeorgeEvent.Chat(o.s("chatId") ?: "")
+    "speech" -> GeorgeEvent.Speech(o.d("index")?.toInt() ?: 0, o.d("of")?.toInt() ?: 1, o.s("line") ?: "", o.s("piece") ?: "", o.b("check") == true, o.s("audio")?.takeIf { it.isNotEmpty() })
     "error" -> GeorgeEvent.Error(o.s("message") ?: "George could not answer. Please try again.", o.s("category"), o.s("code"), o.b("retryable"))
     else -> null
 }

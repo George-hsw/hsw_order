@@ -92,7 +92,8 @@ class GeorgeApi(private val http: HttpClient, private val url: String, private v
     }
 
     /** Streams one answer. Throws only for a failed request; guardrail and error events arrive as events. */
-    suspend fun ask(message: String, image: String?, chatId: String?, page: String?, screen: ScreenContext?, changed: Boolean, onEvent: suspend (GeorgeEvent) -> Unit) {
+    /** speakTurn: talk mode. The answer is also said aloud in this same reply (Speech events after the answer), so no second request is made for the voice. */
+    suspend fun ask(message: String, image: String?, chatId: String?, page: String?, screen: ScreenContext?, changed: Boolean, speakTurn: Int? = null, onEvent: suspend (GeorgeEvent) -> Unit) {
         val t = token() ?: throw FunctionError("Please sign in again.")
         // Only the chat's id travels: the server reads the earlier questions itself, from the person's own stored chat.
         val body = buildJsonObject {
@@ -102,6 +103,7 @@ class GeorgeApi(private val http: HttpClient, private val url: String, private v
             page?.let { put("page", it) }
             screen?.storeId?.takeIf { it.isNotEmpty() }?.let { put("store_id", it); if (changed) put("screen_changed", true) }
             screen?.vendor?.takeIf { it.isNotEmpty() }?.let { put("vendor_no", it) }
+            speakTurn?.let { put("speak", buildJsonObject { put("voice", "george"); put("turn", it) }) }
         }
         val call = try { http.preparePost(url) { common(t, body) } } catch (e: Exception) { if (e is CancellationException) throw e; throw FunctionError(FAILED) }
         try {

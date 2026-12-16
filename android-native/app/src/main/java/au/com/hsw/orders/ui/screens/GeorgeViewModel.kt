@@ -33,6 +33,7 @@ import au.com.hsw.orders.domain.FlowReply
 import au.com.hsw.orders.domain.GeorgeEvent
 import au.com.hsw.orders.domain.GeorgeStart
 import au.com.hsw.orders.domain.Measured
+import au.com.hsw.orders.domain.CHECK_THE_CHAT
 import au.com.hsw.orders.domain.NO_VOICE
 import au.com.hsw.orders.domain.QuoteCard
 import au.com.hsw.orders.domain.QuoteContext
@@ -62,12 +63,14 @@ import au.com.hsw.orders.domain.turnWatcher
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import java.time.Instant
 import java.time.LocalDateTime
 import javax.inject.Inject
@@ -284,7 +287,7 @@ class GeorgeViewModel @Inject constructor(
     private fun patch(id: Double, f: (Turn) -> Turn) { turns = turns.map { if (it.id == id) f(it) else it } }
 
     /** Sends one question. Returns what to say back; with quiet, the caller does the saying. */
-    private suspend fun run(req: Request, quiet: Boolean = false): Spoken {
+    private suspend fun run(req: Request, quiet: Boolean = false, speakTurn: Int? = null, onSpeech: (GeorgeEvent.Speech) -> Unit = {}): Spoken {
         val id = next; next += 1
         last = req
         view = "chat"
@@ -324,8 +327,9 @@ class GeorgeViewModel @Inject constructor(
             }
         }
         try {
-            repo.api.ask(listOf(req.text, req.line).filter { it.isNotEmpty() }.joinToString("\n"), req.image, chatId, hint, screen, screen.storeId != told) { e ->
+            repo.api.ask(listOf(req.text, req.line).filter { it.isNotEmpty() }.joinToString("\n"), req.image, chatId, hint, screen, screen.storeId != told, speakTurn) { e ->
                 when (e) {
+                    is GeorgeEvent.Speech -> onSpeech(e)
                     is GeorgeEvent.Token -> spoken = "$spoken ${e.text}"
                     is GeorgeEvent.NoAnswer -> { held = true; check = false }
                     is GeorgeEvent.Breakpoint -> instead = e.reason
@@ -498,13 +502,27 @@ class GeorgeViewModel @Inject constructor(
                 val t1 = System.currentTimeMillis()
                 if (mine != turnNo) return@launch
                 heard = words; reply = ""
-                val said = answerAloud(words)
+                // The voice comes down the same reply as the answer, a piece at a time, and starts playing as soon as the first piece lands.
+                val served = HashMap<String, CompletableDeferred<String?>>() // a spoken piece's words -> its clip (null: it could not be made)
+                fun clipOf(piece: String) = served.getOrPut(piece) { CompletableDeferred() }
+                var started = false
+                val said = answerAloud(words, answered) { e ->
+                    if (mine != turnNo) return@answerAloud
+                    clipOf(e.piece).complete(e.audio)
+                    if (started) return@answerAloud
+                    started = true; answered++
+                    Usage.track("voice_turn", mapOf("transcribe_ms" to (t1 - t0), "first_clip_ms" to (System.currentTimeMillis() - t1), "inline" to true)) // where the wait goes, for tuning
+                    reply = e.line; talkStage = TalkStage.Speaking
+                    aloud(if (e.check) "${e.line} $CHECK_THE_CHAT" else e.line, { p -> withTimeoutOrNull(8_000L) { clipOf(p).await() } ?: repo.api.speech(p, "george") }) { if (mine == turnNo) { if (e.check) stopTalk() else listen() } }
+                }
+                served.values.forEach { it.complete(null) } // the reply is over: a piece that never came is asked for on its own
                 val t2 = System.currentTimeMillis()
-                if (mine != turnNo || said == null) return@launch
-                Usage.track("voice_turn", mapOf("transcribe_ms" to (t1 - t0), "answer_ms" to (t2 - t1))) // where the wait goes, for tuning
+                if (mine != turnNo || said == null || started) return@launch
+                // No voice came with the answer (an older server, or the answer failed): ask for it separately, as before.
+                Usage.track("voice_turn", mapOf("transcribe_ms" to (t1 - t0), "answer_ms" to (t2 - t1), "inline" to false))
                 val line = aussie(said.text, said.plain, answered++)
                 reply = line; talkStage = TalkStage.Speaking
-                aloud(if (said.check) "$line Have a squiz in the chat." else line) { if (mine == turnNo) { if (said.check) stopTalk() else listen() } }
+                aloud(if (said.check) "$line $CHECK_THE_CHAT" else line) { if (mine == turnNo) { if (said.check) stopTalk() else listen() } }
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
                 if (mine == turnNo) pause((e as? FunctionError)?.message ?: "Voice did not work. Type your question instead.")
@@ -513,18 +531,18 @@ class GeorgeViewModel @Inject constructor(
     }
 
     /** A spoken question in talk mode. Making a quote moves back to the chat, where customer details are typed. */
-    private suspend fun answerAloud(words: String): Spoken? {
+    private suspend fun answerAloud(words: String, turn: Int, onSpeech: (GeorgeEvent.Speech) -> Unit): Spoken? {
         val intent = startIntent(words)
         if (intent != null) { stopTalk(); beginFlow(words, intent); return null }
-        return run(Request(words.take(500), null, ""), quiet = true)
+        return run(Request(words.take(500), null, ""), quiet = true, speakTurn = turn, onSpeech = onSpeech)
     }
 
     // George's natural voice; the phone's own voice takes over if it cannot be had.
-    private fun aloud(say: String, after: () -> Unit) {
+    private fun aloud(say: String, clip: suspend (String) -> String = { piece -> repo.api.speech(piece, "george") }, after: () -> Unit) {
         var silent = false
         val asked = System.currentTimeMillis()
         var first = true
-        sound.say(say, { piece -> repo.api.speech(piece, "george").also { if (first) { first = false; Usage.track("voice_speech", mapOf("first_piece_ms" to (System.currentTimeMillis() - asked))) } } }, { if (silent) pause(NO_VOICE) else after() }, { silent = true })
+        sound.say(say, { piece -> clip(piece).also { if (first) { first = false; Usage.track("voice_speech", mapOf("first_piece_ms" to (System.currentTimeMillis() - asked))) } } }, { if (silent) pause(NO_VOICE) else after() }, { silent = true })
         if (barge) watchForBarge(turnNo)
     }
 

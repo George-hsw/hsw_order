@@ -187,3 +187,8 @@ To make that possible, Order, Orders, the Builder, Documents, Reports, Price che
 - Customer order: Served by is required before saving.
 - Invoices: Mark as ordered and Undo ordered, and Archive and Restore for an unpaid invoice with an Archived filter. Archived invoices are left out of Reports and of overdue notices.
 - Not ported: the web's Push view list (`domain/Push.kt`) does not know `promo`; push is still off.
+
+## Android 0.1.9 and 0.1.10: sign-in and George's voice
+- 0.1.9: opening the app is written down before the first idle check, so nobody is signed out seconds after signing in. Talk mode ends a question after 1 s of quiet (the web waits 1.5 s) and the talk screen draws its animation without rebuilding.
+- 0.1.10: talk mode asks for the voice with the question (`speak` on ai-chat, web commit after `cc363ffb`). The clips arrive as `speech` events after the answer and play as they land. Against a server without it, or when a clip is missing, the app asks for the voice separately as before. The web's talk mode still makes the separate request.
+- `voice_turn` and `voice_speech` usage events record the waits (transcribe, first clip), for tuning.
