@@ -10,6 +10,7 @@ import { ConflictError, CountConflictError } from './api'
 import { demoDocs, demoItems, demoLines, demoOrder, demoStock, demoStores } from './demo'
 import { applyLine, findByScan, rangeFor, searchItems, totals, vendorOf, vendorOptions } from './order'
 import { noOrderReason } from './vendorRules'
+import { onPromo, promoToday } from './promo'
 import { countTotals, sidesToPost, splitAdjustments } from './stocktake'
 import type { CountLine, CountRow, CountSummary, OrderLine, OrderRow, OrderSummary, SyncRun } from './supabase'
 
@@ -59,6 +60,11 @@ export const demoApi: OrdersApi = {
     return wait({ options: vendorOptions(items, stock), syncedAt: stock[0]?.synced_at })
   },
   range: (storeId, vendor) => wait(rangeFor(demoItems(), demoStock(storeId), vendor)),
+  promoItems(storeId) {
+    const today = promoToday()
+    const stock = new Map(demoStock(storeId).map((x) => [x.item_code, x]))
+    return wait(demoItems().map((item) => ({ item, stock: stock.get(item.code) })).filter((p) => onPromo(p, today) && !!p.stock?.vendor_no))
+  },
 
   async findOrder(storeId, vendor) {
     const order = orders.find((o) => o.store_id === storeId && o.vendor_no === vendor && o.status !== 'ordered')

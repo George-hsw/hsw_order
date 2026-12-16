@@ -93,6 +93,7 @@ textarea { resize: vertical; line-height: 1.5; }
 .block + .block { border-top: var(--rule-hair) solid var(--color-rule); }
 .block h2 { margin-bottom: var(--space-md); display: flex; align-items: baseline; gap: var(--space-sm); flex-wrap: wrap; max-width: none; }
 .block h2 small { font-family: var(--font-body); font-weight: 400; letter-spacing: 0; }
+.block > .actions + .tablewrap { margin-top: var(--space-md); }
 fieldset.plain { border: 0; padding: 0; margin: 0; min-width: 0; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--space-md); align-items: start; }
 .grid.one { grid-template-columns: minmax(0, 1fr); }
@@ -319,6 +320,11 @@ table.book.docs td[data-label="Number"], table.book.docs td[data-label="Due"] { 
   table.book.holds td[data-label="Store"] { grid-column: span 4; order: 3; }
   table.book.holds td.rowactions { grid-column: span 2; order: 3; }
   table.book.holdlist td[data-label="In stock"], table.book.holdlist td[data-label="On order"], table.book.holdlist td[data-label="To order"] { grid-column: span 2; order: 3; }
+  /* Promo: the name on top, then the item and when it ends, then the promo cost, normal cost and stock, every row adding up to six. */
+  table.book.promolist td[data-label="Description"] { grid-column: 1 / -1; order: 1; font-weight: 600; }
+  table.book.promolist td[data-label="Description"]::before { display: none; }
+  table.book.promolist td[data-label="Item"], table.book.promolist td[data-label="Ends"] { grid-column: span 3; order: 2; }
+  table.book.promolist td[data-label="Promo cost"], table.book.promolist td[data-label="Normal cost"], table.book.promolist td[data-label="In stock"] { grid-column: span 2; order: 3; }
   table.book.jobs td[data-label="Printed"], table.book.jobs td[data-label="By"] { grid-column: span 3; order: 1; }
   table.book.jobs td[data-label="Type"], table.book.jobs td[data-label="Labels"] { grid-column: span 3; order: 2; }
   table.book.jobs td[data-label="Items"] { grid-column: 1 / -1; order: 3; }

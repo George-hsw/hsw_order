@@ -1,5 +1,5 @@
 /** The areas of the app, as shown on Home, and the tabs inside each. Adding an area later is one more entry here. */
-export type Tab = 'new' | 'docs' | 'reports' | 'order' | 'orders' | 'count' | 'counts' | 'price' | 'tansel' | 'sales' | 'analytics' | 'stores' | 'users' | 'closures' | 'holds' | 'transfers' | 'labels' | 'pushlabels'
+export type Tab = 'new' | 'docs' | 'reports' | 'order' | 'orders' | 'promo' | 'count' | 'counts' | 'price' | 'tansel' | 'sales' | 'analytics' | 'stores' | 'users' | 'closures' | 'holds' | 'transfers' | 'labels' | 'pushlabels'
 export type AreaId = 'quote' | 'order' | 'transfer' | 'stocktake' | 'price' | 'labels' | 'sales' | 'admin'
 
 export interface Area {
@@ -15,8 +15,8 @@ export interface Area {
 export const AREAS: Area[] = [
   { id: 'quote', label: 'Customer order', blurb: 'Quotes, tax invoices, payments and Tansel pull-outs.',
     tabs: [{ tab: 'new', label: 'New' }, { tab: 'docs', label: 'Documents' }, { tab: 'reports', label: 'Reports', needsStore: true }, { tab: 'tansel', label: 'Tansel' }] },
-  { id: 'order', label: 'Order', blurb: 'Order stock, and find past orders.',
-    tabs: [{ tab: 'order', label: 'Order', needsStore: true }, { tab: 'orders', label: 'Orders', needsStore: true }] },
+  { id: 'order', label: 'Order', blurb: 'Order stock, find past orders, and see what is on promo.',
+    tabs: [{ tab: 'order', label: 'Order', needsStore: true }, { tab: 'orders', label: 'Orders', needsStore: true }, { tab: 'promo', label: 'Promo', needsStore: true }] },
   { id: 'transfer', label: 'Stock transfers', blurb: 'Stock sent to your store by management, to copy into LS.', opsLabel: 'Send to stores', opsBlurb: 'Send a list of items to all stores or some, or share a closing store’s stock, and see how stores answer. Send price update labels.',
     tabs: [{ tab: 'transfers', label: 'Stock transfers', needsStore: true, needsManager: true }, { tab: 'closures', label: 'Send to stores', needsOps: true }, { tab: 'holds', label: 'Always in stock', needsOps: true }, { tab: 'pushlabels', label: 'Labels', needsOps: true }] },
   { id: 'stocktake', label: 'Stock take', blurb: 'Count the whole store, or one vendor or category, and copy the adjustments for LS.',

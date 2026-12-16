@@ -36,6 +36,8 @@ export interface OrdersApi {
   orderVendors(storeId: string): Promise<VendorList>
   /** One vendor's whole range at one store, with the store's stock: loaded when the vendor is chosen. */
   range(storeId: string, vendor: string): Promise<Product[]>
+  /** Every item at the store whose purchase cost is a promotion still running today (the Promo tab). */
+  promoItems(storeId: string): Promise<Product[]>
   /** The store's current order for one vendor if one has been started (open or copied, not yet ordered in NAV). Reading it never creates one. */
   findOrder(storeId: string, vendor: string): Promise<OrderData | null>
   /** Starts the store's order for one vendor, or returns the one already there. Called when the first line is saved, not when a vendor is opened. */
@@ -147,7 +149,7 @@ export interface OrdersApi {
 
 const notConnected = (): never => { throw new Error('The back end is not connected yet.') }
 const offline: OrdersApi = {
-  vendors: async () => notConnected(), orderVendors: async () => notConnected(), range: async () => notConnected(), findOrder: async () => notConnected(), openOrder: async () => notConnected(), drafts: async () => notConnected(), saveLine: async () => notConnected(),
+  vendors: async () => notConnected(), orderVendors: async () => notConnected(), range: async () => notConnected(), promoItems: async () => notConnected(), findOrder: async () => notConnected(), openOrder: async () => notConnected(), drafts: async () => notConnected(), saveLine: async () => notConnected(),
   subscribe: () => notConnected(), setStatus: async () => notConnected(), deleteOrder: async () => notConnected(), listOrders: async () => notConnected(), receiveOrder: async () => notConnected(),
   orderLines: async () => notConnected(), syncRuns: async () => notConnected(), coverTarget: async () => notConnected(), vendorCover: async () => notConnected(), safetyZ: async () => 0, orderNeeds: async () => notConnected(), findItems: async () => notConnected(), customerOrders: async () => notConnected(), orderSuppliers: async () => notConnected(), lowStock: async () => notConnected(), newItems: async () => notConnected(), newPromos: async () => notConnected(), overdueInvoices: async () => notConnected(), dismissals: async () => notConnected(), dismiss: async () => notConnected(), setFulfilment: async () => notConnected(), setCoverTarget: async () => notConnected(), blockedItems: async () => notConnected(), setBlocked: async () => notConnected(),
   listCounts: async () => notConnected(), openCount: async () => notConnected(), countLines: async () => notConnected(), saveCountLine: async () => notConnected(), subscribeCount: () => notConnected(),

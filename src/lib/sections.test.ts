@@ -7,7 +7,7 @@ describe('sections', () => {
     expect(new Set(all).size).toBe(all.length)
   })
   it('finds the area of a tab', () => {
-    const cases: [Tab, string][] = [['new', 'quote'], ['docs', 'quote'], ['order', 'order'], ['price', 'price'], ['labels', 'labels'], ['tansel', 'quote'], ['orders', 'order'], ['sales', 'sales'], ['analytics', 'admin'], ['stores', 'admin'], ['closures', 'transfer'], ['transfers', 'transfer'], ['pushlabels', 'transfer']]
+    const cases: [Tab, string][] = [['new', 'quote'], ['docs', 'quote'], ['order', 'order'], ['price', 'price'], ['labels', 'labels'], ['tansel', 'quote'], ['orders', 'order'], ['promo', 'order'], ['sales', 'sales'], ['analytics', 'admin'], ['stores', 'admin'], ['closures', 'transfer'], ['transfers', 'transfer'], ['pushlabels', 'transfer']]
     for (const [tab, area] of cases) expect(areaOf(tab).id).toBe(area)
   })
   it('shows each role its own areas', () => {
@@ -31,7 +31,7 @@ describe('sections', () => {
     expect(visibleTabs(transfer, true, true).map((t) => t.tab)).toEqual(['closures', 'holds', 'pushlabels']) // operations who manages no store
     expect(visibleTabs(transfer, false, true).map((t) => t.tab)).toEqual(['closures', 'holds', 'pushlabels']) // operations with no store of their own
     expect(visibleTabs(transfer, false).map((t) => t.tab)).toEqual([])
-    expect(visibleTabs(AREAS.find((a) => a.id === 'order')!, true, true).map((t) => t.tab)).toEqual(['order', 'orders'])
+    expect(visibleTabs(AREAS.find((a) => a.id === 'order')!, true, true).map((t) => t.tab)).toEqual(['order', 'orders', 'promo'])
   })
   it('operations see Transfer, stores see Stock transfers', () => {
     const transfer = AREAS.find((a) => a.id === 'transfer')!

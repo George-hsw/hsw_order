@@ -10,6 +10,7 @@ import Notifications from './Notifications'
 import Order from './Order'
 import Orders from './Orders'
 import PriceCheck from './PriceCheck'
+import Promo from './Promo'
 import Labels from './Labels'
 import StockCounts from './StockCounts'
 import StockTake from './StockTake'
@@ -177,7 +178,7 @@ function Shell({ session }: { session: Session }) {
   // A notice's button: straight to the screen, and for the Order tab to the vendor and filter.
   const goTarget = (to: Target) => {
     // Order and Sales are for a store's manager: a notice that points there takes store staff to Documents instead
-    const t: Target = !manages && (to.view === 'order' || to.view === 'orders' || to.view === 'sales') ? { view: 'docs' } : to
+    const t: Target = !manages && (to.view === 'order' || to.view === 'orders' || to.view === 'promo' || to.view === 'sales') ? { view: 'docs' } : to
     if (t.view === 'order' && t.vendor) setJump({ storeId: t.storeId ?? active[0]?.id ?? '', vendor: t.vendor, item: '', show: t.show })
     else setJump(null)
     if (t.view === 'labels' && t.storeId) { try { localStorage.setItem('hsw-orders-store', t.storeId) } catch { /* ignore */ } } // Labels opens on the store last used
@@ -244,6 +245,7 @@ function Shell({ session }: { session: Session }) {
           : view === 'reports' && sees ? <Suspense fallback={<Loading />}><Reports isAdmin={multi} stores={active} names={names} /></Suspense>
           : view === 'order' && manages ? <Order key={jump ? jump.vendor + jump.item + (jump.show ?? '') : 'order'} email={email} isAdmin={isAdmin} multi={inbox.length > 1} stores={inbox} names={names} jump={jump} canManage={(storeId) => isAdmin || (members ?? []).some((m) => m.user_id === session.user.id && m.store_id === storeId && m.role === 'manager')} onSaved={() => setRefresh((r) => r + 1)} />
           : view === 'orders' && manages ? <Orders multi={inbox.length > 1} stores={inbox} names={names} refreshKey={refresh} />
+          : view === 'promo' && manages ? <Promo multi={inbox.length > 1} stores={inbox} isAdmin={isAdmin} onOrder={(j) => { setJump(j); setView('order') }} />
           : view === 'count' ? <StockTake multi={multi} stores={active} canManage={(storeId) => isAdmin || (members ?? []).some((m) => m.user_id === session.user.id && m.store_id === storeId && m.role === 'manager')} />
           : view === 'counts' ? <StockCounts multi={multi} stores={active} names={names} />
           : view === 'labels' ? <Labels stores={active} names={names} />

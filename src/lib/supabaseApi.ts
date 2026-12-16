@@ -7,6 +7,7 @@ import { persistGet, persistSet } from './persist'
 import { countOpt, readAll } from './readAll'
 import { ConflictError, CountConflictError, type OrderData, type OrdersApi, type VendorList } from './api'
 import type { Product } from './order'
+import { promoToday } from './promo'
 import { OFFER_SELECT, groupOffers, type OfferLineRow } from './offers'
 import { supabase, type CountLine, type CountRow, type CountSummary, type ItemRow, type OrderLine, type OrderRow, type OrderSummary, type StockRow, type SyncRun, type UncountedItem } from './supabase'
 
@@ -84,6 +85,15 @@ export const supabaseApi: OrdersApi = {
     rangeCache.set(key, { at: Date.now(), sync, products })
     if (sync) void persistSet('range|' + key, sync, products)
     return products
+  },
+
+  async promoItems(storeId): Promise<Product[]> {
+    type Row = StockRow & { items: ItemRow }
+    const rows = await readAll<Row>((from, to, count) =>
+      db().from('store_stock').select(STOCK_COLUMNS + ',items!inner(' + ITEM_COLUMNS + ')', countOpt(count))
+        .eq('store_id', storeId).gte('cost_promo_until', promoToday()).gt('store_cost', 0).not('vendor_no', 'is', null)
+        .order('vendor_no').order('item_code').range(from, to))
+    return rows.map(({ items, ...stock }) => ({ item: items, stock }))
   },
 
   async findOrder(storeId, vendor): Promise<OrderData | null> {

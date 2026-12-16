@@ -43,7 +43,7 @@ function stepsFor({ isAdmin, manager, orders = true, ops = false, george = false
   if (isAdmin) steps.push({ scene: 'send', tab: 'sales', title: 'Load the weekly reports', body: 'In Sales, open Upload and add the three Power BI files. Each is checked against its own totals before anything is saved, and a store sees only its own figures.' })
   if (isAdmin) steps.push({ scene: 'pay', tab: 'analytics', title: 'Analytics', body: 'See who is using the app, what they do, any errors, and anything unusual such as a new device or overnight sign-ins.' })
   if (isAdmin) steps.push({ scene: 'stores', tab: 'stores', title: 'Stores and users', body: 'Stores lists each store and its last sync. Users is where you add people: store managers and staff, and other admins.' })
-  const shown = orders ? steps : steps.filter((s) => !(s.tab === 'order' || s.tab === 'orders' || s.tab === 'sales' || ORDER_ONLY.includes(s.title))) // store staff do not order or see sales
+  const shown = orders ? steps : steps.filter((s) => !(s.tab === 'order' || s.tab === 'orders' || s.tab === 'promo' || s.tab === 'sales' || ORDER_ONLY.includes(s.title))) // store staff do not order or see sales
   shown.push({ scene: 'done', title: 'You are ready', body: 'You can replay this tour from the question mark at the top. If you cannot sign in, contact support@hsw.com.au.' })
   return shown
 }
