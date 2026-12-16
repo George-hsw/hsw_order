@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">HSW Orders</string>
+    <string name="app_name">HSW Admin</string>
 
     <!-- Shared states -->
     <string name="state_loading">Loading</string>
