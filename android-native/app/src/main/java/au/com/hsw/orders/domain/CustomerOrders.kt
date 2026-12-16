@@ -17,6 +17,9 @@ val NEXT_STEP: Map<Fulfilment, Pair<Fulfilment, String>> = mapOf(
     Fulfilment.Arrived to (Fulfilment.Collected to "Mark collected"),
 )
 
+/** An invoice has no fulfilment until it is marked ordered; undoing that clears it. A customer order goes back to to_order. */
+fun undoOrdered(docType: String): Fulfilment? = if (docType == DocType.ORDER) Fulfilment.ToOrder else null
+
 data class NeedLine(val code: String, val qty: Int, val description: String, val vendor: String?)
 
 /** One customer order still to be ordered from the vendor. */

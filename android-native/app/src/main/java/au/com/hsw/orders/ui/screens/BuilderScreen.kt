@@ -211,7 +211,7 @@ internal fun BuilderBody(
                 QField("Document no.", c.docNumber.ifEmpty { if (selRow != null) "Getting the number…" else "Pick a store for the number" }, {}, hint = "automatic", readOnly = true, enabled = enabled)
                 DateField("Date", quote.date, { d -> vm.edit { it.copy(date = d) } }, enabled = enabled)
                 if (!isInvoice && !isMeasure) DateField(if (isOrder) "Expected by" else "Valid until", quote.validUntil.ifEmpty { validDefault }, { d -> vm.edit { it.copy(validUntil = d) } }, enabled = enabled)
-                QField("Served by", quote.servedBy, { v -> vm.edit { it.copy(servedBy = v) } }, hint = "first name", enabled = enabled)
+                QField("Served by", quote.servedBy, { v -> vm.edit { it.copy(servedBy = v) } }, hint = if (isOrder) "first name, required" else "first name", enabled = enabled)
                 if (isInvoice) QField("Customer reference", quote.customerRef, { v -> vm.edit { it.copy(customerRef = v.take(80)) } }, hint = "optional, prints on the invoice", enabled = enabled)
             }
 

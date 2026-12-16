@@ -16,7 +16,7 @@ data class Area(
 
 val AREAS = listOf(
     Area(AreaId.Quote, "Customer order", "Quotes, tax invoices, payments and Tansel pull-outs.", icon = "M7 3h7l5 5v13H7z M14 3v5h5 M10 13h6 M10 17h6"),
-    Area(AreaId.Order, "Order", "Order stock, and find past orders.", icon = "M3 8l9-5 9 5v8l-9 5-9-5z M3 8l9 5 9-5 M12 13v8"),
+    Area(AreaId.Order, "Order", "Order stock, find past orders, and see what is on promo.", icon = "M3 8l9-5 9 5v8l-9 5-9-5z M3 8l9 5 9-5 M12 13v8"),
     Area(
         AreaId.Transfer, "Stock transfers", "Stock sent to your store by management, to copy into LS.",
         opsLabel = "Send to stores", opsBlurb = "Send a list of items to all stores or some, or share a closing store’s stock, and see how stores answer. Send price update labels.",
@@ -70,7 +70,7 @@ fun greeting(hour: Int, name: String): String {
 /** The area that holds a tab, by the web's view names (sections.ts areaOf): the bell and the tour name where to go this way. */
 fun areaOfView(view: String): AreaId = when (view) {
     "new", "docs", "reports", "tansel" -> AreaId.Quote
-    "order", "orders" -> AreaId.Order
+    "order", "orders", "promo" -> AreaId.Order
     "transfers", "closures", "holds", "pushlabels" -> AreaId.Transfer
     "count", "counts" -> AreaId.StockTake
     "price" -> AreaId.Price

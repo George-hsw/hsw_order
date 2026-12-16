@@ -28,7 +28,7 @@ data class CabinetInput(
     val product: TanselProduct = TanselProduct.Baskets,
     val mount: MountPref = MountPref.Auto,
     val across: Int = 1, // bottom mount: baskets side by side
-    val depthChoice: Int = 0, // 0 = auto, else 485, 400 or 600
+    val depthChoice: Int = 0, // 0 = auto, else 485, 400, 600 or 700
     val width: Double = 0.0, // internal cabinet width
     val depth: Double = 0.0, // internal cabinet depth
     val fixedShelves: Boolean = false,
@@ -73,7 +73,7 @@ private object Table {
     val codes: Map<String, Pair<String, String>> by lazy { data.codes.associate { it[0] to (it[1] to it[2]) } }
 }
 
-private object P { const val left = 0; const val right = 1; const val total = 2; const val pieces = 3; const val score = 4; const val descL = 5; const val descR = 6; const val spacers = 12; const val batten = 13 }
+private object P { const val left = 0; const val right = 1; const val total = 2; const val pieces = 3; const val score = 4; const val descL = 5; const val descR = 6; const val n21 = 10; const val n25 = 11; const val spacers = 12; const val batten = 13 }
 private val BATTENS = listOf("11" to 7, "16" to 8, "18" to 9, "21" to 10, "25" to 11)
 
 private fun has(key: String) = Table.codes.containsKey(key)
@@ -81,16 +81,16 @@ private fun has(key: String) = Table.codes.containsKey(key)
 fun describeCode(code: String): String = Table.codes.values.firstOrNull { it.first == code }?.second ?: ""
 
 /** Does any packer combination exist with these limits? (COUNTIFS) and which rows. */
-private fun packRows(minL: Double, minR: Double, minTot: Double, maxTot: Double, exactTot: Double? = null): List<Int> {
+private fun packRows(packs: List<List<Double>>, minL: Double, minR: Double, minTot: Double, maxTot: Double, exactTot: Double? = null): List<Int> {
     val out = mutableListOf<Int>()
-    Table.packs.forEachIndexed { i, p ->
+    packs.forEachIndexed { i, p ->
         if (exactTot != null) { if (p[P.total] == exactTot) out += i; return@forEachIndexed }
         if (p[P.left] >= minL && p[P.right] >= minR && p[P.total] >= minTot && p[P.total] <= maxTot) out += i
     }
     return out
 }
-private fun lowestScore(rows: List<Int>) = rows.fold(Double.POSITIVE_INFINITY) { m, i -> min(m, Table.packs[i][P.score]) }
-private fun rowOfScore(score: Double) = Table.packs.indexOfFirst { it[P.score] == score } // -1 when none; the workbook's MATCH is 1-based
+private fun lowestScore(packs: List<List<Double>>, rows: List<Int>) = rows.fold(Double.POSITIVE_INFINITY) { m, i -> min(m, packs[i][P.score]) }
+private fun rowOfScore(packs: List<List<Double>>, score: Double) = packs.indexOfFirst { it[P.score] == score } // -1 when none; the workbook's MATCH is 1-based
 private fun fmt1(n: Double) = jsNum(Math.round(n * 10) / 10.0) // TEXT(n,"0.#")
 private fun mm(n: Double) = jsNum(n)
 
@@ -100,15 +100,41 @@ data class CodeLine(val code: String, val description: String, val qty: Int)
 data class MountRow(val label: String, val star: Boolean, val biggest: String, val left: String, val right: String, val spacer: String, val weight: String)
 data class TanselResult(
     val fits: Boolean, val headline: String, val pick: String, val slides: String, val packersLeft: String, val packersRight: String,
-    val weight: String, val height: String, val depthCheck: String, val notes: String, val compare: List<MountRow>, val codes: List<CodeLine>,
+    val weight: String, val height: String, val depthCheck: String, val notes: String,
+    val wide: Int, // the widest (or, side by side, the narrowest) basket chosen, for the depth fallback
+    val compare: List<MountRow>, val codes: List<CodeLine>,
 )
 
 private const val FRAME_NAME = "Multi-frame"
 
+/** 400, 600 and 700 deep come from Tansel as a made-to-order range: widths 300 to 550 only, and battens of 11, 16 and 18mm only. */
+private fun isMadeToOrder(depth: Int) = depth == 400 || depth == 600 || depth == 700
+private const val MTO_MIN = 300
+private const val MTO_MAX = 550
+
+/** The deepest range that fits the cabinet: 700+, 600, 485 (APL, in stock), 400. Under 400 nothing fits. */
+fun autoDepth(D: Double): Int = if (D >= 700) 700 else if (D >= 600) 600 else if (D >= 485) 485 else if (D >= 400) 400 else 0
+
+private const val NOTE_WIDE = "600 and 700 deep baskets come in 300-550mm wide. For this cabinet we've used our standard 485 deep basket. To use the deeper baskets, choose 2 baskets side by side."
+private const val NOTE_NARROW = "The deeper baskets start at 300mm wide. For this cabinet we've used our standard 485 deep basket."
+
+/** Auto depth picks the deepest range, but the made-to-order range is only 300-550 wide: outside that the 485 (APL) basket is used and the staff are told why. */
 fun fit(c: CabinetInput): TanselResult {
+    if (c.product != TanselProduct.Baskets || c.depthChoice != 0) return run(c, if (c.depthChoice == 0) null else c.depthChoice)
+    val want = autoDepth(c.depth)
+    if (!isMadeToOrder(want) || want == 400) return run(c, if (want == 0) null else want) // under 485 deep there is no stock basket to fall back to
+    val apl = run(c, 485)
+    if (!apl.fits || apl.wide == 0) return apl
+    val split = c.across > 1
+    if (apl.wide < MTO_MIN) return apl.copy(notes = "$NOTE_NARROW ${apl.notes}".trim())
+    if (!split && apl.wide > MTO_MAX) return apl.copy(notes = "$NOTE_WIDE ${apl.notes}".trim())
+    return run(c, want)
+}
+
+private fun run(c: CabinetInput, forceDepth: Int?): TanselResult {
     val fam = when (c.product) { TanselProduct.Baskets -> "BSK"; TanselProduct.Laundry -> "LDY"; TanselProduct.UnderSink -> "USR"; TanselProduct.Frame -> "MF" }
     val W = c.width; val D = c.depth // K10 and C15
-    val autoDepth = c.depthChoice == 0
+    val isAuto = c.depthChoice == 0
     val split = if (fam == "BSK") c.across else 1 // K22
     val hingeW = if (c.hingeWidth > 0) c.hingeWidth else S.defaultHinge.toDouble() // K6
     val hL = if (c.hinges == Hinges.Left || c.hinges == Hinges.Both) hingeW else 0.0 // K7
@@ -124,11 +150,10 @@ fun fit(c: CabinetInput): TanselResult {
     val levels = if (fam == "BSK") total else if (fam == "LDY" || fam == "USR") c.units else 0 // K18
 
     // K3: basket depth
-    val sideCap = 550 + S.spMax + S.sideTol
-    val depth = if (fam != "BSK") 485
-    else if (autoDepth) (if (D >= 600 + S.depthMargin && (W <= sideCap || split > 1)) 600 else if (D >= 485 + S.depthMargin) 485 else if (D >= 400 + S.depthMargin) 400 else 0)
-    else c.depthChoice
+    val depth = if (fam != "BSK") 485 else if (forceDepth != null) forceDepth else if (isAuto) autoDepth(D - S.depthMargin) else c.depthChoice
     val depthOK = if (fam == "MF") D >= S.mfD else depth > 0 && D >= depth + S.depthMargin // K4
+    // no 21 or 25mm battens in the made-to-order lengths
+    val packs = if (isMadeToOrder(depth)) Table.packs.filter { it[P.n21] == 0.0 && it[P.n25] == 0.0 } else Table.packs
     val usrSel = c.rack // K23
     val usrW = when (usrSel) { RackModel.TAN040 -> 100; RackModel.TAN050 -> 150; RackModel.TAN051, RackModel.TAN052 -> 200; else -> 0 } // K24
 
@@ -144,27 +169,27 @@ fun fit(c: CabinetInput): TanselResult {
         if (!avail(w)) continue
         if (clear >= w + S.offB + S.tolB) Wb = max(Wb, w)
         val hiS = W - w - S.spMin + S.sideTol; val loS = W - w - S.spMax - S.sideTol
-        if (hiS >= 0 && packRows(reqL, reqR, max(0.0, loS), hiS).isNotEmpty()) Ws = max(Ws, w)
+        if (hiS >= 0 && packRows(packs, reqL, reqR, max(0.0, loS), hiS).isNotEmpty()) Ws = max(Ws, w)
         val hiN = W - w - S.offN + S.sideTol; val loN = W - w - S.offN - S.sideTol
         // COUNTIFS on the total only: the left and right limits are not used for the no-spacer mount
-        if (!hasHinge && hiN >= 0 && Table.packs.any { it[P.total] >= max(0.0, loN) && it[P.total] <= hiN }) Wn = max(Wn, w)
+        if (!hasHinge && hiN >= 0 && packs.any { it[P.total] >= max(0.0, loN) && it[P.total] <= hiN }) Wn = max(Wn, w)
     }
 
     // The packers for the spacer mount (K49 to K54) and the no-spacer mount (K55 to K57)
     var rowS = -1; var rowN = -1
     if (Ws > 0) {
         val loTol = W - Ws - S.spMax - S.sideTol; val hiTol = W - Ws - S.spMin + S.sideTol
-        rowS = rowOfScore(lowestScore(packRows(reqL, reqR, max(0.0, loTol), hiTol)))
+        rowS = rowOfScore(packs, lowestScore(packs, packRows(packs, reqL, reqR, max(0.0, loTol), hiTol)))
     }
     if (Wn > 0) {
         val target = W - Wn - S.offN
-        val exact = Table.packs.filter { it[P.total] == target }
-        val rows = if (exact.isNotEmpty()) packRows(0.0, 0.0, 0.0, 0.0, target)
-        else Table.packs.indices.filter { Table.packs[it][P.total] >= max(0.0, target - S.sideTol) && Table.packs[it][P.total] <= target + S.sideTol }
-        rowN = rowOfScore(lowestScore(rows))
+        val exact = packs.filter { it[P.total] == target }
+        val rows = if (exact.isNotEmpty()) packRows(packs, 0.0, 0.0, 0.0, 0.0, target)
+        else packs.indices.filter { packs[it][P.total] >= max(0.0, target - S.sideTol) && packs[it][P.total] <= target + S.sideTol }
+        rowN = rowOfScore(packs, lowestScore(packs, rows))
     }
-    val piecesS = if (rowS >= 0) Table.packs[rowS][P.pieces] else 0.0 // K58
-    val piecesN = if (rowN >= 0) Table.packs[rowN][P.pieces] else 0.0 // K59
+    val piecesS = if (rowS >= 0) packs[rowS][P.pieces] else 0.0 // K58
+    val piecesN = if (rowN >= 0) packs[rowN][P.pieces] else 0.0 // K59
     val maxW = maxOf(Wb, Ws, Wn) // K60
     val rankB = if (maxW > 0 && Wb == maxW) 1.0 else 9999.0
     val rankS = if (maxW > 0 && Ws == maxW) piecesS * 10 else 9999.0
@@ -175,19 +200,19 @@ fun fit(c: CabinetInput): TanselResult {
     val mount = if (fam == "MF") "" else if (split > 1) "B" else when (c.mount) { MountPref.Bottom -> "B"; MountPref.Side -> sideBest; MountPref.Auto -> autoMount } // K67
     val wide = when (mount) { "B" -> Wb; "S" -> Ws; "N" -> Wn; else -> 0 } // K68
     val pairRow = if (mount == "S" && Ws > 0) rowS else if (mount == "N" && Wn > 0) rowN else -1 // K69
-    val pair = if (pairRow >= 0) Table.packs[pairRow] else null
+    val pair = if (pairRow >= 0) packs[pairRow] else null
     val battens = pair != null && pair[P.batten] == 1.0 // K70
     val weight = S.weight - (if (battens) S.weightCut else 0) // K71
 
     // Splitting a wide space into 2 or 3 bottom-mount baskets (K72 to K79)
-    val splitTotal = if (split > 1) min((split * (if (depth == 600) 550 else 900)).toDouble(), floor((clear - split * S.offB - S.tolB) / 50) * 50).toInt() else 0
+    val splitTotal = if (split > 1) min((split * (if (isMadeToOrder(depth)) MTO_MAX else 900)).toDouble(), floor((clear - split * S.offB - S.tolB) / 50) * 50).toInt() else 0
     val splitBase = if (split > 1) (floor(splitTotal.toDouble() / split / 50) * 50).toInt() else 0
     val splitExtra = if (split > 1) (splitTotal - split * splitBase) / 50 else 0
     val WA = if (split == 1) wide else if (splitExtra > 0) splitBase + 50 else splitBase
     val nA = if (split == 1) 1 else if (splitExtra > 0) splitExtra else split
     val WB = if (split > 1 && splitExtra > 0) splitBase else 0
     val nB = if (split > 1 && splitExtra > 0) split - splitExtra else 0
-    val splitOK = if (split == 1) true else splitBase >= 100
+    val splitOK = if (split == 1) true else splitBase >= (if (isMadeToOrder(depth)) MTO_MIN else 100)
 
     val needH = when (fam) { "LDY" -> S.ldyH + (if (mount == "B") S.raise else 0); "USR" -> S.usrH + (if (mount == "B") S.raise else 0); "MF" -> S.mfH; else -> S.pitch } // K80
     val heightOK = H >= needH // K81
@@ -242,7 +267,7 @@ fun fit(c: CabinetInput): TanselResult {
 
     // What to pick, slides, packers, weight (C37 to C41)
     val pickText = if (!fits) "" else when (fam) {
-        "BSK" -> "${if (split == 1) "${WA}mm wide basket" else "$nA x ${WA}mm${if (nB > 0) " + $nB x ${WB}mm" else ""} baskets side by side"}, ${depth}mm deep${if (depth != 485) " (SPECIAL ORDER)" else ""}  -  $total${if (split > 1) " levels high" else if (total == 1) " basket high" else " baskets high"}: ${if (q100 > 0) "$q100 x 100mm high" else ""}${if (q100 > 0 && q150 > 0) " + " else ""}${if (q150 > 0) "$q150 x 150mm high" else ""}"
+        "BSK" -> "${if (split == 1) "${WA}mm wide basket" else "$nA x ${WA}mm${if (nB > 0) " + $nB x ${WB}mm" else ""} baskets side by side"}, ${depth}mm deep${if (isMadeToOrder(depth)) " (made to order)" else ""}  -  $total${if (split > 1) " levels high" else if (total == 1) " basket high" else " baskets high"}: ${if (q100 > 0) "$q100 x 100mm high" else ""}${if (q100 > 0 && q150 > 0) " + " else ""}${if (q150 > 0) "$q150 x 150mm high" else ""}"
         "LDY" -> "$levels x ${wide}mm laundry hamper ($unitCode)${if (c.calico) " + calico bag" else ""}"
         "USR" -> "$levels x under-sink double rack $unitCode"
         else -> "$FRAME_NAME TAN055 + ${listOf(if (c.mf100 > 0) "${c.mf100} x 100W" else "", if (c.mf200 > 0) "${c.mf200} x 200W" else "", if (c.mf300 > 0) "${c.mf300} x 300W" else "").filter { it.isNotEmpty() }.joinToString(" ")} hanging baskets"
@@ -271,10 +296,10 @@ fun fit(c: CabinetInput): TanselResult {
 
     // Notes for staff (C44)
     val notes = if (!fits) {
-        if (W > 0 && maxW == 0 && fam != "MF") "Tansel can do non-standard sizes (400/600/700 deep, 200H, corner units). Call 02 9440 9800 or email sales2@tansel.com.au with measurements + photos." else ""
+        if (W > 0 && maxW == 0 && fam != "MF") "Not a standard size. Call Tansel on 02 9440 9800 or email sales2@tansel.com.au with measurements + photos." else ""
     } else {
         val n = mutableListOf<String>()
-        if (depth != 485) n += "400/600 deep baskets are SPECIAL ORDER - confirm with Tansel."
+        if (isMadeToOrder(depth)) n += "Made to order by Tansel. Please allow extra time for delivery."
         if (pair != null && pair[P.total] > 0) n += "Packers listed are for EACH drawer - the code list multiplies them."
         if (mount == "S" && reqL + reqR > 0) n += "Hinge is bigger than ${S.clears}mm so it is packed out on that side."
         if (hasHinge && mount == "S") n += "Cabinet has hinges, so side mount = spacer slides ($slideCode)."
@@ -282,26 +307,25 @@ fun fit(c: CabinetInput): TanselResult {
         if (fam == "BSK" && split == 1 && Wb >= 600) n += "Tip: this space could also take 2 smaller bottom-mount baskets side by side."
         if (fam == "USR" && usrSel == RackModel.Auto && wide == 200) n += "TAN051 (100mm top) also fits - pick the one that clears the plumbing."
         if (fam == "USR") n += "Check the sink plumbing/waste pipes before ordering."
-        if (fam == "BSK" && depth == 485 && D >= 600 + S.depthMargin && autoDepth) n += "Cabinet is deep enough for 600mm deep baskets, but they only come up to 550mm wide - choose 2 baskets side by side to use 600 deep."
-        if (fam == "BSK" && depth == 600 && autoDepth) n += "485 deep (APL, in stock) also fits - choose 485 in Basket depth if the customer prefers stock."
+        if (fam == "BSK" && isMadeToOrder(depth) && isAuto && D >= 485 + S.depthMargin) n += "485 deep (APL) is the in-stock option - choose 485 in Basket depth if the customer prefers stock."
         if (fam == "MF") n += "Widest basket that fits: ${mfWidest}mm."
         n.joinToString(" ")
     }
 
     // All mounting options compared (rows 48 to 50)
     val blank = fam == "MF" || W == 0.0
-    fun desc(row: Int, col: Int) = Table.descs[Table.packs[row][col].toInt()]
-    fun kg(row: Int) = "${S.weight - (if (Table.packs[row][P.batten] == 1.0) S.weightCut else 0)}kg"
+    fun desc(row: Int, col: Int) = Table.descs[packs[row][col].toInt()]
+    fun kg(row: Int) = "${S.weight - (if (packs[row][P.batten] == 1.0) S.weightCut else 0)}kg"
     val compare = if (blank) emptyList() else listOf(
         MountRow("Bottom mount", autoMount == "B", if (Wb == 0) "Doesn't fit" else "${Wb}mm", if (Wb == 0) "" else "None", if (Wb == 0) "" else "None",
             if (Wb == 0) "" else "${mm(clear - Wb - S.offB)}mm spare", if (Wb == 0) "" else "${S.weight}kg"),
         MountRow("Side mount WITH spacer (TAN070)", autoMount == "S", if (Ws == 0) "Doesn't fit" else "${Ws}mm",
             if (Ws == 0 || rowS < 0) "" else desc(rowS, P.descL), if (Ws == 0 || rowS < 0) "" else desc(rowS, P.descR),
-            if (Ws == 0 || rowS < 0) "" else "~${fmt1(max(S.spMin / 2.0, min(S.spMax / 2.0, (W - Ws - Table.packs[rowS][P.total]) / 2)))}mm each side",
+            if (Ws == 0 || rowS < 0) "" else "~${fmt1(max(S.spMin / 2.0, min(S.spMax / 2.0, (W - Ws - packs[rowS][P.total]) / 2)))}mm each side",
             if (Ws == 0 || rowS < 0) "" else kg(rowS)),
         MountRow("Side mount NO spacer (TAN071)", autoMount == "N", if (hasHinge) "Not used - cabinet has hinges" else if (Wn == 0) "Doesn't fit" else "${Wn}mm",
             if (Wn == 0 || rowN < 0) "" else desc(rowN, P.descL), if (Wn == 0 || rowN < 0) "" else desc(rowN, P.descR),
-            if (Wn == 0 || rowN < 0) "" else "${mm(W - Wn - Table.packs[rowN][P.total] - S.offN)}mm",
+            if (Wn == 0 || rowN < 0) "" else "${mm(W - Wn - packs[rowN][P.total] - S.offN)}mm",
             if (Wn == 0 || rowN < 0) "" else kg(rowN)),
     )
 
@@ -322,5 +346,5 @@ fun fit(c: CabinetInput): TanselResult {
     }
     val codes = raw.filter { (code, qty) -> qty > 0 && code != "" && code != "MISSING" }.map { (code, qty) -> CodeLine(code, describeCode(code), qty) }
 
-    return TanselResult(fits, headline, pickText, slidesText, packers(true), packers(false), weightText, heightText, depthText, notes, compare, codes)
+    return TanselResult(fits, headline, pickText, slidesText, packers(true), packers(false), weightText, heightText, depthText, notes, if (split > 1 && WB > 0) WB else WA, compare, codes)
 }

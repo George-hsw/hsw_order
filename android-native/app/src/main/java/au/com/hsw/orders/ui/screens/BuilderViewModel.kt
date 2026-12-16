@@ -380,6 +380,7 @@ class BuilderViewModel @Inject constructor(
         if (locked()) return true
         val row = selRow ?: run { say("Pick a store first."); return false }
         if (s.quote.customer.name.trim().isEmpty()) { say("Enter the customer name before saving."); return false }
+        if (s.quote.docType == DocType.ORDER && s.quote.servedBy.trim().isEmpty()) { say("Enter who served the customer (Served by) before saving a customer order."); return false }
         if (hasPayments() && computed(s).totalCents < paidCents()) { say("The total cannot be less than the ${au.com.hsw.orders.domain.money(paidCents())} already paid."); return false }
         try {
             // A new document gets the store's next number now if it has none, so abandoned drafts never use one up.

@@ -80,9 +80,19 @@ class OrderViewTest {
     }
 
     // ---------- minimum order value ----------
-    @Test fun movBelongsToTheThreeLetterCode() {
+    @Test fun movBelongsToTheExactLsVendorNumber() {
         assertEquals(750.0, movFor("ANAS001")?.mov)
-        assertEquals(300.0, movFor("kesr001")?.mov)
+        assertEquals(300.0, movFor(" kest001 ")?.mov)
+        assertEquals(275.0, movFor("EHIA001")?.mov) // FIS: its vendor number does not start with its HSW code
+        assertEquals(300.0, movFor("EVOL001")?.mov) // Evolve Lifewares (EvoVac), not EVO Lifestyle's $350
+        assertEquals(400.0, movFor("SMCI001")?.mov) // Seymours, HSW code STE
+        assertEquals(350.0, movFor("COMB001")?.mov) // EVO Lifestyle, HSW code CRS
+        assertEquals(150.0, movFor("PHIL001")?.mov) // Shelta (SHL)
+        assertEquals(400.0, movFor("SHEL001")?.mov) // Sheldon & Hammond (BRB)
+        assertEquals(350.0, movFor("FRID002")?.mov)
+        assertEquals(300.0, movFor("3P001")?.mov)
+        assertNull(movFor("ANAS002")) // another vendor number with the same letters is a different vendor
+        assertNull(movFor("BLOO001")) // in LS but not on the terms list
         assertEquals(500.0, movFor("JOSE001")?.mov)
         assertEquals(500.0, movFor("VERG001")?.mov)
         assertEquals(2000.0, movFor("MYHO001")?.mov)
@@ -100,7 +110,7 @@ class OrderViewTest {
         assertEquals(MovCheck(750.0, 120.1, false, null), movCheck("ANAS001", 629.9))
         movCheck("ANAS001", 750.0)!!.let { assertEquals(0.0, it.short, 0.0); assertTrue(it.met) }
         movCheck("ANAS001", 1200.0)!!.let { assertEquals(0.0, it.short, 0.0); assertTrue(it.met) }
-        movCheck("BUDR001", 323.99)!!.let { assertEquals(0.01, it.short, 0.0); assertFalse(it.met) }
+        movCheck("BUDE001", 323.99)!!.let { assertEquals(0.01, it.short, 0.0); assertFalse(it.met) }
     }
 
     @Test fun movCarriesTheSuppliersFee() {

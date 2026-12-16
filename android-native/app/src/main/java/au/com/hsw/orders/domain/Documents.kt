@@ -12,6 +12,8 @@ data class DocRow(
     val id: String, val storeId: String, val docType: String, val fulfilment: Fulfilment?, val docNumber: String, val customerName: String,
     val totalCents: Long, val dueDate: String?, val status: String, val createdBy: String?, val createdAt: String,
     val payload: QuoteInput?, val storeName: String?, val payments: List<PaymentRow>,
+    /** An unpaid invoice put away: hidden from the list and the reports, found under Archived. */
+    val archivedAt: String? = null,
 )
 
 fun paidOf(payments: List<PaymentRow>): Long = payments.sumOf { it.amountCents }
@@ -28,13 +30,27 @@ fun statusLabel(d: DocRow): String {
 fun docWord(docType: String) = when (docType) { DocType.ORDER -> "customer order"; DocType.MEASURE -> "measurement record"; else -> "quote" }
 
 /** The list's type filter: value and label. */
-val DOC_TYPES = listOf("" to "All", DocType.QUOTE to "Quotes", DocType.ORDER to "Customer orders", DocType.INVOICE to "Invoices", DocType.MEASURE to "Measurements")
+val DOC_TYPES = listOf("" to "All", DocType.QUOTE to "Quotes", DocType.ORDER to "Customer orders", DocType.INVOICE to "Invoices", DocType.MEASURE to "Measurements", ARCHIVED to "Archived")
+
+/** The list's Archived filter: not a document type. */
+const val ARCHIVED = "Archived"
+
+/** The next button on a row: a customer order moves on (ordered, arrived, collected); an invoice can be marked ordered once, at any time after it is made. */
+fun nextOf(d: DocRow): Pair<Fulfilment, String>? =
+    if (d.docType == DocType.INVOICE) (if (d.fulfilment == null) Fulfilment.Ordered to "Mark as ordered" else null)
+    else if (d.docType == DocType.ORDER) d.fulfilment?.let { NEXT_STEP[it] } else null
+
+/** Marked ordered by mistake: put it back. */
+fun canUndoOrdered(d: DocRow): Boolean = d.fulfilment == Fulfilment.Ordered && (d.docType == DocType.INVOICE || d.docType == DocType.ORDER)
+
+/** Only an invoice with no payment and still open can be archived (the database enforces the same). */
+fun canArchive(d: DocRow): Boolean = d.docType == DocType.INVOICE && paidOf(d.payments) == 0L && d.status == "open" && d.archivedAt == null
 
 /** The documents shown for a search, a type and (for the admin) a store. */
 fun filterDocs(docs: List<DocRow>, search: String, type: String, store: String, suppliers: Map<String, List<String>>? = null, supplier: String = ""): List<DocRow> {
     val t = search.trim().lowercase()
     return docs.filter { d ->
-        (type.isEmpty() || d.docType == type) && (store.isEmpty() || d.storeName == store) &&
+        (if (type == ARCHIVED) d.archivedAt != null else d.archivedAt == null && (type.isEmpty() || d.docType == type)) && (store.isEmpty() || d.storeName == store) &&
             (t.isEmpty() || "${d.docNumber} ${d.customerName} ${d.storeName ?: ""}".lowercase().contains(t)) &&
             fromSupplier(suppliers?.get(d.id), supplier) // customer orders: only those with an item from this supplier
     }

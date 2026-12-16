@@ -48,11 +48,11 @@ class TanselTest {
         assertTrue(r.pick.startsWith("2 x 450mm baskets side by side, 485mm deep"))
     }
 
-    @Test fun treats400And600DeepBasketsAsSpecialOrder() {
+    @Test fun treats400600And700DeepBasketsAsMadeToOrder() {
         val r = fit(CabinetInput(width = 520.0, depth = 420.0, heightFree = 1400.0, hinges = Hinges.None, depthChoice = 400))
         assertTrue(r.fits)
-        assertTrue(r.pick.contains("(SPECIAL ORDER)"))
-        assertTrue(r.notes.contains("SPECIAL ORDER"))
+        assertTrue(r.pick.contains("(made to order)"))
+        assertTrue(r.notes.contains("Made to order by Tansel"))
     }
 
     @Test fun neverListsACodeMissingFromTheTableAndNeverAZeroQuantity() {
@@ -74,5 +74,50 @@ class TanselTest {
         val ok = fit(CabinetInput(product = TanselProduct.Frame, width = 400.0, depth = 500.0, heightFree = 700.0, hinges = Hinges.None, mf100 = 2))
         assertTrue(ok.fits)
         assertEquals("TAN055x1", line(ok)[0])
+    }
+
+    // The non-APL range: TAN4xx, TAN6xx and TAN7xx, 300-550 wide, 11/16/18mm battens only.
+    private fun mto(width: Double, depth: Double, hinges: Hinges = Hinges.Left, mount: MountPref = MountPref.Auto, depthChoice: Int = 0, across: Int = 1) =
+        fit(CabinetInput(width = width, depth = depth, heightFree = 1000.0, hinges = hinges, hingeWidth = 22.0, mount = mount, depthChoice = depthChoice, across = across))
+
+    @Test fun picksTheDeepestRangeThatFits() {
+        assertEquals(listOf("TAN609x4", "TAN688x4", "TAN670x4"), line(mto(568.0, 650.0)))
+        assertEquals(listOf("TAN709x4", "TAN788x4", "TAN770x4"), line(mto(568.0, 720.0)))
+        assertEquals(listOf("TAN409x4", "TAN488x4", "TAN470x4"), line(mto(568.0, 450.0)))
+    }
+
+    @Test fun keeps485ExactlyAsItWasWhenChosen() {
+        assertEquals(listOf("TAN009x4", "TAN088x4", "TAN070x4"), line(mto(568.0, 650.0, depthChoice = 485)))
+    }
+
+    @Test fun sideMountUsesAn18mmBattenAndNeverA21Or25mmOne() {
+        val r = mto(590.0, 650.0, mount = MountPref.Side)
+        val codes = r.codes.map { it.code }
+        assertTrue(codes.containsAll(listOf("TAN609", "TAN670", "TAN675")))
+        assertFalse(codes.any { Regex("BAT\\.2[15]").containsMatchIn(it) })
+    }
+
+    @Test fun fallsBackTo485WithANoteWhenTheBestWidthIsOutside300To550() {
+        val wide = mto(868.0, 650.0, hinges = Hinges.None)
+        assertEquals("TAN015", wide.codes[0].code)
+        assertTrue(wide.notes.contains("300-550mm wide"))
+        val narrow = mto(300.0, 650.0, hinges = Hinges.None)
+        assertEquals("TAN004", narrow.codes[0].code)
+        assertTrue(narrow.notes.contains("start at 300mm wide"))
+    }
+
+    @Test fun twoSideBySideUseTheDeepRangeEachBasket300To550() {
+        assertEquals(listOf("TAN607x8", "TAN686x8", "TAN672x8"), line(mto(868.0, 650.0, hinges = Hinges.None, across = 2)))
+    }
+
+    @Test fun onlyEverListsCodesFromThe72MadeToOrderItems() {
+        val text = TanselTest::class.java.getResourceAsStream("/tansel.json")!!.use { it.readBytes().toString(Charsets.UTF_8) }
+        val codes = kotlinx.serialization.json.Json.parseToJsonElement(text).let { it as kotlinx.serialization.json.JsonObject }["codes"] as kotlinx.serialization.json.JsonArray
+        val allowed = codes.map { (it as kotlinx.serialization.json.JsonArray)[1].let { c -> (c as kotlinx.serialization.json.JsonPrimitive).content } }
+            .filter { Regex("^TAN[467]\\d\\d$").matches(it) }.toSet()
+        assertEquals(72, allowed.size)
+        for (depth in listOf(450.0, 650.0, 720.0)) for (width in listOf(400.0, 568.0, 700.0, 868.0, 1200.0)) for (across in 1..2) {
+            for (l in mto(width, depth, hinges = Hinges.None, across = across).codes) if (Regex("^TAN[467]").containsMatchIn(l.code)) assertTrue(l.code, l.code in allowed)
+        }
     }
 }

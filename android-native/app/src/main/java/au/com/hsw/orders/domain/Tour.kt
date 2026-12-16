@@ -14,7 +14,7 @@ data class TourStep(val scene: Scene, val title: String, val body: String, val t
  */
 fun tourSteps(isAdmin: Boolean, manager: Boolean, orders: Boolean = true, ops: Boolean = false, george: Boolean = false): List<TourStep> {
     val steps = everyStep(isAdmin, manager, orders, ops, george)
-    val shown = if (orders) steps else steps.filter { !(it.tab == "order" || it.tab == "orders" || it.tab == "sales" || it.title in ORDER_ONLY) } // store staff do not order or see sales
+    val shown = if (orders) steps else steps.filter { !(it.tab == "order" || it.tab == "orders" || it.tab == "promo" || it.tab == "sales" || it.title in ORDER_ONLY) } // store staff do not order or see sales
     return shown + TourStep(Scene.Done, "You are ready", "You can replay this tour from the question mark at the top. If you cannot sign in, contact support@hsw.com.au.")
 }
 

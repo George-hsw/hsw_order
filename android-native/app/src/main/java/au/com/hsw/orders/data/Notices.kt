@@ -89,7 +89,7 @@ class NoticesRepository @Inject constructor(private val client: SupabaseClient, 
     suspend fun overdueInvoices(storeIds: List<String>): List<OverdueInvoice> {
         if (storeIds.isEmpty()) return emptyList()
         return client.from("documents").select(Columns.raw("store_id,doc_number,customer_name,total_cents,due_date,payments(amount_cents)")) {
-            filter { eq("doc_type", "Tax Invoice"); isIn("status", listOf("open", "part_paid")); lt("due_date", todayLocal()); isIn("store_id", storeIds) }
+            filter { eq("doc_type", "Tax Invoice"); exact("archived_at", null); isIn("status", listOf("open", "part_paid")); lt("due_date", todayLocal()); isIn("store_id", storeIds) }
             order("due_date", Order.ASCENDING); limit(300)
         }.rows<JsonObject>().map { d ->
             val paid = (d["payments"] as? JsonArray).orEmpty().sumOf { (it as? JsonObject)?.num("amount_cents")?.toLong() ?: 0L }

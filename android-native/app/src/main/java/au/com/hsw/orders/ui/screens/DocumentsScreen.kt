@@ -34,7 +34,11 @@ import au.com.hsw.orders.domain.ChipTone
 import au.com.hsw.orders.domain.DOC_TYPES
 import au.com.hsw.orders.domain.DocRow
 import au.com.hsw.orders.domain.DocType
-import au.com.hsw.orders.domain.NEXT_STEP
+import au.com.hsw.orders.domain.ARCHIVED
+import au.com.hsw.orders.domain.canArchive
+import au.com.hsw.orders.domain.canUndoOrdered
+import au.com.hsw.orders.domain.nextOf
+import au.com.hsw.orders.domain.undoOrdered
 import au.com.hsw.orders.domain.createdDay
 import au.com.hsw.orders.domain.dateAU
 import au.com.hsw.orders.domain.docFacts
@@ -95,9 +99,9 @@ class DocumentsViewModel @Inject constructor(private val repo: QuoteRepository) 
         }
     }
 
-    /** A customer order moves on: ordered from the vendor, arrived in store, collected by the customer. */
+    /** A customer order moves on: ordered from the vendor, arrived in store, collected by the customer. An invoice can be marked ordered. */
     fun step(d: DocRow) {
-        val next = d.fulfilment?.let { NEXT_STEP[it] } ?: return
+        val next = nextOf(d) ?: return
         _state.update { it.copy(stepping = d.id) }
         viewModelScope.launch {
             try {
@@ -105,7 +109,33 @@ class DocumentsViewModel @Inject constructor(private val repo: QuoteRepository) 
                 Usage.track("customer_order_step", mapOf("to" to next.first.key), d.storeId)
                 _messages.send("${d.docNumber}: ${next.first.label}.")
                 load()
-            } catch (e: Exception) { e.unlessCancelled(); _messages.send("Could not update the customer order. Try again.") }
+            } catch (e: Exception) { e.unlessCancelled(); _messages.send("Could not update ${d.docNumber}. Try again.") }
+            _state.update { it.copy(stepping = null) }
+        }
+    }
+
+    /** Marked ordered by mistake: put it back. */
+    fun markNotOrdered(d: DocRow) {
+        _state.update { it.copy(stepping = d.id) }
+        viewModelScope.launch {
+            try { repo.setFulfilment(d.id, undoOrdered(d.docType)); _messages.send("${d.docNumber}: no longer marked ordered."); load() }
+            catch (e: Exception) { e.unlessCancelled(); _messages.send("Could not update ${d.docNumber}. Try again.") }
+            _state.update { it.copy(stepping = null) }
+        }
+    }
+
+    /** An unpaid invoice that is not wanted is archived, not deleted: it stays on record, is out of the list and reports, and can be restored. */
+    fun archive(d: DocRow, on: Boolean) {
+        _state.update { it.copy(stepping = d.id) }
+        viewModelScope.launch {
+            try {
+                repo.setArchived(d.id, if (on) java.time.Instant.now().toString() else null)
+                _messages.send("Invoice ${d.docNumber} ${if (on) "archived" else "restored"}.")
+                load()
+            } catch (e: Exception) {
+                e.unlessCancelled()
+                _messages.send(if (on) "Could not archive that invoice. Only an unpaid invoice can be archived." else "Could not restore that invoice.")
+            }
             _state.update { it.copy(stepping = null) }
         }
     }
@@ -140,6 +170,7 @@ fun DocumentsScreen(access: Access, refreshKey: Int, onOpen: (DocRow) -> Unit, o
     var storeFilter by remember { mutableStateOf("") }
     var paying by remember { mutableStateOf<DocRow?>(null) }
     var deleting by remember { mutableStateOf<DocRow?>(null) }
+    var archiving by remember { mutableStateOf<DocRow?>(null) }
     val docs = s.docs
     var supplier by remember { mutableStateOf("") } // customer orders: only those with an item from this supplier
     val onOrders = type == DocType.ORDER
@@ -148,7 +179,7 @@ fun DocumentsScreen(access: Access, refreshKey: Int, onOpen: (DocRow) -> Unit, o
     val shown = remember(docs, filter, type, storeFilter, s.suppliers, bySupplier) { filterDocs(docs ?: emptyList(), filter, type, storeFilter, s.suppliers, bySupplier) }
     val storeNames = remember(docs) { storeNamesOf(docs ?: emptyList()) }
 
-    DocumentsBody(access, s, filter, { filter = it }, type, { type = it }, storeFilter, { storeFilter = it }, shown, storeNames, onOpen, vm, onPay = { paying = it }, onDelete = { deleting = it }, supplier = supplier, onSupplier = { supplier = it })
+    DocumentsBody(access, s, filter, { filter = it }, type, { type = it }, storeFilter, { storeFilter = it }, shown, storeNames, onOpen, vm, onPay = { paying = it }, onDelete = { deleting = it }, onArchive = { archiving = it }, supplier = supplier, onSupplier = { supplier = it })
 
     deleting?.let { d ->
         val word = docWord(d.docType)
@@ -156,6 +187,13 @@ fun DocumentsScreen(access: Access, refreshKey: Int, onOpen: (DocRow) -> Unit, o
             "Delete $word ${d.docNumber}?",
             "The $word for ${d.customerName}${if (d.docType == DocType.MEASURE) "" else " (${money(d.totalCents)})"} is removed for good. This cannot be undone.",
             "Delete $word", { vm.delete(d) }, { deleting = null }, danger = true,
+        )
+    }
+    archiving?.let { d ->
+        ConfirmDialog(
+            "Archive invoice ${d.docNumber}?",
+            "The invoice for ${d.customerName} (${money(d.totalCents)}) is hidden from the list and from reports. You can find it under Archived and restore it.",
+            "Archive invoice", { vm.archive(d, true) }, { archiving = null }, danger = true,
         )
     }
     paying?.let { d ->
@@ -171,7 +209,7 @@ fun DocumentsScreen(access: Access, refreshKey: Int, onOpen: (DocRow) -> Unit, o
 internal fun DocumentsBody(
     access: Access, s: DocumentsState, filter: String, onFilter: (String) -> Unit, type: String, onType: (String) -> Unit, storeFilter: String, onStore: (String) -> Unit,
     shown: List<DocRow>, storeNames: List<String>, onOpen: (DocRow) -> Unit, vm: DocumentsViewModel, onPay: (DocRow) -> Unit, onDelete: (DocRow) -> Unit,
-    supplier: String = "", onSupplier: (String) -> Unit = {},
+    supplier: String = "", onSupplier: (String) -> Unit = {}, onArchive: (DocRow) -> Unit = {},
 ) {
     val onOrders = type == DocType.ORDER
     val suppliers = s.suppliers
@@ -182,7 +220,7 @@ internal fun DocumentsBody(
     LazyColumn(Modifier.fillMaxSize().imePadding(), contentPadding = PaddingValues(HswSize.spaceMd), verticalArrangement = Arrangement.spacedBy(HswSize.spaceSm)) {
         item(key = "head") {
             Column(verticalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
-                docs?.let { ScreenLead("${it.size} saved ${if (it.size == 1) "document" else "documents"}") }
+                docs?.let { all -> val live = all.count { it.archivedAt == null }; ScreenLead("$live saved ${if (live == 1) "document" else "documents"}") }
                 HswField("Search documents", filter, onFilter, Modifier.fillMaxWidth(), placeholder = "Search documents…")
                 if (onOrders && suppliers != null) HswField("Find customer orders by supplier", supplier, onSupplier, Modifier.fillMaxWidth(), placeholder = "Supplier…")
                 if (isAdmin) Picker("Store", listOf("" to "All stores") + storeNames.map { it to it }, storeFilter, onStore, Modifier.fillMaxWidth())
@@ -193,7 +231,8 @@ internal fun DocumentsBody(
             s.failed.isNotEmpty() -> item(key = "failed") { StateBlock("Documents could not be loaded", s.failed, error = true, onRetry = vm::load) }
             docs == null -> item(key = "loading") { LoadingBlock() }
             shown.isEmpty() -> item(key = "empty") {
-                if (docs.isEmpty()) StateBlock("No documents yet", "Quotes and invoices you save appear here. Start one from the New tab.")
+                if (type == ARCHIVED) StateBlock("No archived invoices", "An unpaid invoice you archive is kept here, and can be restored.")
+                else if (docs.isEmpty()) StateBlock("No documents yet", "Quotes and invoices you save appear here. Start one from the New tab.")
                 else StateBlock("Nothing matches that search", if (onOrders && suppliers != null && supplier.trim().isNotEmpty()) "No customer order has an item from that supplier. Try another supplier number." else "Try a different number, customer or type.")
             }
             else -> animatedItems(shown, key = { it.id }, entrance = entrance) { d ->
@@ -205,7 +244,7 @@ internal fun DocumentsBody(
                     }
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(HswSize.space2xs), verticalArrangement = Arrangement.spacedBy(HswSize.space2xs)) {
                         ToneChip(f.chip, f.tone.tone())
-                        if (d.docType == DocType.ORDER && d.fulfilment != null) ToneChip(d.fulfilment.label, fulfilmentTone(d.fulfilment).tone())
+                        if ((d.docType == DocType.ORDER || f.invoice) && d.fulfilment != null) ToneChip(d.fulfilment.label, fulfilmentTone(d.fulfilment).tone())
                     }
                     if (isAdmin) LedgerRow("Store", d.storeName ?: "")
                     LedgerRow("Customer", d.customerName)
@@ -220,10 +259,13 @@ internal fun DocumentsBody(
                     ), columns = 3)
                     FlowRow(Modifier.padding(top = HswSize.space2xs), horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs), verticalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
                         HswButton(if (f.paid > 0 && d.docType != DocType.ORDER) "View" else "Open", { onOpen(d) }, primary = false)
-                        val next = d.fulfilment?.let { NEXT_STEP[it] }
-                        if (d.docType == DocType.ORDER && next != null) HswButton(next.second, { vm.step(d) }, primary = false, enabled = s.stepping != d.id)
+                        val next = nextOf(d)
+                        if (next != null && d.archivedAt == null) HswButton(next.second, { vm.step(d) }, primary = false, enabled = s.stepping != d.id)
+                        if (canUndoOrdered(d) && d.archivedAt == null) HswButton("Undo ordered", { vm.markNotOrdered(d) }, primary = false, enabled = s.stepping != d.id)
                         if (f.balance > 0 && d.status != "void" && (access.isAdmin || access.stores.any { it.id == d.storeId }))
                             HswButton(if (f.invoice) "Record payment" else "Record deposit", { onPay(d) }, primary = false)
+                        if (canArchive(d)) DangerButton("Archive", { onArchive(d) }, enabled = s.stepping != d.id)
+                        if (d.archivedAt != null) HswButton("Restore", { vm.archive(d, false) }, primary = false, enabled = s.stepping != d.id)
                         if (!f.invoice && f.paid == 0L) DangerButton(if (s.deleting == d.id) "Deleting…" else "Delete", { onDelete(d) }, enabled = s.deleting != d.id)
                     }
                 }

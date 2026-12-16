@@ -50,4 +50,33 @@ class DocumentsTest {
         assertFalse(validAmount(101, 100))
         assertFalse(validAmount(0, 100))
     }
+
+    @Test fun anInvoiceCanBeMarkedOrderedOnceAndUndone() {
+        val inv = doc(DocType.INVOICE)
+        assertEquals(Fulfilment.Ordered to "Mark as ordered", nextOf(inv))
+        val ordered = inv.copy(fulfilment = Fulfilment.Ordered)
+        assertNull(nextOf(ordered))
+        assertTrue(canUndoOrdered(ordered))
+        assertNull(undoOrdered(DocType.INVOICE))
+        assertEquals(Fulfilment.ToOrder, undoOrdered(DocType.ORDER))
+        assertFalse(canUndoOrdered(inv))
+        assertEquals(Fulfilment.Arrived to "Mark arrived", nextOf(doc(DocType.ORDER).copy(fulfilment = Fulfilment.Ordered)))
+        assertNull(nextOf(doc(DocType.QUOTE)))
+    }
+
+    @Test fun onlyAnUnpaidOpenInvoiceCanBeArchived() {
+        assertTrue(canArchive(doc(DocType.INVOICE)))
+        assertFalse(canArchive(doc(DocType.INVOICE, pays = listOf(pay(100)))))
+        assertFalse(canArchive(doc(DocType.INVOICE, status = "part_paid")))
+        assertFalse(canArchive(doc(DocType.QUOTE)))
+        assertFalse(canArchive(doc(DocType.INVOICE).copy(archivedAt = "2026-12-16T00:00:00Z")))
+    }
+
+    @Test fun archivedInvoicesLeaveTheListAndShowUnderArchived() {
+        val live = doc(DocType.INVOICE, number = "A")
+        val gone = doc(DocType.INVOICE, number = "B").copy(archivedAt = "2026-12-16T00:00:00Z")
+        assertEquals(listOf("A"), filterDocs(listOf(live, gone), "", "", "").map { it.docNumber })
+        assertEquals(listOf("A"), filterDocs(listOf(live, gone), "", DocType.INVOICE, "").map { it.docNumber })
+        assertEquals(listOf("B"), filterDocs(listOf(live, gone), "", ARCHIVED, "").map { it.docNumber })
+    }
 }

@@ -6,7 +6,7 @@ Run `node scripts/gen-tokens.mjs` after any change to `src/tokens.css` in the we
 
 Design is the HSW design system, unchanged. Colours, spacing, radii and type come from `src/tokens.css` in the web repo; do not invent new ones.
 
-Last reviewed against web commit: `0b7f8f45` (main), for Android 0.1.7. The notes below that name `185c06b` describe how each area was first built.
+Last reviewed against web commit: `9c1605c2` (main), for Android 0.1.8. The notes below that name `185c06b` describe how each area was first built.
 
 | Area (web `src/lib/sections.ts`) | Screens | Status | Matches web commit |
 |---|---|---|---|
@@ -179,3 +179,11 @@ To make that possible, Order, Orders, the Builder, Documents, Reports, Price che
 - Order: Block at this store from Details (the store's manager), and MOQ sits after GP on each item.
 - The tour and George's waiting words match the web's.
 - Not ported here, and why: texting customers (the web's SmsDialog) is an admin-only pilot on the web; the phone-width layout fixes are web CSS.
+
+## Android 0.1.8: brought up to web `9c1605c2`
+- Promo tab in the Order area (managers and the admin): every item on a promotional cost at the store today, by supplier, with an Order from button that opens Order on that supplier showing only promo items.
+- Minimum order values are matched by the exact LS vendor number (the 2026 terms), not the first three letters.
+- Tansel finder: 400, 600 and 700 deep are made to order (300 to 550 wide, no 21 or 25 mm battens), with the fall back to 485 deep and the new notes and wording.
+- Customer order: Served by is required before saving.
+- Invoices: Mark as ordered and Undo ordered, and Archive and Restore for an unpaid invoice with an Archived filter. Archived invoices are left out of Reports and of overdue notices.
+- Not ported: the web's Push view list (`domain/Push.kt`) does not know `promo`; push is still off.

@@ -255,7 +255,8 @@ private fun Shell(vm: AppViewModel, access: Access, onMessage: (String) -> Unit,
     fun goTarget(t: Target) {
         val j = if (t.view == "order" && t.vendor != null) OrderJump(t.storeId ?: access.stores.firstOrNull()?.id ?: "", t.vendor, "", when (t.show) { "low" -> Show.Low; "new" -> Show.New; "promo" -> Show.Promo; else -> null }) else null
         if (t.view == "labels" && t.storeId != null) prefs.edit().putString(au.com.hsw.orders.ui.screens.STORE_KEY, t.storeId).apply() // Labels opens on the store last used
-        goView(t.view, j)
+        // Order, Promo and Sales are for a store's manager: a notice pointing there takes store staff to Documents instead
+        goView(if (AreaId.Order !in openable && (t.view == "order" || t.view == "orders" || t.view == "promo" || t.view == "sales")) "docs" else t.view, j)
     }
 
     // Signed out after two hours with no touch, warned five minutes before (the web's useIdleSignOut). Coming back to the app checks at once.

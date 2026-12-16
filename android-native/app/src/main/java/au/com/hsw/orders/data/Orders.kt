@@ -2,6 +2,7 @@ package au.com.hsw.orders.data
 
 import au.com.hsw.orders.domain.LineInput
 import au.com.hsw.orders.domain.OrderNeed
+import au.com.hsw.orders.domain.promoToday
 import au.com.hsw.orders.domain.VendorOption
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.postgrest.from
@@ -211,6 +212,25 @@ class OrdersRepository @Inject constructor(private val client: SupabaseClient, p
         synchronized(rangeCache) { rangeCache[key] = RangeHit(System.currentTimeMillis(), sync, list) }
         if (sync != null) persist.set("range|$key", sync, products, list)
         return list
+    }
+
+    /** Every item at the store whose purchase cost is a promotion still running today (the Promo tab). Read live, never kept. */
+    suspend fun promoItems(storeId: String): List<Product> {
+        val today = promoToday()
+        val rows = readAll { from, to, count ->
+            client.from("store_stock").select(Columns.raw("$STOCK_COLUMNS_FULL,items!inner($ITEM_COLUMNS_FULL)")) {
+                if (count) count(Count.EXACT)
+                filter {
+                    eq("store_id", storeId); gte("cost_promo_until", today); gt("store_cost", 0); filterNot("vendor_no", FilterOperator.IS, "null")
+                }
+                order("vendor_no", Order.ASCENDING); order("item_code", Order.ASCENDING)
+                range(from, to)
+            }
+        }
+        return rows.map { r ->
+            val o = r.jsonObject
+            Product(lenient.decodeFromJsonElement<ItemRow>(o.getValue("items")), lenient.decodeFromJsonElement<StockRow>(JsonObject(o - "items")))
+        }
     }
 
     /** Blocking or unblocking changes what the order lists show. */

@@ -161,7 +161,7 @@ fun TanselScreen(access: Access, onQuote: (List<QuoteLine>) -> Unit, onMessage: 
                         c.across.toString(), { a -> set { it.copy(across = a.toInt()) } }, Modifier.fillMaxWidth())
                 }
                 Hinted("Leave on Auto. Choose 485 if the customer only wants stock items.") {
-                    Picker("Basket depth", listOf("0" to "Auto", "485" to "485 (standard, in stock)", "400" to "400 (special order)", "600" to "600 (special order)"),
+                    Picker("Basket depth", listOf("0" to "Auto", "485" to "485 (standard, in stock)", "400" to "400 (made to order)", "600" to "600 (made to order)", "700" to "700 (made to order)"),
                         c.depthChoice.toString(), { d -> set { it.copy(depthChoice = d.toInt()) } }, Modifier.fillMaxWidth())
                 }
             }
@@ -303,8 +303,8 @@ private fun Fact2(label: String, value: String) {
 private val GOOD_TO_KNOW = listOf(
     "Measure the inside of the cabinet at its narrowest point. The result is only as good as the measurements, so if in doubt, measure again.",
     "Leave Mount on Recommended and Depth on Auto unless the customer asks for something different.",
-    "400 and 600 deep baskets are special order. Confirm with Tansel before promising the customer. For stock items only, choose 485.",
-    "600 deep baskets only go up to 550 wide. In a deep, wide cabinet it picks 485 deep. If the customer wants 600 deep, choose 2 baskets side by side.",
+    "400, 600 and 700 deep baskets are made to order by Tansel, so allow extra time for delivery. For stock items only, choose 485.",
+    "The deeper baskets (400, 600 and 700) come in 300 to 550 wide only. In a cabinet that needs a narrower or wider basket it picks 485 deep. If the customer wants the deeper baskets in a wide cabinet, choose 2 baskets side by side.",
     "Battens lower the weight limit: drawers are rated 40 kg, but 30 kg when battens are used. Tell the customer.",
     "Hinges: the spacer slides clear hinges up to about 25 mm. Bigger hinges are packed out with battens. Leave the hinge box blank and it assumes 25 mm.",
     "Under-sink racks: the finder cannot see the pipes. Check the plumbing and the sink bowl before ordering.",

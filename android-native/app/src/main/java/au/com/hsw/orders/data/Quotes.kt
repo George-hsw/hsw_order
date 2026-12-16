@@ -158,7 +158,7 @@ class QuoteRepository @Inject constructor(private val client: SupabaseClient) {
     /** The latest 300 documents this person may see, newest first, with their store's name and payments. */
     suspend fun documents(): List<DocRow> =
         (lenient.parseToJsonElement(client.from("documents").select(Columns.raw(
-            "id,store_id,doc_type,doc_number,customer_name,total_cents,due_date,status,fulfilment,created_by,created_at,payload,stores(name),payments(amount_cents,kind,paid_on)",
+            "id,store_id,doc_type,doc_number,customer_name,total_cents,due_date,status,fulfilment,archived_at,created_by,created_at,payload,stores(name),payments(amount_cents,kind,paid_on)",
         )) { order("created_at", Order.DESCENDING); limit(300) }.data) as JsonArray).map { e ->
             val o = e.jsonObject
             DocRow(
@@ -168,7 +168,7 @@ class QuoteRepository @Inject constructor(private val client: SupabaseClient) {
                 status = o.str("status") ?: "open", createdBy = o.str("created_by"), createdAt = o.str("created_at") ?: "",
                 payload = (o["payload"] as? JsonObject)?.let { runCatching { normalise(quoteJson.decodeFromJsonElement(QuoteInput.serializer(), it)) }.getOrNull() },
                 storeName = (o["stores"] as? JsonObject)?.str("name"),
-                payments = (o["payments"] as? JsonArray)?.map { payment(it.jsonObject) } ?: emptyList(),
+                payments = (o["payments"] as? JsonArray)?.map { payment(it.jsonObject) } ?: emptyList(), archivedAt = o.str("archived_at"),
             )
         }
 
@@ -176,14 +176,20 @@ class QuoteRepository @Inject constructor(private val client: SupabaseClient) {
     suspend fun delete(id: String): Boolean =
         ((lenient.parseToJsonElement(client.from("documents").delete { select(Columns.raw("id")); filter { eq("id", id) } }.data) as? JsonArray)?.size ?: 0) > 0
 
-    /** Moves a customer order on to its next step. */
-    suspend fun setFulfilment(id: String, to: Fulfilment) {
-        client.from("documents").update(buildJsonObject { put("fulfilment", to.key) }) { filter { eq("id", id) } }
+    /** Moves a customer order on to its next step, marks an invoice ordered, or (null) takes an invoice back to not ordered. */
+    suspend fun setFulfilment(id: String, to: Fulfilment?) {
+        client.from("documents").update(buildJsonObject { put("fulfilment", to?.key?.let { JsonPrimitive(it) } ?: JsonNull) }) { filter { eq("id", id) } }
+    }
+
+    /** Puts an unpaid invoice away (or brings it back). It stays on record, out of the list and the reports. The database refuses a paid one. */
+    suspend fun setArchived(id: String, archivedAt: String?) {
+        client.from("documents").update(buildJsonObject { put("archived_at", archivedAt?.let { JsonPrimitive(it) } ?: JsonNull) }) { filter { eq("id", id) } }
     }
 
     /** Every document for the reports (the latest 5000), with its store and payments. */
     suspend fun reportDocs(): List<Pair<String, ReportDoc>> =
         (lenient.parseToJsonElement(client.from("documents").select(Columns.raw("store_id,created_by,doc_type,total_cents,status,created_at,payments(amount_cents)")) {
+            filter { exact("archived_at", null) } // archived invoices are left out of every total
             order("created_at", Order.DESCENDING); limit(5000)
         }.data) as JsonArray).map { e ->
             val o = e.jsonObject
