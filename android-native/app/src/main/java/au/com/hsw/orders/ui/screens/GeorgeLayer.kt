@@ -25,6 +25,9 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import au.com.hsw.orders.ui.components.focusRing
+import au.com.hsw.orders.ui.theme.pressFeedback
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.horizontalScroll
@@ -177,9 +180,12 @@ private fun Dock(vm: GeorgeViewModel, peekState: PeekState) {
                     ) { Text(p.first, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = if (i == 0) HswColor.accentEdge else HswColor.ink2) }
                 }
             }
-            // Tapping the star tilts it and the suggestions slide up out of it; tapping a suggestion opens the chat and asks it.
+            // Tapping the star tilts it and the suggestions slide up out of it; tapping a suggestion opens the chat and asks it. The star itself
+            // shrinks a little under the finger: no ripple, which drew a grey square behind it.
+            val source = remember { MutableInteractionSource() }
             Box(
-                Modifier.size(56.dp).clickable(role = Role.Button) { vm.peek = !vm.peek }
+                Modifier.size(56.dp).focusRing(source, CircleShape).pressFeedback(source, pressedScale = 0.9f)
+                    .clickable(interactionSource = source, indication = null, role = Role.Button) { vm.peek = !vm.peek }
                     .semantics { contentDescription = "Ask George"; stateDescription = if (vm.peek) "Suggestions showing" else "Suggestions hidden" },
                 contentAlignment = Alignment.Center,
             ) { GeorgeStar(Modifier.size(56.dp).rotate(tilt).scale(grow)) }

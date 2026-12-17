@@ -7,7 +7,15 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.boundsInParent
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalHapticFeedback
-import au.com.hsw.orders.ui.components.slidingSelection
+import au.com.hsw.orders.ui.components.slidingShelf
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import au.com.hsw.orders.ui.theme.HswNative
 import au.com.hsw.orders.ui.components.TabContent
 import au.com.hsw.orders.ui.theme.popOnChange
 import au.com.hsw.orders.ui.components.tabular
@@ -141,15 +149,16 @@ fun TransferArea(access: Access, onMessage: (String) -> Unit, start: String? = n
     val waiting by badge.waiting.collectAsState()
     LaunchedEffect(Unit) { badge.start(access.inbox.map { it.id }) }
     LaunchedEffect(tab) { Usage.track("tab_view", mapOf("tab" to tab.name.lowercase())); GeorgeBridge.setPage(tab.name.lowercase()) } // the usage log, as the web names its views (transfers, closures, holds)
+    val scopes = rememberTabScopes()
     Column(Modifier.fillMaxSize()) {
-        AreaTabs(tabs, tab, { tab = it }, badgeOn = TransferTab.Transfers, badge = waiting, Modifier.padding(start = HswSize.spaceMd, end = HswSize.spaceMd, top = HswSize.spaceSm), shelf = true)
+        AreaTabs(tabs, tab, { tab = it }, Modifier.padding(start = HswSize.spaceMd, end = HswSize.spaceMd, top = HswSize.spaceSm), badgeOn = TransferTab.Transfers, badge = waiting)
         Box(Modifier.weight(1f)) {
             TabContent(tab, tabs.map { it.first }) { t ->
                 when (t) {
-                    TransferTab.Transfers -> Scoped(t) { TransfersScreen(access, onMessage, vm = hiltViewModel()) }
-                    TransferTab.Closures -> Scoped(t) { ClosuresScreen(access, onMessage, vm = hiltViewModel()) }
-                    TransferTab.Holds -> Scoped(t) { HoldsScreen(onMessage, vm = hiltViewModel()) }
-                    TransferTab.PushLabels -> Scoped(t) { LabelPushScreen(access, onMessage, vm = hiltViewModel()) }
+                    TransferTab.Transfers -> Kept(scopes, t) { TransfersScreen(access, onMessage, vm = hiltViewModel()) }
+                    TransferTab.Closures -> Kept(scopes, t) { ClosuresScreen(access, onMessage, vm = hiltViewModel()) }
+                    TransferTab.Holds -> Kept(scopes, t) { HoldsScreen(onMessage, vm = hiltViewModel()) }
+                    TransferTab.PushLabels -> Kept(scopes, t) { LabelPushScreen(access, onMessage, vm = hiltViewModel()) }
                 }
             }
         }
@@ -157,34 +166,46 @@ fun TransferArea(access: Access, onMessage: (String) -> Unit, start: String? = n
 }
 
 /**
- * The area's tabs, drawn as the shared Segmented control, but a label may take two lines (three long names side by side at phone width) and
- * one tab may carry a count (the web's .tabbadge).
+ * An area's own tabs (Customer order, Order, Stock take, Sales, Stock transfers): one row of names on the page with a hairline under it, the
+ * chosen one in ink over the teal shelf strip, which slides from tab to tab; the others muted. The tabs share the width when their names fit;
+ * when they don't, the row scrolls sideways and keeps the chosen tab in view. One tab may carry a count (the web's .tabbadge).
  */
 @Composable
-internal fun <T> AreaTabs(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit, badgeOn: T? = null, badge: Int = 0, modifier: Modifier = Modifier, shelf: Boolean = false) {
+internal fun <T> AreaTabs(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit, modifier: Modifier = Modifier, badgeOn: T? = null, badge: Int = 0) {
     val bounds = remember { mutableStateMapOf<Int, Rect>() }
     val chosen = options.indexOfFirst { it.first == selected }
     val haptics = LocalHapticFeedback.current
-    Row(
-        modifier.fillMaxWidth().border(1.dp, HswColor.field, MaterialTheme.shapes.small).background(HswColor.paper2, MaterialTheme.shapes.small).padding(HswSize.space3xs)
-            .slidingSelection(bounds[chosen], shelf), // the chosen tab's mark, sliding from tab to tab
-        horizontalArrangement = Arrangement.spacedBy(HswSize.space3xs),
-    ) {
-        options.forEachIndexed { i, (value, label) ->
-            val on = i == chosen
-            val count = if (value == badgeOn && badge > 0) badge else 0
-            Row(
-                Modifier.weight(1f).heightIn(min = HswSize.hit).onPlaced { bounds[i] = it.boundsInParent() }.clip(MaterialTheme.shapes.small)
-                    .clickable(role = Role.Tab) { if (!on) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick); onSelect(value) }
-                    .semantics { contentDescription = label + (if (count > 0) ", $count to copy into LS" else "") + if (on) ", chosen" else "" }
-                    .padding(horizontal = HswSize.spaceXs, vertical = HswSize.space2xs),
-                horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(label, style = MaterialTheme.typography.labelLarge, color = tabInk(on), maxLines = 2, textAlign = TextAlign.Center)
-                if (count > 0) Text(
-                    count.toString(), Modifier.padding(start = HswSize.spaceXs).popOnChange(count).background(HswColor.error, RoundedCornerShape(HswSize.radiusPill)).padding(horizontal = HswSize.space2xs),
-                    color = HswColor.paper, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold,
-                )
+    val scroll = rememberScrollState()
+    LaunchedEffect(chosen, bounds[chosen]) { // bring the chosen tab into view when the names are wider than the screen
+        val r = bounds[chosen] ?: return@LaunchedEffect
+        val view = scroll.viewportSize
+        if (r.left < scroll.value) scroll.animateScrollTo(r.left.toInt())
+        else if (r.right > scroll.value + view) scroll.animateScrollTo((r.right - view).toInt())
+    }
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val share = maxWidth / options.size.coerceAtLeast(1)
+        Row(
+            Modifier.fillMaxWidth()
+                .drawBehind { val h = 1.dp.toPx(); drawRect(HswColor.rule, Offset(0f, size.height - h), Size(size.width, h)) } // the hairline under the row
+                .horizontalScroll(scroll)
+                .slidingShelf(bounds[chosen]), // the chosen tab's mark, sliding from tab to tab
+        ) {
+            options.forEachIndexed { i, (value, label) ->
+                val on = i == chosen
+                val count = if (value == badgeOn && badge > 0) badge else 0
+                Row(
+                    Modifier.widthIn(min = share).heightIn(min = HswNative.touch).onPlaced { bounds[i] = it.boundsInParent() }
+                        .clickable(role = Role.Tab) { if (!on) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick); onSelect(value) }
+                        .semantics { contentDescription = label + (if (count > 0) ", $count to copy into LS" else "") + if (on) ", chosen" else "" }
+                        .padding(horizontal = HswSize.spaceSm, vertical = HswSize.space2xs),
+                    horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(label, style = MaterialTheme.typography.labelLarge, color = tabInk(on, off = HswColor.muted), maxLines = 1)
+                    if (count > 0) Text(
+                        count.toString(), Modifier.padding(start = HswSize.spaceXs).popOnChange(count).background(HswColor.error, RoundedCornerShape(HswSize.radiusPill)).padding(horizontal = HswSize.space2xs),
+                        color = HswColor.paper, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold,
+                    )
+                }
             }
         }
     }

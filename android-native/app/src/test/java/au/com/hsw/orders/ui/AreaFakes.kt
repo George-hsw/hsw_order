@@ -14,7 +14,6 @@ import au.com.hsw.orders.domain.AreaId
 import au.com.hsw.orders.domain.Badge
 import au.com.hsw.orders.ui.screens.NoticesBell
 import au.com.hsw.orders.ui.screens.AreaTabs
-import au.com.hsw.orders.ui.screens.Segmented
 import au.com.hsw.orders.ui.theme.HswSize
 import kotlinx.coroutines.flow.MutableStateFlow
 import sun.misc.Unsafe
@@ -66,13 +65,11 @@ object AreaFakes {
 
     /** An area's page as the shell draws it: its bar, then its own tabs (when it has them) with the chosen one marked, then the screen. */
     @Composable
-    fun Area(area: AreaId, title: String, access: Access, tabs: List<String> = emptyList(), tab: Int = 0, twoLine: Boolean = false, content: @Composable () -> Unit) {
+    fun Area(area: AreaId, title: String, access: Access, tabs: List<String> = emptyList(), tab: Int = 0, content: @Composable () -> Unit) {
         AreaPage(area, title, onBack = {}, actions = actions(access)) {
             Column(Modifier.fillMaxSize()) {
                 val m = Modifier.padding(start = HswSize.spaceMd, end = HswSize.spaceMd, top = HswSize.spaceSm)
-                // twoLine: the area's tabs as Stock transfers and Sales draw them (AreaTabs), labels on two lines when narrow.
-                if (tabs.isNotEmpty() && twoLine) AreaTabs(tabs.indices.map { it to tabs[it] }, tab, {}, modifier = m, shelf = true)
-                else if (tabs.isNotEmpty()) Segmented(tabs.indices.map { it to tabs[it] }, tab, {}, m, shelf = true)
+                if (tabs.isNotEmpty()) AreaTabs(tabs.indices.map { it to tabs[it] }, tab, {}, m) // the area's own tabs
                 Box(Modifier.weight(1f)) { content() }
             }
         }

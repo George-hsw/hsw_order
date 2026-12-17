@@ -145,7 +145,7 @@ class BuilderViewModel @Inject constructor(
                 // The bundled price list, with today's live LS offers added (none if they cannot be read: then the RRP prices it).
                 val offers = itemsRepo.liveOffers()
                 val items = withContext(Dispatchers.IO) { au.com.hsw.orders.domain.QUOTE_PRICE_LIST }.map { p -> offers[p.code]?.let { p.copy(offers = it) } ?: p }
-                index = PriceIndex(items)
+                index = withContext(Dispatchers.Default) { PriceIndex(items) } // a few thousand items: off the main thread
                 _state.update { it.copy(items = items) }
             } catch (e: Exception) { e.unlessCancelled(); say("Could not load the price list. ${e.message ?: e}") }
         }

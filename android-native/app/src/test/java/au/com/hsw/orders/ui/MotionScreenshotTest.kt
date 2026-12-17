@@ -72,8 +72,8 @@ class MotionScreenshotTest {
                 var tab by remember { mutableStateOf("order") }
                 var area by remember { mutableStateOf(0) }
                 Column(Modifier.background(HswColor.paper).padding(HswSize.spaceMd), verticalArrangement = Arrangement.spacedBy(HswSize.spaceSm)) {
-                    Segmented(listOf("order" to "Order", "orders" to "Orders"), tab, { tab = it }, shelf = true)
-                    AreaTabs(listOf(0 to "Stock transfers", 1 to "Store closing", 2 to "Holds"), area, { area = it }, badgeOn = 0, badge = 3, shelf = true)
+                    AreaTabs(listOf("order" to "Order", "orders" to "Orders"), tab, { tab = it })
+                    AreaTabs(listOf(0 to "Stock transfers", 1 to "Store closing", 2 to "Holds"), area, { area = it }, badgeOn = 0, badge = 3)
                     Segmented(listOf("a" to "My store", "b" to "Items", "c" to "Scan item", "d" to "All stores"), "a", {})
                 }
             }

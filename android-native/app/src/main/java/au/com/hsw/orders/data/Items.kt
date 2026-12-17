@@ -8,6 +8,8 @@ import io.github.jan.supabase.postgrest.query.Order
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonNull
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
@@ -66,6 +68,8 @@ data class StockRow(
 @Serializable
 data class Product(val item: ItemRow, val stock: StockRow?)
 
+private const val OFFERS_FOR_MS = 5 * 60_000L // how long the live offers are kept
+
 @Singleton
 class ItemsRepository @Inject constructor(private val client: SupabaseClient) {
     /**
@@ -114,16 +118,23 @@ class ItemsRepository @Inject constructor(private val client: SupabaseClient) {
         return items.map { Product(it.copy(offers = offers[it.code] ?: emptyList()), stock[it.code]) }
     }
 
-    /** Every item's live offers (the web's liveOffers): read fresh, never kept, so an ended offer is gone. None if they cannot be read. */
-    suspend fun liveOffers(): Map<String, List<ItemOffer>> = runCatching {
-        groupOffers(readAll { from, to, count ->
-            client.from("offer_lines").select(Columns.raw(OFFER_SELECT)) {
-                if (count) count(io.github.jan.supabase.postgrest.query.Count.EXACT)
-                order("offer_no", Order.ASCENDING); order("line_no", Order.ASCENDING)
-                range(from, to)
+    /**
+     * Every item's live offers (the web's liveOffers). Kept for five minutes, so going between New quote and Labels does not read them all
+     * again; an ended offer is gone within that time. None if they cannot be read (and nothing is kept then).
+     */
+    suspend fun liveOffers(): Map<String, List<ItemOffer>> {
+        offersKept?.let { (at, map) -> if (System.currentTimeMillis() - at < OFFERS_FOR_MS) return map }
+        return runCatching {
+            val rows = readAll { from, to ->
+                client.from("offer_lines").select(Columns.raw(OFFER_SELECT)) {
+                    order("offer_no", Order.ASCENDING); order("line_no", Order.ASCENDING)
+                    range(from, to)
+                }
             }
-        }.map { lenient.decodeFromJsonElement<OfferLineRow>(it) })
-    }.getOrDefault(emptyMap())
+            withContext(Dispatchers.Default) { groupOffers(rows.map { lenient.decodeFromJsonElement<OfferLineRow>(it) }) }
+        }.onSuccess { offersKept = System.currentTimeMillis() to it }.getOrDefault(emptyMap())
+    }
+    @Volatile private var offersKept: Pair<Long, Map<String, List<ItemOffer>>>? = null
 
     /** Adds one label for the item to the store's print queue. Returns how many labels are now waiting. */
     suspend fun queueLabel(storeId: String, item: ItemRow, price: Double): Int {

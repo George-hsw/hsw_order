@@ -5,7 +5,6 @@ import io.github.jan.supabase.postgrest.exception.PostgrestRestException
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Columns
-import io.github.jan.supabase.postgrest.query.Count
 import io.github.jan.supabase.postgrest.query.Order
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -155,9 +154,8 @@ class ClosuresRepository @Inject constructor(private val client: SupabaseClient)
     }
 
     /** Every request, newest first, so operations hears of each store's answer (the bell). */
-    suspend fun opsRequests(): List<RequestRow> = readAll { from, to, count ->
+    suspend fun opsRequests(): List<RequestRow> = readAll { from, to ->
         client.from("transfer_requests").select {
-            if (count) count(Count.EXACT)
             order("sent_at", Order.DESCENDING); order("id", Order.ASCENDING)
             range(from, to)
         }
@@ -166,9 +164,8 @@ class ClosuresRepository @Inject constructor(private val client: SupabaseClient)
     suspend fun list(): List<ClosureRow> = client.from("closures").select { order("created_at", Order.DESCENDING) }.rows()
 
     /** The status of every request, to show how far each closure has got: (closure id, status). */
-    suspend fun requestStatuses(): List<Pair<String, String>> = readAll { from, to, count ->
+    suspend fun requestStatuses(): List<Pair<String, String>> = readAll { from, to ->
         client.from("transfer_requests").select(Columns.raw("id,closure_id,status")) {
-            if (count) count(Count.EXACT)
             order("id", Order.ASCENDING)
             range(from, to)
         }
@@ -177,15 +174,14 @@ class ClosuresRepository @Inject constructor(private val client: SupabaseClient)
     suspend fun get(id: String): ClosureDetail = coroutineScope {
         val c = async { client.from("closures").select { filter { eq("id", id) } }.decodeSingle<ClosureRow>() }
         val lines = async {
-            readAll { from, to, count ->
-                client.from("closure_lines").select { if (count) count(Count.EXACT); filter { eq("closure_id", id) }; order("item_code", Order.ASCENDING); range(from, to) }
+            readAll { from, to ->
+                client.from("closure_lines").select { filter { eq("closure_id", id) }; order("item_code", Order.ASCENDING); range(from, to) }
             }.map { lenient.decodeFromJsonElement<ClosureLineRow>(it) }
         }
         val stores = async { client.from("closure_stores").select(Columns.raw("store_id")) { filter { eq("closure_id", id) } }.rows<JsonObject>().map { it.str("store_id").orEmpty() } }
         val alloc = async {
-            readAll { from, to, count ->
+            readAll { from, to ->
                 client.from("closure_alloc").select {
-                    if (count) count(Count.EXACT)
                     filter { eq("closure_id", id) }
                     order("store_id", Order.ASCENDING); order("item_code", Order.ASCENDING)
                     range(from, to)
@@ -198,9 +194,8 @@ class ClosuresRepository @Inject constructor(private val client: SupabaseClient)
         ClosureDetail(c.await(), lines.await(), stores.await(), alloc.await(), requests, requestLines)
     }
 
-    private suspend fun requestLines(ids: List<String>): List<RequestLineRow> = readAll { from, to, count ->
+    private suspend fun requestLines(ids: List<String>): List<RequestLineRow> = readAll { from, to ->
         client.from("transfer_request_lines").select {
-            if (count) count(Count.EXACT)
             filter { isIn("request_id", ids) }
             order("request_id", Order.ASCENDING); order("item_code", Order.ASCENDING)
             range(from, to)
@@ -266,9 +261,8 @@ class ClosuresRepository @Inject constructor(private val client: SupabaseClient)
     // ----- holds: items a store must always have in stock -----
 
     /** Every hold at every store (operations). */
-    suspend fun holds(): List<HoldRow> = readAll { from, to, count ->
+    suspend fun holds(): List<HoldRow> = readAll { from, to ->
         client.from("store_holds").select(Columns.raw("store_id,item_code,min_qty")) {
-            if (count) count(Count.EXACT)
             order("store_id", Order.ASCENDING); order("item_code", Order.ASCENDING)
             range(from, to)
         }
@@ -286,9 +280,8 @@ class ClosuresRepository @Inject constructor(private val client: SupabaseClient)
 
     suspend fun incoming(storeIds: List<String>): Incoming {
         if (storeIds.isEmpty()) return Incoming(emptyList(), emptyList())
-        val reqs = readAll { from, to, count ->
+        val reqs = readAll { from, to ->
             client.from("transfer_requests").select {
-                if (count) count(Count.EXACT)
                 filter { isIn("to_store_id", storeIds) }
                 order("sent_at", Order.DESCENDING); order("id", Order.ASCENDING)
                 range(from, to)

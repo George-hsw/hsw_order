@@ -4,7 +4,6 @@ import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Columns
-import io.github.jan.supabase.postgrest.query.Count
 import io.github.jan.supabase.postgrest.query.Order
 import io.github.jan.supabase.postgrest.query.filter.FilterOperator
 import io.github.jan.supabase.realtime.PostgresAction
@@ -110,9 +109,8 @@ class StockCountsRepository @Inject constructor(private val client: SupabaseClie
     /** Every count for these stores, newest first, with its line totals. */
     suspend fun listCounts(storeIds: List<String>): List<CountRow> {
         if (storeIds.isEmpty()) return emptyList()
-        return readAll { from, to, count ->
+        return readAll { from, to ->
             client.from("stock_count_summaries").select(Columns.raw(SUMMARY_COLUMNS)) {
-                if (count) count(Count.EXACT)
                 filter { isIn("store_id", storeIds) }
                 order("created_at", Order.DESCENDING); order("id", Order.ASCENDING)
                 range(from, to)
@@ -128,9 +126,8 @@ class StockCountsRepository @Inject constructor(private val client: SupabaseClie
         return lenient.decodeFromString(r.data)
     }
 
-    suspend fun countLines(countId: String): List<CountLine> = readAll { from, to, count ->
+    suspend fun countLines(countId: String): List<CountLine> = readAll { from, to ->
         client.from("stock_count_lines").select(Columns.raw(LINE_COLUMNS)) {
-            if (count) count(Count.EXACT)
             filter { eq("count_id", countId) }
             order("updated_at", Order.DESCENDING); order("id", Order.ASCENDING)
             range(from, to)
@@ -201,9 +198,8 @@ class StockCountsRepository @Inject constructor(private val client: SupabaseClie
         }
 
     /** Every item the store holds in one category, with its stock: a rolling count's range. */
-    suspend fun categoryRange(storeId: String, category: String): List<Product> = readAll { from, to, count ->
+    suspend fun categoryRange(storeId: String, category: String): List<Product> = readAll { from, to ->
         client.from("store_stock").select(Columns.raw("$STOCK_COLUMNS_FULL,items!inner($ITEM_COLUMNS_FULL)")) {
-            if (count) count(Count.EXACT)
             filter { eq("store_id", storeId); eq("items.category", category) }
             order("item_code", Order.ASCENDING)
             range(from, to)

@@ -147,9 +147,8 @@ class OrderContextRepository @Inject constructor(private val client: SupabaseCli
     /** Items operations wants these stores to always have in stock. */
     suspend fun holds(storeIds: List<String>): List<HoldRow> {
         if (storeIds.isEmpty()) return emptyList()
-        return readAll { from, to, count ->
+        return readAll { from, to ->
             client.from("store_holds").select(Columns.raw("store_id,item_code,min_qty")) {
-                if (count) count(Count.EXACT)
                 filter { isIn("store_id", storeIds) }
                 order("store_id", Order.ASCENDING); order("item_code", Order.ASCENDING)
                 range(from, to)
@@ -163,18 +162,16 @@ class OrderContextRepository @Inject constructor(private val client: SupabaseCli
      */
     suspend fun pushed(storeIds: List<String>): Map<String, Double> {
         if (storeIds.isEmpty()) return emptyMap()
-        val reqs = readAll { from, to, count ->
+        val reqs = readAll { from, to ->
             client.from("transfer_requests").select(Columns.raw("id,from_store_name,status,sent_at")) {
-                if (count) count(Count.EXACT)
                 filter { isIn("to_store_id", storeIds) }
                 order("sent_at", Order.DESCENDING); order("id", Order.ASCENDING)
                 range(from, to)
             }
         }.map { it.jsonObject }
         if (reqs.isEmpty()) return emptyMap()
-        val lines = readAll { from, to, count ->
+        val lines = readAll { from, to ->
             client.from("transfer_request_lines").select(Columns.raw("request_id,item_code,qty_requested,qty_accepted")) {
-                if (count) count(Count.EXACT)
                 filter { isIn("request_id", reqs.mapNotNull { it.str("id") }) }
                 order("request_id", Order.ASCENDING); order("item_code", Order.ASCENDING)
                 range(from, to)
@@ -225,9 +222,8 @@ class OrderContextRepository @Inject constructor(private val client: SupabaseCli
         synchronized(ratesCache) { ratesCache[storeId] }?.let { if (it.tag == tag && System.currentTimeMillis() - it.at < RATES_TTL) return it.rates }
         persist.get("rates|$storeId", tag, Rates.serializer())?.let { saved -> synchronized(ratesCache) { ratesCache[storeId] = RatesHit(System.currentTimeMillis(), tag, saved) }; return saved }
         val (oldFy, oldWeek) = weeks.last()
-        val rows = readAll { from, to, count ->
+        val rows = readAll { from, to ->
             client.from("sales_item_week").select(Columns.raw("item_code,qty,wk")) {
-                if (count) count(Count.EXACT)
                 filter { eq("store_id", storeId); gte("wk", oldFy * 100 + oldWeek) }
                 order("wk", Order.ASCENDING); order("item_code", Order.ASCENDING)
                 range(from, to)

@@ -247,7 +247,7 @@ fun SalesArea(access: Access, start: SalesStart?, onOrder: ((OrderJump) -> Unit)
             if (isAdmin) add(SalesSub.Upload to "Upload")
         }
         // The bar says Sales: the area's own tabs come first, then one line on what this is (the store), then the choices.
-        Segmented(tabs, sub, { sub = it }, shelf = true)
+        AreaTabs(tabs, sub, { sub = it })
         ScreenLead(store?.name ?: "", detail = if (store != null) "How the week went, how you rank, and where to act." else "Weekly results from head office.")
         Column(verticalArrangement = Arrangement.spacedBy(HswSize.spaceSm)) {
             if ((stores.size > 1 || seesAll) && sub != SalesSub.All && sub != SalesSub.Upload) {

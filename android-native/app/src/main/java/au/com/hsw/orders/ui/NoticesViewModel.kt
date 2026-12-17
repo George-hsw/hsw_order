@@ -96,7 +96,11 @@ class NoticesViewModel @Inject constructor(
     }
 
     /** Looks again (the bell opened, five minutes passed, or the person came back Home). */
-    fun reload() { loadMain(); loadReminders(); loadPrice(); if (access?.isOps == true) loadOps() }
+    fun reload() { lastReload = System.currentTimeMillis(); loadMain(); loadReminders(); loadPrice(); if (access?.isOps == true) loadOps() }
+
+    /** Back Home: looks again unless it looked in the last half minute, so going in and out of areas does not send its dozen reads each time. */
+    fun reloadIfStale() { if (System.currentTimeMillis() - lastReload > 30_000L) reload() }
+    private var lastReload = 0L
 
     private fun publish() {
         val shown = visible(all + priceAll + opsAll + due, hidden + opsHidden, Instant.now())

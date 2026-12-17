@@ -42,6 +42,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -71,8 +72,9 @@ class PromoViewModel @Inject constructor(private val orders: OrdersRepository, p
         job = viewModelScope.launch {
             try {
                 // A store's blocked items are left out (the admin sees them, as in Order). If that list fails the promotions still show.
-                val blocked = try { context.blockedItems(id).map { it.itemCode }.toSet() } catch (e: Exception) { if (e is kotlinx.coroutines.CancellationException) throw e; Usage.trackError("blocked items", e); emptySet() }
+                val blockedAsk = async { try { context.blockedItems(id).map { it.itemCode }.toSet() } catch (e: Exception) { if (e is kotlinx.coroutines.CancellationException) throw e; Usage.trackError("blocked items", e); emptySet() } } // asked alongside the promotions
                 val products = orders.promoItems(id)
+                val blocked = blockedAsk.await()
                 if (_state.value.storeId == id) _state.update { it.copy(load = PromoLoad.Ready(products, blocked)) }
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e

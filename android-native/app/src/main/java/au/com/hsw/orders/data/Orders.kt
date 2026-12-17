@@ -8,7 +8,6 @@ import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Columns
-import io.github.jan.supabase.postgrest.query.Count
 import io.github.jan.supabase.postgrest.query.Order
 import io.github.jan.supabase.postgrest.result.PostgrestResult
 import io.github.jan.supabase.realtime.PostgresAction
@@ -17,6 +16,7 @@ import io.github.jan.supabase.realtime.channel
 import io.github.jan.supabase.realtime.postgresChangeFlow
 import io.github.jan.supabase.realtime.realtime
 import io.github.jan.supabase.postgrest.query.filter.FilterOperator
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -124,21 +124,24 @@ private const val PAGE = 1000L // Supabase returns at most 1,000 rows a request
 private const val AT_ONCE = 5 // pages requested together
 
 /**
- * Reads every row of a query, a page at a time (the web app's readAll). The first page also asks for the total, then the rest are read
- * a few at a time. The query must be ordered so pages never overlap.
+ * Reads every row of a query, a page at a time (the web app's readAll). When the first page is full, the next pages are read a few at a time
+ * until one comes back short. No total is asked for: an exact count makes the database count every matching row before the first page. The
+ * query must be ordered so pages never overlap.
  */
-internal suspend fun readAll(page: suspend (from: Long, to: Long, count: Boolean) -> PostgrestResult): List<JsonElement> = coroutineScope {
-    val first = page(0, PAGE - 1, true)
-    val rows = (lenient.parseToJsonElement(first.data) as JsonArray).toMutableList()
-    val total = first.countOrNull() ?: rows.size.toLong()
-    if (rows.size < PAGE || total <= PAGE) return@coroutineScope rows
-    val starts = generateSequence(PAGE) { it + PAGE }.takeWhile { it < total }.toList()
-    for (batch in starts.chunked(AT_ONCE)) {
-        batch.map { from -> async { page(from, from + PAGE - 1, false) } }.awaitAll()
-            .forEach { rows.addAll(lenient.parseToJsonElement(it.data) as JsonArray) }
+internal suspend fun readAll(page: suspend (from: Long, to: Long) -> PostgrestResult): List<JsonElement> = coroutineScope {
+    val rows = parseRows(page(0, PAGE - 1).data).toMutableList()
+    var from = PAGE
+    var full = rows.size.toLong() == PAGE
+    while (full) {
+        val batch = (0 until AT_ONCE).map { i -> from + i * PAGE }.map { start -> async { parseRows(page(start, start + PAGE - 1).data) } }.awaitAll()
+        for (p in batch) { rows.addAll(p); if (p.size < PAGE) { full = false; break } }
+        from += AT_ONCE * PAGE
     }
     rows
 }
+
+/** Parses a page off the main thread: a full page is a thousand rows. */
+private suspend fun parseRows(data: String): JsonArray = withContext(Dispatchers.Default) { lenient.parseToJsonElement(data) as JsonArray }
 
 internal const val ITEM_COLUMNS_FULL = "code,description,vendor_no,vendor_item_no,barcode,division,category,status,price,sales_uom,base_uom,blocked,exclude_from_replen,promotion"
 internal const val STOCK_COLUMNS_FULL = "store_id,item_code,inventory,qty_on_po,transfer_in,unavailable,qty_sold_not_posted,moq,store_cost,cost_promo_until,normal_cost,sales_qty,vendor_no,po_blocked,synced_at"
@@ -155,9 +158,8 @@ class OrdersRepository @Inject constructor(private val client: SupabaseClient, p
     private val lastSync = HashMap<String, String>() // each store's latest sync time, learned when the vendor list loads
     private val products = ListSerializer(Product.serializer())
 
-    suspend fun orderLines(orderId: String): List<OrderLine> = readAll { from, to, count ->
+    suspend fun orderLines(orderId: String): List<OrderLine> = readAll { from, to ->
         client.from("order_lines").select(Columns.raw(LINE_COLUMNS)) {
-            if (count) count(Count.EXACT)
             filter { eq("order_id", orderId) }
             order("updated_at", Order.DESCENDING); order("id", Order.ASCENDING)
             range(from, to)
@@ -197,9 +199,8 @@ class OrdersRepository @Inject constructor(private val client: SupabaseClient, p
         if (sync != null) {
             persist.get("range|$key", sync, products)?.let { saved -> synchronized(rangeCache) { rangeCache[key] = RangeHit(System.currentTimeMillis(), sync, saved) }; return saved }
         }
-        val rows = readAll { from, to, count ->
+        val rows = readAll { from, to ->
             client.from("store_stock").select(Columns.raw("$STOCK_COLUMNS_FULL,items!inner($ITEM_COLUMNS_FULL)")) {
-                if (count) count(Count.EXACT)
                 filter { eq("store_id", storeId); eq("vendor_no", vendor) }
                 order("item_code", Order.ASCENDING)
                 range(from, to)
@@ -217,9 +218,8 @@ class OrdersRepository @Inject constructor(private val client: SupabaseClient, p
     /** Every item at the store whose purchase cost is a promotion still running today (the Promo tab). Read live, never kept. */
     suspend fun promoItems(storeId: String): List<Product> {
         val today = promoToday()
-        val rows = readAll { from, to, count ->
+        val rows = readAll { from, to ->
             client.from("store_stock").select(Columns.raw("$STOCK_COLUMNS_FULL,items!inner($ITEM_COLUMNS_FULL)")) {
-                if (count) count(Count.EXACT)
                 filter {
                     eq("store_id", storeId); gte("cost_promo_until", today); gt("store_cost", 0); filterNot("vendor_no", FilterOperator.IS, "null")
                 }
@@ -310,9 +310,8 @@ class OrdersRepository @Inject constructor(private val client: SupabaseClient, p
     /** Every order for these stores, newest first. An open order with no lines is not listed. */
     suspend fun listOrders(storeIds: List<String>): List<OrderSummary> {
         if (storeIds.isEmpty()) return emptyList()
-        return readAll { from, to, count ->
+        return readAll { from, to ->
             client.from("order_summaries").select(Columns.raw(SUMMARY_COLUMNS)) {
-                if (count) count(Count.EXACT)
                 filter { isIn("store_id", storeIds) }
                 order("created_at", Order.DESCENDING); order("id", Order.ASCENDING)
                 range(from, to)

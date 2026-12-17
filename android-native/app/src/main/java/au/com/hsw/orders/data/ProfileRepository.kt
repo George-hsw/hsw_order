@@ -20,13 +20,16 @@ class ProfileRepository @Inject constructor(private val client: SupabaseClient) 
     suspend fun load(email: String, userId: String): Access = coroutineScope {
         // Asked on its own, so a database without the column (before migration 095) loads everyone exactly as before.
         val storeAccount = async { storeAccount(userId) }
-        val stores = client.from("stores").select(Columns.list("id", "name", "code", "active")) { order("name", Order.ASCENDING) }.decodeList<StoreRow>()
-        val people = client.from("app_users")
-            .select(Columns.list("user_id", "email", "full_name", "active", "is_admin", "sees_all_sales", "is_operations", "ai_enabled")) { order("full_name", Order.ASCENDING) }
-            .decodeList<AppUser>()
+        // The three reads go together, not one after another: this is what the app waits on before Home.
+        val stores = async { client.from("stores").select(Columns.list("id", "name", "code", "active")) { order("name", Order.ASCENDING) }.decodeList<StoreRow>() }
+        val people = async {
+            client.from("app_users")
+                .select(Columns.list("user_id", "email", "full_name", "active", "is_admin", "sees_all_sales", "is_operations", "ai_enabled")) { order("full_name", Order.ASCENDING) }
+                .decodeList<AppUser>()
+        }
         // Who is in which store, and as what: a store's manager may change its ordering preferences. An extra: if it fails, nobody manages.
-        val members = runCatching { client.from("store_members").select(Columns.list("user_id", "store_id", "role")).decodeList<Member>() }.getOrDefault(emptyList())
-        buildAccess(email, userId, people, stores, members, storeAccount.await())
+        val members = async { runCatching { client.from("store_members").select(Columns.list("user_id", "store_id", "role")).decodeList<Member>() }.getOrDefault(emptyList()) }
+        buildAccess(email, userId, people.await(), stores.await(), members.await(), storeAccount.await())
     }
 
     /**

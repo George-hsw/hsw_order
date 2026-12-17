@@ -250,7 +250,7 @@ private fun Shell(vm: AppViewModel, access: Access, onMessage: (String) -> Unit,
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(access) { if (bell) lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { while (true) { delay(5 * 60_000L); notices.reload() } } } // every five minutes while on screen
     var wasOpen by remember { mutableStateOf(open) }
-    LaunchedEffect(open) { if (bell && open == null && wasOpen != null) notices.reload(); wasOpen = open } // back Home, after saving something, the bell looks again
+    LaunchedEffect(open) { if (bell && open == null && wasOpen != null) notices.reloadIfStale(); wasOpen = open } // back Home, after saving something, the bell looks again (at most every half minute)
     // A notice's button: straight to the screen, and for the Order tab to the vendor and filter.
     fun goTarget(t: Target) {
         val j = if (t.view == "order" && t.vendor != null) OrderJump(t.storeId ?: access.stores.firstOrNull()?.id ?: "", t.vendor, "", when (t.show) { "low" -> Show.Low; "new" -> Show.New; "promo" -> Show.Promo; else -> null }) else null

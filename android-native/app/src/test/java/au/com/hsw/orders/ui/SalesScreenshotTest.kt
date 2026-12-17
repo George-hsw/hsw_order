@@ -45,7 +45,7 @@ import au.com.hsw.orders.ui.screens.SalesLeagueScreen
 import au.com.hsw.orders.ui.screens.SalesLeagueViewModel
 import au.com.hsw.orders.ui.screens.SalesState
 import au.com.hsw.orders.ui.screens.SalesViewModel
-import au.com.hsw.orders.ui.screens.Segmented
+import au.com.hsw.orders.ui.screens.AreaTabs
 import au.com.hsw.orders.ui.screens.StoreExtras
 import au.com.hsw.orders.ui.theme.AppTheme
 import au.com.hsw.orders.ui.theme.HswSize
@@ -99,7 +99,7 @@ class SalesScreenshotTest {
             AppTheme {
                 Area(AreaId.Sales, "Sales", admin) {
                     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(HswSize.spaceMd), verticalArrangement = Arrangement.spacedBy(HswSize.spaceMd)) {
-                        Segmented(tabs.indices.map { it to tabs[it] }, tab, {}, shelf = true)
+                        AreaTabs(tabs.indices.map { it to tabs[it] }, tab, {})
                         content()
                     }
                 }

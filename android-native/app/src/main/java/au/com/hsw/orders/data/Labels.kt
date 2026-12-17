@@ -12,7 +12,6 @@ import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Columns
-import io.github.jan.supabase.postgrest.query.Count
 import io.github.jan.supabase.postgrest.query.Order
 import io.github.jan.supabase.postgrest.query.filter.FilterOperator
 import io.github.jan.supabase.realtime.PostgresAction
@@ -200,9 +199,8 @@ class LabelsRepository @Inject constructor(private val client: SupabaseClient, p
     suspend fun priceList(): List<PriceItem> = listLock.withLock {
         priceList?.let { return it }
         persist.get("price-list", "v1", ListSerializer(PriceItem.serializer()))?.let { priceList = it; return it }
-        val rows = readAll { from, to, count ->
+        val rows = readAll { from, to ->
             client.from("items").select(Columns.raw("code,description,price,status,barcode")) {
-                if (count) count(Count.EXACT)
                 filter { eq("removed", false) }
                 order("code", Order.ASCENDING)
                 range(from, to)

@@ -24,7 +24,7 @@ Last reviewed against web commit: `9c1605c2` (main), for Android 0.1.8. The note
 | Notifications | the bell (in Home), local reminders, push | the bell is built (see Home); George's reminders show in the bell and as local notifications (see George notes). The web has no push; the phone side of push is built and turns on when `app/google-services.json` is added (see Push notifications) | `185c06b` |
 
 ## Order area notes (web `185c06b`)
-- Tabs: Order and Orders sit under one area, switched by a segmented control at the top. Back returns Home, like every area. Each tab starts fresh each time it is shown (the web mounts a tab anew), with its view models cleared when it leaves.
+- Tabs: Order, Orders and Promo sit under one area, switched by the area's tab row at the top. Back returns Home, like every area. Since 0.1.13 a tab keeps what it loaded while the area is open (`TabScopes` in `OrderArea.kt`; the web mounts a tab anew), so going back to it shows its data at once; leaving the area clears them.
 - Live updates: order lines (`order_lines` by order) and holds/pushed items (`transfer_requests`) use supabase-kt Realtime 3.6.0. Realtime pulls `ktor-client-websockets` 3.4.3 beside ktor core 3.5.3; content negotiation was already mixed the same way.
 - Scanner: Google's code scanner is one-shot, unlike the web's continuous camera. A hit beeps and opens the item with the cursor in the quantity; after it is saved or closed the scanner opens again. A miss beeps low, says so, and ends the scan session.
 - The phone layout is the web's phone layout: totals, MOQ short count, the minimum-order flag and Copy for NAV in a bar fixed to the bottom; vendor, status, who started it, stock age, Save and start another order and On hold in the card below the list.

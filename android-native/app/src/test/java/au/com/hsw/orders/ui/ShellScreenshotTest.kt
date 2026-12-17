@@ -24,7 +24,7 @@ import au.com.hsw.orders.ui.screens.LoginContent
 import au.com.hsw.orders.ui.screens.MfaContent
 import au.com.hsw.orders.ui.screens.NoticesBell
 import au.com.hsw.orders.ui.screens.OrderTab
-import au.com.hsw.orders.ui.screens.Segmented
+import au.com.hsw.orders.ui.screens.AreaTabs
 import au.com.hsw.orders.ui.theme.AppTheme
 import au.com.hsw.orders.ui.theme.HswSize
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
@@ -125,7 +125,7 @@ class ShellScreenshotTest {
     @Composable
     private fun AreaSample() {
         Column(Modifier.fillMaxSize()) {
-            Segmented(OrderTab.entries.map { it to it.label }, OrderTab.Order, {}, Modifier.padding(start = HswSize.spaceMd, end = HswSize.spaceMd, top = HswSize.spaceSm), shelf = true)
+            AreaTabs(OrderTab.entries.map { it to it.label }, OrderTab.Order, {}, Modifier.padding(start = HswSize.spaceMd, end = HswSize.spaceMd, top = HswSize.spaceSm))
             LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(HswSize.spaceSm), contentPadding = androidx.compose.foundation.layout.PaddingValues(HswSize.spaceMd)) {
                 items(30) { i -> Text("Vendor ${i + 1}") }
             }

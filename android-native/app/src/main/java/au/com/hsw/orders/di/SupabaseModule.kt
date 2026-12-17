@@ -11,6 +11,8 @@ import io.github.jan.supabase.auth.Auth
 import io.github.jan.supabase.createSupabaseClient
 import io.github.jan.supabase.postgrest.Postgrest
 import io.github.jan.supabase.realtime.Realtime
+import io.ktor.client.engine.okhttp.OkHttp
+import okhttp3.Dispatcher
 import javax.inject.Singleton
 
 @Module
@@ -24,5 +26,7 @@ object SupabaseModule {
         install(Auth)
         install(Postgrest)
         install(Realtime) // live order lines and transfer requests, as the web app
+        // OkHttp sends at most 5 requests at a time to one server by default: the bell's checks then hold up the screen just opened.
+        httpEngine = OkHttp.create { config { dispatcher(Dispatcher().apply { maxRequests = 64; maxRequestsPerHost = 24 }) } }
     }
 }

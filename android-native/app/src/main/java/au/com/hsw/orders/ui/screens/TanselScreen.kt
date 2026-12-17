@@ -59,6 +59,9 @@ import au.com.hsw.orders.ui.theme.HswSize
 import au.com.hsw.orders.ui.theme.MotionEnter
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -88,10 +91,10 @@ class TanselViewModel @Inject constructor(private val items: ItemsRepository, pr
         job?.cancel()
         _found.value = emptyMap()
         job = viewModelScope.launch {
-            val got = LinkedHashMap<String, Product?>()
-            for (code in codes) {
-                got[code] = try { items.find(storeId, code).firstOrNull { it.item.code.equals(code, ignoreCase = true) } } catch (e: Exception) { e.unlessCancelled(); Usage.trackError("tansel lookup", e); null }
-            }
+            // Every code at once, not one after another: each lookup is itself a few reads.
+            val got = coroutineScope {
+                codes.map { code -> async { code to try { items.find(storeId, code).firstOrNull { it.item.code.equals(code, ignoreCase = true) } } catch (e: Exception) { e.unlessCancelled(); Usage.trackError("tansel lookup", e); null } } }.awaitAll()
+            }.toMap(LinkedHashMap())
             _found.value = got
         }
     }

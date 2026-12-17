@@ -44,14 +44,15 @@ fun OrderArea(access: Access, jump: OrderJump?, onMessage: (String) -> Unit, sta
     var fromPromo by remember { mutableStateOf<OrderJump?>(null) } // 'Order from' on the Promo tab: Order opens on that supplier's promotions
     val shownJump = fromPromo ?: jump
     LaunchedEffect(tab) { val v = when (tab) { OrderTab.Order -> "order"; OrderTab.Orders -> "orders"; OrderTab.Promo -> "promo" }; Usage.track("tab_view", mapOf("tab" to v)); GeorgeBridge.setPage(v) } // the usage log, as the web names its views
+    val scopes = rememberTabScopes()
     Column(Modifier.fillMaxSize()) {
-        Segmented(OrderTab.entries.map { it to it.label }, tab, { tab = it }, Modifier.padding(start = HswSize.spaceMd, end = HswSize.spaceMd, top = HswSize.spaceSm), shelf = true)
+        AreaTabs(OrderTab.entries.map { it to it.label }, tab, { tab = it }, Modifier.padding(start = HswSize.spaceMd, end = HswSize.spaceMd, top = HswSize.spaceSm))
         Box(Modifier.weight(1f)) {
             TabContent(tab, OrderTab.entries) { t ->
                 when (t) {
-                    OrderTab.Order -> Scoped(t, shownJump) { OrderScreen(access, shownJump, onMessage, onSaved = {}, vm = hiltViewModel()) }
-                    OrderTab.Orders -> Scoped(t, null) { OrdersScreen(access, onMessage, vm = hiltViewModel()) }
-                    OrderTab.Promo -> Scoped(t, null) { PromoScreen(access, onOrder = { j -> fromPromo = j; tab = OrderTab.Order }, vm = hiltViewModel()) }
+                    OrderTab.Order -> Kept(scopes, t, shownJump) { OrderScreen(access, shownJump, onMessage, onSaved = {}, vm = hiltViewModel()) }
+                    OrderTab.Orders -> Kept(scopes, t) { OrdersScreen(access, onMessage, vm = hiltViewModel()) }
+                    OrderTab.Promo -> Kept(scopes, t) { PromoScreen(access, onOrder = { j -> fromPromo = j; tab = OrderTab.Order }, vm = hiltViewModel()) }
                 }
             }
         }
@@ -72,4 +73,36 @@ private class VisitOwner(private val activity: ComponentActivity) : ViewModelSto
     override val defaultViewModelProviderFactory: ViewModelProvider.Factory get() = activity.defaultViewModelProviderFactory
     override val defaultViewModelCreationExtras: CreationExtras
         get() = MutableCreationExtras(activity.defaultViewModelCreationExtras).apply { set(VIEW_MODEL_STORE_OWNER_KEY, this@VisitOwner) }
+}
+
+/**
+ * View models for an area's tabs, kept while the area is open: going back to a tab shows what it already loaded at once, instead of a fresh
+ * load. A tab whose keys change (a new jump, a new quote) starts again; leaving the area clears them all.
+ */
+class TabScopes internal constructor(private val activity: ComponentActivity) {
+    private val owners = HashMap<Any?, Pair<List<Any?>, VisitOwner>>()
+
+    internal fun owner(tab: Any?, keys: List<Any?>): ViewModelStoreOwner {
+        val held = owners[tab]
+        if (held != null && held.first == keys) return held.second
+        held?.second?.viewModelStore?.clear()
+        return VisitOwner(activity).also { owners[tab] = keys to it }
+    }
+
+    internal fun clear() { owners.values.forEach { it.second.viewModelStore.clear() }; owners.clear() }
+}
+
+@Composable
+fun rememberTabScopes(): TabScopes {
+    val activity = LocalContext.current as ComponentActivity
+    val scopes = remember { TabScopes(activity) }
+    DisposableEffect(scopes) { onDispose { scopes.clear() } }
+    return scopes
+}
+
+/** Gives a tab's content its view models from [scopes], kept across visits to the tab while its [keys] stay the same. */
+@Composable
+fun Kept(scopes: TabScopes, tab: Any?, vararg keys: Any?, content: @Composable () -> Unit) {
+    val owner = remember(tab, *keys) { scopes.owner(tab, keys.toList()) }
+    CompositionLocalProvider(LocalViewModelStoreOwner provides owner) { content() }
 }

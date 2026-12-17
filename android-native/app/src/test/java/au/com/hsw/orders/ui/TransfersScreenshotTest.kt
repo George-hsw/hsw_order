@@ -88,7 +88,7 @@ class TransfersScreenshotTest {
         )
         val state = TransfersState(data = Loaded.Ready(Incoming(requests, lines)))
         val vm = TransfersViewModel(blank<ClosuresRepository>(), blank<OrderContextRepository>()).apply { seed(state) }
-        compose.setContent { AppTheme { Area(AreaId.Transfer, "Stock transfers", staff, storeTabs, 0, twoLine = true) { TransfersBody(staff, state, vm) } } }
+        compose.setContent { AppTheme { Area(AreaId.Transfer, "Stock transfers", staff, storeTabs, 0) { TransfersBody(staff, state, vm) } } }
         compose.onRoot().captureRoboImage("src/test/screenshots/transfers_incoming.png")
     }
 
@@ -100,7 +100,7 @@ class TransfersScreenshotTest {
         val statuses = listOf("c1" to "sent", "c1" to "accepted", "c1" to "declined", "c1" to "sent", "c3" to "received", "c3" to "accepted")
         val state = ClosuresState(stores = Loaded.Ready(stores), list = Loaded.Ready(list to statuses))
         val vm = blank<ClosuresViewModel>() // its init reads the server; the body only calls it on a press
-        compose.setContent { AppTheme { Area(AreaId.Transfer, "Stock transfers", admin, opsTabs, 1, twoLine = true) { ClosuresBody(admin, stores, state, vm) } } }
+        compose.setContent { AppTheme { Area(AreaId.Transfer, "Stock transfers", admin, opsTabs, 1) { ClosuresBody(admin, stores, state, vm) } } }
         compose.onRoot().captureRoboImage("src/test/screenshots/transfers_closures.png")
     }
 
@@ -122,7 +122,7 @@ class TransfersScreenshotTest {
         val d = ClosureDetail(push, lines, listOf("s1", "s2", "s4"), emptyList(), emptyList(), emptyList())
         val plan = PlanState(lines, setOf("s1", "s2", "s4"), alloc, alloc, need, savedStores = listOf("s1", "s2", "s4"))
         val vm = detailVm(DetailState(Loaded.Ready(d), plan))
-        compose.setContent { AppTheme { Area(AreaId.Transfer, "Stock transfers", admin, opsTabs, 1, twoLine = true) { Planner(d, plan, stores, storeName, admin, vm, {}, {}) } } }
+        compose.setContent { AppTheme { Area(AreaId.Transfer, "Stock transfers", admin, opsTabs, 1) { Planner(d, plan, stores, storeName, admin, vm, {}, {}) } } }
         compose.onRoot().performTouchInput { swipeUp(startY = bottom - 200f, endY = top + 300f, durationMillis = 1500) }
         compose.waitForIdle()
         compose.onRoot().captureRoboImage("src/test/screenshots/transfers_planner.png")
@@ -146,7 +146,7 @@ class TransfersScreenshotTest {
         )
         val d = ClosureDetail(woden, lines, listOf("s1", "s2", "s4"), emptyList(), requests, rl)
         val vm = detailVm(DetailState(Loaded.Ready(d)))
-        compose.setContent { AppTheme { Area(AreaId.Transfer, "Stock transfers", admin, opsTabs, 1, twoLine = true) { Sent(d, null, stores, storeName, admin, vm, {}) } } }
+        compose.setContent { AppTheme { Area(AreaId.Transfer, "Stock transfers", admin, opsTabs, 1) { Sent(d, null, stores, storeName, admin, vm, {}) } } }
         compose.onRoot().captureRoboImage("src/test/screenshots/transfers_sent.png")
     }
 
@@ -161,7 +161,7 @@ class TransfersScreenshotTest {
         )
         val state = UploadState(kind = "closure", storeId = "s3", name = "Woden closing", read = SheetRead("woden-stock.xlsx", emptyList(), emptyList(), parsed, checks, 1))
         val vm = ClosureUploadViewModel(blank<ClosuresRepository>()).apply { seed(state) }
-        compose.setContent { AppTheme { Area(AreaId.Transfer, "Stock transfers", admin, opsTabs, 1, twoLine = true) { ClosureUploadBody(stores, state, vm, {}, {}, {}, {}) } } }
+        compose.setContent { AppTheme { Area(AreaId.Transfer, "Stock transfers", admin, opsTabs, 1) { ClosureUploadBody(stores, state, vm, {}, {}, {}, {}) } } }
         compose.onRoot().performTouchInput { swipeUp(startY = bottom - 200f, endY = top + 300f, durationMillis = 1500) }
         compose.waitForIdle()
         compose.onRoot().captureRoboImage("src/test/screenshots/transfers_upload.png")
@@ -172,7 +172,7 @@ class TransfersScreenshotTest {
         val names = mapOf("JOS1000011" to "JJ NEST LOCK RECT 4 PC STORAGE SET", "TAN004" to "BSKT DRW 250X485X100 WIRE SS", "EIC02092" to "SHOWER CADDY 2 TIER BLK")
         val state = HoldsState(stores = stores, holds = holds)
         val vm = blank<HoldsViewModel>() // its init reads the server; the body only calls it on a press
-        compose.setContent { AppTheme { Area(AreaId.Transfer, "Stock transfers", admin, opsTabs, 2, twoLine = true) { HoldsBody(stores, holds, names, state, vm, {}, {}) } } }
+        compose.setContent { AppTheme { Area(AreaId.Transfer, "Stock transfers", admin, opsTabs, 2) { HoldsBody(stores, holds, names, state, vm, {}, {}) } } }
         compose.onRoot().performTouchInput { swipeUp(startY = bottom - 200f, endY = top + 300f, durationMillis = 1500) }
         compose.waitForIdle()
         compose.onRoot().captureRoboImage("src/test/screenshots/transfers_holds.png")

@@ -35,6 +35,7 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
@@ -156,7 +157,7 @@ class QuoteRepository @Inject constructor(private val client: SupabaseClient) {
     }
 
     /** The latest 300 documents this person may see, newest first, with their store's name and payments. */
-    suspend fun documents(): List<DocRow> =
+    suspend fun documents(): List<DocRow> = withContext(Dispatchers.Default) { // 300 payloads to decode: off the main thread
         (lenient.parseToJsonElement(client.from("documents").select(Columns.raw(
             "id,store_id,doc_type,doc_number,customer_name,total_cents,due_date,status,fulfilment,archived_at,created_by,created_at,payload,stores(name),payments(amount_cents,kind,paid_on)",
         )) { order("created_at", Order.DESCENDING); limit(300) }.data) as JsonArray).map { e ->
@@ -171,6 +172,7 @@ class QuoteRepository @Inject constructor(private val client: SupabaseClient) {
                 payments = (o["payments"] as? JsonArray)?.map { payment(it.jsonObject) } ?: emptyList(), archivedAt = o.str("archived_at"),
             )
         }
+    }
 
     /** Deletes a document. Returns false when nothing was deleted (not allowed, or already gone). */
     suspend fun delete(id: String): Boolean =
@@ -187,7 +189,7 @@ class QuoteRepository @Inject constructor(private val client: SupabaseClient) {
     }
 
     /** Every document for the reports (the latest 5000), with its store and payments. */
-    suspend fun reportDocs(): List<Pair<String, ReportDoc>> =
+    suspend fun reportDocs(): List<Pair<String, ReportDoc>> = withContext(Dispatchers.Default) { // up to 5000 rows: off the main thread
         (lenient.parseToJsonElement(client.from("documents").select(Columns.raw("store_id,created_by,doc_type,total_cents,status,created_at,payments(amount_cents)")) {
             filter { exact("archived_at", null) } // archived invoices are left out of every total
             order("created_at", Order.DESCENDING); limit(5000)
@@ -198,6 +200,7 @@ class QuoteRepository @Inject constructor(private val client: SupabaseClient) {
                 (o["payments"] as? JsonArray)?.map { it.jsonObject.long("amount_cents") } ?: emptyList(),
             )
         }
+    }
 
     // ---------- The live draft, shared by the person's devices (migration 015_quote_drafts.sql) ----------
 

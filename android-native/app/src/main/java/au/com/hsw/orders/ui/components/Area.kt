@@ -22,11 +22,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.res.stringResource
 import au.com.hsw.orders.R
@@ -230,35 +227,54 @@ fun Reveal(open: Boolean, modifier: Modifier = Modifier, spacing: Dp = HswSize.s
 }
 
 /**
- * The chosen tab's mark in a tab strip ([Segmented] and the areas' own tabs): paper-3, an ink edge and, for an area's tabs, the shelf strip,
- * drawn behind the tabs as one piece that slides to the chosen tab with the [Motion.snap] spring (no bounce) instead of jumping. [target] is
- * the chosen tab's bounds in the strip's content box; until the tabs are measured nothing is drawn. Jumps straight there under Reduce Motion.
- * Put it after the strip's padding, so it draws in the same box the tabs are placed in.
+ * Where a tab strip's mark is: the chosen tab's bounds, reached with the [Motion.snap] spring (no bounce) instead of jumping, straight there
+ * under Reduce Motion. Null until the tabs are measured.
  */
 @Composable
-fun Modifier.slidingSelection(target: Rect?, shelf: Boolean): Modifier {
+private fun slideTo(target: Rect?): () -> Rect? {
     val reduced = rememberReducedMotion()
-    val shape = MaterialTheme.shapes.small
     val at = remember { Animatable(Rect.Zero, Rect.VectorConverter) }
     var placed by remember { mutableStateOf(false) }
     LaunchedEffect(target) {
         val t = target ?: return@LaunchedEffect
         if (!placed || reduced) { at.snapTo(t); placed = true } else at.animateTo(t, Motion.snap())
     }
+    return { if (placed) at.value else null }
+}
+
+/**
+ * The chosen option's mark in a [Segmented] control: paper-3 and an ink edge, drawn behind the options as one piece that slides to the chosen
+ * one. [target] is the chosen option's bounds in the control's content box. Put it after the control's padding, so it draws in the same box
+ * the options are placed in.
+ */
+@Composable
+fun Modifier.slidingSelection(target: Rect?): Modifier {
+    val shape = MaterialTheme.shapes.small
+    val mark = slideTo(target)
     return drawBehind {
-        if (!placed) return@drawBehind
-        val r = at.value
+        val r = mark() ?: return@drawBehind
         val edge = 1.dp.toPx()
         val fill = shape.createOutline(r.size, layoutDirection, this)
         val ring = shape.createOutline(Size(r.width - edge, r.height - edge), layoutDirection, this)
         translate(r.left, r.top) {
             drawOutline(fill, HswColor.paper3)
             translate(edge / 2, edge / 2) { drawOutline(ring, HswColor.ink, style = Stroke(edge)) }
-            if (shelf) clipPath(Path().apply { addOutline(fill) }) {
-                val h = HswNative.strip.toPx()
-                drawRect(HswColor.accent, Offset(0f, r.height - h), Size(r.width, h))
-            }
         }
+    }
+}
+
+/**
+ * The chosen tab's mark in an area's own tabs: the teal shelf strip along the foot of the row, under the chosen tab's words, sliding from tab
+ * to tab. [target] is the chosen tab's bounds in the row's content box.
+ */
+@Composable
+fun Modifier.slidingShelf(target: Rect?): Modifier {
+    val mark = slideTo(target)
+    return drawBehind {
+        val r = mark() ?: return@drawBehind
+        val h = HswNative.strip.toPx()
+        val inset = HswSize.spaceSm.toPx()
+        drawRoundRect(HswColor.accent, Offset(r.left + inset, size.height - h), Size(r.width - 2 * inset, h), CornerRadius(h / 2))
     }
 }
 

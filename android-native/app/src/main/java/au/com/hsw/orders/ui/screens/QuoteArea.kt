@@ -46,19 +46,20 @@ fun QuoteArea(access: Access, seed: List<QuoteLine>?, onMessage: (String) -> Uni
     fun goTab(t: QuoteTab) { if (t == QuoteTab.New) { openDoc = null; lines = null; builderKey++ }; tab = t }
     fun quoteFrom(l: List<QuoteLine>) { openDoc = null; lines = l; builderKey++; tab = QuoteTab.New }
 
+    val scopes = rememberTabScopes()
     Column(Modifier.fillMaxSize()) {
-        Segmented(tabs.map { it to it.label }, tab, ::goTab, Modifier.padding(start = HswSize.spaceMd, end = HswSize.spaceMd, top = HswSize.spaceSm), shelf = true)
+        AreaTabs(tabs.map { it to it.label }, tab, ::goTab, Modifier.padding(start = HswSize.spaceMd, end = HswSize.spaceMd, top = HswSize.spaceSm))
         Box(Modifier.weight(1f)) {
             TabContent(tab, tabs) { t ->
                 when (t) {
-                    QuoteTab.New -> Scoped(t, builderKey) {
+                    QuoteTab.New -> Kept(scopes, t, builderKey) {
                         BuilderScreen(access, openDoc, lines, onSaved = { docRefresh++ }, onNew = { goTab(QuoteTab.New) }, onMessage = onMessage, vm = hiltViewModel())
                     }
-                    QuoteTab.Docs -> Scoped(t) {
+                    QuoteTab.Docs -> Kept(scopes, t) {
                         DocumentsScreen(access, docRefresh, onOpen = { d -> openDoc = d; lines = null; builderKey++; tab = QuoteTab.New }, onMessage = onMessage, vm = hiltViewModel())
                     }
-                    QuoteTab.Reports -> Scoped(t) { ReportsScreen(access, onMessage, vm = hiltViewModel()) }
-                    QuoteTab.Tansel -> Scoped(t) { TanselScreen(access, ::quoteFrom, onMessage, vm = hiltViewModel()) }
+                    QuoteTab.Reports -> Kept(scopes, t) { ReportsScreen(access, onMessage, vm = hiltViewModel()) }
+                    QuoteTab.Tansel -> Kept(scopes, t) { TanselScreen(access, ::quoteFrom, onMessage, vm = hiltViewModel()) }
                 }
             }
         }

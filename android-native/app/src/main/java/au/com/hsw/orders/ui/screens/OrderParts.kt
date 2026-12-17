@@ -163,17 +163,17 @@ fun StateBlock(title: String, detail: String? = null, error: Boolean = false, on
 }
 
 /**
- * A few options side by side; the chosen one is outlined in ink (the web .segmented). More than three wrap two to a row. [shelf] also marks the
- * chosen one with the shelf strip: only for an area's own tabs, never a filter.
+ * A few options side by side; the chosen one is outlined in ink (the web .segmented). More than three wrap two to a row. For a choice or a
+ * filter: an area's own tabs are [AreaTabs].
  */
 @Composable
-fun <T> Segmented(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit, modifier: Modifier = Modifier, shelf: Boolean = false) {
+fun <T> Segmented(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit, modifier: Modifier = Modifier) {
     val bounds = remember { mutableStateMapOf<Int, Rect>() }
     val chosen = options.indexOfFirst { it.first == selected }
     val haptics = LocalHapticFeedback.current
     FlowRow(
         modifier.fillMaxWidth().border(1.dp, HswColor.field, MaterialTheme.shapes.small).background(HswColor.paper2, MaterialTheme.shapes.small).padding(HswSize.space3xs)
-            .slidingSelection(bounds[chosen], shelf), // the chosen tab's mark, sliding from tab to tab
+            .slidingSelection(bounds[chosen]), // the chosen option's mark, sliding from one to the next
         horizontalArrangement = Arrangement.spacedBy(HswSize.space3xs), verticalArrangement = Arrangement.spacedBy(HswSize.space3xs),
         maxItemsInEachRow = if (options.size > 3) 2 else options.size.coerceAtLeast(1), // more than three: two a row, so no label is cut short
     ) {
@@ -190,10 +190,10 @@ fun <T> Segmented(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> 
     }
 }
 
-/** A tab's words: ink when chosen, ink-2 otherwise, changing with the sliding mark. */
+/** A tab's words: ink when chosen, [off] (ink-2 unless given) otherwise, changing with the sliding mark. */
 @Composable
-internal fun tabInk(on: Boolean): Color =
-    animateColorAsState(if (on) HswColor.ink else HswColor.ink2, ShellMotion.move(HswDuration.durMicro), label = "tabInk").value
+internal fun tabInk(on: Boolean, off: Color = HswColor.ink2): Color =
+    animateColorAsState(if (on) HswColor.ink else off, ShellMotion.move(HswDuration.durMicro), label = "tabInk").value
 
 /** A labelled drop-down: the web label.inline with a select in it. */
 @Composable
