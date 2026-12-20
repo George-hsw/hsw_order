@@ -95,7 +95,12 @@ export function extractConstraints(raw: string): Constraints {
   const coverMore = q.match(new RegExp(`\\b(?:more|over|above)(?:\\s+than)?\\s+${NUM}\\s+(?:weeks?|wks?)\\s+(?:of\\s+)?(?:stock|cover|supply|inventory)\\b`, 'i'))
   const qp = q.replace(coverM?.[0] ?? '\u0000', ' ').replace(coverMore?.[0] ?? '\u0000', ' ')
   const wm = qp.match(new RegExp(`\\b${NUM}\\s*(?:weeks?|wks?)\\b`, 'i'))
+  // Filtered-item lookups count whole weeks, so for them "last month" is the last 4 completed weeks and "the last 3 months" 13 (the answer names the
+  // exact dates). One named item keeps its calendar month ("November so far"), so this applies only when items are filtered (see the return).
+  const mm = qp.match(/\b(?:last|past|previous)\s+(?:(\d{1,2}|two|three|four|five|six)\s+)?months?\b/i)
+  const months = mm ? (mm[1] ? ({ two: 2, three: 3, four: 4, five: 5, six: 6 } as Record<string, number>)[mm[1].toLowerCase()] ?? Number(mm[1]) : 1) : 0
   const weeks = wm && Number.isFinite(num(wm[1])) ? num(wm[1]) : undefined
+  const monthWeeks = months > 0 ? Math.min(Math.round((months * 52) / 12), 26) : undefined
   let stock: Constraints['stock']
   const place = '(?:units?\\s+)?(?:on hand|in stock|on the shelf|of stock|left)'
   const lt = q.match(new RegExp(`\\b(?:fewer|less|lower)\\s+than\\s+${NUM}\\s+${place}|\\b(?:under|below)\\s+${NUM}\\s+${place}`, 'i'))
@@ -134,7 +139,7 @@ export function extractConstraints(raw: string): Constraints {
     : /\b(?:stock|on hand|inventory|on order|incoming|inbound|cover|run(?:ning)? out|overstock\w*|excess|coming in|arriving)\b|\b(?:do|have|did)\s+(?:i|we)\s+(?:have|got)\b|\bhow (?:much|many)\b[^.?]{0,30}\b(?:left|in stock|do (?:i|we) have)\b/i.test(q) ? 'stock' : undefined
   // Stock that does not sell is a list of items in stock with no sales: a stock question, even though it says "sell".
   const intentFinal: Intent | undefined = zeroSales && !items.length && !exactCodes.length && intent !== 'reorder' ? 'stock' : intent
-  return { items, exactCodes, weeks: coverShort ? undefined : weeks, stock, excludeOnOrder, zeroSales, unsupported, ambiguous, intent: intentFinal, groupBy, onOrderOnly, soldOnly: intent === 'sales' && items.length > 0, overstock, vendor: vm?.[1]?.toUpperCase(), ...(drop.length ? { drop } : {}), ...(coverM ? { coverBelow: num(coverM[1]) } : coverShort ? { coverBelow: num(coverShort[1]), intent: 'stock' as const } : lowFollow ? { coverBelow: 3 } : {}), ...(coverMore ? { coverAbove: num(coverMore[1]) } : {}) }
+  return { items, exactCodes, weeks: coverShort ? undefined : weeks ?? (items.length ? monthWeeks : undefined), stock, excludeOnOrder, zeroSales, unsupported, ambiguous, intent: intentFinal, groupBy, onOrderOnly, soldOnly: intent === 'sales' && items.length > 0, overstock, vendor: vm?.[1]?.toUpperCase(), ...(drop.length ? { drop } : {}), ...(coverM ? { coverBelow: num(coverM[1]) } : coverShort ? { coverBelow: num(coverShort[1]), intent: 'stock' as const } : lowFollow ? { coverBelow: 3 } : {}), ...(coverMore ? { coverAbove: num(coverMore[1]) } : {}) }
 }
 
 const LIMIT_TEXT: Record<Unsupported, string> = {

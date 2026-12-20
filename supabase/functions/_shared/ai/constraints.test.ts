@@ -9,6 +9,14 @@ describe('extractConstraints: what the person restricted, read from their own wo
     expect(c.items).toEqual([{ op: 'starts_with', value: 'ELF', implicit: false }])
     expect(c.weeks).toBe(8)
   })
+  it('reads "last month" as the last 4 completed weeks, and a number of months the same way (never the default 8)', () => {
+    expect(f('How are my sales for items starting with ELF for the last month?').weeks).toBe(4)
+    expect(f('sales of ELF items over the past 3 months').weeks).toBe(13)
+    expect(f('sales of ELF items over the last six months').weeks).toBe(26)
+    expect(f('sales of ELF items over the last 12 weeks, not the last month').weeks).toBe(12) // weeks said outright win
+    expect(f('How many units of PLT7007 have we sold last month').weeks).toBeUndefined() // one named item keeps its calendar month
+    expect(f('sales of ELF items').weeks).toBeUndefined()
+  })
   it.each([
     ['Sales of items that start with elf', 'ELF'],
     ['sales for items beginning with ELF', 'ELF'],
