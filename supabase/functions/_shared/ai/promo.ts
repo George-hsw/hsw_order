@@ -17,7 +17,7 @@ export interface PromoInput {
 
 export interface PromoBuy {
   item_code: string; description: string; vendor_no: string; division: string; qty: number; unit_cost: number; why: string; rules: string[]; adjusted: false
-  normal_cost: number; saving_each: number; total_saving: number; until: string; sold_13: number; in_stock: number; on_order: number; forecast: number
+  normal_cost: number; saving_each: number; total_saving: number; until: string; sold_13: number; in_stock: number; on_order: number; forecast: number; box: number
 }
 
 const r2 = (x: number) => Math.round(x * 100) / 100
@@ -43,7 +43,7 @@ export function promoBuys(items: PromoInput[], today: string): PromoBuy[] {
     const total = r2(saving * qty)
     out.push({
       item_code: i.item_code, description: i.description, vendor_no: i.vendor_no, division: i.division, qty, unit_cost: i.promo_cost, rules: [], adjusted: false,
-      normal_cost: i.normal_cost, saving_each: saving, total_saving: total, until: i.until, sold_13: sold, in_stock: Math.max(0, i.inventory), on_order: Math.max(0, i.on_order), forecast,
+      normal_cost: i.normal_cost, saving_each: saving, total_saving: total, until: i.until, box, sold_13: sold, in_stock: Math.max(0, i.inventory), on_order: Math.max(0, i.on_order), forecast,
       why: `Promo cost ${money(i.promo_cost)} (normally ${money(i.normal_cost)}) until ${i.until}: save ${money(saving)} each, ${money(total)} on ${qty}. ` +
         `Sold ${sold} in the last 13 weeks; ${Math.max(0, i.inventory)} in stock, ${have - Math.max(0, i.inventory)} on order or coming. ` +
         `Forecast ${forecast} to sell by ${AFTER_WEEKS} weeks after the promotion${box > 1 ? `, rounded to boxes of ${box}` : ''}.`,

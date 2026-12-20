@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type ChangeEvent, type CSSProperties, type FormEvent } from 'react'
 import GeorgeQuote from './GeorgeQuote'
-import GeorgeTalk, { type Spoken } from './GeorgeTalk'
+import GeorgeTalk from './GeorgeTalk'
+import { resultCsv, scopeChips } from './lib/ai/scope'
+import type { AnswerCtx, Spoken } from './lib/ai/talkSession'
 import { NO_VOICE, canRecord, canSpeak, hush, speak, startRecording, unlockAudio, type Recording } from './lib/ai/voice'
 import { answerFlow, startFlow, startIntent, summary, type Flow, type Option, type QuoteContext, type Reply } from './lib/ai/quoteFlow'
 import { loadQuoteContext } from './lib/ai/quoteContext'
@@ -32,7 +34,7 @@ import { deleteChat, latestChat, listChats, openChat, toShown } from './lib/ai/h
 import type { ChatSummary } from './lib/ai/history'
 import { saveOrShare } from './lib/native'
 
-interface Turn { report?: { rows: Record<string, unknown>[]; comparable: boolean; follow: { label: string; question: string }[] }; options?: Option[]; card?: { quote: QuoteInput; computed: Computed }; noRetry?: boolean; chart?: ChartSpec; revealed?: boolean; at?: number; agent?: string; id: number; who: 'me' | 'george'; text: string; restored?: boolean; status?: string; note?: string; conf?: { level: 'high' | 'medium' | 'low'; reasons: string[] }; sources?: Source[]; draft?: { meta: DraftMeta; lines: DraftLine[] }; reminder?: ReminderDraft; failed?: boolean; trace?: string; question?: string; rated?: boolean; photo?: string }
+interface Turn { scope?: { chips: string[]; rows: Record<string, unknown>[] }; report?: { rows: Record<string, unknown>[]; comparable: boolean; follow: { label: string; question: string }[] }; options?: Option[]; card?: { quote: QuoteInput; computed: Computed }; noRetry?: boolean; chart?: ChartSpec; revealed?: boolean; at?: number; agent?: string; id: number; who: 'me' | 'george'; text: string; restored?: boolean; status?: string; note?: string; conf?: { level: 'high' | 'medium' | 'low'; reasons: string[] }; sources?: Source[]; draft?: { meta: DraftMeta; lines: DraftLine[] }; more?: { meta: DraftMeta; lines: DraftLine[] }[]; reminder?: ReminderDraft; failed?: boolean; trace?: string; question?: string; rated?: boolean; photo?: string }
 interface Attached { url: string; dataUrl: string; line: Promise<string> } // line: label codes read in the browser (the photo itself stays on the device for this)
 interface Request { text: string; image?: string; line: string }
 
@@ -42,6 +44,11 @@ const URL_ = `${(import.meta.env.VITE_SUPABASE_URL as string | undefined) ?? ''}
 // The earlier-chats helpers only need select, delete and equality, so they take a small shape instead of the whole client type.
 const history = supabase as unknown as Parameters<typeof listChats>[0]
 const api = { url: URL_, token: async () => (await supabase?.auth.getSession())?.data.session?.access_token ?? null }
+
+/** The rows behind a typed answer as a spreadsheet file, made on the device from what is already on screen. */
+function downloadRows(rows: Record<string, unknown>[]) {
+  void saveOrShare(new Blob(['\uFEFF', resultCsv(rows)], { type: 'text/csv' }), `george-${new Date().toLocaleDateString('en-CA')}.csv`)
+}
 
 /** The report as a spreadsheet file, made on the device from the rows already on screen. */
 function downloadReport(r: { rows: Record<string, unknown>[]; comparable: boolean }) {
@@ -226,7 +233,7 @@ export default function George({ page }: { page?: string }) {
   }
 
   /** Sends one question. Returns what to say back; with quiet, the caller does the saying. */
-  async function run(req: Request, quiet = false): Promise<Spoken> {
+  async function run(req: Request, quiet = false, voice?: AnswerCtx): Promise<Spoken> {
     const id = next.current++
     last.current = req
     setView('chat')
@@ -239,6 +246,7 @@ export default function George({ page }: { page?: string }) {
     const onEvent = (e: GeorgeEvent) => {
       // A reminder George prepared reaches the screen as a card to check and save. George does not save it.
       if (e.type === 'tool_end' && e.result.report) { const r = e.result.report; patch((t) => ({ ...t, report: { rows: (e.result.rows ?? []) as Record<string, unknown>[], comparable: r.comparable, follow: r.follow } })) }
+      if (e.type === 'tool_end' && e.result.evidence && !e.result.draft && !e.result.reminder && Array.isArray(e.result.rows) && e.result.rows.length > 0) { const chips = scopeChips(e.result.evidence); const rs = e.result.rows as Record<string, unknown>[]; patch((t) => ({ ...t, scope: { chips, rows: rs } })) }
       if (e.type === 'tool_end' && e.result.reminder) { const r = e.result.reminder; patch((t) => ({ ...t, reminder: r })) }
       const status = statusFor(e)
       if (status) patch((t) => (t.text ? t : { ...t, status }))
@@ -246,9 +254,9 @@ export default function George({ page }: { page?: string }) {
       else if (e.type === 'start' && e.traceId) patch((t) => ({ ...t, trace: e.traceId, question: shown, agent: e.agent }))
       else if (e.type === 'token') patch((t) => ({ ...t, text: t.text ? `${t.text} ${e.text}` : e.text }))
       else if (e.type === 'tool_end' && !e.result.draft && chartFor(e.tool, e.result)) patch((t) => ({ ...t, chart: chartFor(e.tool, e.result) ?? t.chart }))
-      else if (e.type === 'tool_end' && e.result.draft && Array.isArray(e.result.rows)) patch((t) => ({ ...t, draft: { meta: e.result.draft!, lines: e.result.rows as DraftLine[] } }))
+      else if (e.type === 'tool_end' && e.result.draft && Array.isArray(e.result.rows)) patch((t) => { const all = (e.result.drafts?.length ? e.result.drafts : [e.result.draft!]); const lines = e.result.rows as DraftLine[]; const mine = (m: DraftMeta) => (all.length > 1 ? lines.filter((l) => l.vendor_no === m.vendor_no) : lines); return { ...t, draft: { meta: all[0], lines: mine(all[0]) }, more: all.slice(1).map((m) => ({ meta: m, lines: mine(m) })) } })
       else if (e.type === 'tool_end' && e.result.as_of) patch((t) => ({ ...t, note: staleNote(e.result.as_of) ?? t.note }))
-      else if (e.type === 'no_answer') patch((t) => ({ ...t, chart: undefined, report: undefined, draft: undefined, reminder: undefined, note: undefined }))
+      else if (e.type === 'no_answer') patch((t) => ({ ...t, chart: undefined, report: undefined, scope: undefined, draft: undefined, more: undefined, reminder: undefined, note: undefined }))
       else if (e.type === 'sources') patch((t) => ({ ...t, sources: e.items }))
       else if (e.type === 'confidence') patch((t) => ({ ...t, conf: { level: e.level, reasons: e.reasons } }))
       // A held-back answer is followed by its own plain-words text, so that block says nothing on screen; every other block is the message itself.
@@ -262,16 +270,18 @@ export default function George({ page }: { page?: string }) {
     let held = false // refused or failed: said exactly as written
     const message = [req.text, req.line].filter(Boolean).join('\n')
     const listen = (e: GeorgeEvent) => {
+      if (e.type === 'speech') { voice?.onSpeech(e); return } // the voice belongs to Talk mode's one player; nothing else in the chat reads it
       if (e.type === 'token') spoken = `${spoken} ${e.text}`
       else if (e.type === 'no_answer') { held = true; check = false }
       else if (e.type === 'breakpoint' || (e.type === 'guardrail_block' && e.layer !== 'output')) instead = e.reason
       else if (e.type === 'error') instead = e.message
       else if (e.type === 'tool_end' && (e.result.draft || e.result.reminder)) check = true
+      else if (e.type === 'end' && voice) voice.onEnd({ text: spoken.trim() || instead, check, plain: !held })
       else if (e.type === 'end' && aloud && !quiet) speak(spoken, undefined, () => toast.error(NO_VOICE))
       if (e.type === 'breakpoint' || e.type === 'guardrail_block' || e.type === 'error') held = true
       onEvent(e)
     }
-    try { await ask(api, message, listen, abort.current.signal, fetch, req.image, chatId.current ?? undefined, hint, { ...screen, changed: screen.storeId !== told.current }) }
+    try { await ask(api, message, listen, (voice?.signal ?? abort.current.signal), fetch, req.image, chatId.current ?? undefined, hint, { ...screen, changed: screen.storeId !== told.current }, voice?.speak) }
     catch (err) { if (!abort.current.signal.aborted) { held = true; instead = err instanceof Error ? err.message : 'George could not answer. Please try again.'; patch((t) => ({ ...t, text: instead, failed: true })) } }
     finally { setBusy(false); input.current?.focus() }
     return { text: spoken.trim() || instead, check, plain: !held }
@@ -294,10 +304,10 @@ export default function George({ page }: { page?: string }) {
     await run({ text: q, image: photo && start!.photo ? photo.dataUrl : undefined, line })
   }
   // A spoken question in talk mode. Making a quote moves back to the chat, where customer details are typed.
-  async function answerAloud(words: string): Promise<Spoken | null> {
+  async function answerAloud(words: string, voice: AnswerCtx): Promise<Spoken | null> {
     const intent = startIntent(words)
     if (intent) { setTalking(false); await beginFlow(words, intent.docType); return null }
-    return run({ text: words.slice(0, 500), line: '' }, true)
+    return run({ text: words.slice(0, 500), line: '' }, true, voice)
   }
   async function rate(t: Turn, rating: 1 | -1) {
     if (!t.trace || t.rated) return
@@ -379,7 +389,14 @@ export default function George({ page }: { page?: string }) {
                     <button type="button" className="george-pill" onClick={() => downloadReport(t.report!)}>Download CSV</button>
                   </div>
                 )}
+                {t.scope && (
+                  <div className="george-options" role="group" aria-label="What this answer covers">
+                    {t.scope.chips.length > 0 && <small className="george-note">Covers: {t.scope.chips.join(' · ')}</small>}
+                    <button type="button" className="george-pill" onClick={() => downloadRows(t.scope!.rows)}>Download CSV</button>
+                  </div>
+                )}
                 {t.draft && <GeorgeDraft key={t.draft.meta.id} meta={t.draft.meta} lines={t.draft.lines} />}
+                {t.more?.map((m) => <GeorgeDraft key={m.meta.id} meta={m.meta} lines={m.lines} />)}
                 {t.reminder && <GeorgeReminder draft={t.reminder} />}
                 {t.card && <GeorgeQuote quote={t.card.quote} computed={t.card.computed} onSave={saveFlow} active={t.id === lastCard} />}
                 {t.options && <div className="george-options" role="group" aria-label="Choose one">{t.options.map((o) => <button key={o.value} type="button" className="george-pill" onClick={() => stepFlow(o.value, o.label)}>{o.label}</button>)}</div>}

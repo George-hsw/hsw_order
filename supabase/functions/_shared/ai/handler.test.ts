@@ -196,7 +196,8 @@ describe('ai-chat handler', () => {
     deps.dbFor = () => ({ ...unapproved.db, from: (n: string) => (n === 'ai_models' ? { select: () => Promise.resolve({ data: rows.ai_models, error: null }) } : unapproved.db.from(n)) }) as Db
     const ev = await events(await handleChat(post({ message: 'how are my sales going' }), deps))
     expect(calls.every((c) => c.includes('Choose one tool'))).toBe(true) // only the separately approved router model was called
-    expect(ev.find((e) => e.type === 'token')).toBeUndefined()
+    // No model wrote anything: any words are the code-written, verified summary of the figures, said to be unwritten, and the answer is marked degraded.
+    for (const t of ev.filter((e) => e.type === 'token')) expect(String(t.data.text)).toMatch(/^(I could not write this up|\n|\s)|^\d+ results?|found nothing/)
     expect(ev.at(-1)!.data).toMatchObject({ type: 'end', degraded: true })
   })
   it('a question that names a store the person cannot see gets a plain permission message, and no agent, tool or model runs', async () => {

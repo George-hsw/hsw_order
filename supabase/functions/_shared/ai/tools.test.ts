@@ -146,7 +146,8 @@ describe('whole pipeline on the real tools', () => {
   it('stock question without an item code: many rows, so no template and exactly one model call', async () => {
     let calls = 0
     const ev = await ask('how much stock do we have on hand of X1', async () => { calls++; return { content: '', toolCalls: [], tokensIn: 0, tokensOut: 0 } })
-    expect(text(ev)).toBe('') // a rule plans get_stock without an item code: many rows, so no template and one model call
+    // a rule plans get_stock without an item code: no template and one model call; the model said nothing, so the code-written summary of the same figures stands in (never a blank answer)
+    expect(text(ev)).toContain('X1'); expect(text(ev)).not.toMatch(/undefined/)
     expect(calls).toBe(1)
   })
   it('orders placed: plans status ordered, templated with no model call, and the screen rows are store A only', async () => {

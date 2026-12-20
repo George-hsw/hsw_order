@@ -1356,7 +1356,10 @@ label.btn[aria-disabled="true"] { opacity: 0.5; pointer-events: none; }
 .george-orb i + i { inset: var(--space-lg); background: color-mix(in srgb, var(--color-accent) 28%, var(--color-paper-2)); transform: scale(calc(0.82 + var(--level, 0) * 0.3)); }
 .george-orb svg { position: relative; width: 4.5rem; height: 4.5rem; transform: scale(calc(1 + var(--level, 0) * 0.2)); transition: transform var(--dur-micro) var(--ease-out); }
 .george-orb.paused { color: var(--color-muted); }
+@media (min-width: 44.01rem) { .george-talk { gap: var(--space-sm); } .george-orb { width: 8.5rem; height: 8.5rem; } .george-orb i + i { inset: var(--space-md); } } /* the popover is shorter than the phone sheet: the orb gives way so End and show chat stays in view */
 .george-talk-words { display: grid; gap: var(--space-2xs); max-width: 100%; overflow-wrap: anywhere; }
+.george-talk-switches { display: grid; gap: var(--space-2xs); justify-items: start; max-width: 100%; }
+.george-orb[data-hold] { touch-action: none; -webkit-touch-callout: none; user-select: none; }
 @media (prefers-reduced-motion: no-preference) {
   .george-orb.thinking svg { animation: george-orb-turn calc(var(--dur-long) * 6) linear infinite; }
   .george-orb.thinking i { animation: george-orb-breathe calc(var(--dur-long) * 4) var(--ease-in-out) infinite; }

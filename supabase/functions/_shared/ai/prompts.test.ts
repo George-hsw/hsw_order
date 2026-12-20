@@ -54,3 +54,16 @@ describe('prompt standard', () => {
     for (const a of agents) expect(readFileSync(new URL(`${a}/${newest(a)}.md`, root), 'utf8')).not.toMatch(/\b(NEVER|MUST|CRITICAL|IMPORTANT)\b/)
   })
 })
+
+describe('every agent version the migrations create has its prompt', () => {
+  it('no agent row can name a prompt version the bundle does not have (a missing one would silently run with no instructions)', async () => {
+    const { readdirSync, readFileSync } = await import('node:fs')
+    const dir = new URL('../../../migrations/', import.meta.url)
+    const { PROMPTS } = await import('./prompts.generated')
+    const re = /\('(sales|orders|ops|quotes|analytics|space|planner|labels)',\s*\d+,\s*'(?:draft|active)',\s*'\{[^}]*\}',\s*'\{[^}]*\}',\s*'[a-z-]+',\s*'(\d+\.\d+\.\d+)'/g
+    const named: string[] = []
+    for (const f of readdirSync(dir).filter((x) => x.endsWith('.sql'))) for (const m of readFileSync(new URL(f, dir), 'utf8').matchAll(re)) named.push(`${m[1]}@${m[2]}`)
+    expect(named.length).toBeGreaterThan(5) // the pattern really finds the rows
+    expect([...new Set(named)].filter((k) => !(k in (PROMPTS as Record<string, string>)))).toEqual([])
+  })
+})

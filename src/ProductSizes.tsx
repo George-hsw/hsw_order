@@ -4,6 +4,7 @@ import { useToast } from './Toast'
 import { supabase } from './lib/supabase'
 import { readCsv, decodeUtf8 } from './lib/closures/csv'
 import { readWorkbook, type Row } from './lib/xlsx'
+import { SIZES_TEMPLATE, downloadTemplate } from './lib/template'
 import { parseSizes, unknownCodes, type SizeProblem, type Unit } from './lib/ai/sizes'
 
 /** Excel or CSV bytes to rows. An Excel file uses the first visible sheet that has a size header, else the first visible one. */
@@ -97,6 +98,7 @@ export default function ProductSizes() {
           Choose a sheet
           <input ref={input} type="file" accept=".xlsx,.csv" className="visually-hidden" aria-label="Choose the product sizes sheet" onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = '' }} />
         </label>
+        <button type="button" className="btn" onClick={() => void downloadTemplate(SIZES_TEMPLATE)}>Download the template</button>
         {parsed && (
           <label>Unit in the sheet
             <select value={unit} onChange={(e) => setUnit(e.target.value as Unit | 'auto')}>

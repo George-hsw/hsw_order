@@ -85,6 +85,26 @@ describe('item_outlook', () => {
   })
 })
 
+describe('item_outlook: every way of having nothing to show says its own reason', () => {
+  const run = (d: Record<string, Row[]>, code: string) => buildTools(fakeDb(d)).item_outlook.run({ store_id: A, item_code: code }, sess)
+  it('no code, no weeks loaded, an item the store does not stock and too little history are four different messages, and a good item has none', async () => {
+    const none = await run(data, '')
+    expect(none.note).toMatch(/Which item\?/)
+    const noWeeks = await run({ ...data, store_week: [], sales_weeks: [] }, 'ECH100')
+    expect(noWeeks.note).toMatch(/no weeks of sales loaded/)
+    const unstocked = await run(data, 'NOPE99')
+    expect(unstocked.note).toMatch(/not on this store's stock list/)
+    const shortHist = await run({ ...data, store_week: weeks.slice(-2).map((week) => ({ store_id: A, fy: 2026, week, ty_sales: 1 })), sales_weeks: weeks.slice(-2).map((week) => ({ fy: 2026, week, week_end: today })) }, 'ECH100')
+    expect(shortHist.note).toMatch(/only 2 weeks of sales loaded.*at least 4/)
+    expect(new Set([none.note, noWeeks.note, unstocked.note, shortHist.note]).size).toBe(4)
+    const good = await run(data, 'ECH100')
+    expect(good.row_count).toBe(1); expect(good.note).toBeUndefined()
+  })
+  it('none of them claims stale inventory or a numerical failure', async () => {
+    for (const r of [await run(data, ''), await run(data, 'NOPE99')]) expect(r.note).not.toMatch(/out of date|stale|calculation|error/i)
+  })
+})
+
 describe('item_outlook: the vendor weeks win over the store target', () => {
   it('a vendor set to 13 weeks: 13 x 7.2 = 93.6 less 24 on hand needs 69.6, so 72 in boxes of 6; other vendors are unchanged', async () => {
     const withVendor = buildTools(fakeDb({ ...data, vendor_cover: [{ vendor_no: 'V1', cover_weeks: 13 }, { vendor_no: 'V2', cover_weeks: 2 }] }))

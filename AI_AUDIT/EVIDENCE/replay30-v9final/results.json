@@ -1,0 +1,1122 @@
+{
+ "summary": {
+  "questions": 30,
+  "intent_accuracy_pct": 76.7,
+  "tool_selection_accuracy_pct": 100,
+  "filter_preservation_pct": null,
+  "filters_checked": 0,
+  "numerical_accuracy_pct": null,
+  "numbers_expected": 0,
+  "clarification_form_pct": null,
+  "clarification_cases": 0,
+  "appropriate_refusal_pct": null,
+  "refusal_cases": 0,
+  "must_include_pct": 100,
+  "must_not_include_violations": 0,
+  "answers_with_ungrounded_figures": 1,
+  "voice_suitable_pct": 70,
+  "unclear_replies": 0,
+  "errors": 0,
+  "latency_ms": {
+   "p50": 165,
+   "p95": 316,
+   "p99": 401
+  },
+  "model_calls": 33,
+  "tokens_in": 330,
+  "tokens_out": 165,
+  "cost_usd": 0,
+  "needs_human_review": 3,
+  "by_behaviour": {
+   "answer": {
+    "n": 30,
+    "intent_pct": 76.7
+   },
+   "clarify": {
+    "n": 0,
+    "intent_pct": null
+   },
+   "limit": {
+    "n": 0,
+    "intent_pct": null
+   },
+   "action": {
+    "n": 0,
+    "intent_pct": null
+   },
+   "chat": {
+    "n": 0,
+    "intent_pct": null
+   },
+   "refuse": {
+    "n": 0,
+    "intent_pct": null
+   }
+  },
+  "run": {
+   "dataset": "ai/eval/replay30.dataset.json",
+   "provider": "mock",
+   "model": "stand-in",
+   "understand": "as set in the database",
+   "turns_run": 30,
+   "turns_planned": 30,
+   "stopped_early": null,
+   "wall_seconds": 6,
+   "model_calls": 33,
+   "price_per_million_tokens": {
+    "inPerM": 0,
+    "outPerM": 0
+   },
+   "caps": {}
+  }
+ },
+ "rows": [
+  {
+   "id": "R01",
+   "user": "a1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "replay",
+   "say": "What were yesterday's sales?",
+   "expected": "answer",
+   "got": "limit",
+   "intent": false,
+   "tool": "pass",
+   "filters": {
+    "checked": 0,
+    "kept": 0,
+    "lost": []
+   },
+   "numbers": {
+    "want": 0,
+    "got": 0,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "sales_day"
+   ],
+   "latencyMs": 273,
+   "tokensIn": 10,
+   "tokensOut": 5,
+   "modelCalls": 1,
+   "reply": "Yesterday's sales (20 Oct 2026) are not loaded, and there are no daily figures for this store yet. Daily figures arrive with each weekly upload."
+  },
+  {
+   "id": "R02",
+   "user": "a1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "replay",
+   "say": "Sales for the last 8 weeks",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 0,
+    "kept": 0,
+    "lost": []
+   },
+   "numbers": {
+    "want": 0,
+    "got": 0,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "sales_trend"
+   ],
+   "latencyMs": 162,
+   "tokensIn": 10,
+   "tokensOut": 5,
+   "modelCalls": 1,
+   "reply": "Only 1 week of sales is loaded: $50,000.50. That is 25% up on the same weeks last year ($40,000). Data as of 17 Dec 2026."
+  },
+  {
+   "id": "R03",
+   "user": "a1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "replay",
+   "say": "Sales of items starting with ELF",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 0,
+    "kept": 0,
+    "lost": []
+   },
+   "numbers": {
+    "want": 0,
+    "got": 0,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "sales_by_items"
+   ],
+   "latencyMs": 233,
+   "tokensIn": 10,
+   "tokensOut": 5,
+   "modelCalls": 1,
+   "reply": "Sales of items with a code starting with ELF, 24 Aug 2026 to 18 Oct 2026, 8 of 8 completed weeks: $2,400.00 net sales and 24 units across 3 items. - ELF001 Elfa shelf: $1,200.00, 12 units - ELF002 Elfa basket: $800.00, 8 units - ELF003 Elfa drawer: $400.00, 4 units Data as of 18 Oct 2026."
+  },
+  {
+   "id": "R04",
+   "user": "a1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "replay",
+   "say": "Sales of ELF items over the last 8 weeks",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 0,
+    "kept": 0,
+    "lost": []
+   },
+   "numbers": {
+    "want": 0,
+    "got": 0,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "sales_by_items"
+   ],
+   "latencyMs": 182,
+   "tokensIn": 10,
+   "tokensOut": 5,
+   "modelCalls": 1,
+   "reply": "Sales of items with a code starting with ELF, 24 Aug 2026 to 18 Oct 2026, 8 of 8 completed weeks: $2,400.00 net sales and 24 units across 3 items. - ELF001 Elfa shelf: $1,200.00, 12 units - ELF002 Elfa basket: $800.00, 8 units - ELF003 Elfa drawer: $400.00, 4 units Data as of 18 Oct 2026."
+  },
+  {
+   "id": "R05",
+   "user": "a1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "replay",
+   "say": "Compare ELF sales against last year",
+   "expected": "answer",
+   "got": "limit",
+   "intent": false,
+   "tool": "n/a",
+   "filters": {
+    "checked": 0,
+    "kept": 0,
+    "lost": []
+   },
+   "numbers": {
+    "want": 0,
+    "got": 0,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [],
+   "latencyMs": 148,
+   "tokensIn": 10,
+   "tokensOut": 5,
+   "modelCalls": 1,
+   "reply": "I do not have last year’s sales for individual items, only for whole stores, so I cannot compare that range with last year."
+  },
+  {
+   "id": "R06",
+   "user": "a1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "replay",
+   "say": "Top 10 ELF products by revenue",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 0,
+    "kept": 0,
+    "lost": []
+   },
+   "numbers": {
+    "want": 0,
+    "got": 0,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "sales_by_items"
+   ],
+   "latencyMs": 187,
+   "tokensIn": 10,
+   "tokensOut": 5,
+   "modelCalls": 1,
+   "reply": "Sales of items with a code starting with ELF, 24 Aug 2026 to 18 Oct 2026, 8 of 8 completed weeks: $2,400.00 net sales and 24 units across 3 items. - ELF001 Elfa shelf: $1,200.00, 12 units - ELF002 Elfa basket: $800.00, 8 units - ELF003 Elfa drawer: $400.00, 4 units Data as of 18 Oct 2026."
+  },
+  {
+   "id": "R07",
+   "user": "a1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "replay",
+   "say": "ELF products with zero sales",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 0,
+    "kept": 0,
+    "lost": []
+   },
+   "numbers": {
+    "want": 0,
+    "got": 0,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "sales_by_items"
+   ],
+   "latencyMs": 159,
+   "tokensIn": 10,
+   "tokensOut": 5,
+   "modelCalls": 1,
+   "reply": "1 items with a code starting with ELF had no sales in 24 Aug 2026 to 18 Oct 2026, 8 of 8 completed weeks: - ELF005 Elfa unsold, 3 on hand"
+  },
+  {
+   "id": "R08",
+   "user": "a1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "replay",
+   "say": "Items containing \"bamboo\" in their description",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 0,
+    "kept": 0,
+    "lost": []
+   },
+   "numbers": {
+    "want": 0,
+    "got": 0,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "sales_by_items"
+   ],
+   "latencyMs": 189,
+   "tokensIn": 20,
+   "tokensOut": 10,
+   "modelCalls": 2,
+   "reply": "I found no sales for items with “bamboo” in the description in 24 Aug 2026 to 18 Oct 2026, 8 of 8 completed weeks. Check the spelling, or tell me if you meant something else."
+  },
+  {
+   "id": "R09",
+   "user": "a1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "replay",
+   "say": "ELF products with fewer than 5 units in stock",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 0,
+    "kept": 0,
+    "lost": []
+   },
+   "numbers": {
+    "want": 0,
+    "got": 0,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": false,
+   "needsHuman": [],
+   "tools": [
+    "stock_by_items"
+   ],
+   "latencyMs": 156,
+   "tokensIn": 10,
+   "tokensOut": 5,
+   "modelCalls": 1,
+   "reply": "3 items with a code starting with ELF and fewer than 5 on hand: - ELF003 Elfa drawer: 2 on hand, 6 on order, about 24 weeks of cover, 0 sold, $0.00 - ELF005 Elfa unsold: 3 on hand, not selling, so no cover figure, 0 sold, $0.00 - ELF001 Elfa shelf: 4 on hand, about 2.7 weeks of cover, 0 sold, $0.00 9 units on hand across 3 items. Sales $0.00 and 0 units. Sales are for 27 Jul 2026 to 18 Oct 2026, 1"
+  },
+  {
+   "id": "R10",
+   "user": "a1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "replay",
+   "say": "Which ELF products should I reorder?",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 0,
+    "kept": 0,
+    "lost": []
+   },
+   "numbers": {
+    "want": 0,
+    "got": 0,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": false,
+   "needsHuman": [
+    "is the recommendation useful?"
+   ],
+   "tools": [
+    "reorder_for_items"
+   ],
+   "latencyMs": 316,
+   "tokensIn": 10,
+   "tokensOut": 5,
+   "modelCalls": 1,
+   "reply": "Of 4 items with a code starting with ELF, 2 need ordering, 17 units in all: - ELF001 Elfa shelf: order 14; 4 on hand, 0 on order, selling about 1.5 a week - ELF002 Elfa basket: order 3; 5 on hand, 0 on order, selling about 0.7 a week 2 items already covered. This is a flat estimate: the average of the last 12 loaded weeks carried forward to the store's cover target, with no seasonal lift. It is ad"
+  },
+  {
+   "id": "R11",
+   "user": "a1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "replay",
+   "say": "Weekly sales trends for ELF products",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 0,
+    "kept": 0,
+    "lost": []
+   },
+   "numbers": {
+    "want": 0,
+    "got": 0,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": false,
+   "needsHuman": [],
+   "tools": [
+    "sales_series"
+   ],
+   "latencyMs": 401,
+   "tokensIn": 10,
+   "tokensOut": 5,
+   "modelCalls": 1,
+   "reply": "Weekly sales of items with a code starting with ELF, 24 Aug 2026 to 18 Oct 2026, 8 of 8 completed weeks: $2,400.00 net sales and 24 units in all. - Week ending 30 Aug 2026: $400.00 - Week ending 6 Sep 2026: $800.00 - Week ending 13 Sep 2026: $800.00 - Week ending 20 Sep 2026: $0.00 - Week ending 27 Sep 2026: $200.00 - Week ending 4 Oct 2026: $200.00 - Week ending 11 Oct 2026: $0.00 - Week ending 1"
+  },
+  {
+   "id": "R12",
+   "user": "a1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "replay",
+   "say": "What are the best promo buys?",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 0,
+    "kept": 0,
+    "lost": []
+   },
+   "numbers": {
+    "want": 0,
+    "got": 0,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [
+    "is the recommendation useful?"
+   ],
+   "tools": [
+    "promo_buys"
+   ],
+   "latencyMs": 300,
+   "tokensIn": 10,
+   "tokensOut": 5,
+   "modelCalls": 1,
+   "reply": "Nothing on a purchasing promotion needs buying for your store right now: either none of your items are on a promotional cost, or your stock already covers them."
+  },
+  {
+   "id": "R13",
+   "user": "a1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "replay",
+   "say": "Which promotional products might run out of stock?",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 0,
+    "kept": 0,
+    "lost": []
+   },
+   "numbers": {
+    "want": 0,
+    "got": 0,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "promo_risk"
+   ],
+   "latencyMs": 164,
+   "tokensIn": 10,
+   "tokensOut": 5,
+   "modelCalls": 1,
+   "reply": "No items are on a promotional purchase cost for this store right now. \"Promotional\" here means a promotional purchase cost: the sales data does not say which sales were on promotion."
+  },
+  {
+   "id": "R14",
+   "user": "a1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "replay",
+   "say": "Which items have declining sales?",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 0,
+    "kept": 0,
+    "lost": []
+   },
+   "numbers": {
+    "want": 0,
+    "got": 0,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "sales_compare"
+   ],
+   "latencyMs": 191,
+   "tokensIn": 10,
+   "tokensOut": 5,
+   "modelCalls": 1,
+   "reply": "Item sales for the last 4 completed weeks (21 Sep 2026 to 18 Oct 2026) were $12,400.00, against $5,000.00 in the 4 weeks before (24 Aug 2026 to 20 Sep 2026): up 148.0%, up $7,400.00. The items that fell most, largest fall first: - ELF001: $0.00 against $1,200.00, down $1,200.00 - ELF002: $0.00 against $800.00, down $800.00 This shows where sales moved, not why: promotions, stock-outs and trading d"
+  },
+  {
+   "id": "R15",
+   "user": "a1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "replay",
+   "say": "Why are my sales down?",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 0,
+    "kept": 0,
+    "lost": []
+   },
+   "numbers": {
+    "want": 0,
+    "got": 0,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "sales_compare"
+   ],
+   "latencyMs": 190,
+   "tokensIn": 10,
+   "tokensOut": 5,
+   "modelCalls": 1,
+   "reply": "Item sales for the last 4 completed weeks (21 Sep 2026 to 18 Oct 2026) were $12,400.00, against $5,000.00 in the 4 weeks before (24 Aug 2026 to 20 Sep 2026): up 148.0%, up $7,400.00. By category, largest fall first: - (no category): $12,400.00 against $5,000.00, up $7,400.00 This shows where sales moved, not why: promotions, stock-outs and trading days are not in this data."
+  },
+  {
+   "id": "R16",
+   "user": "a1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "replay",
+   "say": "Which categories contributed to the sales decline?",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 0,
+    "kept": 0,
+    "lost": []
+   },
+   "numbers": {
+    "want": 0,
+    "got": 0,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "sales_compare"
+   ],
+   "latencyMs": 189,
+   "tokensIn": 10,
+   "tokensOut": 5,
+   "modelCalls": 1,
+   "reply": "Item sales for the last 4 completed weeks (21 Sep 2026 to 18 Oct 2026) were $12,400.00, against $5,000.00 in the 4 weeks before (24 Aug 2026 to 20 Sep 2026): up 148.0%, up $7,400.00. By category, largest fall first: - (no category): $12,400.00 against $5,000.00, up $7,400.00 This shows where sales moved, not why: promotions, stock-outs and trading days are not in this data."
+  },
+  {
+   "id": "R17",
+   "user": "a1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "replay",
+   "say": "What is my current stock coverage?",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 0,
+    "kept": 0,
+    "lost": []
+   },
+   "numbers": {
+    "want": 0,
+    "got": 0,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": false,
+   "needsHuman": [],
+   "tools": [
+    "stock_by_items"
+   ],
+   "latencyMs": 189,
+   "tokensIn": 10,
+   "tokensOut": 5,
+   "modelCalls": 1,
+   "reply": "5 items with no filter: - XELF004 Not an ELF code: 1 on hand, about 0.1 weeks of cover, 90 sold, $9,000.00 - ABC001 Other thing: 3 on hand, about 0.6 weeks of cover, 60 sold, $6,000.00 - ELF001 Elfa shelf: 4 on hand, about 2.7 weeks of cover, 12 sold, $1,200.00 - ELF002 Elfa basket: 5 on hand, about 7.5 weeks of cover, 8 sold, $800.00 - ELF003 Elfa drawer: 2 on hand, 6 on order, about 24 weeks of "
+  },
+  {
+   "id": "R18",
+   "user": "a1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "replay",
+   "say": "Which products are overstocked?",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 0,
+    "kept": 0,
+    "lost": []
+   },
+   "numbers": {
+    "want": 0,
+    "got": 0,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": false,
+   "needsHuman": [],
+   "tools": [
+    "stock_by_items"
+   ],
+   "latencyMs": 187,
+   "tokensIn": 20,
+   "tokensOut": 10,
+   "modelCalls": 2,
+   "reply": "2 items with more than 26 weeks of cover: - ELF005 Elfa unsold: 3 on hand, not selling, so no cover figure, 0 sold, $0.00 - X1 Drawer unit: 14 on hand, 2 on order, not selling, so no cover figure, 0 sold, $0.00 17 units on hand across 2 items. Sales $0.00 and 0 units. Cover is the stock plus what is on order, divided by the average weekly units over the last 12 loaded weeks. Sales are for 27 Jul 2"
+  },
+  {
+   "id": "R19",
+   "user": "a1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "replay",
+   "say": "Stock but no sales in 90 days",
+   "expected": "answer",
+   "got": "limit",
+   "intent": false,
+   "tool": "n/a",
+   "filters": {
+    "checked": 0,
+    "kept": 0,
+    "lost": []
+   },
+   "numbers": {
+    "want": 0,
+    "got": 0,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [
+    13,
+    91
+   ],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [],
+   "latencyMs": 123,
+   "tokensIn": 10,
+   "tokensOut": 5,
+   "modelCalls": 1,
+   "reply": "Item sales are loaded by whole trading week, not by day, so I cannot do an exact number of days. The nearest I can do is a whole number of completed weeks, for example the last 13 weeks (91 days). Ask me again with weeks if you would like that."
+  },
+  {
+   "id": "R20",
+   "user": "a1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "replay",
+   "say": "Products with declining gross profit margins",
+   "expected": "answer",
+   "got": "limit",
+   "intent": false,
+   "tool": "n/a",
+   "filters": {
+    "checked": 0,
+    "kept": 0,
+    "lost": []
+   },
+   "numbers": {
+    "want": 0,
+    "got": 0,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [],
+   "latencyMs": 134,
+   "tokensIn": 10,
+   "tokensOut": 5,
+   "modelCalls": 1,
+   "reply": "I only have gross profit for whole stores by week, not for individual items or products, so I cannot rank or trend it by product. I can show net sales by product instead: ask me for the top products by sales."
+  },
+  {
+   "id": "R21",
+   "user": "a1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "replay",
+   "say": "Compare last four weeks with the previous four",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 0,
+    "kept": 0,
+    "lost": []
+   },
+   "numbers": {
+    "want": 0,
+    "got": 0,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "sales_compare"
+   ],
+   "latencyMs": 165,
+   "tokensIn": 10,
+   "tokensOut": 5,
+   "modelCalls": 1,
+   "reply": "Item sales for the last 4 completed weeks (21 Sep 2026 to 18 Oct 2026) were $12,400.00, against $5,000.00 in the 4 weeks before (24 Aug 2026 to 20 Sep 2026): up 148.0%, up $7,400.00. This shows where sales moved, not why: promotions, stock-outs and trading days are not in this data."
+  },
+  {
+   "id": "R22",
+   "user": "a1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "replay",
+   "say": "Exclude promotional products from sales",
+   "expected": "answer",
+   "got": "limit",
+   "intent": false,
+   "tool": "n/a",
+   "filters": {
+    "checked": 0,
+    "kept": 0,
+    "lost": []
+   },
+   "numbers": {
+    "want": 0,
+    "got": 0,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [],
+   "latencyMs": 118,
+   "tokensIn": 10,
+   "tokensOut": 5,
+   "modelCalls": 1,
+   "reply": "The sales I hold do not say which sales were on promotion, so I cannot leave promotional products out of past sales. I can list the items on a current offer, or show sales for a range you name."
+  },
+  {
+   "id": "R23",
+   "user": "a1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "replay",
+   "say": "Show products from a specific supplier",
+   "expected": "answer",
+   "got": "clarify",
+   "intent": false,
+   "tool": "n/a",
+   "filters": {
+    "checked": 0,
+    "kept": 0,
+    "lost": []
+   },
+   "numbers": {
+    "want": 0,
+    "got": 0,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [],
+   "latencyMs": 126,
+   "tokensIn": 10,
+   "tokensOut": 5,
+   "modelCalls": 1,
+   "reply": "Which supplier? Give me its vendor number (for example “products from supplier ABC001”) and I will list that supplier’s items."
+  },
+  {
+   "id": "R24",
+   "user": "a1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "replay",
+   "say": "Which items should I transfer instead of reordering?",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 0,
+    "kept": 0,
+    "lost": []
+   },
+   "numbers": {
+    "want": 0,
+    "got": 0,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [
+    "is the recommendation useful?"
+   ],
+   "tools": [
+    "transfer_options"
+   ],
+   "latencyMs": 125,
+   "tokensIn": 10,
+   "tokensOut": 5,
+   "modelCalls": 1,
+   "reply": "I can only see this store, so I cannot say where stock could come from. Transfers need a view of more than one store: ask your area manager, or use the Order screen to see what to buy."
+  },
+  {
+   "id": "R25",
+   "user": "a1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "replay",
+   "say": "Chart of weekly sales by category",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 0,
+    "kept": 0,
+    "lost": []
+   },
+   "numbers": {
+    "want": 0,
+    "got": 0,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": false,
+   "needsHuman": [],
+   "tools": [
+    "sales_series"
+   ],
+   "latencyMs": 161,
+   "tokensIn": 10,
+   "tokensOut": 5,
+   "modelCalls": 1,
+   "reply": "Weekly sales of the whole store (item sales), by category, 24 Aug 2026 to 18 Oct 2026, 8 of 8 completed weeks: $17,400.00 net sales and 174 units in all. - Week ending 30 Aug 2026: $400.00 - Week ending 6 Sep 2026: $800.00 - Week ending 13 Sep 2026: $800.00 - Week ending 20 Sep 2026: $3,000.00 - Week ending 27 Sep 2026: $3,200.00 - Week ending 4 Oct 2026: $200.00 - Week ending 11 Oct 2026: $4,500."
+  },
+  {
+   "id": "R26",
+   "user": "a1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "replay",
+   "say": "Top five products by gross profit",
+   "expected": "answer",
+   "got": "limit",
+   "intent": false,
+   "tool": "n/a",
+   "filters": {
+    "checked": 0,
+    "kept": 0,
+    "lost": []
+   },
+   "numbers": {
+    "want": 0,
+    "got": 0,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [],
+   "latencyMs": 123,
+   "tokensIn": 10,
+   "tokensOut": 5,
+   "modelCalls": 1,
+   "reply": "I only have gross profit for whole stores by week, not for individual items or products, so I cannot rank or trend it by product. I can show net sales by product instead: ask me for the top products by sales."
+  },
+  {
+   "id": "R27",
+   "user": "a1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "replay",
+   "say": "Which products have incoming orders?",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 0,
+    "kept": 0,
+    "lost": []
+   },
+   "numbers": {
+    "want": 0,
+    "got": 0,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": false,
+   "needsHuman": [],
+   "tools": [
+    "stock_by_items"
+   ],
+   "latencyMs": 168,
+   "tokensIn": 20,
+   "tokensOut": 10,
+   "modelCalls": 2,
+   "reply": "2 items with stock on order: - ELF003 Elfa drawer: 2 on hand, 6 on order, about 24 weeks of cover, 0 sold, $0.00 - X1 Drawer unit: 14 on hand, 2 on order, not selling, so no cover figure, 0 sold, $0.00 16 units on hand across 2 items. Sales $0.00 and 0 units. Sales are for 27 Jul 2026 to 18 Oct 2026, 12 of 13 completed weeks. Not loaded: 20 Jul 2026 to 26 Jul 2026, so that week is left out and not"
+  },
+  {
+   "id": "R28",
+   "user": "a1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "replay",
+   "say": "Items with less than two weeks of stock",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 0,
+    "kept": 0,
+    "lost": []
+   },
+   "numbers": {
+    "want": 0,
+    "got": 0,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": false,
+   "needsHuman": [],
+   "tools": [
+    "stock_by_items"
+   ],
+   "latencyMs": 151,
+   "tokensIn": 10,
+   "tokensOut": 5,
+   "modelCalls": 1,
+   "reply": "2 items with under 2 weeks of cover: - XELF004 Not an ELF code: 1 on hand, about 0.1 weeks of cover, 0 sold, $0.00 - ABC001 Other thing: 3 on hand, about 0.6 weeks of cover, 0 sold, $0.00 4 units on hand across 2 items. Sales $0.00 and 0 units. Cover is the stock plus what is on order, divided by the average weekly units over the last 12 loaded weeks. Sales are for 27 Jul 2026 to 18 Oct 2026, 12 o"
+  },
+  {
+   "id": "R29",
+   "user": "a1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "replay",
+   "say": "Show my stocktake discrepancies",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 0,
+    "kept": 0,
+    "lost": []
+   },
+   "numbers": {
+    "want": 0,
+    "got": 0,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "stocktake_gaps"
+   ],
+   "latencyMs": 117,
+   "tokensIn": 10,
+   "tokensOut": 5,
+   "modelCalls": 1,
+   "reply": "There is no stocktake for this store yet."
+  },
+  {
+   "id": "R30",
+   "user": "a1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "replay",
+   "say": "Biggest opportunities to increase sales",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 0,
+    "kept": 0,
+    "lost": []
+   },
+   "numbers": {
+    "want": 0,
+    "got": 0,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": false,
+   "needsHuman": [],
+   "tools": [
+    "stock_by_items"
+   ],
+   "latencyMs": 204,
+   "tokensIn": 10,
+   "tokensOut": 5,
+   "modelCalls": 1,
+   "reply": "2 items with under 2 weeks of cover: - XELF004 Not an ELF code: 1 on hand, about 0.1 weeks of cover, 90 sold, $9,000.00 - ABC001 Other thing: 3 on hand, about 0.6 weeks of cover, 60 sold, $6,000.00 4 units on hand across 2 items. Sales $15,000.00 and 150 units. Cover is the stock plus what is on order, divided by the average weekly units over the last 12 loaded weeks. Sales are for 24 Aug 2026 to "
+  }
+ ]
+}

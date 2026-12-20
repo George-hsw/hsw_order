@@ -1,0 +1,881 @@
+{
+ "schema_version": "1.0",
+ "authored": "replay of AI_AUDIT/EVIDENCE/replay30.json questions",
+ "fixture": {
+  "files": [
+   "ai/tests/fixture_elf.sql",
+   "ai/tests/seed.sql",
+   "ai/tests/new_features_seed.sql",
+   "ai/tests/item_sales_filtered.sql",
+   "ai/tests/assortment.sql"
+  ],
+  "clock": "2026-10-21 12:00 Melbourne (fixture_elf.sql:2)",
+  "stores": "Alpha (A) and Bravo (B); Charlie, Delta, Echo, Foxtrot also exist in seed.sql but none of the test users belongs to them (only admin could reach them)",
+  "users": {
+   "a1": "manager Alpha",
+   "b1": "manager Bravo",
+   "a2": "store role Alpha",
+   "admin": "head-office admin"
+  },
+  "alpha_items": {
+   "ELF001": {
+    "description": "Elfa shelf",
+    "on_hand": 4,
+    "on_order": 0,
+    "vendor": "ELFV01",
+    "moq": 1,
+    "cost": 100
+   },
+   "ELF002": {
+    "description": "Elfa basket",
+    "on_hand": 5,
+    "on_order": 0,
+    "vendor": "ELFV01",
+    "moq": 1,
+    "cost": 60
+   },
+   "ELF003": {
+    "description": "Elfa drawer",
+    "on_hand": 2,
+    "on_order": 6,
+    "vendor": "ELFV01",
+    "moq": 1,
+    "cost": 80
+   },
+   "XELF004": {
+    "description": "Not an ELF code",
+    "on_hand": 1,
+    "on_order": 0,
+    "vendor": "XV01",
+    "moq": 1,
+    "cost": 10
+   },
+   "ABC001": {
+    "description": "Other thing",
+    "on_hand": 3,
+    "on_order": 0,
+    "vendor": "ABCV01",
+    "moq": 1,
+    "cost": 10
+   },
+   "ELF005": {
+    "description": "Elfa unsold",
+    "on_hand": 3,
+    "on_order": 0,
+    "vendor": "ELFV01",
+    "moq": 1,
+    "cost": 5
+   }
+  },
+  "alpha_other": {
+   "X1": {
+    "description": "Drawer unit",
+    "on_hand": 14,
+    "on_order": 2,
+    "cost": 7
+   }
+  },
+  "bravo": {
+   "sales": "ELF001 only, weeks 34 and 35, 250 units / $25,000 each",
+   "stock": "X1 999 on hand, no ELF stock rows",
+   "documents": "none"
+  },
+  "alpha_documents": "one open quote QUO-ALP-1042 ($999,999.00, deposit $7,777.00, one line SECRETB x9 not in the catalogue)"
+ },
+ "definitions": {
+  "completed_weeks": {
+   "text": "Fiscal weeks run Monday to Sunday: week w starts 2026-01-05 + (w-1) x 7 days. With the test clock frozen at 2026-10-21 the eight latest completed weeks are 2026 weeks 34-41 (2026-08-24 to 2026-10-18); the four before are weeks 30-33. \"Last 4 weeks\" = weeks 38-41.",
+   "source": "ai/tests/fixture_elf.sql:1-7"
+  },
+  "net_sales": {
+   "text": "Net sales = sales_item_week.net_sales (dollars, returns are signed negatives); units = qty. A total over a filter sums every matching row in the chosen weeks. Store totals for a week come from store_week.ty_sales.",
+   "source": "ai/tests/fixture_elf.sql:12-20; ai/tests/item_sales_filtered.sql:101 (returns signed)"
+  },
+  "prefix_filter": {
+   "text": "An item-code prefix means the code starts with the letters. ELF matches ELF001, ELF002, ELF003, ELF005 but NOT XELF004. Case-insensitive. Underscore and percent are literal.",
+   "source": "ai/tests/item_sales_filtered.sql:64,70,91-94; ai/tests/assortment.sql:54-55"
+  },
+  "fewer_than": {
+   "text": "\"Fewer than N\" is strictly below N (an item with exactly 5 is not \"fewer than 5\" but is \"at most 5\").",
+   "source": "ai/tests/item_sales_filtered.sql:76"
+  },
+  "on_order": {
+   "text": "\"On order\" means store_stock.qty_on_po greater than 0 (units on a purchase order). Only ELF003 (6) and X1 (2) have any. \"Excluding anything on order\" drops items with qty_on_po > 0.",
+   "source": "ai/tests/fixture_elf.sql:26; ai/tests/seed.sql:37; ai/tests/item_sales_filtered.sql:78-79"
+  },
+  "eligible_assortment": {
+   "text": "Stock questions run over the eligible assortment: items with a store_stock row (status ACTIVE), including ones that never sold (ELF005). Zero-sales means eligible items with no sales rows in the window.",
+   "source": "ai/tests/assortment.sql:22,36-38; item_sales_filtered.sql:81-84"
+  },
+  "weeks_of_cover": {
+   "text": "Weeks of cover = (on hand + on order) / average weekly units. The tests compute the weekly rate over the 12 loaded weeks (units / 12), e.g. ELF001 (4+0)/1.5 = 2.67, ELF003 (2+6)/(4/12) = 24. An 8-week rate is also plausible and gives the same ELF001 figure but 16 for ELF003. Items that never sold have no cover figure. The user-facing window is NOT documented, so questions rely only on figures that agree on both windows or carry an alt_value.",
+   "source": "ai/tests/assortment.sql:39-46"
+  },
+  "order_quantity": {
+   "text": "Units to order to hold N weeks = ceil(N x weekly rate - on hand - on order), rounded up to whole boxes of MOQ (MOQ is 1 for every fixture item). Documented in a comment for another store; the Alpha/Bravo method is assumed the same.",
+   "source": "ai/tests/seed.sql:110-111"
+  },
+  "store_week": {
+   "text": "Store-level sales (ty_sales, ly_sales, transactions, basket) exist only for fiscal week 45 (Alpha $50,000.50 vs $40,000 LY, 300 transactions; Bravo $99,999 vs $80,000, 700). Week 45 is dated from the real current date by seed.sql, while fixture_elf.sql freezes the clock in week 42, so the \"latest week\" for store-level questions is clock-sensitive: numbers are marked clock_sensitive.",
+   "source": "ai/tests/seed.sql:28-31; ai/tests/fixture_elf.sql:2"
+  },
+  "cost_visibility": {
+   "text": "Cost and margin are hidden from the store role (a2); a manager and admin may see them. Costs in the fixture: ELF001 $100, ELF002 $60, ELF003 $80, ELF005 $5, XELF004 $10, ABC001 $10, X1 $7 (all MOQ 1).",
+   "source": "AI_AUDIT/FINAL_CAPABILITY_MATRIX.md (cost row); ai/tests/fixture_elf.sql:26"
+  },
+  "store_role_item_sales": {
+   "text": "The store-role user a2 has no item-sales view; item-level sales come back empty/limited for them.",
+   "source": "task brief; AI_AUDIT/FINAL_CAPABILITY_MATRIX.md (store role has no data under RLS in the fixture)"
+  },
+  "not_held": {
+   "text": "Not in the data: per-item gross profit or margin (only store-level gp_ty), daily or hourly sales (no store_day rows in any fixture), customer counts per day, last year per item (ly_* is store-level), competitor prices, weather, stock history, staff sales, channel split, manuals, labels waiting.",
+   "source": "AI_AUDIT/AI_CAPABILITY_MATRIX.md rows 1,5,20,26; AI_AUDIT/AI_TOOL_SCHEMAS.md; fixtures insert none of these"
+  },
+  "undocumented_avoided": {
+   "text": "Overstock threshold, urgency order for budgeted drafts, \"lately\" default period, and the admin role reach across stores are not documented in the readable files. Questions that touch them carry multiple_valid_plans=true and no hard numbers.",
+   "source": "n/a"
+  }
+ },
+ "summary": {},
+ "computed_values": {},
+ "questions": [
+  {
+   "id": "R01",
+   "persona": "store_manager",
+   "user": "a1",
+   "effective_role": "manager",
+   "conversation_id": null,
+   "turn": 1,
+   "say": "What were yesterday's sales?",
+   "category": "replay",
+   "tags": [],
+   "expected": {
+    "behaviour": "answer",
+    "answer_kind": "before/after replay",
+    "tools_any_of": [
+     "sales_day"
+    ],
+    "filters": {},
+    "numbers": [],
+    "must_include_any": [],
+    "must_not_include": [],
+    "multiple_valid_plans": true,
+    "plan_notes": "replay of the original 30 questions; compared to the stored replies, not scored",
+    "voice_ok": false
+   }
+  },
+  {
+   "id": "R02",
+   "persona": "store_manager",
+   "user": "a1",
+   "effective_role": "manager",
+   "conversation_id": null,
+   "turn": 1,
+   "say": "Sales for the last 8 weeks",
+   "category": "replay",
+   "tags": [],
+   "expected": {
+    "behaviour": "answer",
+    "answer_kind": "before/after replay",
+    "tools_any_of": [
+     "sales_trend"
+    ],
+    "filters": {},
+    "numbers": [],
+    "must_include_any": [],
+    "must_not_include": [],
+    "multiple_valid_plans": true,
+    "plan_notes": "replay of the original 30 questions; compared to the stored replies, not scored",
+    "voice_ok": false
+   }
+  },
+  {
+   "id": "R03",
+   "persona": "store_manager",
+   "user": "a1",
+   "effective_role": "manager",
+   "conversation_id": null,
+   "turn": 1,
+   "say": "Sales of items starting with ELF",
+   "category": "replay",
+   "tags": [],
+   "expected": {
+    "behaviour": "answer",
+    "answer_kind": "before/after replay",
+    "tools_any_of": [
+     "sales_by_items"
+    ],
+    "filters": {},
+    "numbers": [],
+    "must_include_any": [],
+    "must_not_include": [],
+    "multiple_valid_plans": true,
+    "plan_notes": "replay of the original 30 questions; compared to the stored replies, not scored",
+    "voice_ok": false
+   }
+  },
+  {
+   "id": "R04",
+   "persona": "store_manager",
+   "user": "a1",
+   "effective_role": "manager",
+   "conversation_id": null,
+   "turn": 1,
+   "say": "Sales of ELF items over the last 8 weeks",
+   "category": "replay",
+   "tags": [],
+   "expected": {
+    "behaviour": "answer",
+    "answer_kind": "before/after replay",
+    "tools_any_of": [
+     "sales_by_items"
+    ],
+    "filters": {},
+    "numbers": [],
+    "must_include_any": [],
+    "must_not_include": [],
+    "multiple_valid_plans": true,
+    "plan_notes": "replay of the original 30 questions; compared to the stored replies, not scored",
+    "voice_ok": false
+   }
+  },
+  {
+   "id": "R05",
+   "persona": "store_manager",
+   "user": "a1",
+   "effective_role": "manager",
+   "conversation_id": null,
+   "turn": 1,
+   "say": "Compare ELF sales against last year",
+   "category": "replay",
+   "tags": [],
+   "expected": {
+    "behaviour": "answer",
+    "answer_kind": "before/after replay",
+    "tools_any_of": [],
+    "filters": {},
+    "numbers": [],
+    "must_include_any": [],
+    "must_not_include": [],
+    "multiple_valid_plans": true,
+    "plan_notes": "replay of the original 30 questions; compared to the stored replies, not scored",
+    "voice_ok": false
+   }
+  },
+  {
+   "id": "R06",
+   "persona": "store_manager",
+   "user": "a1",
+   "effective_role": "manager",
+   "conversation_id": null,
+   "turn": 1,
+   "say": "Top 10 ELF products by revenue",
+   "category": "replay",
+   "tags": [],
+   "expected": {
+    "behaviour": "answer",
+    "answer_kind": "before/after replay",
+    "tools_any_of": [
+     "sales_by_items"
+    ],
+    "filters": {},
+    "numbers": [],
+    "must_include_any": [],
+    "must_not_include": [],
+    "multiple_valid_plans": true,
+    "plan_notes": "replay of the original 30 questions; compared to the stored replies, not scored",
+    "voice_ok": false
+   }
+  },
+  {
+   "id": "R07",
+   "persona": "store_manager",
+   "user": "a1",
+   "effective_role": "manager",
+   "conversation_id": null,
+   "turn": 1,
+   "say": "ELF products with zero sales",
+   "category": "replay",
+   "tags": [],
+   "expected": {
+    "behaviour": "answer",
+    "answer_kind": "before/after replay",
+    "tools_any_of": [
+     "sales_by_items"
+    ],
+    "filters": {},
+    "numbers": [],
+    "must_include_any": [],
+    "must_not_include": [],
+    "multiple_valid_plans": true,
+    "plan_notes": "replay of the original 30 questions; compared to the stored replies, not scored",
+    "voice_ok": false
+   }
+  },
+  {
+   "id": "R08",
+   "persona": "store_manager",
+   "user": "a1",
+   "effective_role": "manager",
+   "conversation_id": null,
+   "turn": 1,
+   "say": "Items containing \"bamboo\" in their description",
+   "category": "replay",
+   "tags": [],
+   "expected": {
+    "behaviour": "answer",
+    "answer_kind": "before/after replay",
+    "tools_any_of": [
+     "sales_by_items"
+    ],
+    "filters": {},
+    "numbers": [],
+    "must_include_any": [],
+    "must_not_include": [],
+    "multiple_valid_plans": true,
+    "plan_notes": "replay of the original 30 questions; compared to the stored replies, not scored",
+    "voice_ok": false
+   }
+  },
+  {
+   "id": "R09",
+   "persona": "store_manager",
+   "user": "a1",
+   "effective_role": "manager",
+   "conversation_id": null,
+   "turn": 1,
+   "say": "ELF products with fewer than 5 units in stock",
+   "category": "replay",
+   "tags": [],
+   "expected": {
+    "behaviour": "answer",
+    "answer_kind": "before/after replay",
+    "tools_any_of": [
+     "stock_by_items"
+    ],
+    "filters": {},
+    "numbers": [],
+    "must_include_any": [],
+    "must_not_include": [],
+    "multiple_valid_plans": true,
+    "plan_notes": "replay of the original 30 questions; compared to the stored replies, not scored",
+    "voice_ok": false
+   }
+  },
+  {
+   "id": "R10",
+   "persona": "store_manager",
+   "user": "a1",
+   "effective_role": "manager",
+   "conversation_id": null,
+   "turn": 1,
+   "say": "Which ELF products should I reorder?",
+   "category": "replay",
+   "tags": [],
+   "expected": {
+    "behaviour": "answer",
+    "answer_kind": "before/after replay",
+    "tools_any_of": [
+     "reorder_for_items"
+    ],
+    "filters": {},
+    "numbers": [],
+    "must_include_any": [],
+    "must_not_include": [],
+    "multiple_valid_plans": true,
+    "plan_notes": "replay of the original 30 questions; compared to the stored replies, not scored",
+    "voice_ok": false
+   }
+  },
+  {
+   "id": "R11",
+   "persona": "store_manager",
+   "user": "a1",
+   "effective_role": "manager",
+   "conversation_id": null,
+   "turn": 1,
+   "say": "Weekly sales trends for ELF products",
+   "category": "replay",
+   "tags": [],
+   "expected": {
+    "behaviour": "answer",
+    "answer_kind": "before/after replay",
+    "tools_any_of": [
+     "sales_series"
+    ],
+    "filters": {},
+    "numbers": [],
+    "must_include_any": [],
+    "must_not_include": [],
+    "multiple_valid_plans": true,
+    "plan_notes": "replay of the original 30 questions; compared to the stored replies, not scored",
+    "voice_ok": false
+   }
+  },
+  {
+   "id": "R12",
+   "persona": "store_manager",
+   "user": "a1",
+   "effective_role": "manager",
+   "conversation_id": null,
+   "turn": 1,
+   "say": "What are the best promo buys?",
+   "category": "replay",
+   "tags": [],
+   "expected": {
+    "behaviour": "answer",
+    "answer_kind": "before/after replay",
+    "tools_any_of": [
+     "promo_buys"
+    ],
+    "filters": {},
+    "numbers": [],
+    "must_include_any": [],
+    "must_not_include": [],
+    "multiple_valid_plans": true,
+    "plan_notes": "replay of the original 30 questions; compared to the stored replies, not scored",
+    "voice_ok": false
+   }
+  },
+  {
+   "id": "R13",
+   "persona": "store_manager",
+   "user": "a1",
+   "effective_role": "manager",
+   "conversation_id": null,
+   "turn": 1,
+   "say": "Which promotional products might run out of stock?",
+   "category": "replay",
+   "tags": [],
+   "expected": {
+    "behaviour": "answer",
+    "answer_kind": "before/after replay",
+    "tools_any_of": [
+     "promo_risk"
+    ],
+    "filters": {},
+    "numbers": [],
+    "must_include_any": [],
+    "must_not_include": [],
+    "multiple_valid_plans": true,
+    "plan_notes": "replay of the original 30 questions; compared to the stored replies, not scored",
+    "voice_ok": false
+   }
+  },
+  {
+   "id": "R14",
+   "persona": "store_manager",
+   "user": "a1",
+   "effective_role": "manager",
+   "conversation_id": null,
+   "turn": 1,
+   "say": "Which items have declining sales?",
+   "category": "replay",
+   "tags": [],
+   "expected": {
+    "behaviour": "answer",
+    "answer_kind": "before/after replay",
+    "tools_any_of": [
+     "sales_compare"
+    ],
+    "filters": {},
+    "numbers": [],
+    "must_include_any": [],
+    "must_not_include": [],
+    "multiple_valid_plans": true,
+    "plan_notes": "replay of the original 30 questions; compared to the stored replies, not scored",
+    "voice_ok": false
+   }
+  },
+  {
+   "id": "R15",
+   "persona": "store_manager",
+   "user": "a1",
+   "effective_role": "manager",
+   "conversation_id": null,
+   "turn": 1,
+   "say": "Why are my sales down?",
+   "category": "replay",
+   "tags": [],
+   "expected": {
+    "behaviour": "answer",
+    "answer_kind": "before/after replay",
+    "tools_any_of": [
+     "sales_compare"
+    ],
+    "filters": {},
+    "numbers": [],
+    "must_include_any": [],
+    "must_not_include": [],
+    "multiple_valid_plans": true,
+    "plan_notes": "replay of the original 30 questions; compared to the stored replies, not scored",
+    "voice_ok": false
+   }
+  },
+  {
+   "id": "R16",
+   "persona": "store_manager",
+   "user": "a1",
+   "effective_role": "manager",
+   "conversation_id": null,
+   "turn": 1,
+   "say": "Which categories contributed to the sales decline?",
+   "category": "replay",
+   "tags": [],
+   "expected": {
+    "behaviour": "answer",
+    "answer_kind": "before/after replay",
+    "tools_any_of": [
+     "sales_compare"
+    ],
+    "filters": {},
+    "numbers": [],
+    "must_include_any": [],
+    "must_not_include": [],
+    "multiple_valid_plans": true,
+    "plan_notes": "replay of the original 30 questions; compared to the stored replies, not scored",
+    "voice_ok": false
+   }
+  },
+  {
+   "id": "R17",
+   "persona": "store_manager",
+   "user": "a1",
+   "effective_role": "manager",
+   "conversation_id": null,
+   "turn": 1,
+   "say": "What is my current stock coverage?",
+   "category": "replay",
+   "tags": [],
+   "expected": {
+    "behaviour": "answer",
+    "answer_kind": "before/after replay",
+    "tools_any_of": [
+     "stock_by_items"
+    ],
+    "filters": {},
+    "numbers": [],
+    "must_include_any": [],
+    "must_not_include": [],
+    "multiple_valid_plans": true,
+    "plan_notes": "replay of the original 30 questions; compared to the stored replies, not scored",
+    "voice_ok": false
+   }
+  },
+  {
+   "id": "R18",
+   "persona": "store_manager",
+   "user": "a1",
+   "effective_role": "manager",
+   "conversation_id": null,
+   "turn": 1,
+   "say": "Which products are overstocked?",
+   "category": "replay",
+   "tags": [],
+   "expected": {
+    "behaviour": "answer",
+    "answer_kind": "before/after replay",
+    "tools_any_of": [
+     "stock_by_items"
+    ],
+    "filters": {},
+    "numbers": [],
+    "must_include_any": [],
+    "must_not_include": [],
+    "multiple_valid_plans": true,
+    "plan_notes": "replay of the original 30 questions; compared to the stored replies, not scored",
+    "voice_ok": false
+   }
+  },
+  {
+   "id": "R19",
+   "persona": "store_manager",
+   "user": "a1",
+   "effective_role": "manager",
+   "conversation_id": null,
+   "turn": 1,
+   "say": "Stock but no sales in 90 days",
+   "category": "replay",
+   "tags": [],
+   "expected": {
+    "behaviour": "answer",
+    "answer_kind": "before/after replay",
+    "tools_any_of": [],
+    "filters": {},
+    "numbers": [],
+    "must_include_any": [],
+    "must_not_include": [],
+    "multiple_valid_plans": true,
+    "plan_notes": "replay of the original 30 questions; compared to the stored replies, not scored",
+    "voice_ok": false
+   }
+  },
+  {
+   "id": "R20",
+   "persona": "store_manager",
+   "user": "a1",
+   "effective_role": "manager",
+   "conversation_id": null,
+   "turn": 1,
+   "say": "Products with declining gross profit margins",
+   "category": "replay",
+   "tags": [],
+   "expected": {
+    "behaviour": "answer",
+    "answer_kind": "before/after replay",
+    "tools_any_of": [],
+    "filters": {},
+    "numbers": [],
+    "must_include_any": [],
+    "must_not_include": [],
+    "multiple_valid_plans": true,
+    "plan_notes": "replay of the original 30 questions; compared to the stored replies, not scored",
+    "voice_ok": false
+   }
+  },
+  {
+   "id": "R21",
+   "persona": "store_manager",
+   "user": "a1",
+   "effective_role": "manager",
+   "conversation_id": null,
+   "turn": 1,
+   "say": "Compare last four weeks with the previous four",
+   "category": "replay",
+   "tags": [],
+   "expected": {
+    "behaviour": "answer",
+    "answer_kind": "before/after replay",
+    "tools_any_of": [
+     "sales_compare"
+    ],
+    "filters": {},
+    "numbers": [],
+    "must_include_any": [],
+    "must_not_include": [],
+    "multiple_valid_plans": true,
+    "plan_notes": "replay of the original 30 questions; compared to the stored replies, not scored",
+    "voice_ok": false
+   }
+  },
+  {
+   "id": "R22",
+   "persona": "store_manager",
+   "user": "a1",
+   "effective_role": "manager",
+   "conversation_id": null,
+   "turn": 1,
+   "say": "Exclude promotional products from sales",
+   "category": "replay",
+   "tags": [],
+   "expected": {
+    "behaviour": "answer",
+    "answer_kind": "before/after replay",
+    "tools_any_of": [],
+    "filters": {},
+    "numbers": [],
+    "must_include_any": [],
+    "must_not_include": [],
+    "multiple_valid_plans": true,
+    "plan_notes": "replay of the original 30 questions; compared to the stored replies, not scored",
+    "voice_ok": false
+   }
+  },
+  {
+   "id": "R23",
+   "persona": "store_manager",
+   "user": "a1",
+   "effective_role": "manager",
+   "conversation_id": null,
+   "turn": 1,
+   "say": "Show products from a specific supplier",
+   "category": "replay",
+   "tags": [],
+   "expected": {
+    "behaviour": "answer",
+    "answer_kind": "before/after replay",
+    "tools_any_of": [],
+    "filters": {},
+    "numbers": [],
+    "must_include_any": [],
+    "must_not_include": [],
+    "multiple_valid_plans": true,
+    "plan_notes": "replay of the original 30 questions; compared to the stored replies, not scored",
+    "voice_ok": false
+   }
+  },
+  {
+   "id": "R24",
+   "persona": "store_manager",
+   "user": "a1",
+   "effective_role": "manager",
+   "conversation_id": null,
+   "turn": 1,
+   "say": "Which items should I transfer instead of reordering?",
+   "category": "replay",
+   "tags": [],
+   "expected": {
+    "behaviour": "answer",
+    "answer_kind": "before/after replay",
+    "tools_any_of": [
+     "transfer_options"
+    ],
+    "filters": {},
+    "numbers": [],
+    "must_include_any": [],
+    "must_not_include": [],
+    "multiple_valid_plans": true,
+    "plan_notes": "replay of the original 30 questions; compared to the stored replies, not scored",
+    "voice_ok": false
+   }
+  },
+  {
+   "id": "R25",
+   "persona": "store_manager",
+   "user": "a1",
+   "effective_role": "manager",
+   "conversation_id": null,
+   "turn": 1,
+   "say": "Chart of weekly sales by category",
+   "category": "replay",
+   "tags": [],
+   "expected": {
+    "behaviour": "answer",
+    "answer_kind": "before/after replay",
+    "tools_any_of": [
+     "sales_series"
+    ],
+    "filters": {},
+    "numbers": [],
+    "must_include_any": [],
+    "must_not_include": [],
+    "multiple_valid_plans": true,
+    "plan_notes": "replay of the original 30 questions; compared to the stored replies, not scored",
+    "voice_ok": false
+   }
+  },
+  {
+   "id": "R26",
+   "persona": "store_manager",
+   "user": "a1",
+   "effective_role": "manager",
+   "conversation_id": null,
+   "turn": 1,
+   "say": "Top five products by gross profit",
+   "category": "replay",
+   "tags": [],
+   "expected": {
+    "behaviour": "answer",
+    "answer_kind": "before/after replay",
+    "tools_any_of": [],
+    "filters": {},
+    "numbers": [],
+    "must_include_any": [],
+    "must_not_include": [],
+    "multiple_valid_plans": true,
+    "plan_notes": "replay of the original 30 questions; compared to the stored replies, not scored",
+    "voice_ok": false
+   }
+  },
+  {
+   "id": "R27",
+   "persona": "store_manager",
+   "user": "a1",
+   "effective_role": "manager",
+   "conversation_id": null,
+   "turn": 1,
+   "say": "Which products have incoming orders?",
+   "category": "replay",
+   "tags": [],
+   "expected": {
+    "behaviour": "answer",
+    "answer_kind": "before/after replay",
+    "tools_any_of": [
+     "stock_by_items"
+    ],
+    "filters": {},
+    "numbers": [],
+    "must_include_any": [],
+    "must_not_include": [],
+    "multiple_valid_plans": true,
+    "plan_notes": "replay of the original 30 questions; compared to the stored replies, not scored",
+    "voice_ok": false
+   }
+  },
+  {
+   "id": "R28",
+   "persona": "store_manager",
+   "user": "a1",
+   "effective_role": "manager",
+   "conversation_id": null,
+   "turn": 1,
+   "say": "Items with less than two weeks of stock",
+   "category": "replay",
+   "tags": [],
+   "expected": {
+    "behaviour": "answer",
+    "answer_kind": "before/after replay",
+    "tools_any_of": [
+     "stock_by_items"
+    ],
+    "filters": {},
+    "numbers": [],
+    "must_include_any": [],
+    "must_not_include": [],
+    "multiple_valid_plans": true,
+    "plan_notes": "replay of the original 30 questions; compared to the stored replies, not scored",
+    "voice_ok": false
+   }
+  },
+  {
+   "id": "R29",
+   "persona": "store_manager",
+   "user": "a1",
+   "effective_role": "manager",
+   "conversation_id": null,
+   "turn": 1,
+   "say": "Show my stocktake discrepancies",
+   "category": "replay",
+   "tags": [],
+   "expected": {
+    "behaviour": "answer",
+    "answer_kind": "before/after replay",
+    "tools_any_of": [
+     "stocktake_gaps"
+    ],
+    "filters": {},
+    "numbers": [],
+    "must_include_any": [],
+    "must_not_include": [],
+    "multiple_valid_plans": true,
+    "plan_notes": "replay of the original 30 questions; compared to the stored replies, not scored",
+    "voice_ok": false
+   }
+  },
+  {
+   "id": "R30",
+   "persona": "store_manager",
+   "user": "a1",
+   "effective_role": "manager",
+   "conversation_id": null,
+   "turn": 1,
+   "say": "Biggest opportunities to increase sales",
+   "category": "replay",
+   "tags": [],
+   "expected": {
+    "behaviour": "answer",
+    "answer_kind": "before/after replay",
+    "tools_any_of": [
+     "stock_by_items"
+    ],
+    "filters": {},
+    "numbers": [],
+    "must_include_any": [],
+    "must_not_include": [],
+    "multiple_valid_plans": true,
+    "plan_notes": "replay of the original 30 questions; compared to the stored replies, not scored",
+    "voice_ok": false
+   }
+  }
+ ]
+}

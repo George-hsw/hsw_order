@@ -1,0 +1,32 @@
+PASS  1 Interrupt George mid-speech with a corrected question; interrupted speech never resumes  <- answer12=true resumedAfterInterrupt=0 questions=2 plays=3
+PASS  2 Change the question while speaking: a different filter replaces the answer being spoken  <- questions=["Show me the sales of items starting with ELF over the last eight weeks.","Only show products with fewer than five on hand"] transcribes=2 hist=(closed)@0>Listening@4463>Hang on a tick…@7199>George is speaking@7530>Listening@9447>Hang on a tick…@13122>George is speaking@13447 plays=[4327,7510,13419]
+PASS  3 Cancel an answer mid-speech with "stop": audio stops, nothing is sent to George  <- state=Paused audioPlaying=false questions 1->1
+FAIL  4 The exact six-turn hands-free conversation (context, numbers, audio)  <- $2,400 / 24 units: ok | $3,000 / 12 weeks: ok | $2,200 / <5 on hand: ok | excludes on order: ok | reorder: ok | draft reply: MISS | reply= | questions=6 speakRequests=8
+PASS  5 Hold to talk: press, speak, release sends once; a cancelled press sends nothing  <- answered=true questionsAfterRelease=1 afterCancel=1 state=Paused
+PASS  6 Dictation: the words land in the box to be checked, nothing is sent until the person sends  <- box="Show me the sales of items starting with ELF over " sentBeforeSend=0 liveTracksAfter=0 answer ok=true
+PASS  7 Read aloud (chat): spoken only when switched on, by the device voice  <- before=0 afterOn=1 afterOff=1 said="Sales of items with a code starting with ELF, 27 Jul 2026 to 18 Oct 2026, 12 of "
+PASS  8 Microphone mute and unmute  <- muted="Paused / The microphone is muted. Unmute it to talk, or type your question. / Hold the sta" sent=0 liveTracksWhileMuted=0 afterUnmute=true
+PASS  9 Speaker mute: captions stay, nothing is made or played; unmute speaks again  <- captionShown=true while muted: clips played=0, voice requests=0; after unmute: played=1, requests=1
+PASS 10 Voice command: repeat (local, speaks the same words again)  <- questionsToGeorge=0 speakRequests=1
+PASS 11 Voice command: slower (local; honest that speed cannot change)  <- questionsToGeorge=0 speakRequests=1 state=Listening / You said: slower / Righto. Sales of items with a code starting with ELF, 24 Aug 2026 to 18 Oct 2026, 8 of 8 
+PASS 12 Voice command: read the rest (local)  <- questionsToGeorge=0 speakRequests=1
+PASS 13 Voice command: show it instead (closes Talk to the chat)  <- questionsToGeorge=0 hist=Listening>Hang on a tick…>(closed)
+PASS 14 Switch between voice and text with context kept  <- text follow-up=Sales of items with a code starting with ELF, 27 Jul 2026 to 18 Oct 2026, 12 of 12 complet | voice follow-up ok=true
+PASS 15 Microphone permission denied: clear message, no crash, typing still works  <- Paused / The microphone is not available. Allow it for this site (or the app), or type your question. / Hold the star to talk / Mute my microphone / Mute George
+PASS 16 Microphone revoked while listening: the session stops and says so  <- Listening / Hold the star to talk / Mute my microphone / Mute George’s voice (captions stay) / Let me talk over George (trial) / End and show chat
+PASS 17 Network lost during a turn, then restored (18)  <- offline: Paused / Voice needs a connection. Check it, or type your question. / Hold the star to talk / Mute my microphone / Mute George’s voice (captions stay) | after reconnect ok=true
+PASS 19 Delayed audio clips: the answer still arrives, no double playback  <- answerShown=true clipsPlayed=1 state=Paused speakRequests=2
+PASS 20 Duplicate speech events on the wire do not double-play  <- clips normal=1 (requests 1) vs duplicated events=1 (requests 1)
+PASS 21 Stream cut into tiny chunks (events split across reads)  <- of items starting with ELF over the last eight weeks. / Righto. Sales of items with a code starting 
+PASS 22 Audio playback failure: words stay on screen, no loop, session recovers  <- answerShown=true speakRequests=2 state=Listening / You said: Show me the sales of items starting with ELF over the last eight weeks. / Righto. Sales of items with a code starting with ELF, 24 Aug 2026 to 18 Oct 2026, 8 of 8 completed weeks
+PASS 23 Empty transcription: asks again, sends nothing to George  <- Paused / I did not catch that. Try again, a little closer to the microphone. / Hold the star to talk / Mute my microphone / Mute George’s voice (captions stay) 
+PASS 24 Wrongly transcribed question: what was heard is shown; George answers or asks, never invents  <- Listening / You said: Show me the sails of items starting with E L F for the last 8 weeks / Righto. Sales of items with a code starting with ELF, 24 Aug 2026 to 18 Oct 2026, 8 of 8 completed weeks: $2,400.00 net sales an
+PASS 25 Steady background noise does not start a question  <- transcriptions=0 state=Listening
+PASS 26 George's own voice picked up by the microphone does not interrupt him  <- questions=1 clipsEnded=1 state=Listening
+PASS 27 A pause inside a sentence (under 1.5 s) stays one question  <- transcriptions=1 questions=1
+PASS 28 User correction replaces the prefix: "No, I meant ABC"  <- starting with ABC / No worries. Sales of items with a code starting with ABC, 24 Aug 2026 to 18 Oct 2026, 8 of 8 completed weeks: $6,000.00 net sales and 60 uni
+PASS 29 Closing the conversation: audio stops, microphone released, nothing more is sent  <- audioPlaying=false liveTracks=0
+PASS 30 New conversation while speaking: old audio stops, old context is gone  <- audioPlaying=false follow-up in new chat -> Sorry, I did not quite get that. Is it about sales, stock, orders or quotes, and which item or week?
+
+28/29 passed -> C:\Users\GeorgeMridun\HSW_ORDERS\AI_AUDIT\EVIDENCE\voice-results.json
+VOICE_DONE

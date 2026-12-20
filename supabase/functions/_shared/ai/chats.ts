@@ -3,6 +3,7 @@
 import { NOT_ALLOWED, redact } from './guards.ts'
 import { SMALL_TALK } from './router.ts'
 import type { ReportContext } from './memory.ts'
+import type { WorkingState } from './workingState.ts'
 import type { ChatEvent, ChatMessage } from './types.ts'
 
 export const isUuid = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v)
@@ -15,6 +16,8 @@ export interface StoredTurn {
   store?: string
   /** The question as it was understood, when it was a follow-up ("this week?" stored with "how was my sales this week?"): what later follow-ups build on. */
   s?: string
+  /** The typed working state after this turn (what is being asked about, and a reference to the result shown): what a follow-up builds on. See workingState.ts. */
+  w?: WorkingState
   /** The answer was held back by a check: kept so the person sees what happened, never used as memory. */
   held: boolean
   photo: boolean
@@ -93,6 +96,8 @@ export class TurnRecorder {
   understood = ''
   /** Set by the handler for a person who sees many stores. */
   store: string | undefined
+  /** Set by the orchestrator: the typed state this turn leaves behind. */
+  state: WorkingState | undefined
   private report: ReportContext | undefined
   constructor(private now: () => string = () => new Date().toISOString()) {}
   feed(e: ChatEvent): void {
@@ -114,6 +119,6 @@ export class TurnRecorder {
   turn(question: string, photo: boolean): StoredTurn | null {
     const a = this.a || this.failed
     if (!a || this.blocked) return null
-    return { ...(this.report ? { r: this.report } : {}), ...(this.store !== undefined ? { store: this.store } : {}), ...(this.understood && this.understood !== question ? { s: this.understood.slice(0, 300) } : {}), q: question.slice(0, 500), a: a.slice(0, 3000), agent: this.agent, level: this.level, held: this.held, photo, sources: this.sources, at: this.now() }
+    return { ...(this.state ? { w: this.state } : {}), ...(this.report ? { r: this.report } : {}), ...(this.store !== undefined ? { store: this.store } : {}), ...(this.understood && this.understood !== question ? { s: this.understood.slice(0, 300) } : {}), q: question.slice(0, 500), a: a.slice(0, 3000), agent: this.agent, level: this.level, held: this.held, photo, sources: this.sources, at: this.now() }
   }
 }

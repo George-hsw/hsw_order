@@ -13,6 +13,7 @@ import { MAX_PUSH_ITEMS, addPushLine, pushLinesFromRows, type PushItem, type Pus
 import { dayOf, priceOn } from './lib/offers'
 import type { Item } from './lib/quote'
 import { DEMO } from './lib/supabase'
+import { LABELS_TEMPLATE, downloadTemplate } from './lib/template'
 import { useLoad } from './lib/useLoad'
 import { readWorkbook } from './lib/xlsx'
 
@@ -139,7 +140,7 @@ export default function LabelPush({ names }: { names: Record<string, string> }) 
               onDragOver={(e) => { e.preventDefault(); setOver(true) }} onDragLeave={() => setOver(false)}
               onDrop={(e) => { e.preventDefault(); setOver(false); void pick(e.dataTransfer.files[0]) }}>
               <p>Drop the sheet here, or</p>
-              <div className="actions"><button type="button" className="btn" onClick={() => input.current?.click()} disabled={sending}>Choose a file</button></div>
+              <div className="actions"><button type="button" className="btn" onClick={() => input.current?.click()} disabled={sending}>Choose a file</button><button type="button" className="btn" onClick={() => void downloadTemplate(LABELS_TEMPLATE)}>Download the template</button></div>
               <input ref={input} type="file" accept=".xlsx,.csv" hidden aria-label="Choose the sheet of items" onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = '' }} />
               <p className="muted">An Excel (.xlsx) or CSV file with an item number column. Its items are added to the list below.</p>
             </div>

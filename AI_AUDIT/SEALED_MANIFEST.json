@@ -1,0 +1,14 @@
+{
+  "sealed_at": "2026-12-17",
+  "files": {
+    "AI_AUDIT/SEALED_EVALUATION_DATASET.json": "335e3efa052ff2880f55b1634f861f15d2708868eca0297f60a9b252a716f05b",
+    "AI_AUDIT/SEALED_OVERLAY.json": "aa82a2ae6cdc48915bd52274a5ba291961308975a999f97b4b56bf7cdd631af3",
+    "ai/tests/fixture_sealed.sql": "853aef22ee25b9409d6242d659a60e57d72d9193248c1348150785fe7c52516b",
+    "ai/eval/sealed/generate.cjs": "6ef92e01ed69290c1e4bb533ddf9b15263c33f33b3f4aff5c2c5de36815c8883"
+  },
+  "summary": {
+    "turns": 151,
+    "scenarios": 101,
+    "conversations": 20
+  }
+}

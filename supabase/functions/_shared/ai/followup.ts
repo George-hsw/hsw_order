@@ -14,11 +14,16 @@ import { itemsIn } from './catalogue.ts'
 import { SMALL_TALK, keywordRoute } from './router.ts'
 import type { ChatMessage, ModelRow } from './types.ts'
 
-const OPENERS = /^(and|also|what about|how about|what of|same (for|again)|then|now|but|ok(ay)?,?\s+(and|what|how)|why|how come|what if|more|compare|break ?(it )?down|(show|give)( me)?( it| that| this)?( as)?( a| the| in a)? ?(graph|chart|table|details?|more)|(as )?(a )?(graph|chart|table)|details?|which one|by (week|month|store|item|vendor|supplier|category|division|status))\b/i
+const OPENERS = /^((?:sorry|no|actually|oops),?\s+)?(?:i meant|i mean|make that|change that to)\b|^(and|also|what about|how about|what of|same (for|again)|then|now|but|ok(ay)?,?\s+(and|what|how)|why|how come|what if|more|compare|break ?(it )?down|(show|give)( me)?( it| that| this)?( as)?( a| the| in a)? ?(graph|chart|table|details?|more)|(as )?(a )?(graph|chart|table)|details?|which one|by (week|month|store|item|vendor|supplier|category|division|status))\b/i
 const REFERS = /\b(it|its|them|those|these|that|this|they|there|the same|the other)\b/i
 const PERIOD = /^((last|this|next|previous|the|that)\s+(week|month|year|fortnight|quarter)|yesterday|today|before that|the (week|month) before)\b/i
 
 /** Short, and starting like a continuation or pointing back at something. Cheap and deterministic: no model decides whether to call a model. */
+/** The message STARTS like a continuation or points back at something ("and last month?", "what about those"): it needs an earlier question. A short message that merely names no topic does not. */
+export function continuesChat(q: string): boolean {
+  const t = q.trim(), words = t.split(/\s+/).filter(Boolean).length
+  return words > 0 && words <= 12 && (OPENERS.test(t) || PERIOD.test(t) || REFERS.test(t))
+}
 export function looksLikeFollowUp(q: string): boolean {
   const t = q.trim()
   const words = t.split(/\s+/).filter(Boolean).length

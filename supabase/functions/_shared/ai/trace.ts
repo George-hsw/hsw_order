@@ -12,12 +12,17 @@ export interface TraceRecord {
   latency_ms: number; tokens_in: number; tokens_out: number; cost_usd: number; model: string
   fell_back: boolean; degraded: boolean; cached: boolean
   confidence: number | null; level: string; guard_layer: string; question: string
+  // Added by migration 129. Counts, names and timings only: no rows, no answers, no audio, no customer details.
+  conversation_id: string | null; agent_version: number | null; prompt_version: string; filters: string; constraints_ok: boolean | null
+  first_answer_ms: number | null; tool_ms: number; model_ms: number; failure: string; retries: number; action_outcome: string
   spans: Span[]
 }
 
 export class Recorder {
   spans: Span[] = []
-  meta: { route_by: string; plan_by: string; path: string; fell_back: boolean; tier?: string } = { route_by: '', plan_by: '', path: '', fell_back: false }
+  meta: { route_by: string; plan_by: string; path: string; fell_back: boolean; tier?: string; conversation_id?: string; agent_version?: number; prompt_version?: string; filters?: string; constraints_ok?: boolean; retries: number; action_outcome?: string } = { route_by: '', plan_by: '', path: '', fell_back: false, retries: 0 }
+  /** Milliseconds from the request's start to the first words of the answer (the first useful thing the person sees). */
+  firstAnswerMs?: number
   constructor(private now: () => number, private t0: number) {}
   /** Record a finished step that began at `startedAt` (a value from the same clock). */
   span(name: string, startedAt: number, attrs: Record<string, unknown> = {}, status: Span['status'] = 'ok') {
@@ -28,11 +33,12 @@ export class Recorder {
 
 /** Works out the one-line summary of a request from the events it streamed and the steps the recorder saw. */
 export function summarise(traceId: string, question: string, events: ChatEvent[], rec: Recorder, latencyMs: number): TraceRecord {
-  let agent = '', model = '', tokensIn = 0, tokensOut = 0, cost = 0, degraded = false, confidence: number | null = null, level = '', layer = '', errored = false
+  let agent = '', model = '', tokensIn = 0, tokensOut = 0, cost = 0, degraded = false, confidence: number | null = null, level = '', layer = '', errored = false, failure = '', action = rec.meta.action_outcome ?? ''
   for (const e of events) {
     if (e.type === 'start' && e.agent) agent = e.agent
     else if (e.type === 'guardrail_block' && !layer) layer = e.layer
-    else if (e.type === 'error') errored = true
+    else if (e.type === 'error') { errored = true; failure ||= e.category }
+    else if (e.type === 'tool_end' && (e.result as { draft?: unknown }).draft && !action) action = 'proposed'
     else if (e.type === 'confidence') { confidence = e.value; level = e.level }
     else if (e.type === 'end') { model = e.model; tokensIn = e.tokensIn; tokensOut = e.tokensOut; cost = e.costUsd; degraded = e.degraded }
   }
@@ -40,7 +46,11 @@ export function summarise(traceId: string, question: string, events: ChatEvent[]
   return {
     trace_id: traceId, agent, route_by: rec.meta.route_by, plan_by: rec.meta.plan_by, path: rec.meta.path, outcome,
     latency_ms: latencyMs, tokens_in: tokensIn, tokens_out: tokensOut, cost_usd: cost, model, fell_back: rec.meta.fell_back, degraded,
-    cached: rec.spans.some((s) => s.attrs.cached === true), confidence, level, guard_layer: layer, question: question.slice(0, 500), spans: rec.spans,
+    cached: rec.spans.some((s) => s.attrs.cached === true), confidence, level, guard_layer: layer, question: question.slice(0, 500),
+    conversation_id: rec.meta.conversation_id ?? null, agent_version: rec.meta.agent_version ?? null, prompt_version: rec.meta.prompt_version ?? '', filters: rec.meta.filters ?? '',
+    constraints_ok: rec.meta.constraints_ok ?? null, first_answer_ms: rec.firstAnswerMs ?? null,
+    tool_ms: rec.spans.filter((s) => s.name === 'tool').reduce((t, s) => t + s.duration_ms, 0), model_ms: rec.spans.filter((s) => s.name === 'model').reduce((t, s) => t + s.duration_ms, 0),
+    failure: failure || (layer ? `blocked:${layer}` : ''), retries: rec.meta.retries, action_outcome: action, spans: rec.spans,
   }
 }
 

@@ -21,7 +21,8 @@ export const validAudio = (a: unknown): a is Audio => {
 }
 
 /** Plain words only: one line, no control characters, no longer than a typed question may be. */
-export const cleanTranscript = (t: string): string => t.normalize('NFKC').replace(/[\u0000-\u001f\u007f<>]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 500)
+// Item codes come back hyphenated ("ELF-002") though nobody says the hyphen: they are joined again ("ELF002").
+export const cleanTranscript = (t: string): string => t.normalize('NFKC').replace(/[\u0000-\u001f\u007f<>]+/g, ' ').replace(/\s+/g, ' ').replace(/\b([A-Z]{2,6})-(\d{2,5})\b/g, '$1$2').trim().slice(0, 500)
 
 export type Heard = { ok: true; text: string; tokensIn: number; costUsd: number; model: string; row: ModelRow | null } | { ok: false; why: string; errors?: string }
 

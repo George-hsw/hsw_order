@@ -1,5 +1,6 @@
 // The whole request handler, with every outside thing handed in (auth, database, provider keys, clock), so it runs the same in the edge
 // function and in tests. The edge function (ai-chat/index.ts) only wires in the real Deno pieces.
+import type { TermCounts } from './entities.ts'
 import { Breaker, chainFor } from './gateway.ts'
 import type { GatewayOpts } from './gateway.ts'
 import type { Cache } from './cache.ts'
@@ -24,6 +25,8 @@ import { suggestionsFor } from './suggestions.ts'
 import { aiError, errorDetail, errorEvent } from './errors.ts'
 import { checkAgents, checkModels } from './config.ts'
 import type { ConfigProblem } from './config.ts'
+import { stateFrom } from './workingState.ts'
+import type { WorkingState } from './workingState.ts'
 import { TurnRecorder, isUuid, memoryFrom, storeFrom, lastTurnFrom, reportFrom, lastAgentFrom, conversationFrom } from './chats.ts'
 import { answersAsk, resolveScope } from './scope.ts'
 import { applyPrefs, continueReport, memoryReply, noteProblem, parseMemory } from './memory.ts'
@@ -36,6 +39,8 @@ import type { AgentRow, ChatEvent, ChatMessage, DataClass, ModelRow, Provider, M
 export const DEFAULT_CAPS: Caps = { request: 4000, userDay: 200_000, storeMonth: 5_000_000, globalMonth: 50_000_000 }
 
 export interface HandlerDeps {
+  /** Force a planning mode (A rules, B model-assisted reading, C structured semantic planning). Absent: the ai_settings switches decide. */
+  planner?: 'A' | 'B' | 'C'
   getUser(token: string): Promise<{ id: string; email: string } | null>
   /** A database client that sends the CALLER's token, so Row Level Security applies to everything the AI does. */
   dbFor(token: string): Db
@@ -84,11 +89,12 @@ async function handleChatInner(req: Request, d: HandlerDeps): Promise<Response> 
 
   const raw = await req.text()
   if (raw.length > MAX_IMAGE_CHARS + MAX_BODY) return reply(413, { error: 'Too large' })
-  let body: { message?: unknown; store_id?: unknown; suggestions?: unknown; image?: unknown; chat_id?: unknown; page?: unknown; screen_changed?: unknown; vendor_no?: unknown; measure?: unknown; audio?: unknown; speech?: unknown; speak?: unknown }
+  let body: { request_id?: unknown; revision?: unknown; cancel_request?: unknown; message?: unknown; store_id?: unknown; suggestions?: unknown; image?: unknown; chat_id?: unknown; page?: unknown; screen_changed?: unknown; vendor_no?: unknown; measure?: unknown; audio?: unknown; speech?: unknown; speak?: unknown }
   try { body = JSON.parse(raw) } catch { return reply(raw.length > MAX_BODY ? 413 : 400, { error: raw.length > MAX_BODY ? 'Too large' : 'Bad request' }) }
   const wantsChips = body.suggestions === true
   const wantsMeasure = body.measure === true // a camera photo to measure: no question, one photo
   const wantsVoice = body.audio !== undefined // a recording to turn into words: no question yet
+  const wantsCancel = body.cancel_request !== undefined // stop a request the server is still working on (migration 132)
   const wantsSpeech = body.speech !== undefined // words to be spoken aloud: an answer already on the person's screen
   // Talk mode: say this question's answer aloud in the same request, so the phone does not make a second one for the recording. Anything else is ignored.
   const speak = validSpeak(body.speak) ? body.speak : null
@@ -98,10 +104,10 @@ async function handleChatInner(req: Request, d: HandlerDeps): Promise<Response> 
   // The vendor chosen on the screen, used only when the question needs one and names none. Anything that is not a vendor number is ignored.
   const screenVendor = typeof body.vendor_no === 'string' && /^[A-Za-z0-9-]{1,20}$/.test(body.vendor_no) ? body.vendor_no : undefined
   if (wantsVoice && !validAudio(body.audio)) return reply(400, { error: 'That recording cannot be used. Try again, a little shorter.' })
-  if (!wantsChips && !wantsMeasure && !wantsVoice && !wantsSpeech && typeof body.message !== 'string') return reply(400, { error: 'Bad request' })
+  if (!wantsChips && !wantsMeasure && !wantsVoice && !wantsSpeech && !wantsCancel && typeof body.message !== 'string') return reply(400, { error: 'Bad request' })
   if (wantsMeasure && typeof body.image !== 'string') return reply(400, { error: 'Take a photo to measure.' })
   // Only a photo may make the request big: the words are always short.
-  if (!wantsChips && !wantsMeasure && !wantsVoice && !wantsSpeech && (body.message as string).length > MAX_BODY) return reply(413, { error: 'Too large' })
+  if (!wantsChips && !wantsMeasure && !wantsVoice && !wantsSpeech && !wantsCancel && (body.message as string).length > MAX_BODY) return reply(413, { error: 'Too large' })
   if (body.image !== undefined && !validImage(body.image)) return reply(400, { error: 'That photo cannot be used. Send a JPEG, PNG or WebP photo.' })
   if (body.image === undefined && !wantsVoice && raw.length > MAX_BODY) return reply(413, { error: 'Too large' }) // only a photo or a recording may make the request big
 
@@ -126,6 +132,14 @@ async function handleChatInner(req: Request, d: HandlerDeps): Promise<Response> 
   // Who they are comes from the database, never from the request body.
   const enabled = await db.rpc('ai_ok')
   if (enabled.error || enabled.data !== true) return reply(403, { error: 'The assistant is not switched on for you' })
+  // Cancelling: only the person who made the request (or an administrator) can; the database does the check and the withdrawal in one step. What it says is what really happened.
+  if (wantsCancel) {
+    if (!isUuid(body.cancel_request)) return reply(400, { error: 'Bad request' })
+    const c = await db.rpc('ai_request_cancel', { p_request: body.cancel_request })
+    const row = (Array.isArray(c.data) ? c.data[0] : c.data) as { state: string; withdrawn: number; acted: number } | null
+    if (c.error || !row) return reply(503, { error: 'Cancelling is not available right now.' })
+    return reply(200, { state: row.state, withdrawn: Number(row.withdrawn), acted: Number(row.acted) })
+  }
   const session = await sessionFor(db, user.id, user.email, typeof body.store_id === 'string' ? body.store_id : null)
   if (!session || (!session.storeId && !session.stores?.length)) return reply(403, { error: 'No store to answer for' })
 
@@ -145,11 +159,12 @@ async function handleChatInner(req: Request, d: HandlerDeps): Promise<Response> 
   // A person who sees many stores keeps one chat across them; which store each question is about is worked out from their words (scope.ts).
   const many = !!session.stores?.length
   let keptStore: string | undefined
+  let workState: WorkingState | undefined
   let lastTurn: { q: string; a: string } | undefined
   let lastReport: ReturnType<typeof reportFrom>
   if (isUuid(body.chat_id)) {
     const row = await db.from('ai_sessions').select('id,store_id,turns').eq('id', body.chat_id).then((r: { data: { store_id: string | null; turns: unknown }[] | null }) => r.data?.[0] ?? null)
-    if (row && row.store_id === (many ? null : session.storeId)) { history = memoryFrom(row.turns); lastAgent = lastAgentFrom(row.turns); past = conversationFrom(row.turns); keptStore = storeFrom(row.turns); lastTurn = lastTurnFrom(row.turns); lastReport = reportFrom(row.turns) }
+    if (row && row.store_id === (many ? null : session.storeId)) { history = memoryFrom(row.turns); lastAgent = lastAgentFrom(row.turns); past = conversationFrom(row.turns); keptStore = storeFrom(row.turns); workState = stateFrom(row.turns); lastTurn = lastTurnFrom(row.turns); lastReport = reportFrom(row.turns) }
   }
   let askFirst: string | undefined
   let askedBefore: string | undefined // the question a "Did you mean…?" reply belongs to
@@ -195,7 +210,7 @@ async function handleChatInner(req: Request, d: HandlerDeps): Promise<Response> 
   if (turn.error) console.error('[ai] rate check failed; using the in-memory limit only')
   else if (turn.data === false) return reply(429, { error: 'Too many requests. Wait a moment and try again.' })
 
-  const [models, agents, usage, others, dataVersion, tone, understandOn] = await Promise.all([
+  const [models, agents, usage, others, dataVersion, tone, understandOn, typedPlanOn, plannerSetting] = await Promise.all([
     loadModels(),
     activeAgents(),
     db.rpc('ai_usage', { p_store: session.storeId }).then((r) => (r.data?.[0] ?? { user_day: 0, store_month: 0, global_month: 0 }) as { user_day: number; store_month: number; global_month: number }),
@@ -205,7 +220,12 @@ async function handleChatInner(req: Request, d: HandlerDeps): Promise<Response> 
     Promise.resolve(db.from('ai_settings').select('value').eq('key', 'tone').limit(1)).then((r: { data: { value: string }[] | null }) => r.data?.[0]?.value ?? '').catch(() => ''),
     // the switch for reading each message with the conversation before choosing a lookup
     Promise.resolve(db.from('ai_settings').select('value').eq('key', 'understand').limit(1)).then((r: { data: { value: string }[] | null }) => r.data?.[0]?.value === 'on').catch(() => false),
+    // the kill switch for typed planning of restricted item questions: anything but 'off' keeps it on. Off, the restriction is still checked against every plan (nothing is answered broader).
+    Promise.resolve(db.from('ai_settings').select('value').eq('key', 'typed_plan').limit(1)).then((r: { data: { value: string }[] | null }) => r.data?.[0]?.value !== 'off').catch(() => true),
+    // the planning mode: A (rules), B (model-assisted reading, the 'understand' switch) or C (structured semantic planning). Anything else keeps the older switches.
+    Promise.resolve(db.from('ai_settings').select('value').eq('key', 'planner').limit(1)).then((r: { data: { value: string }[] | null }) => r.data?.[0]?.value ?? '').catch(() => ''),
   ])
+  const planner: 'A' | 'B' | 'C' = d.planner ?? (plannerSetting === 'A' || plannerSetting === 'B' || plannerSetting === 'C' ? plannerSetting : understandOn ? 'B' : 'A')
 
   // Ops needs an embedding model to search the manuals. Without one the agent is hidden rather than left to answer from memory.
   const embed = embedFor(models, d.env.ollamaUrl, d.fetchImpl)
@@ -280,6 +300,19 @@ async function handleChatInner(req: Request, d: HandlerDeps): Promise<Response> 
     question = withPhoto(question, seeing.text)
   }
 
+  // A request with an id is known to the server from here: the same id again is refused, and a later request in the chat replaces it. A server without migration 132 runs it as before.
+  let reqId: string | undefined
+  if (isUuid(body.request_id)) {
+    const b = await db.rpc('ai_request_begin', { p_request: body.request_id, p_chat: isUuid(body.chat_id) ? body.chat_id : null, p_revision: Number.isInteger(body.revision) ? body.revision : 0 })
+    if (!b.error && b.data === 'duplicate') return reply(409, { error: 'That request is already being handled.' })
+    if (!b.error && b.data === 'running') reqId = body.request_id
+  }
+  /** What the server knows about this request now. Asked before each expensive step and before anything is saved or spoken. */
+  const stillWanted = async (): Promise<string | null> => {
+    if (!reqId) return null
+    try { const r = await db.rpc('ai_request_state', { p_request: reqId }); return r.error || r.data === 'running' || r.data == null ? null : String(r.data) } catch { return null }
+  }
+
   const stream = new ReadableStream({
     async start(controller) {
       const enc = new TextEncoder()
@@ -314,8 +347,9 @@ async function handleChatInner(req: Request, d: HandlerDeps): Promise<Response> 
           })
         }) }
       }
-      let saved = false
+      let saved = false, gone = ''
       const saveTurn = async () => {
+        if (reqId) { const st = await stillWanted(); if (st) { gone = st; return } } // a cancelled request does not become the latest state of the chat
         saved = true
         const t = recorder.turn(body.message as string, typeof body.image === 'string')
         if (!t) return
@@ -330,34 +364,45 @@ async function handleChatInner(req: Request, d: HandlerDeps): Promise<Response> 
         // The small model call a manual search may make (reorder): same privacy rules, and counted against the usage limits.
         const searchModels = { models, providers, dataClass: d.env.dataClass, timeoutMs: d.env.timeoutMs ?? 20_000, breaker: d.breaker }
         const searchUsed = (tool: string) => (r: ModelReply, m: ModelRow) => audit({ traceId: '', agent: 'ops', tool, outcome: 'ok', tokensIn: r.tokensIn, tokensOut: r.tokensOut, costUsd: costUsd(r.tokensIn, r.tokensOut, m.cost_in_per_m, m.cost_out_per_m), detail: { model: `${m.provider}:${m.model_id}` } })
-        const tools = { ...buildTools(db, d.analytics), ...(embed ? ragTools(db, embed, undefined, modelRerank(searchModels, searchUsed('rerank'))) : {}), ...spaceTools(db) }
+        const tools = { ...buildTools(db, d.analytics, reqId), ...(embed ? ragTools(db, embed, undefined, modelRerank(searchModels, searchUsed('rerank'))) : {}), ...spaceTools(db) }
         for await (const e of runChat(question, session, {
           gateway: { models, providers, dataClass: d.env.dataClass, timeoutMs: d.env.timeoutMs ?? 20_000, breaker: d.breaker, onFallback: (f) => d.onFallback?.(`${f.alias}: ${f.from} -> ${f.to ?? 'none'} (${f.reason})`) },
           // A saved agent row may still name a tool the app no longer has: it is never offered to a model.
           agents: checkAgents(usable, Object.keys(tools)).rows, tools, prompt: (a) => (PROMPTS[`${a.agent}@${a.prompt_version}`] ?? '') + toneBlock(tone),
           audit, usage: () => ({ request: 0, userDay: Number(usage.user_day), storeMonth: Number(usage.store_month), globalMonth: Number(usage.global_month) }), caps,
-          rate: d.rate, cache: d.cache, dataVersion, otherStores: others, history, past, pageAgent, screenVendor, rewrite: true, understand: understandOn, notes,
-          lastAgent: isAgentName(lastAgent) ? lastAgent : null, askFirst, onUnderstood: (q) => { recorder.understood = q },
+          rate: d.rate, cache: d.cache, dataVersion, otherStores: others, history, past, pageAgent, screenVendor, rewrite: true, understand: planner === 'B', planner, channel: body.speak !== undefined ? 'voice' : 'text', typedPlan: typedPlanOn, notes,
+          // What a typed word means in this person's own authorised stock (counts only, as the caller): see entities.ts.
+          resolve: async (term) => { const stores = session.storeIds?.length ? session.storeIds : session.storeId ? [session.storeId] : []; if (!stores.length) return null; const r = await db.rpc('ai_resolve_term', { p_stores: stores, p_term: term }); const row = Array.isArray(r.data) ? r.data[0] : null; return r.error || !row ? null : (row as TermCounts) },
+          conversationId: isUuid(body.chat_id) ? body.chat_id : undefined, lastAgent: isAgentName(lastAgent) ? lastAgent : null, askFirst, onUnderstood: (q) => { recorder.understood = q }, state: workState, onState: (w) => { recorder.state = w },
           // One trace per request, however it ended: written as the caller (row-level security ties it to them) and optionally sent on as OpenTelemetry.
           trace: (t, startedAt) => {
             try { d.onTrace?.(t) } catch { /* a reporting hook must never affect an answer */ }
             auditRows.push((async () => {
               const { spans, ...row } = t
-              const res = await db.from('ai_traces').insert({ ...row, store_id: session.storeId })
+              let res = await db.from('ai_traces').insert({ ...row, store_id: session.storeId })
+              // The function can be deployed before migration 129 adds the newer columns: the trace is then still written, with the original fields only.
+              if (res.error) { const { conversation_id: _a, agent_version: _b, prompt_version: _c, filters: _d, constraints_ok: _e, first_answer_ms: _f, tool_ms: _g, model_ms: _h, failure: _i, retries: _j, action_outcome: _k, ...legacy } = row; res = await db.from('ai_traces').insert({ ...legacy, store_id: session.storeId }) }
               if (!res.error && spans.length) await db.from('ai_spans').insert(spans.map((sp) => ({ trace_id: t.trace_id, ...sp })))
               await exportOtlp(d.env.otlpEndpoint, t, startedAt, d.env.otlpHeaders, d.fetchImpl)
             })().catch(() => {})) // observability must never reach the answer
           },
           // Judging happens later in a background job, so the person never waits for it. Only minimised evidence is queued, and it is cleared when done.
           onAnswer: (a) => { if (shouldSample(a.traceId, d.judgeRate ?? 0.05)) auditRows.push(Promise.resolve(db.from('ai_jobs').insert({ kind: 'judge', payload: { trace_id: a.traceId, agent: a.agent, question: a.question, answer: a.answer, evidence: a.evidence, judged: a.model } })).catch(() => {})) },
-        })) { recorder.feed(e); hear(e); if (e.type === 'end') { startSpeech(); await saveTurn() } send(e) }
+        })) {
+          // A request the person has cancelled or replaced is dropped here: nothing more of it is shown, spoken, saved or remembered.
+          if (reqId && (e.type === 'tool_end' || e.type === 'end' || e.type === 'token')) { const st = await stillWanted(); if (st) { gone = st; break } }
+          recorder.feed(e); hear(e); if (e.type === 'end') { startSpeech(); await saveTurn() } send(e)
+        }
+        if (gone) { send({ type: 'cancelled', state: gone }); return }
+        if (reqId) { const st = await stillWanted(); if (st) { send({ type: 'cancelled', state: st }); return } }
         if (!saved) await saveTurn() // a lookup that could not be run ends without 'end': the question is still part of the chat
         // The clips, in order, each as soon as it is ready. One that could not be made is sent without audio: the app has its own ways to say it.
         const c = clips as { line: string; check: boolean; parts: string[]; made: Promise<Said>[] } | null
-        if (c) for (let i = 0; i < c.parts.length; i++) { const said = await c.made[i]; send({ type: 'speech', index: i, of: c.parts.length, line: c.line, piece: c.parts[i], check: c.check, ...(said.ok ? { audio: said.audio } : {}) }) }
+        if (c) for (let i = 0; i < c.parts.length; i++) { const said = await c.made[i]; if (reqId && await stillWanted()) { send({ type: 'cancelled', state: 'cancelled' }); break } send({ type: 'speech', index: i, of: c.parts.length, line: c.line, piece: c.parts[i], check: c.check, ...(said.ok ? { audio: said.audio } : {}) }) }
       } catch {
         send(errorEvent(aiError('internal')))
       } finally {
+        if (reqId) { try { await db.rpc('ai_request_finish', { p_request: reqId }) } catch { /* the state stays running until it is superseded or cancelled */ } }
         await Promise.allSettled(auditRows)
         controller.close()
       }

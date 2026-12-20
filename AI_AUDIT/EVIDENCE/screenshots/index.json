@@ -1,0 +1,581 @@
+[
+  {
+    "size": "390x844",
+    "state": "01-empty",
+    "file": "390x844-01-empty.png",
+    "sideways_scroll": false,
+    "overflow": {
+      "page": false,
+      "george": false,
+      "wide": []
+    },
+    "controls_under_24px": []
+  },
+  {
+    "size": "390x844",
+    "state": "02-answer-with-table",
+    "file": "390x844-02-answer-with-table.png",
+    "sideways_scroll": false,
+    "overflow": {
+      "page": false,
+      "george": false,
+      "wide": []
+    },
+    "controls_under_24px": []
+  },
+  {
+    "size": "390x844",
+    "state": "03-follow-ups-and-scope",
+    "file": "390x844-03-follow-ups-and-scope.png",
+    "sideways_scroll": false,
+    "overflow": {
+      "page": false,
+      "george": false,
+      "wide": []
+    },
+    "controls_under_24px": []
+  },
+  {
+    "size": "390x844",
+    "state": "04-chart",
+    "file": "390x844-04-chart.png",
+    "sideways_scroll": false,
+    "overflow": {
+      "page": false,
+      "george": false,
+      "wide": []
+    },
+    "controls_under_24px": []
+  },
+  {
+    "size": "390x844",
+    "state": "05-open-question",
+    "file": "390x844-05-open-question.png",
+    "sideways_scroll": false,
+    "overflow": {
+      "page": false,
+      "george": false,
+      "wide": []
+    },
+    "controls_under_24px": []
+  },
+  {
+    "size": "390x844",
+    "state": "06-draft-request",
+    "file": "390x844-06-draft-request.png",
+    "sideways_scroll": false,
+    "overflow": {
+      "page": false,
+      "george": false,
+      "wide": []
+    },
+    "controls_under_24px": []
+  },
+  {
+    "size": "390x844",
+    "state": "07-clarification",
+    "file": "390x844-07-clarification.png",
+    "sideways_scroll": false,
+    "overflow": {
+      "page": false,
+      "george": false,
+      "wide": []
+    },
+    "controls_under_24px": []
+  },
+  {
+    "size": "390x844",
+    "state": "08-keyboard-focus",
+    "file": "390x844-08-keyboard-focus.png",
+    "sideways_scroll": false,
+    "overflow": {
+      "page": false,
+      "george": false,
+      "wide": []
+    },
+    "controls_under_24px": []
+  },
+  {
+    "size": "390x844",
+    "state": "09-talk-listening",
+    "file": "390x844-09-talk-listening.png",
+    "sideways_scroll": false,
+    "overflow": {
+      "page": false,
+      "george": false,
+      "wide": []
+    },
+    "controls_under_24px": [
+      "INPUT. '' 20x20",
+      "INPUT. '' 20x20",
+      "INPUT. '' 20x20",
+      "INPUT. '' 20x20"
+    ]
+  },
+  {
+    "size": "390x844",
+    "state": "10-talk-thinking",
+    "file": "390x844-10-talk-thinking.png",
+    "sideways_scroll": false,
+    "overflow": {
+      "page": false,
+      "george": false,
+      "wide": []
+    },
+    "controls_under_24px": [
+      "INPUT. '' 20x20",
+      "INPUT. '' 20x20",
+      "INPUT. '' 20x20",
+      "INPUT. '' 20x20"
+    ]
+  },
+  {
+    "size": "390x844",
+    "state": "11-talk-speaking",
+    "file": "390x844-11-talk-speaking.png",
+    "sideways_scroll": false,
+    "overflow": {
+      "page": false,
+      "george": false,
+      "wide": []
+    },
+    "controls_under_24px": [
+      "INPUT. '' 20x20",
+      "INPUT. '' 20x20",
+      "INPUT. '' 20x20",
+      "INPUT. '' 20x20"
+    ]
+  },
+  {
+    "size": "390x844",
+    "state": "12-talk-after-answer",
+    "file": "390x844-12-talk-after-answer.png",
+    "sideways_scroll": false,
+    "overflow": {
+      "page": false,
+      "george": false,
+      "wide": []
+    },
+    "controls_under_24px": [
+      "INPUT. '' 20x20",
+      "INPUT. '' 20x20",
+      "INPUT. '' 20x20",
+      "INPUT. '' 20x20"
+    ]
+  },
+  {
+    "size": "390x844",
+    "state": "13-error-offline",
+    "file": "390x844-13-error-offline.png",
+    "sideways_scroll": false,
+    "overflow": {
+      "page": false,
+      "george": false,
+      "wide": []
+    },
+    "controls_under_24px": []
+  },
+  {
+    "size": "390x844",
+    "state": "14-talk-mic-denied",
+    "file": "390x844-14-talk-mic-denied.png",
+    "sideways_scroll": false,
+    "overflow": {
+      "page": false,
+      "george": false,
+      "wide": []
+    },
+    "controls_under_24px": [
+      "INPUT. '' 20x20",
+      "INPUT. '' 20x20",
+      "INPUT. '' 20x20",
+      "INPUT. '' 20x20"
+    ]
+  },
+  {
+    "size": "768x1024",
+    "state": "01-empty",
+    "file": "768x1024-01-empty.png",
+    "sideways_scroll": false,
+    "overflow": {
+      "page": false,
+      "george": false,
+      "wide": []
+    },
+    "controls_under_24px": []
+  },
+  {
+    "size": "768x1024",
+    "state": "02-answer-with-table",
+    "file": "768x1024-02-answer-with-table.png",
+    "sideways_scroll": false,
+    "overflow": {
+      "page": false,
+      "george": false,
+      "wide": []
+    },
+    "controls_under_24px": []
+  },
+  {
+    "size": "768x1024",
+    "state": "03-follow-ups-and-scope",
+    "file": "768x1024-03-follow-ups-and-scope.png",
+    "sideways_scroll": false,
+    "overflow": {
+      "page": false,
+      "george": false,
+      "wide": []
+    },
+    "controls_under_24px": []
+  },
+  {
+    "size": "768x1024",
+    "state": "04-chart",
+    "file": "768x1024-04-chart.png",
+    "sideways_scroll": false,
+    "overflow": {
+      "page": false,
+      "george": false,
+      "wide": []
+    },
+    "controls_under_24px": []
+  },
+  {
+    "size": "768x1024",
+    "state": "05-open-question",
+    "file": "768x1024-05-open-question.png",
+    "sideways_scroll": false,
+    "overflow": {
+      "page": false,
+      "george": false,
+      "wide": []
+    },
+    "controls_under_24px": []
+  },
+  {
+    "size": "768x1024",
+    "state": "06-draft-request",
+    "file": "768x1024-06-draft-request.png",
+    "sideways_scroll": false,
+    "overflow": {
+      "page": false,
+      "george": false,
+      "wide": []
+    },
+    "controls_under_24px": []
+  },
+  {
+    "size": "768x1024",
+    "state": "07-clarification",
+    "file": "768x1024-07-clarification.png",
+    "sideways_scroll": false,
+    "overflow": {
+      "page": false,
+      "george": false,
+      "wide": []
+    },
+    "controls_under_24px": []
+  },
+  {
+    "size": "768x1024",
+    "state": "08-keyboard-focus",
+    "file": "768x1024-08-keyboard-focus.png",
+    "sideways_scroll": false,
+    "overflow": {
+      "page": false,
+      "george": false,
+      "wide": []
+    },
+    "controls_under_24px": []
+  },
+  {
+    "size": "768x1024",
+    "state": "09-talk-listening",
+    "file": "768x1024-09-talk-listening.png",
+    "sideways_scroll": false,
+    "overflow": {
+      "page": false,
+      "george": false,
+      "wide": []
+    },
+    "controls_under_24px": [
+      "INPUT. '' 20x20",
+      "INPUT. '' 20x20",
+      "INPUT. '' 20x20",
+      "INPUT. '' 20x20"
+    ]
+  },
+  {
+    "size": "768x1024",
+    "state": "10-talk-thinking",
+    "file": "768x1024-10-talk-thinking.png",
+    "sideways_scroll": false,
+    "overflow": {
+      "page": false,
+      "george": false,
+      "wide": []
+    },
+    "controls_under_24px": [
+      "INPUT. '' 20x20",
+      "INPUT. '' 20x20",
+      "INPUT. '' 20x20",
+      "INPUT. '' 20x20"
+    ]
+  },
+  {
+    "size": "768x1024",
+    "state": "11-talk-speaking",
+    "file": "768x1024-11-talk-speaking.png",
+    "sideways_scroll": false,
+    "overflow": {
+      "page": false,
+      "george": false,
+      "wide": []
+    },
+    "controls_under_24px": [
+      "INPUT. '' 20x20",
+      "INPUT. '' 20x20",
+      "INPUT. '' 20x20",
+      "INPUT. '' 20x20"
+    ]
+  },
+  {
+    "size": "768x1024",
+    "state": "12-talk-after-answer",
+    "file": "768x1024-12-talk-after-answer.png",
+    "sideways_scroll": false,
+    "overflow": {
+      "page": false,
+      "george": false,
+      "wide": []
+    },
+    "controls_under_24px": [
+      "INPUT. '' 20x20",
+      "INPUT. '' 20x20",
+      "INPUT. '' 20x20",
+      "INPUT. '' 20x20"
+    ]
+  },
+  {
+    "size": "768x1024",
+    "state": "13-error-offline",
+    "file": "768x1024-13-error-offline.png",
+    "sideways_scroll": false,
+    "overflow": {
+      "page": false,
+      "george": false,
+      "wide": []
+    },
+    "controls_under_24px": []
+  },
+  {
+    "size": "768x1024",
+    "state": "14-talk-mic-denied",
+    "file": "768x1024-14-talk-mic-denied.png",
+    "sideways_scroll": false,
+    "overflow": {
+      "page": false,
+      "george": false,
+      "wide": []
+    },
+    "controls_under_24px": [
+      "INPUT. '' 20x20",
+      "INPUT. '' 20x20",
+      "INPUT. '' 20x20",
+      "INPUT. '' 20x20"
+    ]
+  },
+  {
+    "size": "1440x900",
+    "state": "01-empty",
+    "file": "1440x900-01-empty.png",
+    "sideways_scroll": false,
+    "overflow": {
+      "page": false,
+      "george": false,
+      "wide": []
+    },
+    "controls_under_24px": []
+  },
+  {
+    "size": "1440x900",
+    "state": "02-answer-with-table",
+    "file": "1440x900-02-answer-with-table.png",
+    "sideways_scroll": false,
+    "overflow": {
+      "page": false,
+      "george": false,
+      "wide": []
+    },
+    "controls_under_24px": []
+  },
+  {
+    "size": "1440x900",
+    "state": "03-follow-ups-and-scope",
+    "file": "1440x900-03-follow-ups-and-scope.png",
+    "sideways_scroll": false,
+    "overflow": {
+      "page": false,
+      "george": false,
+      "wide": []
+    },
+    "controls_under_24px": []
+  },
+  {
+    "size": "1440x900",
+    "state": "04-chart",
+    "file": "1440x900-04-chart.png",
+    "sideways_scroll": false,
+    "overflow": {
+      "page": false,
+      "george": false,
+      "wide": []
+    },
+    "controls_under_24px": []
+  },
+  {
+    "size": "1440x900",
+    "state": "05-open-question",
+    "file": "1440x900-05-open-question.png",
+    "sideways_scroll": false,
+    "overflow": {
+      "page": false,
+      "george": false,
+      "wide": []
+    },
+    "controls_under_24px": []
+  },
+  {
+    "size": "1440x900",
+    "state": "06-draft-request",
+    "file": "1440x900-06-draft-request.png",
+    "sideways_scroll": false,
+    "overflow": {
+      "page": false,
+      "george": false,
+      "wide": []
+    },
+    "controls_under_24px": []
+  },
+  {
+    "size": "1440x900",
+    "state": "07-clarification",
+    "file": "1440x900-07-clarification.png",
+    "sideways_scroll": false,
+    "overflow": {
+      "page": false,
+      "george": false,
+      "wide": []
+    },
+    "controls_under_24px": []
+  },
+  {
+    "size": "1440x900",
+    "state": "08-keyboard-focus",
+    "file": "1440x900-08-keyboard-focus.png",
+    "sideways_scroll": false,
+    "overflow": {
+      "page": false,
+      "george": false,
+      "wide": []
+    },
+    "controls_under_24px": []
+  },
+  {
+    "size": "1440x900",
+    "state": "09-talk-listening",
+    "file": "1440x900-09-talk-listening.png",
+    "sideways_scroll": false,
+    "overflow": {
+      "page": false,
+      "george": false,
+      "wide": []
+    },
+    "controls_under_24px": [
+      "INPUT. '' 20x20",
+      "INPUT. '' 20x20",
+      "INPUT. '' 20x20",
+      "INPUT. '' 20x20"
+    ]
+  },
+  {
+    "size": "1440x900",
+    "state": "10-talk-thinking",
+    "file": "1440x900-10-talk-thinking.png",
+    "sideways_scroll": false,
+    "overflow": {
+      "page": false,
+      "george": false,
+      "wide": []
+    },
+    "controls_under_24px": [
+      "INPUT. '' 20x20",
+      "INPUT. '' 20x20",
+      "INPUT. '' 20x20",
+      "INPUT. '' 20x20"
+    ]
+  },
+  {
+    "size": "1440x900",
+    "state": "11-talk-speaking",
+    "file": "1440x900-11-talk-speaking.png",
+    "sideways_scroll": false,
+    "overflow": {
+      "page": false,
+      "george": false,
+      "wide": []
+    },
+    "controls_under_24px": [
+      "INPUT. '' 20x20",
+      "INPUT. '' 20x20",
+      "INPUT. '' 20x20",
+      "INPUT. '' 20x20"
+    ]
+  },
+  {
+    "size": "1440x900",
+    "state": "12-talk-after-answer",
+    "file": "1440x900-12-talk-after-answer.png",
+    "sideways_scroll": false,
+    "overflow": {
+      "page": false,
+      "george": false,
+      "wide": []
+    },
+    "controls_under_24px": [
+      "INPUT. '' 20x20",
+      "INPUT. '' 20x20",
+      "INPUT. '' 20x20",
+      "INPUT. '' 20x20"
+    ]
+  },
+  {
+    "size": "1440x900",
+    "state": "13-error-offline",
+    "file": "1440x900-13-error-offline.png",
+    "sideways_scroll": false,
+    "overflow": {
+      "page": false,
+      "george": false,
+      "wide": []
+    },
+    "controls_under_24px": []
+  },
+  {
+    "size": "1440x900",
+    "state": "14-talk-mic-denied",
+    "file": "1440x900-14-talk-mic-denied.png",
+    "sideways_scroll": false,
+    "overflow": {
+      "page": false,
+      "george": false,
+      "wide": []
+    },
+    "controls_under_24px": [
+      "INPUT. '' 20x20",
+      "INPUT. '' 20x20",
+      "INPUT. '' 20x20",
+      "INPUT. '' 20x20"
+    ]
+  }
+]

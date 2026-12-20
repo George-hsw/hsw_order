@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { useToast } from './Toast'
 import { supabase } from './lib/supabase'
-import { MAX_TEXT, checkReminder, fromLocalInput, saveReminder, toLocalInput } from './lib/ai/reminders'
+import { MAX_TEXT, checkReminder, confirmReminder, declineReminder, fromLocalInput, saveReminder, toLocalInput } from './lib/ai/reminders'
+import type { ActionRef } from './lib/ai/reminders'
 
-export interface ReminderDraft { text: string; due_at: string; label: string }
+export interface ReminderDraft { text: string; due_at: string; label: string; action?: ActionRef }
 
 /**
  * A reminder George prepared. Nothing is saved until the person taps Save: they can change the words or the time first. It is saved as them (it is theirs
@@ -21,7 +22,8 @@ export default function GeorgeReminder({ draft }: { draft: ReminderDraft }) {
     const why = checkReminder(text, due)
     if (why) { setProblem(why); return }
     setProblem(''); setState('busy')
-    const r = await saveReminder(supabase as unknown as Parameters<typeof saveReminder>[0], text, due!)
+    // A reminder George recorded as a proposal is saved by confirming exactly that proposal; one without (an older server) is saved the way it always was.
+    const r = draft.action ? await confirmReminder(supabase as unknown as Parameters<typeof confirmReminder>[0], draft.action, draft, text, due!) : await saveReminder(supabase as unknown as Parameters<typeof saveReminder>[0], text, due!)
     if (!r.ok) { setState('open'); setProblem(r.message); toast.error(r.message); return }
     window.dispatchEvent(new Event('hsw:reminders')) // the bell looks again
     toast.success('Reminder saved.')
@@ -37,7 +39,7 @@ export default function GeorgeReminder({ draft }: { draft: ReminderDraft }) {
       <label className="george-card-field">When<input type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} /></label>
       {problem && <p className="bad" role="alert">{problem}</p>}
       <div className="actions">
-        <button type="button" className="btn" disabled={state === 'busy'} onClick={() => setState('discarded')}>Discard</button>
+        <button type="button" className="btn" disabled={state === 'busy'} onClick={() => { if (draft.action) void declineReminder(supabase as unknown as Parameters<typeof declineReminder>[0], draft.action); setState('discarded') }}>Discard</button>
         <button type="button" className="btn primary" disabled={state === 'busy'} onClick={() => void save()}>{state === 'busy' ? 'Saving' : 'Save reminder'}</button>
       </div>
     </div>

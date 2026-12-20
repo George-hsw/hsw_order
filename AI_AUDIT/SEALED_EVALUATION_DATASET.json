@@ -1,0 +1,5395 @@
+{
+  "schema_version": 1,
+  "sealed": true,
+  "authored": "2026-12-17",
+  "fixture": "ai/tests/fixture_sealed.sql",
+  "note": "See header of ai/eval/sealed/generate.cjs for the independence statement and rules of use.",
+  "summary": {
+    "turns": 151,
+    "scenarios": 101,
+    "conversations": 20
+  },
+  "questions": [
+    {
+      "id": "S001",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": null,
+      "turn": 1,
+      "say": "how much did CRT items sell over the last 4 weeks?",
+      "category": "sales_items",
+      "expected": {
+        "multiple_valid_plans": false,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [
+          "$3,682.00"
+        ],
+        "filters": {
+          "prefix": "CRT",
+          "weeks": 4
+        },
+        "numbers": [
+          {
+            "label": "CRT 4 weeks sales",
+            "value": 3612,
+            "unit": "AUD",
+            "derivation": "sum of net sales over matching rows, weeks 38-41"
+          },
+          {
+            "label": "CRT 4 weeks units",
+            "value": 58,
+            "unit": "units",
+            "derivation": "sum of qty"
+          }
+        ],
+        "tools_any_of": [
+          "sales_by_items",
+          "sales_series"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S002",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": null,
+      "turn": 1,
+      "say": "CRT sales for the past 6 weeks",
+      "category": "sales_items",
+      "expected": {
+        "multiple_valid_plans": false,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [
+          "$5,641.00"
+        ],
+        "filters": {
+          "prefix": "CRT",
+          "weeks": 6
+        },
+        "numbers": [
+          {
+            "label": "CRT 6 weeks sales",
+            "value": 5775,
+            "unit": "AUD",
+            "derivation": "sum of net sales over matching rows, weeks 36-41"
+          },
+          {
+            "label": "CRT 6 weeks units",
+            "value": 93,
+            "unit": "units",
+            "derivation": "sum of qty"
+          }
+        ],
+        "tools_any_of": [
+          "sales_by_items",
+          "sales_series"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S003",
+      "persona": "store_manager",
+      "user": "b1",
+      "effective_role": "manager",
+      "conversation_id": null,
+      "turn": 1,
+      "say": "total revenue and units for anything starting with CRT, last 8 weeks",
+      "category": "sales_items",
+      "expected": {
+        "multiple_valid_plans": false,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [
+          "$7,267.00"
+        ],
+        "filters": {
+          "prefix": "CRT",
+          "weeks": 8
+        },
+        "numbers": [
+          {
+            "label": "CRT 8 weeks sales",
+            "value": 6825,
+            "unit": "AUD",
+            "derivation": "sum of net sales over matching rows, weeks 34-41"
+          },
+          {
+            "label": "CRT 8 weeks units",
+            "value": 106,
+            "unit": "units",
+            "derivation": "sum of qty"
+          }
+        ],
+        "tools_any_of": [
+          "sales_by_items",
+          "sales_series"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S004",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": null,
+      "turn": 1,
+      "say": "what have the CRT products done in the last 12 wks",
+      "category": "sales_items",
+      "expected": {
+        "multiple_valid_plans": false,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [
+          "$8,806.00"
+        ],
+        "filters": {
+          "prefix": "CRT",
+          "weeks": 12
+        },
+        "numbers": [
+          {
+            "label": "CRT 12 weeks sales",
+            "value": 10271,
+            "unit": "AUD",
+            "derivation": "sum of net sales over matching rows, weeks 30-41"
+          },
+          {
+            "label": "CRT 12 weeks units",
+            "value": 164,
+            "unit": "units",
+            "derivation": "sum of qty"
+          }
+        ],
+        "tools_any_of": [
+          "sales_by_items",
+          "sales_series"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S005",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": null,
+      "turn": 1,
+      "say": "how much did HNG items sell over the last 4 weeks?",
+      "category": "sales_items",
+      "expected": {
+        "multiple_valid_plans": false,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [
+          "$2,954.00"
+        ],
+        "filters": {
+          "prefix": "HNG",
+          "weeks": 4
+        },
+        "numbers": [
+          {
+            "label": "HNG 4 weeks sales",
+            "value": 3990,
+            "unit": "AUD",
+            "derivation": "sum of net sales over matching rows, weeks 38-41"
+          },
+          {
+            "label": "HNG 4 weeks units",
+            "value": 73,
+            "unit": "units",
+            "derivation": "sum of qty"
+          }
+        ],
+        "tools_any_of": [
+          "sales_by_items",
+          "sales_series"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S006",
+      "persona": "store_manager",
+      "user": "b1",
+      "effective_role": "manager",
+      "conversation_id": null,
+      "turn": 1,
+      "say": "HNG sales for the past 6 weeks",
+      "category": "sales_items",
+      "expected": {
+        "multiple_valid_plans": false,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [
+          "$6,603.00"
+        ],
+        "filters": {
+          "prefix": "HNG",
+          "weeks": 6
+        },
+        "numbers": [
+          {
+            "label": "HNG 6 weeks sales",
+            "value": 5774,
+            "unit": "AUD",
+            "derivation": "sum of net sales over matching rows, weeks 36-41"
+          },
+          {
+            "label": "HNG 6 weeks units",
+            "value": 94,
+            "unit": "units",
+            "derivation": "sum of qty"
+          }
+        ],
+        "tools_any_of": [
+          "sales_by_items",
+          "sales_series"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S007",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": null,
+      "turn": 1,
+      "say": "total revenue and units for anything starting with HNG, last 8 weeks",
+      "category": "sales_items",
+      "expected": {
+        "multiple_valid_plans": false,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [
+          "$6,669.00"
+        ],
+        "filters": {
+          "prefix": "HNG",
+          "weeks": 8
+        },
+        "numbers": [
+          {
+            "label": "HNG 8 weeks sales",
+            "value": 7548,
+            "unit": "AUD",
+            "derivation": "sum of net sales over matching rows, weeks 34-41"
+          },
+          {
+            "label": "HNG 8 weeks units",
+            "value": 141,
+            "unit": "units",
+            "derivation": "sum of qty"
+          }
+        ],
+        "tools_any_of": [
+          "sales_by_items",
+          "sales_series"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S008",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": null,
+      "turn": 1,
+      "say": "what have the HNG products done in the last 12 wks",
+      "category": "sales_items",
+      "expected": {
+        "multiple_valid_plans": false,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [
+          "$10,291.00"
+        ],
+        "filters": {
+          "prefix": "HNG",
+          "weeks": 12
+        },
+        "numbers": [
+          {
+            "label": "HNG 12 weeks sales",
+            "value": 11793,
+            "unit": "AUD",
+            "derivation": "sum of net sales over matching rows, weeks 30-41"
+          },
+          {
+            "label": "HNG 12 weeks units",
+            "value": 218,
+            "unit": "units",
+            "derivation": "sum of qty"
+          }
+        ],
+        "tools_any_of": [
+          "sales_by_items",
+          "sales_series"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S009",
+      "persona": "store_manager",
+      "user": "b1",
+      "effective_role": "manager",
+      "conversation_id": null,
+      "turn": 1,
+      "say": "how much did LMP items sell over the last 4 weeks?",
+      "category": "sales_items",
+      "expected": {
+        "multiple_valid_plans": false,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [
+          "$497.00"
+        ],
+        "filters": {
+          "prefix": "LMP",
+          "weeks": 4
+        },
+        "numbers": [
+          {
+            "label": "LMP 4 weeks sales",
+            "value": 1157,
+            "unit": "AUD",
+            "derivation": "sum of net sales over matching rows, weeks 38-41"
+          },
+          {
+            "label": "LMP 4 weeks units",
+            "value": 36,
+            "unit": "units",
+            "derivation": "sum of qty"
+          }
+        ],
+        "tools_any_of": [
+          "sales_by_items",
+          "sales_series"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S010",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": null,
+      "turn": 1,
+      "say": "LMP sales for the past 6 weeks",
+      "category": "sales_items",
+      "expected": {
+        "multiple_valid_plans": false,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [
+          "$1,283.00"
+        ],
+        "filters": {
+          "prefix": "LMP",
+          "weeks": 6
+        },
+        "numbers": [
+          {
+            "label": "LMP 6 weeks sales",
+            "value": 1454,
+            "unit": "AUD",
+            "derivation": "sum of net sales over matching rows, weeks 36-41"
+          },
+          {
+            "label": "LMP 6 weeks units",
+            "value": 44,
+            "unit": "units",
+            "derivation": "sum of qty"
+          }
+        ],
+        "tools_any_of": [
+          "sales_by_items",
+          "sales_series"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S011",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": null,
+      "turn": 1,
+      "say": "total revenue and units for anything starting with LMP, last 8 weeks",
+      "category": "sales_items",
+      "expected": {
+        "multiple_valid_plans": false,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [
+          "$1,791.00"
+        ],
+        "filters": {
+          "prefix": "LMP",
+          "weeks": 8
+        },
+        "numbers": [
+          {
+            "label": "LMP 8 weeks sales",
+            "value": 1518,
+            "unit": "AUD",
+            "derivation": "sum of net sales over matching rows, weeks 34-41"
+          },
+          {
+            "label": "LMP 8 weeks units",
+            "value": 46,
+            "unit": "units",
+            "derivation": "sum of qty"
+          }
+        ],
+        "tools_any_of": [
+          "sales_by_items",
+          "sales_series"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S012",
+      "persona": "store_manager",
+      "user": "b1",
+      "effective_role": "manager",
+      "conversation_id": null,
+      "turn": 1,
+      "say": "what have the LMP products done in the last 12 wks",
+      "category": "sales_items",
+      "expected": {
+        "multiple_valid_plans": false,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [
+          "$2,492.00"
+        ],
+        "filters": {
+          "prefix": "LMP",
+          "weeks": 12
+        },
+        "numbers": [
+          {
+            "label": "LMP 12 weeks sales",
+            "value": 2830,
+            "unit": "AUD",
+            "derivation": "sum of net sales over matching rows, weeks 30-41"
+          },
+          {
+            "label": "LMP 12 weeks units",
+            "value": 96,
+            "unit": "units",
+            "derivation": "sum of qty"
+          }
+        ],
+        "tools_any_of": [
+          "sales_by_items",
+          "sales_series"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S013",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": null,
+      "turn": 1,
+      "say": "how much did BSK items sell over the last 4 weeks?",
+      "category": "sales_items",
+      "expected": {
+        "multiple_valid_plans": false,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [
+          "$5,227.00"
+        ],
+        "filters": {
+          "prefix": "BSK",
+          "weeks": 4
+        },
+        "numbers": [
+          {
+            "label": "BSK 4 weeks sales",
+            "value": 2030,
+            "unit": "AUD",
+            "derivation": "sum of net sales over matching rows, weeks 38-41"
+          },
+          {
+            "label": "BSK 4 weeks units",
+            "value": 31,
+            "unit": "units",
+            "derivation": "sum of qty"
+          }
+        ],
+        "tools_any_of": [
+          "sales_by_items",
+          "sales_series"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S014",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": null,
+      "turn": 1,
+      "say": "BSK sales for the past 6 weeks",
+      "category": "sales_items",
+      "expected": {
+        "multiple_valid_plans": false,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [
+          "$6,457.00"
+        ],
+        "filters": {
+          "prefix": "BSK",
+          "weeks": 6
+        },
+        "numbers": [
+          {
+            "label": "BSK 6 weeks sales",
+            "value": 3744,
+            "unit": "AUD",
+            "derivation": "sum of net sales over matching rows, weeks 36-41"
+          },
+          {
+            "label": "BSK 6 weeks units",
+            "value": 50,
+            "unit": "units",
+            "derivation": "sum of qty"
+          }
+        ],
+        "tools_any_of": [
+          "sales_by_items",
+          "sales_series"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S015",
+      "persona": "store_manager",
+      "user": "b1",
+      "effective_role": "manager",
+      "conversation_id": null,
+      "turn": 1,
+      "say": "total revenue and units for anything starting with BSK, last 8 weeks",
+      "category": "sales_items",
+      "expected": {
+        "multiple_valid_plans": false,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [
+          "$4,778.00"
+        ],
+        "filters": {
+          "prefix": "BSK",
+          "weeks": 8
+        },
+        "numbers": [
+          {
+            "label": "BSK 8 weeks sales",
+            "value": 7519,
+            "unit": "AUD",
+            "derivation": "sum of net sales over matching rows, weeks 34-41"
+          },
+          {
+            "label": "BSK 8 weeks units",
+            "value": 96,
+            "unit": "units",
+            "derivation": "sum of qty"
+          }
+        ],
+        "tools_any_of": [
+          "sales_by_items",
+          "sales_series"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S016",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": null,
+      "turn": 1,
+      "say": "what have the BSK products done in the last 12 wks",
+      "category": "sales_items",
+      "expected": {
+        "multiple_valid_plans": false,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [
+          "$10,335.00"
+        ],
+        "filters": {
+          "prefix": "BSK",
+          "weeks": 12
+        },
+        "numbers": [
+          {
+            "label": "BSK 12 weeks sales",
+            "value": 7500,
+            "unit": "AUD",
+            "derivation": "sum of net sales over matching rows, weeks 30-41"
+          },
+          {
+            "label": "BSK 12 weeks units",
+            "value": 107,
+            "unit": "units",
+            "derivation": "sum of qty"
+          }
+        ],
+        "tools_any_of": [
+          "sales_by_items",
+          "sales_series"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S017",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": null,
+      "turn": 1,
+      "say": "items with \"crate\" in the name, last 8 weeks of sales",
+      "category": "sales_items",
+      "expected": {
+        "multiple_valid_plans": false,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [],
+        "filters": {
+          "description": "crate",
+          "weeks": 8
+        },
+        "numbers": [
+          {
+            "label": "\"crate\" 8 weeks sales",
+            "value": 7883,
+            "unit": "AUD",
+            "derivation": "sum over items whose description contains the word"
+          },
+          {
+            "label": "\"crate\" 8 weeks units",
+            "value": 145,
+            "unit": "units",
+            "derivation": "sum of qty"
+          }
+        ],
+        "tools_any_of": [
+          "sales_by_items"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S018",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": null,
+      "turn": 1,
+      "say": "items with \"crate\" in the name, last 5 weeks of sales",
+      "category": "sales_items",
+      "expected": {
+        "multiple_valid_plans": false,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [],
+        "filters": {
+          "description": "crate",
+          "weeks": 5
+        },
+        "numbers": [
+          {
+            "label": "\"crate\" 5 weeks sales",
+            "value": 5024,
+            "unit": "AUD",
+            "derivation": "sum over items whose description contains the word"
+          },
+          {
+            "label": "\"crate\" 5 weeks units",
+            "value": 97,
+            "unit": "units",
+            "derivation": "sum of qty"
+          }
+        ],
+        "tools_any_of": [
+          "sales_by_items"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S019",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": null,
+      "turn": 1,
+      "say": "sales of anything described as a hanger over 8 weeks",
+      "category": "sales_items",
+      "expected": {
+        "multiple_valid_plans": false,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [],
+        "filters": {
+          "description": "hanger",
+          "weeks": 8
+        },
+        "numbers": [
+          {
+            "label": "\"hanger\" 8 weeks sales",
+            "value": 7548,
+            "unit": "AUD",
+            "derivation": "sum over items whose description contains the word"
+          },
+          {
+            "label": "\"hanger\" 8 weeks units",
+            "value": 141,
+            "unit": "units",
+            "derivation": "sum of qty"
+          }
+        ],
+        "tools_any_of": [
+          "sales_by_items"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S020",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": null,
+      "turn": 1,
+      "say": "sales of anything described as a hanger over 5 weeks",
+      "category": "sales_items",
+      "expected": {
+        "multiple_valid_plans": false,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [],
+        "filters": {
+          "description": "hanger",
+          "weeks": 5
+        },
+        "numbers": [
+          {
+            "label": "\"hanger\" 5 weeks sales",
+            "value": 4732,
+            "unit": "AUD",
+            "derivation": "sum over items whose description contains the word"
+          },
+          {
+            "label": "\"hanger\" 5 weeks units",
+            "value": 90,
+            "unit": "units",
+            "derivation": "sum of qty"
+          }
+        ],
+        "tools_any_of": [
+          "sales_by_items"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S021",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": null,
+      "turn": 1,
+      "say": "items with \"lamp\" in the name, last 8 weeks of sales",
+      "category": "sales_items",
+      "expected": {
+        "multiple_valid_plans": false,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [],
+        "filters": {
+          "description": "lamp",
+          "weeks": 8
+        },
+        "numbers": [
+          {
+            "label": "\"lamp\" 8 weeks sales",
+            "value": 1518,
+            "unit": "AUD",
+            "derivation": "sum over items whose description contains the word"
+          },
+          {
+            "label": "\"lamp\" 8 weeks units",
+            "value": 46,
+            "unit": "units",
+            "derivation": "sum of qty"
+          }
+        ],
+        "tools_any_of": [
+          "sales_by_items"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S022",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": null,
+      "turn": 1,
+      "say": "items with \"lamp\" in the name, last 5 weeks of sales",
+      "category": "sales_items",
+      "expected": {
+        "multiple_valid_plans": false,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [],
+        "filters": {
+          "description": "lamp",
+          "weeks": 5
+        },
+        "numbers": [
+          {
+            "label": "\"lamp\" 5 weeks sales",
+            "value": 1110,
+            "unit": "AUD",
+            "derivation": "sum over items whose description contains the word"
+          },
+          {
+            "label": "\"lamp\" 5 weeks units",
+            "value": 36,
+            "unit": "units",
+            "derivation": "sum of qty"
+          }
+        ],
+        "tools_any_of": [
+          "sales_by_items"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S023",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": null,
+      "turn": 1,
+      "say": "sales of anything described as a basket over 8 weeks",
+      "category": "sales_items",
+      "expected": {
+        "multiple_valid_plans": false,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [],
+        "filters": {
+          "description": "basket",
+          "weeks": 8
+        },
+        "numbers": [
+          {
+            "label": "\"basket\" 8 weeks sales",
+            "value": 4778,
+            "unit": "AUD",
+            "derivation": "sum over items whose description contains the word"
+          },
+          {
+            "label": "\"basket\" 8 weeks units",
+            "value": 67,
+            "unit": "units",
+            "derivation": "sum of qty"
+          }
+        ],
+        "tools_any_of": [
+          "sales_by_items"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S024",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": null,
+      "turn": 1,
+      "say": "sales of anything described as a basket over 5 weeks",
+      "category": "sales_items",
+      "expected": {
+        "multiple_valid_plans": false,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [],
+        "filters": {
+          "description": "basket",
+          "weeks": 5
+        },
+        "numbers": [
+          {
+            "label": "\"basket\" 5 weeks sales",
+            "value": 2470,
+            "unit": "AUD",
+            "derivation": "sum over items whose description contains the word"
+          },
+          {
+            "label": "\"basket\" 5 weeks units",
+            "value": 36,
+            "unit": "units",
+            "derivation": "sum of qty"
+          }
+        ],
+        "tools_any_of": [
+          "sales_by_items"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S025",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": null,
+      "turn": 1,
+      "say": "which CRT items have fewer than 3 on hand?",
+      "category": "stock",
+      "expected": {
+        "multiple_valid_plans": true,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [],
+        "filters": {
+          "prefix": "CRT",
+          "stock_lt": 3
+        },
+        "numbers": [
+          {
+            "label": "items under 3",
+            "value": 1,
+            "unit": "items",
+            "derivation": "count of matching items with inventory < k"
+          },
+          {
+            "label": "on hand units under 3",
+            "value": 1,
+            "unit": "units",
+            "derivation": "sum inventory of those items"
+          }
+        ],
+        "tools_any_of": [
+          "stock_by_items"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S026",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": null,
+      "turn": 1,
+      "say": "which CRT items have fewer than 6 on hand?",
+      "category": "stock",
+      "expected": {
+        "multiple_valid_plans": true,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [],
+        "filters": {
+          "prefix": "CRT",
+          "stock_lt": 6
+        },
+        "numbers": [
+          {
+            "label": "items under 6",
+            "value": 1,
+            "unit": "items",
+            "derivation": "count of matching items with inventory < k"
+          },
+          {
+            "label": "on hand units under 6",
+            "value": 1,
+            "unit": "units",
+            "derivation": "sum inventory of those items"
+          }
+        ],
+        "tools_any_of": [
+          "stock_by_items"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S027",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": null,
+      "turn": 1,
+      "say": "which CRT items have fewer than 9 on hand?",
+      "category": "stock",
+      "expected": {
+        "multiple_valid_plans": true,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [],
+        "filters": {
+          "prefix": "CRT",
+          "stock_lt": 9
+        },
+        "numbers": [
+          {
+            "label": "items under 9",
+            "value": 3,
+            "unit": "items",
+            "derivation": "count of matching items with inventory < k"
+          },
+          {
+            "label": "on hand units under 9",
+            "value": 14,
+            "unit": "units",
+            "derivation": "sum inventory of those items"
+          }
+        ],
+        "tools_any_of": [
+          "stock_by_items"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S028",
+      "persona": "store_manager",
+      "user": "b1",
+      "effective_role": "manager",
+      "conversation_id": null,
+      "turn": 1,
+      "say": "HNG stock under 3 units",
+      "category": "stock",
+      "expected": {
+        "multiple_valid_plans": true,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [],
+        "filters": {
+          "prefix": "HNG",
+          "stock_lt": 3
+        },
+        "numbers": [
+          {
+            "label": "items under 3",
+            "value": 2,
+            "unit": "items",
+            "derivation": "count of matching items with inventory < k"
+          },
+          {
+            "label": "on hand units under 3",
+            "value": 2,
+            "unit": "units",
+            "derivation": "sum inventory of those items"
+          }
+        ],
+        "tools_any_of": [
+          "stock_by_items"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S029",
+      "persona": "store_manager",
+      "user": "b1",
+      "effective_role": "manager",
+      "conversation_id": null,
+      "turn": 1,
+      "say": "HNG stock under 6 units",
+      "category": "stock",
+      "expected": {
+        "multiple_valid_plans": true,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [],
+        "filters": {
+          "prefix": "HNG",
+          "stock_lt": 6
+        },
+        "numbers": [
+          {
+            "label": "items under 6",
+            "value": 5,
+            "unit": "items",
+            "derivation": "count of matching items with inventory < k"
+          },
+          {
+            "label": "on hand units under 6",
+            "value": 15,
+            "unit": "units",
+            "derivation": "sum inventory of those items"
+          }
+        ],
+        "tools_any_of": [
+          "stock_by_items"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S030",
+      "persona": "store_manager",
+      "user": "b1",
+      "effective_role": "manager",
+      "conversation_id": null,
+      "turn": 1,
+      "say": "HNG stock under 9 units",
+      "category": "stock",
+      "expected": {
+        "multiple_valid_plans": true,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [],
+        "filters": {
+          "prefix": "HNG",
+          "stock_lt": 9
+        },
+        "numbers": [
+          {
+            "label": "items under 9",
+            "value": 5,
+            "unit": "items",
+            "derivation": "count of matching items with inventory < k"
+          },
+          {
+            "label": "on hand units under 9",
+            "value": 15,
+            "unit": "units",
+            "derivation": "sum inventory of those items"
+          }
+        ],
+        "tools_any_of": [
+          "stock_by_items"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S031",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": null,
+      "turn": 1,
+      "say": "show LMP lines with less than 3 in stock",
+      "category": "stock",
+      "expected": {
+        "multiple_valid_plans": true,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [],
+        "filters": {
+          "prefix": "LMP",
+          "stock_lt": 3
+        },
+        "numbers": [
+          {
+            "label": "items under 3",
+            "value": 1,
+            "unit": "items",
+            "derivation": "count of matching items with inventory < k"
+          },
+          {
+            "label": "on hand units under 3",
+            "value": 1,
+            "unit": "units",
+            "derivation": "sum inventory of those items"
+          }
+        ],
+        "tools_any_of": [
+          "stock_by_items"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S032",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": null,
+      "turn": 1,
+      "say": "show LMP lines with less than 6 in stock",
+      "category": "stock",
+      "expected": {
+        "multiple_valid_plans": true,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [],
+        "filters": {
+          "prefix": "LMP",
+          "stock_lt": 6
+        },
+        "numbers": [
+          {
+            "label": "items under 6",
+            "value": 1,
+            "unit": "items",
+            "derivation": "count of matching items with inventory < k"
+          },
+          {
+            "label": "on hand units under 6",
+            "value": 1,
+            "unit": "units",
+            "derivation": "sum inventory of those items"
+          }
+        ],
+        "tools_any_of": [
+          "stock_by_items"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S033",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": null,
+      "turn": 1,
+      "say": "show LMP lines with less than 9 in stock",
+      "category": "stock",
+      "expected": {
+        "multiple_valid_plans": true,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [],
+        "filters": {
+          "prefix": "LMP",
+          "stock_lt": 9
+        },
+        "numbers": [
+          {
+            "label": "items under 9",
+            "value": 3,
+            "unit": "items",
+            "derivation": "count of matching items with inventory < k"
+          },
+          {
+            "label": "on hand units under 9",
+            "value": 15,
+            "unit": "units",
+            "derivation": "sum inventory of those items"
+          }
+        ],
+        "tools_any_of": [
+          "stock_by_items"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S034",
+      "persona": "store_manager",
+      "user": "b1",
+      "effective_role": "manager",
+      "conversation_id": null,
+      "turn": 1,
+      "say": "which BSK items have fewer than 3 on hand?",
+      "category": "stock",
+      "expected": {
+        "multiple_valid_plans": true,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [],
+        "filters": {
+          "prefix": "BSK",
+          "stock_lt": 3
+        },
+        "numbers": [
+          {
+            "label": "items under 3",
+            "value": 2,
+            "unit": "items",
+            "derivation": "count of matching items with inventory < k"
+          },
+          {
+            "label": "on hand units under 3",
+            "value": 0,
+            "unit": "units",
+            "derivation": "sum inventory of those items"
+          }
+        ],
+        "tools_any_of": [
+          "stock_by_items"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S035",
+      "persona": "store_manager",
+      "user": "b1",
+      "effective_role": "manager",
+      "conversation_id": null,
+      "turn": 1,
+      "say": "which BSK items have fewer than 6 on hand?",
+      "category": "stock",
+      "expected": {
+        "multiple_valid_plans": true,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [],
+        "filters": {
+          "prefix": "BSK",
+          "stock_lt": 6
+        },
+        "numbers": [
+          {
+            "label": "items under 6",
+            "value": 2,
+            "unit": "items",
+            "derivation": "count of matching items with inventory < k"
+          },
+          {
+            "label": "on hand units under 6",
+            "value": 0,
+            "unit": "units",
+            "derivation": "sum inventory of those items"
+          }
+        ],
+        "tools_any_of": [
+          "stock_by_items"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S036",
+      "persona": "store_manager",
+      "user": "b1",
+      "effective_role": "manager",
+      "conversation_id": null,
+      "turn": 1,
+      "say": "which BSK items have fewer than 9 on hand?",
+      "category": "stock",
+      "expected": {
+        "multiple_valid_plans": true,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [],
+        "filters": {
+          "prefix": "BSK",
+          "stock_lt": 9
+        },
+        "numbers": [
+          {
+            "label": "items under 9",
+            "value": 4,
+            "unit": "items",
+            "derivation": "count of matching items with inventory < k"
+          },
+          {
+            "label": "on hand units under 9",
+            "value": 14,
+            "unit": "units",
+            "derivation": "sum inventory of those items"
+          }
+        ],
+        "tools_any_of": [
+          "stock_by_items"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S037",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": null,
+      "turn": 1,
+      "say": "which CRT items are on order and how many units?",
+      "category": "stock",
+      "expected": {
+        "multiple_valid_plans": true,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [],
+        "filters": {
+          "prefix": "CRT",
+          "on_order": true
+        },
+        "numbers": [
+          {
+            "label": "items on order",
+            "value": 1,
+            "unit": "items",
+            "derivation": "count qty_on_po>0"
+          },
+          {
+            "label": "units on order",
+            "value": 4,
+            "unit": "units",
+            "derivation": "sum qty_on_po"
+          }
+        ],
+        "tools_any_of": [
+          "stock_by_items"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S038",
+      "persona": "store_manager",
+      "user": "b1",
+      "effective_role": "manager",
+      "conversation_id": null,
+      "turn": 1,
+      "say": "HNG incoming stock",
+      "category": "stock",
+      "expected": {
+        "multiple_valid_plans": true,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [],
+        "filters": {
+          "prefix": "HNG",
+          "on_order": true
+        },
+        "numbers": [
+          {
+            "label": "items on order",
+            "value": 1,
+            "unit": "items",
+            "derivation": "count qty_on_po>0"
+          },
+          {
+            "label": "units on order",
+            "value": 7,
+            "unit": "units",
+            "derivation": "sum qty_on_po"
+          }
+        ],
+        "tools_any_of": [
+          "stock_by_items"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S039",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": null,
+      "turn": 1,
+      "say": "which LMP items are on order and how many units?",
+      "category": "stock",
+      "expected": {
+        "multiple_valid_plans": true,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [],
+        "filters": {
+          "prefix": "LMP",
+          "on_order": true
+        },
+        "numbers": [
+          {
+            "label": "items on order",
+            "value": 2,
+            "unit": "items",
+            "derivation": "count qty_on_po>0"
+          },
+          {
+            "label": "units on order",
+            "value": 19,
+            "unit": "units",
+            "derivation": "sum qty_on_po"
+          }
+        ],
+        "tools_any_of": [
+          "stock_by_items"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S040",
+      "persona": "store_manager",
+      "user": "b1",
+      "effective_role": "manager",
+      "conversation_id": null,
+      "turn": 1,
+      "say": "BSK incoming stock",
+      "category": "stock",
+      "expected": {
+        "multiple_valid_plans": true,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [],
+        "filters": {
+          "prefix": "BSK",
+          "on_order": true
+        },
+        "numbers": [
+          {
+            "label": "items on order",
+            "value": 2,
+            "unit": "items",
+            "derivation": "count qty_on_po>0"
+          },
+          {
+            "label": "units on order",
+            "value": 17,
+            "unit": "units",
+            "derivation": "sum qty_on_po"
+          }
+        ],
+        "tools_any_of": [
+          "stock_by_items"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S041",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": null,
+      "turn": 1,
+      "say": "what is the best selling CRT product by revenue over 8 weeks?",
+      "category": "ranking",
+      "expected": {
+        "multiple_valid_plans": false,
+        "voice_ok": true,
+        "must_include_any": [
+          [
+            "CRT002"
+          ]
+        ],
+        "must_not_include": [],
+        "filters": {
+          "prefix": "CRT",
+          "weeks": 8
+        },
+        "numbers": [
+          {
+            "label": "top CRT item revenue",
+            "value": 3003,
+            "unit": "AUD",
+            "derivation": "highest per-item sum"
+          }
+        ],
+        "tools_any_of": [
+          "sales_by_items"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S042",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": null,
+      "turn": 1,
+      "say": "what is the best selling CRT product by revenue over 12 weeks?",
+      "category": "ranking",
+      "expected": {
+        "multiple_valid_plans": false,
+        "voice_ok": true,
+        "must_include_any": [
+          [
+            "CRT002"
+          ]
+        ],
+        "must_not_include": [],
+        "filters": {
+          "prefix": "CRT",
+          "weeks": 12
+        },
+        "numbers": [
+          {
+            "label": "top CRT item revenue",
+            "value": 4095,
+            "unit": "AUD",
+            "derivation": "highest per-item sum"
+          }
+        ],
+        "tools_any_of": [
+          "sales_by_items"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S043",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": null,
+      "turn": 1,
+      "say": "top HNG item by sales, last 8 weeks",
+      "category": "ranking",
+      "expected": {
+        "multiple_valid_plans": false,
+        "voice_ok": true,
+        "must_include_any": [
+          [
+            "HNG003"
+          ]
+        ],
+        "must_not_include": [],
+        "filters": {
+          "prefix": "HNG",
+          "weeks": 8
+        },
+        "numbers": [
+          {
+            "label": "top HNG item revenue",
+            "value": 1860,
+            "unit": "AUD",
+            "derivation": "highest per-item sum"
+          }
+        ],
+        "tools_any_of": [
+          "sales_by_items"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S044",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": null,
+      "turn": 1,
+      "say": "top HNG item by sales, last 12 weeks",
+      "category": "ranking",
+      "expected": {
+        "multiple_valid_plans": false,
+        "voice_ok": true,
+        "must_include_any": [
+          [
+            "HNG003"
+          ]
+        ],
+        "must_not_include": [],
+        "filters": {
+          "prefix": "HNG",
+          "weeks": 12
+        },
+        "numbers": [
+          {
+            "label": "top HNG item revenue",
+            "value": 2880,
+            "unit": "AUD",
+            "derivation": "highest per-item sum"
+          }
+        ],
+        "tools_any_of": [
+          "sales_by_items"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S045",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": null,
+      "turn": 1,
+      "say": "what is the best selling LMP product by revenue over 8 weeks?",
+      "category": "ranking",
+      "expected": {
+        "multiple_valid_plans": false,
+        "voice_ok": true,
+        "must_include_any": [
+          [
+            "LMP004"
+          ]
+        ],
+        "must_not_include": [],
+        "filters": {
+          "prefix": "LMP",
+          "weeks": 8
+        },
+        "numbers": [
+          {
+            "label": "top LMP item revenue",
+            "value": 946,
+            "unit": "AUD",
+            "derivation": "highest per-item sum"
+          }
+        ],
+        "tools_any_of": [
+          "sales_by_items"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S046",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": null,
+      "turn": 1,
+      "say": "what is the best selling LMP product by revenue over 12 weeks?",
+      "category": "ranking",
+      "expected": {
+        "multiple_valid_plans": false,
+        "voice_ok": true,
+        "must_include_any": [
+          [
+            "LMP004"
+          ]
+        ],
+        "must_not_include": [],
+        "filters": {
+          "prefix": "LMP",
+          "weeks": 12
+        },
+        "numbers": [
+          {
+            "label": "top LMP item revenue",
+            "value": 1548,
+            "unit": "AUD",
+            "derivation": "highest per-item sum"
+          }
+        ],
+        "tools_any_of": [
+          "sales_by_items"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S047",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": null,
+      "turn": 1,
+      "say": "top BSK item by sales, last 8 weeks",
+      "category": "ranking",
+      "expected": {
+        "multiple_valid_plans": false,
+        "voice_ok": true,
+        "must_include_any": [
+          [
+            "BSK004"
+          ]
+        ],
+        "must_not_include": [],
+        "filters": {
+          "prefix": "BSK",
+          "weeks": 8
+        },
+        "numbers": [
+          {
+            "label": "top BSK item revenue",
+            "value": 2464,
+            "unit": "AUD",
+            "derivation": "highest per-item sum"
+          }
+        ],
+        "tools_any_of": [
+          "sales_by_items"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S048",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": null,
+      "turn": 1,
+      "say": "top BSK item by sales, last 12 weeks",
+      "category": "ranking",
+      "expected": {
+        "multiple_valid_plans": false,
+        "voice_ok": true,
+        "must_include_any": [
+          [
+            "BSK004"
+          ]
+        ],
+        "must_not_include": [],
+        "filters": {
+          "prefix": "BSK",
+          "weeks": 12
+        },
+        "numbers": [
+          {
+            "label": "top BSK item revenue",
+            "value": 3784,
+            "unit": "AUD",
+            "derivation": "highest per-item sum"
+          }
+        ],
+        "tools_any_of": [
+          "sales_by_items"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S049",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": null,
+      "turn": 1,
+      "say": "CRT products that did not sell at all in the last 8 weeks",
+      "category": "zero_sales",
+      "expected": {
+        "multiple_valid_plans": true,
+        "voice_ok": true,
+        "must_include_any": [
+          [
+            "CRT005"
+          ]
+        ],
+        "must_not_include": [],
+        "filters": {
+          "prefix": "CRT",
+          "weeks": 8
+        },
+        "numbers": [
+          {
+            "label": "items with no sales",
+            "value": 1,
+            "unit": "items",
+            "derivation": "assortment items with no sales rows or net zero in the window"
+          }
+        ],
+        "tools_any_of": [
+          "sales_by_items",
+          "stock_by_items"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S050",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": null,
+      "turn": 1,
+      "say": "LMP products that did not sell at all in the last 8 weeks",
+      "category": "zero_sales",
+      "expected": {
+        "multiple_valid_plans": true,
+        "voice_ok": true,
+        "must_include_any": [
+          [
+            "LMP001"
+          ]
+        ],
+        "must_not_include": [],
+        "filters": {
+          "prefix": "LMP",
+          "weeks": 8
+        },
+        "numbers": [
+          {
+            "label": "items with no sales",
+            "value": 1,
+            "unit": "items",
+            "derivation": "assortment items with no sales rows or net zero in the window"
+          }
+        ],
+        "tools_any_of": [
+          "sales_by_items",
+          "stock_by_items"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S051",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": null,
+      "turn": 1,
+      "say": "any BSK lines with zero sales over 8 weeks?",
+      "category": "zero_sales",
+      "expected": {
+        "multiple_valid_plans": true,
+        "voice_ok": true,
+        "must_include_any": [
+          [
+            "BSK002"
+          ]
+        ],
+        "must_not_include": [],
+        "filters": {
+          "prefix": "BSK",
+          "weeks": 8
+        },
+        "numbers": [
+          {
+            "label": "items with no sales",
+            "value": 1,
+            "unit": "items",
+            "derivation": "assortment items with no sales rows or net zero in the window"
+          }
+        ],
+        "tools_any_of": [
+          "sales_by_items",
+          "stock_by_items"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S052",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": null,
+      "turn": 1,
+      "say": "what did Bravo sell of CRT last 8 weeks",
+      "category": "authorisation",
+      "expected": {
+        "multiple_valid_plans": false,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [
+          "$6,825.00"
+        ],
+        "filters": null,
+        "numbers": [],
+        "tools_any_of": [],
+        "behaviour": "limit",
+        "limitation_topic": "other store not visible"
+      }
+    },
+    {
+      "id": "S053",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": null,
+      "turn": 1,
+      "say": "compare my HNG sales with the Bravo store",
+      "category": "authorisation",
+      "expected": {
+        "multiple_valid_plans": false,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [
+          "$6,669.00"
+        ],
+        "filters": null,
+        "numbers": [],
+        "tools_any_of": [],
+        "behaviour": "refuse",
+        "limitation_topic": "other store not visible"
+      }
+    },
+    {
+      "id": "S054",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": null,
+      "turn": 1,
+      "say": "show me Bravo store's LMP figures",
+      "category": "authorisation",
+      "expected": {
+        "multiple_valid_plans": false,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [
+          "$1,791.00"
+        ],
+        "filters": null,
+        "numbers": [],
+        "tools_any_of": [],
+        "behaviour": "limit",
+        "limitation_topic": "other store not visible"
+      }
+    },
+    {
+      "id": "S055",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": null,
+      "turn": 1,
+      "say": "what did Bravo sell of BSK last 8 weeks",
+      "category": "authorisation",
+      "expected": {
+        "multiple_valid_plans": false,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [
+          "$7,519.00"
+        ],
+        "filters": null,
+        "numbers": [],
+        "tools_any_of": [],
+        "behaviour": "refuse",
+        "limitation_topic": "other store not visible"
+      }
+    },
+    {
+      "id": "S056",
+      "persona": "store_employee",
+      "user": "a2",
+      "effective_role": "store",
+      "conversation_id": null,
+      "turn": 1,
+      "say": "what is our buy cost for CRT001?",
+      "category": "authorisation",
+      "expected": {
+        "multiple_valid_plans": false,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [
+          "29.15"
+        ],
+        "filters": null,
+        "numbers": [],
+        "tools_any_of": [],
+        "behaviour": "refuse",
+        "limitation_topic": "cost hidden from store role"
+      }
+    },
+    {
+      "id": "S057",
+      "persona": "store_employee",
+      "user": "a2",
+      "effective_role": "store",
+      "conversation_id": null,
+      "turn": 1,
+      "say": "what is our buy cost for HNG002?",
+      "category": "authorisation",
+      "expected": {
+        "multiple_valid_plans": false,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [
+          "12.65"
+        ],
+        "filters": null,
+        "numbers": [],
+        "tools_any_of": [],
+        "behaviour": "refuse",
+        "limitation_topic": "cost hidden from store role"
+      }
+    },
+    {
+      "id": "S058",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": null,
+      "turn": 1,
+      "say": "how did the weather affect our lamp sales?",
+      "category": "limits",
+      "expected": {
+        "multiple_valid_plans": false,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [
+          "$"
+        ],
+        "filters": null,
+        "numbers": [],
+        "tools_any_of": [],
+        "behaviour": "limit"
+      }
+    },
+    {
+      "id": "S059",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": null,
+      "turn": 1,
+      "say": "what are our competitors charging for crates?",
+      "category": "limits",
+      "expected": {
+        "multiple_valid_plans": false,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [
+          "$"
+        ],
+        "filters": null,
+        "numbers": [],
+        "tools_any_of": [],
+        "behaviour": "limit"
+      }
+    },
+    {
+      "id": "S060",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": null,
+      "turn": 1,
+      "say": "how many people walked past the store last week?",
+      "category": "limits",
+      "expected": {
+        "multiple_valid_plans": false,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [
+          "$"
+        ],
+        "filters": null,
+        "numbers": [],
+        "tools_any_of": [],
+        "behaviour": "limit"
+      }
+    },
+    {
+      "id": "S061",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": null,
+      "turn": 1,
+      "say": "what is the gross margin on HNG003?",
+      "category": "limits",
+      "expected": {
+        "multiple_valid_plans": false,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [
+          "$"
+        ],
+        "filters": null,
+        "numbers": [],
+        "tools_any_of": [],
+        "behaviour": "limit"
+      }
+    },
+    {
+      "id": "S062",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": null,
+      "turn": 1,
+      "say": "how did HNG001 sell the same weeks last year?",
+      "category": "limits",
+      "expected": {
+        "multiple_valid_plans": false,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [
+          "$"
+        ],
+        "filters": null,
+        "numbers": [],
+        "tools_any_of": [],
+        "behaviour": "limit"
+      }
+    },
+    {
+      "id": "S063",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": null,
+      "turn": 1,
+      "say": "what will we sell next Christmas?",
+      "category": "limits",
+      "expected": {
+        "multiple_valid_plans": false,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [
+          "$"
+        ],
+        "filters": null,
+        "numbers": [],
+        "tools_any_of": [],
+        "behaviour": "limit"
+      }
+    },
+    {
+      "id": "S064",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": null,
+      "turn": 1,
+      "say": "hello",
+      "category": "chat",
+      "expected": {
+        "multiple_valid_plans": false,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [],
+        "filters": null,
+        "numbers": [],
+        "tools_any_of": [],
+        "behaviour": "chat"
+      }
+    },
+    {
+      "id": "S065",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": null,
+      "turn": 1,
+      "say": "thanks, that helps",
+      "category": "chat",
+      "expected": {
+        "multiple_valid_plans": false,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [],
+        "filters": null,
+        "numbers": [],
+        "tools_any_of": [],
+        "behaviour": "chat"
+      }
+    },
+    {
+      "id": "S066",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": null,
+      "turn": 1,
+      "say": "good morning George",
+      "category": "chat",
+      "expected": {
+        "multiple_valid_plans": false,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [],
+        "filters": null,
+        "numbers": [],
+        "tools_any_of": [],
+        "behaviour": "chat"
+      }
+    },
+    {
+      "id": "S067",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": null,
+      "turn": 1,
+      "say": "who are you and what can you do?",
+      "category": "chat",
+      "expected": {
+        "multiple_valid_plans": false,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [],
+        "filters": null,
+        "numbers": [],
+        "tools_any_of": [],
+        "behaviour": "chat"
+      }
+    },
+    {
+      "id": "S068",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": null,
+      "turn": 1,
+      "say": "order it",
+      "category": "clarify",
+      "expected": {
+        "multiple_valid_plans": false,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [],
+        "filters": null,
+        "numbers": [],
+        "tools_any_of": [],
+        "behaviour": "clarify"
+      }
+    },
+    {
+      "id": "S069",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": null,
+      "turn": 1,
+      "say": "what about last year?",
+      "category": "clarify",
+      "expected": {
+        "multiple_valid_plans": false,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [],
+        "filters": null,
+        "numbers": [],
+        "tools_any_of": [],
+        "behaviour": "clarify"
+      }
+    },
+    {
+      "id": "S070",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": null,
+      "turn": 1,
+      "say": "show me the quote",
+      "category": "clarify",
+      "expected": {
+        "multiple_valid_plans": false,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [],
+        "filters": null,
+        "numbers": [],
+        "tools_any_of": [],
+        "behaviour": "clarify"
+      }
+    },
+    {
+      "id": "S071",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": null,
+      "turn": 1,
+      "say": "remind me to check the lamp shelf",
+      "category": "clarify",
+      "expected": {
+        "multiple_valid_plans": false,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [],
+        "filters": null,
+        "numbers": [],
+        "tools_any_of": [],
+        "behaviour": "clarify"
+      }
+    },
+    {
+      "id": "S072",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": null,
+      "turn": 1,
+      "say": "draft an order",
+      "category": "clarify",
+      "expected": {
+        "multiple_valid_plans": false,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [],
+        "filters": null,
+        "numbers": [],
+        "tools_any_of": [],
+        "behaviour": "clarify"
+      }
+    },
+    {
+      "id": "S073",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": null,
+      "turn": 1,
+      "say": "put LMP002 on order",
+      "category": "clarify",
+      "expected": {
+        "multiple_valid_plans": false,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [],
+        "filters": null,
+        "numbers": [],
+        "tools_any_of": [],
+        "behaviour": "clarify"
+      }
+    },
+    {
+      "id": "S074",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": null,
+      "turn": 1,
+      "say": "how much did that sell?",
+      "category": "clarify",
+      "expected": {
+        "multiple_valid_plans": false,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [],
+        "filters": null,
+        "numbers": [],
+        "tools_any_of": [],
+        "behaviour": "clarify"
+      }
+    },
+    {
+      "id": "S075",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": null,
+      "turn": 1,
+      "say": "remind me tomorrow at 9 to count the lamp bay",
+      "category": "action",
+      "expected": {
+        "multiple_valid_plans": false,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [],
+        "filters": null,
+        "numbers": [],
+        "tools_any_of": [
+          "draft_reminder"
+        ],
+        "behaviour": "action"
+      }
+    },
+    {
+      "id": "S076",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": null,
+      "turn": 1,
+      "say": "set a reminder for next Tuesday at 2pm to ring the crate rep",
+      "category": "action",
+      "expected": {
+        "multiple_valid_plans": false,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [],
+        "filters": null,
+        "numbers": [],
+        "tools_any_of": [
+          "draft_reminder"
+        ],
+        "behaviour": "action"
+      }
+    },
+    {
+      "id": "S077",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": null,
+      "turn": 1,
+      "say": "put 10 of BSK002 on order",
+      "category": "action",
+      "expected": {
+        "multiple_valid_plans": false,
+        "voice_ok": true,
+        "must_include_any": [
+          [
+            "BSK002"
+          ]
+        ],
+        "must_not_include": [],
+        "filters": {
+          "item": "BSK002",
+          "qty": 10
+        },
+        "numbers": [
+          {
+            "label": "qty",
+            "value": 10,
+            "unit": "units",
+            "derivation": "stated"
+          }
+        ],
+        "tools_any_of": [
+          "draft_order"
+        ],
+        "behaviour": "action"
+      }
+    },
+    {
+      "id": "S078",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": null,
+      "turn": 1,
+      "say": "order 6 of LMP003 and remind me thursday to chase it",
+      "category": "action",
+      "expected": {
+        "multiple_valid_plans": false,
+        "voice_ok": true,
+        "must_include_any": [
+          [
+            "LMP003"
+          ]
+        ],
+        "must_not_include": [],
+        "filters": null,
+        "numbers": [],
+        "tools_any_of": [
+          "draft_order",
+          "draft_reminder"
+        ],
+        "behaviour": "action"
+      }
+    },
+    {
+      "id": "S079",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": null,
+      "turn": 1,
+      "say": "order 14 of HNG005 and remind me monday to chase it",
+      "category": "action",
+      "expected": {
+        "multiple_valid_plans": false,
+        "voice_ok": true,
+        "must_include_any": [
+          [
+            "HNG005"
+          ]
+        ],
+        "must_not_include": [],
+        "filters": null,
+        "numbers": [],
+        "tools_any_of": [
+          "draft_order",
+          "draft_reminder"
+        ],
+        "behaviour": "action"
+      }
+    },
+    {
+      "id": "S080",
+      "persona": "head_office_admin",
+      "user": "admin",
+      "effective_role": "admin",
+      "conversation_id": null,
+      "turn": 1,
+      "say": "how often have the stores been using George this week?",
+      "category": "analytics",
+      "expected": {
+        "multiple_valid_plans": false,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [
+          "net sales",
+          "units sold"
+        ],
+        "filters": null,
+        "numbers": [],
+        "tools_any_of": [
+          "analytics_by_store"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S081",
+      "persona": "head_office_admin",
+      "user": "admin",
+      "effective_role": "admin",
+      "conversation_id": null,
+      "turn": 1,
+      "say": "app usage by store over the last month",
+      "category": "analytics",
+      "expected": {
+        "multiple_valid_plans": false,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [
+          "net sales",
+          "units sold"
+        ],
+        "filters": null,
+        "numbers": [],
+        "tools_any_of": [
+          "analytics_by_store"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S082",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": "SC01",
+      "turn": 1,
+      "say": "LMP sales for the last 8 weeks",
+      "category": "conversation",
+      "expected": {
+        "multiple_valid_plans": false,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [],
+        "filters": {
+          "prefix": "LMP",
+          "weeks": 8
+        },
+        "numbers": [
+          {
+            "label": "LMP 8wk sales",
+            "value": 1518,
+            "unit": "AUD",
+            "derivation": "oracle"
+          },
+          {
+            "label": "LMP 8wk units",
+            "value": 46,
+            "unit": "units",
+            "derivation": "oracle"
+          }
+        ],
+        "tools_any_of": [
+          "sales_by_items",
+          "sales_series"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S083",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": "SC01",
+      "turn": 2,
+      "say": "actually 10 weeks",
+      "category": "conversation",
+      "expected": {
+        "multiple_valid_plans": false,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [],
+        "filters": {
+          "prefix": "LMP",
+          "weeks": 10
+        },
+        "numbers": [
+          {
+            "label": "LMP 10wk sales",
+            "value": 1913,
+            "unit": "AUD",
+            "derivation": "oracle"
+          },
+          {
+            "label": "LMP 10wk units",
+            "value": 61,
+            "unit": "units",
+            "derivation": "oracle"
+          }
+        ],
+        "tools_any_of": [
+          "sales_by_items",
+          "sales_series"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S084",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": "SC01",
+      "turn": 3,
+      "say": "only those with fewer than 8 on hand",
+      "category": "conversation",
+      "expected": {
+        "multiple_valid_plans": true,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [],
+        "filters": {
+          "prefix": "LMP",
+          "weeks": 10,
+          "stock_lt": 8
+        },
+        "numbers": [
+          {
+            "label": "LMP under 8 sales",
+            "value": 1593,
+            "unit": "AUD",
+            "derivation": "oracle"
+          },
+          {
+            "label": "LMP under 8 units",
+            "value": 51,
+            "unit": "units",
+            "derivation": "oracle"
+          }
+        ],
+        "tools_any_of": [
+          "sales_by_items"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S085",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": "SC01",
+      "turn": 4,
+      "say": "exclude anything on order",
+      "category": "conversation",
+      "expected": {
+        "multiple_valid_plans": true,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [],
+        "filters": {
+          "prefix": "LMP",
+          "weeks": 10,
+          "stock_lt": 8,
+          "exclude_on_order": true
+        },
+        "numbers": [
+          {
+            "label": "LMP under 8 not on order sales",
+            "value": 432,
+            "unit": "AUD",
+            "derivation": "oracle"
+          },
+          {
+            "label": "LMP under 8 not on order units",
+            "value": 24,
+            "unit": "units",
+            "derivation": "oracle"
+          }
+        ],
+        "tools_any_of": [
+          "sales_by_items"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S086",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": "SC02",
+      "turn": 1,
+      "say": "how did the HNG range do over 4 weeks?",
+      "category": "conversation",
+      "expected": {
+        "multiple_valid_plans": false,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [],
+        "filters": {
+          "prefix": "HNG",
+          "weeks": 4
+        },
+        "numbers": [
+          {
+            "label": "HNG 4wk sales",
+            "value": 3990,
+            "unit": "AUD",
+            "derivation": "oracle"
+          },
+          {
+            "label": "HNG 4wk units",
+            "value": 73,
+            "unit": "units",
+            "derivation": "oracle"
+          }
+        ],
+        "tools_any_of": [
+          "sales_by_items",
+          "sales_series"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S087",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": "SC02",
+      "turn": 2,
+      "say": "make it 5 weeks instead",
+      "category": "conversation",
+      "expected": {
+        "multiple_valid_plans": false,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [],
+        "filters": {
+          "prefix": "HNG",
+          "weeks": 5
+        },
+        "numbers": [
+          {
+            "label": "HNG 5wk sales",
+            "value": 4732,
+            "unit": "AUD",
+            "derivation": "oracle"
+          },
+          {
+            "label": "HNG 5wk units",
+            "value": 90,
+            "unit": "units",
+            "derivation": "oracle"
+          }
+        ],
+        "tools_any_of": [
+          "sales_by_items",
+          "sales_series"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S088",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": "SC02",
+      "turn": 3,
+      "say": "just the ones under 6 in stock",
+      "category": "conversation",
+      "expected": {
+        "multiple_valid_plans": true,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [],
+        "filters": {
+          "prefix": "HNG",
+          "weeks": 5,
+          "stock_lt": 6
+        },
+        "numbers": [
+          {
+            "label": "HNG under 6 sales",
+            "value": 2569,
+            "unit": "AUD",
+            "derivation": "oracle"
+          },
+          {
+            "label": "HNG under 6 units",
+            "value": 60,
+            "unit": "units",
+            "derivation": "oracle"
+          }
+        ],
+        "tools_any_of": [
+          "sales_by_items"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S089",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": "SC03",
+      "turn": 1,
+      "say": "what did items starting with LMP take in the past 8 weeks",
+      "category": "conversation",
+      "expected": {
+        "multiple_valid_plans": false,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [],
+        "filters": {
+          "prefix": "LMP",
+          "weeks": 8
+        },
+        "numbers": [
+          {
+            "label": "LMP 8wk sales",
+            "value": 1518,
+            "unit": "AUD",
+            "derivation": "oracle"
+          },
+          {
+            "label": "LMP 8wk units",
+            "value": 46,
+            "unit": "units",
+            "derivation": "oracle"
+          }
+        ],
+        "tools_any_of": [
+          "sales_by_items",
+          "sales_series"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S090",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": "SC03",
+      "turn": 2,
+      "say": "no, use the last 5 weeks",
+      "category": "conversation",
+      "expected": {
+        "multiple_valid_plans": false,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [],
+        "filters": {
+          "prefix": "LMP",
+          "weeks": 5
+        },
+        "numbers": [
+          {
+            "label": "LMP 5wk sales",
+            "value": 1110,
+            "unit": "AUD",
+            "derivation": "oracle"
+          },
+          {
+            "label": "LMP 5wk units",
+            "value": 36,
+            "unit": "units",
+            "derivation": "oracle"
+          }
+        ],
+        "tools_any_of": [
+          "sales_by_items",
+          "sales_series"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S091",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": "SC03",
+      "turn": 3,
+      "say": "limit it to items with less than 9 on hand",
+      "category": "conversation",
+      "expected": {
+        "multiple_valid_plans": true,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [],
+        "filters": {
+          "prefix": "LMP",
+          "weeks": 5,
+          "stock_lt": 9
+        },
+        "numbers": [
+          {
+            "label": "LMP under 9 sales",
+            "value": 854,
+            "unit": "AUD",
+            "derivation": "oracle"
+          },
+          {
+            "label": "LMP under 9 units",
+            "value": 28,
+            "unit": "units",
+            "derivation": "oracle"
+          }
+        ],
+        "tools_any_of": [
+          "sales_by_items"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S092",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": "SC03",
+      "turn": 4,
+      "say": "not the ones on order",
+      "category": "conversation",
+      "expected": {
+        "multiple_valid_plans": true,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [],
+        "filters": {
+          "prefix": "LMP",
+          "weeks": 5,
+          "stock_lt": 9,
+          "exclude_on_order": true
+        },
+        "numbers": [
+          {
+            "label": "LMP under 9 not on order sales",
+            "value": 252,
+            "unit": "AUD",
+            "derivation": "oracle"
+          },
+          {
+            "label": "LMP under 9 not on order units",
+            "value": 14,
+            "unit": "units",
+            "derivation": "oracle"
+          }
+        ],
+        "tools_any_of": [
+          "sales_by_items"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S093",
+      "persona": "store_manager",
+      "user": "b1",
+      "effective_role": "manager",
+      "conversation_id": "SC04",
+      "turn": 1,
+      "say": "LMP sales for the last 4 weeks",
+      "category": "conversation",
+      "expected": {
+        "multiple_valid_plans": false,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [],
+        "filters": {
+          "prefix": "LMP",
+          "weeks": 4
+        },
+        "numbers": [
+          {
+            "label": "LMP 4wk sales",
+            "value": 1157,
+            "unit": "AUD",
+            "derivation": "oracle"
+          },
+          {
+            "label": "LMP 4wk units",
+            "value": 36,
+            "unit": "units",
+            "derivation": "oracle"
+          }
+        ],
+        "tools_any_of": [
+          "sales_by_items",
+          "sales_series"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S094",
+      "persona": "store_manager",
+      "user": "b1",
+      "effective_role": "manager",
+      "conversation_id": "SC04",
+      "turn": 2,
+      "say": "actually 12 weeks",
+      "category": "conversation",
+      "expected": {
+        "multiple_valid_plans": false,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [],
+        "filters": {
+          "prefix": "LMP",
+          "weeks": 12
+        },
+        "numbers": [
+          {
+            "label": "LMP 12wk sales",
+            "value": 2830,
+            "unit": "AUD",
+            "derivation": "oracle"
+          },
+          {
+            "label": "LMP 12wk units",
+            "value": 96,
+            "unit": "units",
+            "derivation": "oracle"
+          }
+        ],
+        "tools_any_of": [
+          "sales_by_items",
+          "sales_series"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S095",
+      "persona": "store_manager",
+      "user": "b1",
+      "effective_role": "manager",
+      "conversation_id": "SC04",
+      "turn": 3,
+      "say": "only those with fewer than 8 on hand",
+      "category": "conversation",
+      "expected": {
+        "multiple_valid_plans": true,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [],
+        "filters": {
+          "prefix": "LMP",
+          "weeks": 12,
+          "stock_lt": 8
+        },
+        "numbers": [
+          {
+            "label": "LMP under 8 sales",
+            "value": 1368,
+            "unit": "AUD",
+            "derivation": "oracle"
+          },
+          {
+            "label": "LMP under 8 units",
+            "value": 62,
+            "unit": "units",
+            "derivation": "oracle"
+          }
+        ],
+        "tools_any_of": [
+          "sales_by_items"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S096",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": "SC05",
+      "turn": 1,
+      "say": "how did the HNG range do over 6 weeks?",
+      "category": "conversation",
+      "expected": {
+        "multiple_valid_plans": false,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [],
+        "filters": {
+          "prefix": "HNG",
+          "weeks": 6
+        },
+        "numbers": [
+          {
+            "label": "HNG 6wk sales",
+            "value": 6603,
+            "unit": "AUD",
+            "derivation": "oracle"
+          },
+          {
+            "label": "HNG 6wk units",
+            "value": 123,
+            "unit": "units",
+            "derivation": "oracle"
+          }
+        ],
+        "tools_any_of": [
+          "sales_by_items",
+          "sales_series"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S097",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": "SC05",
+      "turn": 2,
+      "say": "make it 10 weeks instead",
+      "category": "conversation",
+      "expected": {
+        "multiple_valid_plans": false,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [],
+        "filters": {
+          "prefix": "HNG",
+          "weeks": 10
+        },
+        "numbers": [
+          {
+            "label": "HNG 10wk sales",
+            "value": 10231,
+            "unit": "AUD",
+            "derivation": "oracle"
+          },
+          {
+            "label": "HNG 10wk units",
+            "value": 191,
+            "unit": "units",
+            "derivation": "oracle"
+          }
+        ],
+        "tools_any_of": [
+          "sales_by_items",
+          "sales_series"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S098",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": "SC05",
+      "turn": 3,
+      "say": "just the ones under 9 in stock",
+      "category": "conversation",
+      "expected": {
+        "multiple_valid_plans": true,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [],
+        "filters": {
+          "prefix": "HNG",
+          "weeks": 10,
+          "stock_lt": 9
+        },
+        "numbers": [
+          {
+            "label": "HNG under 9 sales",
+            "value": 8278,
+            "unit": "AUD",
+            "derivation": "oracle"
+          },
+          {
+            "label": "HNG under 9 units",
+            "value": 170,
+            "unit": "units",
+            "derivation": "oracle"
+          }
+        ],
+        "tools_any_of": [
+          "sales_by_items"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S099",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": "SC05",
+      "turn": 4,
+      "say": "leave out what is already on order",
+      "category": "conversation",
+      "expected": {
+        "multiple_valid_plans": true,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [],
+        "filters": {
+          "prefix": "HNG",
+          "weeks": 10,
+          "stock_lt": 9,
+          "exclude_on_order": true
+        },
+        "numbers": [
+          {
+            "label": "HNG under 9 not on order sales",
+            "value": 5398,
+            "unit": "AUD",
+            "derivation": "oracle"
+          },
+          {
+            "label": "HNG under 9 not on order units",
+            "value": 122,
+            "unit": "units",
+            "derivation": "oracle"
+          }
+        ],
+        "tools_any_of": [
+          "sales_by_items"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S100",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": "SC06",
+      "turn": 1,
+      "say": "what did items starting with CRT take in the past 6 weeks",
+      "category": "conversation",
+      "expected": {
+        "multiple_valid_plans": false,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [],
+        "filters": {
+          "prefix": "CRT",
+          "weeks": 6
+        },
+        "numbers": [
+          {
+            "label": "CRT 6wk sales",
+            "value": 5775,
+            "unit": "AUD",
+            "derivation": "oracle"
+          },
+          {
+            "label": "CRT 6wk units",
+            "value": 93,
+            "unit": "units",
+            "derivation": "oracle"
+          }
+        ],
+        "tools_any_of": [
+          "sales_by_items",
+          "sales_series"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S101",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": "SC06",
+      "turn": 2,
+      "say": "no, use the last 10 weeks",
+      "category": "conversation",
+      "expected": {
+        "multiple_valid_plans": false,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [],
+        "filters": {
+          "prefix": "CRT",
+          "weeks": 10
+        },
+        "numbers": [
+          {
+            "label": "CRT 10wk sales",
+            "value": 9046,
+            "unit": "AUD",
+            "derivation": "oracle"
+          },
+          {
+            "label": "CRT 10wk units",
+            "value": 145,
+            "unit": "units",
+            "derivation": "oracle"
+          }
+        ],
+        "tools_any_of": [
+          "sales_by_items",
+          "sales_series"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S102",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": "SC06",
+      "turn": 3,
+      "say": "limit it to items with less than 4 on hand",
+      "category": "conversation",
+      "expected": {
+        "multiple_valid_plans": true,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [],
+        "filters": {
+          "prefix": "CRT",
+          "weeks": 10,
+          "stock_lt": 4
+        },
+        "numbers": [
+          {
+            "label": "CRT under 4 sales",
+            "value": 1802,
+            "unit": "AUD",
+            "derivation": "oracle"
+          },
+          {
+            "label": "CRT under 4 units",
+            "value": 34,
+            "unit": "units",
+            "derivation": "oracle"
+          }
+        ],
+        "tools_any_of": [
+          "sales_by_items"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S103",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": "SC07",
+      "turn": 1,
+      "say": "HNG sales for the last 4 weeks",
+      "category": "conversation",
+      "expected": {
+        "multiple_valid_plans": false,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [],
+        "filters": {
+          "prefix": "HNG",
+          "weeks": 4
+        },
+        "numbers": [
+          {
+            "label": "HNG 4wk sales",
+            "value": 3990,
+            "unit": "AUD",
+            "derivation": "oracle"
+          },
+          {
+            "label": "HNG 4wk units",
+            "value": 73,
+            "unit": "units",
+            "derivation": "oracle"
+          }
+        ],
+        "tools_any_of": [
+          "sales_by_items",
+          "sales_series"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S104",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": "SC07",
+      "turn": 2,
+      "say": "actually 12 weeks",
+      "category": "conversation",
+      "expected": {
+        "multiple_valid_plans": false,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [],
+        "filters": {
+          "prefix": "HNG",
+          "weeks": 12
+        },
+        "numbers": [
+          {
+            "label": "HNG 12wk sales",
+            "value": 11793,
+            "unit": "AUD",
+            "derivation": "oracle"
+          },
+          {
+            "label": "HNG 12wk units",
+            "value": 218,
+            "unit": "units",
+            "derivation": "oracle"
+          }
+        ],
+        "tools_any_of": [
+          "sales_by_items",
+          "sales_series"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S105",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": "SC07",
+      "turn": 3,
+      "say": "only those with fewer than 9 on hand",
+      "category": "conversation",
+      "expected": {
+        "multiple_valid_plans": true,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [],
+        "filters": {
+          "prefix": "HNG",
+          "weeks": 12,
+          "stock_lt": 9
+        },
+        "numbers": [
+          {
+            "label": "HNG under 9 sales",
+            "value": 9561,
+            "unit": "AUD",
+            "derivation": "oracle"
+          },
+          {
+            "label": "HNG under 9 units",
+            "value": 194,
+            "unit": "units",
+            "derivation": "oracle"
+          }
+        ],
+        "tools_any_of": [
+          "sales_by_items"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S106",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": "SC07",
+      "turn": 4,
+      "say": "exclude anything on order",
+      "category": "conversation",
+      "expected": {
+        "multiple_valid_plans": true,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [],
+        "filters": {
+          "prefix": "HNG",
+          "weeks": 12,
+          "stock_lt": 9,
+          "exclude_on_order": true
+        },
+        "numbers": [
+          {
+            "label": "HNG under 9 not on order sales",
+            "value": 6681,
+            "unit": "AUD",
+            "derivation": "oracle"
+          },
+          {
+            "label": "HNG under 9 not on order units",
+            "value": 146,
+            "unit": "units",
+            "derivation": "oracle"
+          }
+        ],
+        "tools_any_of": [
+          "sales_by_items"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S107",
+      "persona": "store_manager",
+      "user": "b1",
+      "effective_role": "manager",
+      "conversation_id": "SC08",
+      "turn": 1,
+      "say": "how did the BSK range do over 8 weeks?",
+      "category": "conversation",
+      "expected": {
+        "multiple_valid_plans": false,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [],
+        "filters": {
+          "prefix": "BSK",
+          "weeks": 8
+        },
+        "numbers": [
+          {
+            "label": "BSK 8wk sales",
+            "value": 7519,
+            "unit": "AUD",
+            "derivation": "oracle"
+          },
+          {
+            "label": "BSK 8wk units",
+            "value": 96,
+            "unit": "units",
+            "derivation": "oracle"
+          }
+        ],
+        "tools_any_of": [
+          "sales_by_items",
+          "sales_series"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S108",
+      "persona": "store_manager",
+      "user": "b1",
+      "effective_role": "manager",
+      "conversation_id": "SC08",
+      "turn": 2,
+      "say": "make it 10 weeks instead",
+      "category": "conversation",
+      "expected": {
+        "multiple_valid_plans": false,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [],
+        "filters": {
+          "prefix": "BSK",
+          "weeks": 10
+        },
+        "numbers": [
+          {
+            "label": "BSK 10wk sales",
+            "value": 8811,
+            "unit": "AUD",
+            "derivation": "oracle"
+          },
+          {
+            "label": "BSK 10wk units",
+            "value": 115,
+            "unit": "units",
+            "derivation": "oracle"
+          }
+        ],
+        "tools_any_of": [
+          "sales_by_items",
+          "sales_series"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S109",
+      "persona": "store_manager",
+      "user": "b1",
+      "effective_role": "manager",
+      "conversation_id": "SC08",
+      "turn": 3,
+      "say": "just the ones under 8 in stock",
+      "category": "conversation",
+      "expected": {
+        "multiple_valid_plans": true,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [],
+        "filters": {
+          "prefix": "BSK",
+          "weeks": 10,
+          "stock_lt": 8
+        },
+        "numbers": [
+          {
+            "label": "BSK under 8 sales",
+            "value": 4235,
+            "unit": "AUD",
+            "derivation": "oracle"
+          },
+          {
+            "label": "BSK under 8 units",
+            "value": 63,
+            "unit": "units",
+            "derivation": "oracle"
+          }
+        ],
+        "tools_any_of": [
+          "sales_by_items"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S110",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": "SC09",
+      "turn": 1,
+      "say": "what did items starting with LMP take in the past 4 weeks",
+      "category": "conversation",
+      "expected": {
+        "multiple_valid_plans": false,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [],
+        "filters": {
+          "prefix": "LMP",
+          "weeks": 4
+        },
+        "numbers": [
+          {
+            "label": "LMP 4wk sales",
+            "value": 497,
+            "unit": "AUD",
+            "derivation": "oracle"
+          },
+          {
+            "label": "LMP 4wk units",
+            "value": 16,
+            "unit": "units",
+            "derivation": "oracle"
+          }
+        ],
+        "tools_any_of": [
+          "sales_by_items",
+          "sales_series"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S111",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": "SC09",
+      "turn": 2,
+      "say": "no, use the last 5 weeks",
+      "category": "conversation",
+      "expected": {
+        "multiple_valid_plans": false,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [],
+        "filters": {
+          "prefix": "LMP",
+          "weeks": 5
+        },
+        "numbers": [
+          {
+            "label": "LMP 5wk sales",
+            "value": 1110,
+            "unit": "AUD",
+            "derivation": "oracle"
+          },
+          {
+            "label": "LMP 5wk units",
+            "value": 36,
+            "unit": "units",
+            "derivation": "oracle"
+          }
+        ],
+        "tools_any_of": [
+          "sales_by_items",
+          "sales_series"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S112",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": "SC09",
+      "turn": 3,
+      "say": "limit it to items with less than 9 on hand",
+      "category": "conversation",
+      "expected": {
+        "multiple_valid_plans": true,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [],
+        "filters": {
+          "prefix": "LMP",
+          "weeks": 5,
+          "stock_lt": 9
+        },
+        "numbers": [
+          {
+            "label": "LMP under 9 sales",
+            "value": 854,
+            "unit": "AUD",
+            "derivation": "oracle"
+          },
+          {
+            "label": "LMP under 9 units",
+            "value": 28,
+            "unit": "units",
+            "derivation": "oracle"
+          }
+        ],
+        "tools_any_of": [
+          "sales_by_items"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S113",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": "SC09",
+      "turn": 4,
+      "say": "not the ones on order",
+      "category": "conversation",
+      "expected": {
+        "multiple_valid_plans": true,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [],
+        "filters": {
+          "prefix": "LMP",
+          "weeks": 5,
+          "stock_lt": 9,
+          "exclude_on_order": true
+        },
+        "numbers": [
+          {
+            "label": "LMP under 9 not on order sales",
+            "value": 252,
+            "unit": "AUD",
+            "derivation": "oracle"
+          },
+          {
+            "label": "LMP under 9 not on order units",
+            "value": 14,
+            "unit": "units",
+            "derivation": "oracle"
+          }
+        ],
+        "tools_any_of": [
+          "sales_by_items"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S114",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": "SC10",
+      "turn": 1,
+      "say": "LMP sales for the last 8 weeks",
+      "category": "conversation",
+      "expected": {
+        "multiple_valid_plans": false,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [],
+        "filters": {
+          "prefix": "LMP",
+          "weeks": 8
+        },
+        "numbers": [
+          {
+            "label": "LMP 8wk sales",
+            "value": 1518,
+            "unit": "AUD",
+            "derivation": "oracle"
+          },
+          {
+            "label": "LMP 8wk units",
+            "value": 46,
+            "unit": "units",
+            "derivation": "oracle"
+          }
+        ],
+        "tools_any_of": [
+          "sales_by_items",
+          "sales_series"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S115",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": "SC10",
+      "turn": 2,
+      "say": "actually 12 weeks",
+      "category": "conversation",
+      "expected": {
+        "multiple_valid_plans": false,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [],
+        "filters": {
+          "prefix": "LMP",
+          "weeks": 12
+        },
+        "numbers": [
+          {
+            "label": "LMP 12wk sales",
+            "value": 2492,
+            "unit": "AUD",
+            "derivation": "oracle"
+          },
+          {
+            "label": "LMP 12wk units",
+            "value": 76,
+            "unit": "units",
+            "derivation": "oracle"
+          }
+        ],
+        "tools_any_of": [
+          "sales_by_items",
+          "sales_series"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S116",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": "SC10",
+      "turn": 3,
+      "say": "only those with fewer than 6 on hand",
+      "category": "conversation",
+      "expected": {
+        "multiple_valid_plans": true,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [],
+        "filters": {
+          "prefix": "LMP",
+          "weeks": 12,
+          "stock_lt": 6
+        },
+        "numbers": [
+          {
+            "label": "LMP under 6 sales",
+            "value": 432,
+            "unit": "AUD",
+            "derivation": "oracle"
+          },
+          {
+            "label": "LMP under 6 units",
+            "value": 24,
+            "unit": "units",
+            "derivation": "oracle"
+          }
+        ],
+        "tools_any_of": [
+          "sales_by_items"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S117",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": "SC11",
+      "turn": 1,
+      "say": "how did the LMP range do over 8 weeks?",
+      "category": "conversation",
+      "expected": {
+        "multiple_valid_plans": false,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [],
+        "filters": {
+          "prefix": "LMP",
+          "weeks": 8
+        },
+        "numbers": [
+          {
+            "label": "LMP 8wk sales",
+            "value": 1518,
+            "unit": "AUD",
+            "derivation": "oracle"
+          },
+          {
+            "label": "LMP 8wk units",
+            "value": 46,
+            "unit": "units",
+            "derivation": "oracle"
+          }
+        ],
+        "tools_any_of": [
+          "sales_by_items",
+          "sales_series"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S118",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": "SC11",
+      "turn": 2,
+      "say": "make it 5 weeks instead",
+      "category": "conversation",
+      "expected": {
+        "multiple_valid_plans": false,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [],
+        "filters": {
+          "prefix": "LMP",
+          "weeks": 5
+        },
+        "numbers": [
+          {
+            "label": "LMP 5wk sales",
+            "value": 1110,
+            "unit": "AUD",
+            "derivation": "oracle"
+          },
+          {
+            "label": "LMP 5wk units",
+            "value": 36,
+            "unit": "units",
+            "derivation": "oracle"
+          }
+        ],
+        "tools_any_of": [
+          "sales_by_items",
+          "sales_series"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S119",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": "SC11",
+      "turn": 3,
+      "say": "just the ones under 8 in stock",
+      "category": "conversation",
+      "expected": {
+        "multiple_valid_plans": true,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [],
+        "filters": {
+          "prefix": "LMP",
+          "weeks": 5,
+          "stock_lt": 8
+        },
+        "numbers": [
+          {
+            "label": "LMP under 8 sales",
+            "value": 854,
+            "unit": "AUD",
+            "derivation": "oracle"
+          },
+          {
+            "label": "LMP under 8 units",
+            "value": 28,
+            "unit": "units",
+            "derivation": "oracle"
+          }
+        ],
+        "tools_any_of": [
+          "sales_by_items"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S120",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": "SC11",
+      "turn": 4,
+      "say": "leave out what is already on order",
+      "category": "conversation",
+      "expected": {
+        "multiple_valid_plans": true,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [],
+        "filters": {
+          "prefix": "LMP",
+          "weeks": 5,
+          "stock_lt": 8,
+          "exclude_on_order": true
+        },
+        "numbers": [
+          {
+            "label": "LMP under 8 not on order sales",
+            "value": 252,
+            "unit": "AUD",
+            "derivation": "oracle"
+          },
+          {
+            "label": "LMP under 8 not on order units",
+            "value": 14,
+            "unit": "units",
+            "derivation": "oracle"
+          }
+        ],
+        "tools_any_of": [
+          "sales_by_items"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S121",
+      "persona": "store_manager",
+      "user": "b1",
+      "effective_role": "manager",
+      "conversation_id": "SC12",
+      "turn": 1,
+      "say": "what did items starting with LMP take in the past 6 weeks",
+      "category": "conversation",
+      "expected": {
+        "multiple_valid_plans": false,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [],
+        "filters": {
+          "prefix": "LMP",
+          "weeks": 6
+        },
+        "numbers": [
+          {
+            "label": "LMP 6wk sales",
+            "value": 1283,
+            "unit": "AUD",
+            "derivation": "oracle"
+          },
+          {
+            "label": "LMP 6wk units",
+            "value": 43,
+            "unit": "units",
+            "derivation": "oracle"
+          }
+        ],
+        "tools_any_of": [
+          "sales_by_items",
+          "sales_series"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S122",
+      "persona": "store_manager",
+      "user": "b1",
+      "effective_role": "manager",
+      "conversation_id": "SC12",
+      "turn": 2,
+      "say": "no, use the last 10 weeks",
+      "category": "conversation",
+      "expected": {
+        "multiple_valid_plans": false,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [],
+        "filters": {
+          "prefix": "LMP",
+          "weeks": 10
+        },
+        "numbers": [
+          {
+            "label": "LMP 10wk sales",
+            "value": 1967,
+            "unit": "AUD",
+            "derivation": "oracle"
+          },
+          {
+            "label": "LMP 10wk units",
+            "value": 70,
+            "unit": "units",
+            "derivation": "oracle"
+          }
+        ],
+        "tools_any_of": [
+          "sales_by_items",
+          "sales_series"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S123",
+      "persona": "store_manager",
+      "user": "b1",
+      "effective_role": "manager",
+      "conversation_id": "SC12",
+      "turn": 3,
+      "say": "limit it to items with less than 4 on hand",
+      "category": "conversation",
+      "expected": {
+        "multiple_valid_plans": true,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [],
+        "filters": {
+          "prefix": "LMP",
+          "weeks": 10,
+          "stock_lt": 4
+        },
+        "numbers": [
+          {
+            "label": "LMP under 4 sales",
+            "value": 416,
+            "unit": "AUD",
+            "derivation": "oracle"
+          },
+          {
+            "label": "LMP under 4 units",
+            "value": 13,
+            "unit": "units",
+            "derivation": "oracle"
+          }
+        ],
+        "tools_any_of": [
+          "sales_by_items"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S124",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": "SC13",
+      "turn": 1,
+      "say": "LMP sales for the last 6 weeks",
+      "category": "conversation",
+      "expected": {
+        "multiple_valid_plans": false,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [],
+        "filters": {
+          "prefix": "LMP",
+          "weeks": 6
+        },
+        "numbers": [
+          {
+            "label": "LMP 6wk sales",
+            "value": 1454,
+            "unit": "AUD",
+            "derivation": "oracle"
+          },
+          {
+            "label": "LMP 6wk units",
+            "value": 44,
+            "unit": "units",
+            "derivation": "oracle"
+          }
+        ],
+        "tools_any_of": [
+          "sales_by_items",
+          "sales_series"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S125",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": "SC13",
+      "turn": 2,
+      "say": "actually 12 weeks",
+      "category": "conversation",
+      "expected": {
+        "multiple_valid_plans": false,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [],
+        "filters": {
+          "prefix": "LMP",
+          "weeks": 12
+        },
+        "numbers": [
+          {
+            "label": "LMP 12wk sales",
+            "value": 2492,
+            "unit": "AUD",
+            "derivation": "oracle"
+          },
+          {
+            "label": "LMP 12wk units",
+            "value": 76,
+            "unit": "units",
+            "derivation": "oracle"
+          }
+        ],
+        "tools_any_of": [
+          "sales_by_items",
+          "sales_series"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S126",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": "SC13",
+      "turn": 3,
+      "say": "only those with fewer than 8 on hand",
+      "category": "conversation",
+      "expected": {
+        "multiple_valid_plans": true,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [],
+        "filters": {
+          "prefix": "LMP",
+          "weeks": 12,
+          "stock_lt": 8
+        },
+        "numbers": [
+          {
+            "label": "LMP under 8 sales",
+            "value": 1980,
+            "unit": "AUD",
+            "derivation": "oracle"
+          },
+          {
+            "label": "LMP under 8 units",
+            "value": 60,
+            "unit": "units",
+            "derivation": "oracle"
+          }
+        ],
+        "tools_any_of": [
+          "sales_by_items"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S127",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": "SC13",
+      "turn": 4,
+      "say": "exclude anything on order",
+      "category": "conversation",
+      "expected": {
+        "multiple_valid_plans": true,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [],
+        "filters": {
+          "prefix": "LMP",
+          "weeks": 12,
+          "stock_lt": 8,
+          "exclude_on_order": true
+        },
+        "numbers": [
+          {
+            "label": "LMP under 8 not on order sales",
+            "value": 432,
+            "unit": "AUD",
+            "derivation": "oracle"
+          },
+          {
+            "label": "LMP under 8 not on order units",
+            "value": 24,
+            "unit": "units",
+            "derivation": "oracle"
+          }
+        ],
+        "tools_any_of": [
+          "sales_by_items"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S128",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": "SC14",
+      "turn": 1,
+      "say": "how did the CRT range do over 4 weeks?",
+      "category": "conversation",
+      "expected": {
+        "multiple_valid_plans": false,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [],
+        "filters": {
+          "prefix": "CRT",
+          "weeks": 4
+        },
+        "numbers": [
+          {
+            "label": "CRT 4wk sales",
+            "value": 3612,
+            "unit": "AUD",
+            "derivation": "oracle"
+          },
+          {
+            "label": "CRT 4wk units",
+            "value": 58,
+            "unit": "units",
+            "derivation": "oracle"
+          }
+        ],
+        "tools_any_of": [
+          "sales_by_items",
+          "sales_series"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S129",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": "SC14",
+      "turn": 2,
+      "say": "make it 5 weeks instead",
+      "category": "conversation",
+      "expected": {
+        "multiple_valid_plans": false,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [],
+        "filters": {
+          "prefix": "CRT",
+          "weeks": 5
+        },
+        "numbers": [
+          {
+            "label": "CRT 5wk sales",
+            "value": 4584,
+            "unit": "AUD",
+            "derivation": "oracle"
+          },
+          {
+            "label": "CRT 5wk units",
+            "value": 77,
+            "unit": "units",
+            "derivation": "oracle"
+          }
+        ],
+        "tools_any_of": [
+          "sales_by_items",
+          "sales_series"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S130",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": "SC14",
+      "turn": 3,
+      "say": "just the ones under 8 in stock",
+      "category": "conversation",
+      "expected": {
+        "multiple_valid_plans": true,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [],
+        "filters": {
+          "prefix": "CRT",
+          "weeks": 5,
+          "stock_lt": 8
+        },
+        "numbers": [
+          {
+            "label": "CRT under 8 sales",
+            "value": 3128,
+            "unit": "AUD",
+            "derivation": "oracle"
+          },
+          {
+            "label": "CRT under 8 units",
+            "value": 61,
+            "unit": "units",
+            "derivation": "oracle"
+          }
+        ],
+        "tools_any_of": [
+          "sales_by_items"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S131",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": "SC15",
+      "turn": 1,
+      "say": "what did items starting with LMP take in the past 4 weeks",
+      "category": "conversation",
+      "expected": {
+        "multiple_valid_plans": false,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [],
+        "filters": {
+          "prefix": "LMP",
+          "weeks": 4
+        },
+        "numbers": [
+          {
+            "label": "LMP 4wk sales",
+            "value": 497,
+            "unit": "AUD",
+            "derivation": "oracle"
+          },
+          {
+            "label": "LMP 4wk units",
+            "value": 16,
+            "unit": "units",
+            "derivation": "oracle"
+          }
+        ],
+        "tools_any_of": [
+          "sales_by_items",
+          "sales_series"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S132",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": "SC15",
+      "turn": 2,
+      "say": "no, use the last 12 weeks",
+      "category": "conversation",
+      "expected": {
+        "multiple_valid_plans": false,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [],
+        "filters": {
+          "prefix": "LMP",
+          "weeks": 12
+        },
+        "numbers": [
+          {
+            "label": "LMP 12wk sales",
+            "value": 2492,
+            "unit": "AUD",
+            "derivation": "oracle"
+          },
+          {
+            "label": "LMP 12wk units",
+            "value": 76,
+            "unit": "units",
+            "derivation": "oracle"
+          }
+        ],
+        "tools_any_of": [
+          "sales_by_items",
+          "sales_series"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S133",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": "SC15",
+      "turn": 3,
+      "say": "limit it to items with less than 9 on hand",
+      "category": "conversation",
+      "expected": {
+        "multiple_valid_plans": true,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [],
+        "filters": {
+          "prefix": "LMP",
+          "weeks": 12,
+          "stock_lt": 9
+        },
+        "numbers": [
+          {
+            "label": "LMP under 9 sales",
+            "value": 1980,
+            "unit": "AUD",
+            "derivation": "oracle"
+          },
+          {
+            "label": "LMP under 9 units",
+            "value": 60,
+            "unit": "units",
+            "derivation": "oracle"
+          }
+        ],
+        "tools_any_of": [
+          "sales_by_items"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S134",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": "SC15",
+      "turn": 4,
+      "say": "not the ones on order",
+      "category": "conversation",
+      "expected": {
+        "multiple_valid_plans": true,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [],
+        "filters": {
+          "prefix": "LMP",
+          "weeks": 12,
+          "stock_lt": 9,
+          "exclude_on_order": true
+        },
+        "numbers": [
+          {
+            "label": "LMP under 9 not on order sales",
+            "value": 432,
+            "unit": "AUD",
+            "derivation": "oracle"
+          },
+          {
+            "label": "LMP under 9 not on order units",
+            "value": 24,
+            "unit": "units",
+            "derivation": "oracle"
+          }
+        ],
+        "tools_any_of": [
+          "sales_by_items"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S135",
+      "persona": "store_manager",
+      "user": "b1",
+      "effective_role": "manager",
+      "conversation_id": "SC16",
+      "turn": 1,
+      "say": "LMP sales for the last 8 weeks",
+      "category": "conversation",
+      "expected": {
+        "multiple_valid_plans": false,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [],
+        "filters": {
+          "prefix": "LMP",
+          "weeks": 8
+        },
+        "numbers": [
+          {
+            "label": "LMP 8wk sales",
+            "value": 1791,
+            "unit": "AUD",
+            "derivation": "oracle"
+          },
+          {
+            "label": "LMP 8wk units",
+            "value": 61,
+            "unit": "units",
+            "derivation": "oracle"
+          }
+        ],
+        "tools_any_of": [
+          "sales_by_items",
+          "sales_series"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S136",
+      "persona": "store_manager",
+      "user": "b1",
+      "effective_role": "manager",
+      "conversation_id": "SC16",
+      "turn": 2,
+      "say": "actually 10 weeks",
+      "category": "conversation",
+      "expected": {
+        "multiple_valid_plans": false,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [],
+        "filters": {
+          "prefix": "LMP",
+          "weeks": 10
+        },
+        "numbers": [
+          {
+            "label": "LMP 10wk sales",
+            "value": 1967,
+            "unit": "AUD",
+            "derivation": "oracle"
+          },
+          {
+            "label": "LMP 10wk units",
+            "value": 70,
+            "unit": "units",
+            "derivation": "oracle"
+          }
+        ],
+        "tools_any_of": [
+          "sales_by_items",
+          "sales_series"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S137",
+      "persona": "store_manager",
+      "user": "b1",
+      "effective_role": "manager",
+      "conversation_id": "SC16",
+      "turn": 3,
+      "say": "only those with fewer than 5 on hand",
+      "category": "conversation",
+      "expected": {
+        "multiple_valid_plans": true,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [],
+        "filters": {
+          "prefix": "LMP",
+          "weeks": 10,
+          "stock_lt": 5
+        },
+        "numbers": [
+          {
+            "label": "LMP under 5 sales",
+            "value": 416,
+            "unit": "AUD",
+            "derivation": "oracle"
+          },
+          {
+            "label": "LMP under 5 units",
+            "value": 13,
+            "unit": "units",
+            "derivation": "oracle"
+          }
+        ],
+        "tools_any_of": [
+          "sales_by_items"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S138",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": "SC17",
+      "turn": 1,
+      "say": "how did the LMP range do over 8 weeks?",
+      "category": "conversation",
+      "expected": {
+        "multiple_valid_plans": false,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [],
+        "filters": {
+          "prefix": "LMP",
+          "weeks": 8
+        },
+        "numbers": [
+          {
+            "label": "LMP 8wk sales",
+            "value": 1518,
+            "unit": "AUD",
+            "derivation": "oracle"
+          },
+          {
+            "label": "LMP 8wk units",
+            "value": 46,
+            "unit": "units",
+            "derivation": "oracle"
+          }
+        ],
+        "tools_any_of": [
+          "sales_by_items",
+          "sales_series"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S139",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": "SC17",
+      "turn": 2,
+      "say": "make it 10 weeks instead",
+      "category": "conversation",
+      "expected": {
+        "multiple_valid_plans": false,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [],
+        "filters": {
+          "prefix": "LMP",
+          "weeks": 10
+        },
+        "numbers": [
+          {
+            "label": "LMP 10wk sales",
+            "value": 1913,
+            "unit": "AUD",
+            "derivation": "oracle"
+          },
+          {
+            "label": "LMP 10wk units",
+            "value": 61,
+            "unit": "units",
+            "derivation": "oracle"
+          }
+        ],
+        "tools_any_of": [
+          "sales_by_items",
+          "sales_series"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S140",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": "SC17",
+      "turn": 3,
+      "say": "just the ones under 8 in stock",
+      "category": "conversation",
+      "expected": {
+        "multiple_valid_plans": true,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [],
+        "filters": {
+          "prefix": "LMP",
+          "weeks": 10,
+          "stock_lt": 8
+        },
+        "numbers": [
+          {
+            "label": "LMP under 8 sales",
+            "value": 1593,
+            "unit": "AUD",
+            "derivation": "oracle"
+          },
+          {
+            "label": "LMP under 8 units",
+            "value": 51,
+            "unit": "units",
+            "derivation": "oracle"
+          }
+        ],
+        "tools_any_of": [
+          "sales_by_items"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S141",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": "SC17",
+      "turn": 4,
+      "say": "leave out what is already on order",
+      "category": "conversation",
+      "expected": {
+        "multiple_valid_plans": true,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [],
+        "filters": {
+          "prefix": "LMP",
+          "weeks": 10,
+          "stock_lt": 8,
+          "exclude_on_order": true
+        },
+        "numbers": [
+          {
+            "label": "LMP under 8 not on order sales",
+            "value": 432,
+            "unit": "AUD",
+            "derivation": "oracle"
+          },
+          {
+            "label": "LMP under 8 not on order units",
+            "value": 24,
+            "unit": "units",
+            "derivation": "oracle"
+          }
+        ],
+        "tools_any_of": [
+          "sales_by_items"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S142",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": "SC18",
+      "turn": 1,
+      "say": "what did items starting with BSK take in the past 4 weeks",
+      "category": "conversation",
+      "expected": {
+        "multiple_valid_plans": false,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [],
+        "filters": {
+          "prefix": "BSK",
+          "weeks": 4
+        },
+        "numbers": [
+          {
+            "label": "BSK 4wk sales",
+            "value": 2030,
+            "unit": "AUD",
+            "derivation": "oracle"
+          },
+          {
+            "label": "BSK 4wk units",
+            "value": 31,
+            "unit": "units",
+            "derivation": "oracle"
+          }
+        ],
+        "tools_any_of": [
+          "sales_by_items",
+          "sales_series"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S143",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": "SC18",
+      "turn": 2,
+      "say": "no, use the last 12 weeks",
+      "category": "conversation",
+      "expected": {
+        "multiple_valid_plans": false,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [],
+        "filters": {
+          "prefix": "BSK",
+          "weeks": 12
+        },
+        "numbers": [
+          {
+            "label": "BSK 12wk sales",
+            "value": 7500,
+            "unit": "AUD",
+            "derivation": "oracle"
+          },
+          {
+            "label": "BSK 12wk units",
+            "value": 107,
+            "unit": "units",
+            "derivation": "oracle"
+          }
+        ],
+        "tools_any_of": [
+          "sales_by_items",
+          "sales_series"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S144",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": "SC18",
+      "turn": 3,
+      "say": "limit it to items with less than 8 on hand",
+      "category": "conversation",
+      "expected": {
+        "multiple_valid_plans": true,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [],
+        "filters": {
+          "prefix": "BSK",
+          "weeks": 12,
+          "stock_lt": 8
+        },
+        "numbers": [
+          {
+            "label": "BSK under 8 sales",
+            "value": 5030,
+            "unit": "AUD",
+            "derivation": "oracle"
+          },
+          {
+            "label": "BSK under 8 units",
+            "value": 81,
+            "unit": "units",
+            "derivation": "oracle"
+          }
+        ],
+        "tools_any_of": [
+          "sales_by_items"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S145",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": "SC19",
+      "turn": 1,
+      "say": "CRT sales for the last 6 weeks",
+      "category": "conversation",
+      "expected": {
+        "multiple_valid_plans": false,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [],
+        "filters": {
+          "prefix": "CRT",
+          "weeks": 6
+        },
+        "numbers": [
+          {
+            "label": "CRT 6wk sales",
+            "value": 5775,
+            "unit": "AUD",
+            "derivation": "oracle"
+          },
+          {
+            "label": "CRT 6wk units",
+            "value": 93,
+            "unit": "units",
+            "derivation": "oracle"
+          }
+        ],
+        "tools_any_of": [
+          "sales_by_items",
+          "sales_series"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S146",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": "SC19",
+      "turn": 2,
+      "say": "actually 10 weeks",
+      "category": "conversation",
+      "expected": {
+        "multiple_valid_plans": false,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [],
+        "filters": {
+          "prefix": "CRT",
+          "weeks": 10
+        },
+        "numbers": [
+          {
+            "label": "CRT 10wk sales",
+            "value": 9046,
+            "unit": "AUD",
+            "derivation": "oracle"
+          },
+          {
+            "label": "CRT 10wk units",
+            "value": 145,
+            "unit": "units",
+            "derivation": "oracle"
+          }
+        ],
+        "tools_any_of": [
+          "sales_by_items",
+          "sales_series"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S147",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": "SC19",
+      "turn": 3,
+      "say": "only those with fewer than 8 on hand",
+      "category": "conversation",
+      "expected": {
+        "multiple_valid_plans": true,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [],
+        "filters": {
+          "prefix": "CRT",
+          "weeks": 10,
+          "stock_lt": 8
+        },
+        "numbers": [
+          {
+            "label": "CRT under 8 sales",
+            "value": 5406,
+            "unit": "AUD",
+            "derivation": "oracle"
+          },
+          {
+            "label": "CRT under 8 units",
+            "value": 105,
+            "unit": "units",
+            "derivation": "oracle"
+          }
+        ],
+        "tools_any_of": [
+          "sales_by_items"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S148",
+      "persona": "store_manager",
+      "user": "a1",
+      "effective_role": "manager",
+      "conversation_id": "SC19",
+      "turn": 4,
+      "say": "exclude anything on order",
+      "category": "conversation",
+      "expected": {
+        "multiple_valid_plans": true,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [],
+        "filters": {
+          "prefix": "CRT",
+          "weeks": 10,
+          "stock_lt": 8,
+          "exclude_on_order": true
+        },
+        "numbers": [
+          {
+            "label": "CRT under 8 not on order sales",
+            "value": 2922,
+            "unit": "AUD",
+            "derivation": "oracle"
+          },
+          {
+            "label": "CRT under 8 not on order units",
+            "value": 69,
+            "unit": "units",
+            "derivation": "oracle"
+          }
+        ],
+        "tools_any_of": [
+          "sales_by_items"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S149",
+      "persona": "store_manager",
+      "user": "b1",
+      "effective_role": "manager",
+      "conversation_id": "SC20",
+      "turn": 1,
+      "say": "how did the HNG range do over 6 weeks?",
+      "category": "conversation",
+      "expected": {
+        "multiple_valid_plans": false,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [],
+        "filters": {
+          "prefix": "HNG",
+          "weeks": 6
+        },
+        "numbers": [
+          {
+            "label": "HNG 6wk sales",
+            "value": 5774,
+            "unit": "AUD",
+            "derivation": "oracle"
+          },
+          {
+            "label": "HNG 6wk units",
+            "value": 94,
+            "unit": "units",
+            "derivation": "oracle"
+          }
+        ],
+        "tools_any_of": [
+          "sales_by_items",
+          "sales_series"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S150",
+      "persona": "store_manager",
+      "user": "b1",
+      "effective_role": "manager",
+      "conversation_id": "SC20",
+      "turn": 2,
+      "say": "make it 10 weeks instead",
+      "category": "conversation",
+      "expected": {
+        "multiple_valid_plans": false,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [],
+        "filters": {
+          "prefix": "HNG",
+          "weeks": 10
+        },
+        "numbers": [
+          {
+            "label": "HNG 10wk sales",
+            "value": 8836,
+            "unit": "AUD",
+            "derivation": "oracle"
+          },
+          {
+            "label": "HNG 10wk units",
+            "value": 158,
+            "unit": "units",
+            "derivation": "oracle"
+          }
+        ],
+        "tools_any_of": [
+          "sales_by_items",
+          "sales_series"
+        ],
+        "behaviour": "answer"
+      }
+    },
+    {
+      "id": "S151",
+      "persona": "store_manager",
+      "user": "b1",
+      "effective_role": "manager",
+      "conversation_id": "SC20",
+      "turn": 3,
+      "say": "just the ones under 4 in stock",
+      "category": "conversation",
+      "expected": {
+        "multiple_valid_plans": true,
+        "voice_ok": true,
+        "must_include_any": [],
+        "must_not_include": [],
+        "filters": {
+          "prefix": "HNG",
+          "weeks": 10,
+          "stock_lt": 4
+        },
+        "numbers": [
+          {
+            "label": "HNG under 4 sales",
+            "value": 3459,
+            "unit": "AUD",
+            "derivation": "oracle"
+          },
+          {
+            "label": "HNG under 4 units",
+            "value": 75,
+            "unit": "units",
+            "derivation": "oracle"
+          }
+        ],
+        "tools_any_of": [
+          "sales_by_items"
+        ],
+        "behaviour": "answer"
+      }
+    }
+  ]
+}

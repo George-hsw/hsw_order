@@ -79,3 +79,22 @@ describe('citation guard for the Ops agent', () => {
     expect(checkOutput('Disarm within 30 seconds.', ctx()).ok).toBe(true)
   })
 })
+
+describe('missing evidence is its own outcome: not a failure, not a refusal, not a guess', () => {
+  const none = () => ragTools(({ rpc: async () => ({ data: [], error: null }) }) as unknown as Db, async () => zero())
+  it('a manual question with no passage found says the manuals do not cover it, and the tool reports zero rows (not an error)', async () => {
+    const t = none().latest_manual
+    const r = await t.run({ query: 'how do I reset the smoke alarm', store_id: 'A', limit: 5 }, S)
+    expect(r.row_count).toBe(0)
+    expect(t.whenEmpty).toMatch(/could not find that in the store manuals/)
+    expect(t.whenEmpty).toMatch(/will not guess/)
+    expect(t.whenEmpty).not.toMatch(/\d|\$/) // no invented figures
+    expect(t.whenEmpty).not.toMatch(/permission|went wrong|try again later/i) // distinct from access denied and from a tool failure
+  })
+  it('manuals and update notes say different things, and a weak passage below the bar counts as no evidence', async () => {
+    const t = none()
+    expect(t.latest_update.whenEmpty).not.toBe(t.latest_manual.whenEmpty)
+    const weak = ragTools(({ rpc: async () => ({ data: [{ doc_title: 'D', version: '1', kind: 'manual', published_at: 'x', heading: 'H', body: 'unrelated', similarity: 0.01 }], error: null }) }) as unknown as Db, async () => zero())
+    expect((await weak.latest_manual.run({ query: 'anything', store_id: 'A', limit: 5 }, S)).row_count).toBe(0)
+  })
+})

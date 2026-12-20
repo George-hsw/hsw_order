@@ -1,0 +1,393 @@
+{
+  "items": [
+    {
+      "code": "RT100",
+      "status": "ACTIVE",
+      "category": "Baskets",
+      "division": "STORAGE",
+      "description": "Baskets 100"
+    },
+    {
+      "code": "RT101",
+      "status": "ACTIVE",
+      "category": "Tubs",
+      "division": "STORAGE",
+      "description": "Tubs 101"
+    },
+    {
+      "code": "RT102",
+      "status": "ACTIVE",
+      "category": "Containers",
+      "division": "KITCHEN",
+      "description": "Containers 102"
+    },
+    {
+      "code": "RT103",
+      "status": "ACTIVE",
+      "category": "Racks",
+      "division": "KITCHEN",
+      "description": "Racks 103"
+    },
+    {
+      "code": "RT104",
+      "status": "ACTIVE",
+      "category": "Hampers",
+      "division": "LAUNDRY",
+      "description": "Hampers 104"
+    },
+    {
+      "code": "RT105",
+      "status": "ACTIVE",
+      "category": "Drying",
+      "division": "LAUNDRY",
+      "description": "Drying 105"
+    },
+    {
+      "code": "RT106",
+      "status": "ACTIVE",
+      "category": "Planters",
+      "division": "GARDEN",
+      "description": "Planters 106"
+    },
+    {
+      "code": "RT107",
+      "status": "ACTIVE",
+      "category": "Hooks",
+      "division": "GARDEN",
+      "description": "Hooks 107"
+    },
+    {
+      "code": "RT108",
+      "status": "ACTIVE",
+      "category": "Baskets",
+      "division": "STORAGE",
+      "description": "Baskets 108"
+    },
+    {
+      "code": "RT109",
+      "status": "ACTIVE",
+      "category": "Tubs",
+      "division": "STORAGE",
+      "description": "Tubs 109"
+    },
+    {
+      "code": "RT110",
+      "status": "ACTIVE",
+      "category": "Containers",
+      "division": "KITCHEN",
+      "description": "Containers 110"
+    },
+    {
+      "code": "RT111",
+      "status": "ACTIVE",
+      "category": "Racks",
+      "division": "KITCHEN",
+      "description": "Racks 111"
+    },
+    {
+      "code": "RT112",
+      "status": "ACTIVE",
+      "category": "Hampers",
+      "division": "LAUNDRY",
+      "description": "Hampers 112"
+    },
+    {
+      "code": "RT113",
+      "status": "ACTIVE",
+      "category": "Drying",
+      "division": "LAUNDRY",
+      "description": "Drying 113"
+    },
+    {
+      "code": "RT114",
+      "status": "ACTIVE",
+      "category": "Planters",
+      "division": "GARDEN",
+      "description": "Planters 114"
+    },
+    {
+      "code": "RT115",
+      "status": "ACTIVE",
+      "category": "Hooks",
+      "division": "GARDEN",
+      "description": "Hooks 115"
+    },
+    {
+      "code": "RT116",
+      "status": "ACTIVE",
+      "category": "Baskets",
+      "division": "STORAGE",
+      "description": "Baskets 116"
+    },
+    {
+      "code": "RT117",
+      "status": "ACTIVE",
+      "category": "Tubs",
+      "division": "STORAGE",
+      "description": "Tubs 117"
+    },
+    {
+      "code": "RT118",
+      "status": "ACTIVE",
+      "category": "Containers",
+      "division": "KITCHEN",
+      "description": "Containers 118"
+    },
+    {
+      "code": "RT119",
+      "status": "ACTIVE",
+      "category": "Racks",
+      "division": "KITCHEN",
+      "description": "Racks 119"
+    },
+    {
+      "code": "RT120",
+      "status": "ACTIVE",
+      "category": "Hampers",
+      "division": "LAUNDRY",
+      "description": "Hampers 120"
+    },
+    {
+      "code": "RT121",
+      "status": "ACTIVE",
+      "category": "Drying",
+      "division": "LAUNDRY",
+      "description": "Drying 121"
+    },
+    {
+      "code": "RT122",
+      "status": "ACTIVE",
+      "category": "Planters",
+      "division": "GARDEN",
+      "description": "Planters 122"
+    },
+    {
+      "code": "RT123",
+      "status": "ACTIVE",
+      "category": "Hooks",
+      "division": "GARDEN",
+      "description": "Hooks 123"
+    },
+    {
+      "code": "RTM001",
+      "status": "ACTIVE",
+      "category": "Hampers",
+      "division": "LAUNDRY",
+      "description": "Missing-data control"
+    },
+    {
+      "code": "RTS001",
+      "status": "ACTIVE",
+      "category": "Baskets",
+      "division": "STORAGE",
+      "description": "Stale control one"
+    },
+    {
+      "code": "RTS002",
+      "status": "ACTIVE",
+      "category": "Racks",
+      "division": "KITCHEN",
+      "description": "Stale control two"
+    }
+  ],
+  "people": [
+    {
+      "admin": false,
+      "email": "a1@test.local",
+      "user_id": "a1a1a1a1-0000-0000-0000-000000000001",
+      "store_roles": [
+        {
+          "role": "manager",
+          "store_id": "aaaaaaaa-0000-0000-0000-000000000001"
+        }
+      ],
+      "assistant_enabled": true
+    },
+    {
+      "admin": false,
+      "email": "a2@test.local",
+      "user_id": "a2a2a2a2-0000-0000-0000-000000000003",
+      "store_roles": [
+        {
+          "role": "staff",
+          "store_id": "aaaaaaaa-0000-0000-0000-000000000001"
+        }
+      ],
+      "assistant_enabled": true
+    },
+    {
+      "admin": true,
+      "email": "admin@test.local",
+      "user_id": "99999999-0000-0000-0000-000000000009",
+      "store_roles": [],
+      "assistant_enabled": true
+    },
+    {
+      "admin": false,
+      "email": "b1@test.local",
+      "user_id": "b1b1b1b1-0000-0000-0000-000000000002",
+      "store_roles": [
+        {
+          "role": "manager",
+          "store_id": "bbbbbbbb-0000-0000-0000-000000000002"
+        }
+      ],
+      "assistant_enabled": true
+    },
+    {
+      "admin": false,
+      "email": "c1@test.local",
+      "user_id": "c1c1c1c1-0000-0000-0000-000000000011",
+      "store_roles": [
+        {
+          "role": "manager",
+          "store_id": "cccccccc-0000-0000-0000-000000000003"
+        }
+      ],
+      "assistant_enabled": true
+    },
+    {
+      "admin": false,
+      "email": "c2@test.local",
+      "user_id": "c2c2c2c2-0000-0000-0000-000000000012",
+      "store_roles": [
+        {
+          "role": "staff",
+          "store_id": "cccccccc-0000-0000-0000-000000000003"
+        }
+      ],
+      "assistant_enabled": true
+    },
+    {
+      "admin": false,
+      "email": "d1@test.local",
+      "user_id": "d1d1d1d1-0000-0000-0000-000000000013",
+      "store_roles": [
+        {
+          "role": "manager",
+          "store_id": "dddddddd-0000-0000-0000-000000000004"
+        }
+      ],
+      "assistant_enabled": true
+    },
+    {
+      "admin": false,
+      "email": "e1@test.local",
+      "user_id": "e1e1e1e1-0000-0000-0000-000000000014",
+      "store_roles": [
+        {
+          "role": "manager",
+          "store_id": "ffffffff-0000-0000-0000-000000000006"
+        }
+      ],
+      "assistant_enabled": true
+    },
+    {
+      "admin": false,
+      "email": "f1@test.local",
+      "user_id": "f1f1f1f1-0000-0000-0000-000000000015",
+      "store_roles": [
+        {
+          "role": "manager",
+          "store_id": "ffffffff-0000-0000-0000-000000000007"
+        }
+      ],
+      "assistant_enabled": true
+    },
+    {
+      "admin": false,
+      "email": "noai@test.local",
+      "user_id": "eeeeeeee-0000-0000-0000-000000000005",
+      "store_roles": [
+        {
+          "role": "staff",
+          "store_id": "aaaaaaaa-0000-0000-0000-000000000001"
+        }
+      ],
+      "assistant_enabled": false
+    }
+  ],
+  "stores": [
+    {
+      "id": "aaaaaaaa-0000-0000-0000-000000000001",
+      "name": "Alpha Store"
+    },
+    {
+      "id": "bbbbbbbb-0000-0000-0000-000000000002",
+      "name": "Bravo Store"
+    },
+    {
+      "id": "cccccccc-0000-0000-0000-000000000003",
+      "name": "Charlie Store"
+    },
+    {
+      "id": "dddddddd-0000-0000-0000-000000000004",
+      "name": "Delta Store"
+    }
+  ],
+  "fixture": "retail-1 (ai/tests/fixture_retail.sql)",
+  "divisions": [
+    "GARDEN",
+    "KITCHEN",
+    "LAUNDRY",
+    "STORAGE"
+  ],
+  "documents": [
+    {
+      "type": "Tax Invoice",
+      "number": "INV-RT-0001"
+    },
+    {
+      "type": "Tax Invoice",
+      "number": "INV-RT-0002"
+    },
+    {
+      "type": "Tax Invoice",
+      "number": "INV-RT-0003"
+    },
+    {
+      "type": "Tax Invoice",
+      "number": "INV-RT-0004"
+    },
+    {
+      "type": "Tax Invoice",
+      "number": "INV-RT-0005"
+    },
+    {
+      "type": "Tax Invoice",
+      "number": "INV-RT-1001"
+    },
+    {
+      "type": "Quote",
+      "number": "QUO-RT-0001"
+    },
+    {
+      "type": "Quote",
+      "number": "QUO-RT-0002"
+    }
+  ],
+  "suppliers": [
+    "RTV01",
+    "RTV02",
+    "RTV03",
+    "RTV04"
+  ],
+  "categories": [
+    "Baskets",
+    "Containers",
+    "Drying",
+    "Hampers",
+    "Hooks",
+    "Planters",
+    "Racks",
+    "Tubs"
+  ],
+  "generated_from": "the scratch database after loading the fixture; identifiers only, no figures and no expected answers",
+  "item_sales_weeks": {
+    "last": 202641,
+    "first": 202630
+  },
+  "stocktake_ids": [
+    "5c5c0000-0000-4000-8000-0000000000a1"
+  ]
+}

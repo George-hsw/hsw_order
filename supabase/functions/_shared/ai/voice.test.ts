@@ -20,6 +20,7 @@ describe('a recording', () => {
   it('comes back as one plain line, no longer than a typed question', () => {
     expect(cleanTranscript('  How much\nstock <b> of ABC123?  ')).toBe('How much stock b of ABC123?')
     expect(cleanTranscript('x'.repeat(900))).toHaveLength(500)
+    expect(cleanTranscript('How much stock of ELF-002 and XELF-004 do we have, a 3-tier shelf?')).toBe('How much stock of ELF002 and XELF004 do we have, a 3-tier shelf?')
   })
   it('is only ever sent to providers that keep nothing and train on nothing, even in made-up-data mode', async () => {
     const f = speechApi('what is low on stock')

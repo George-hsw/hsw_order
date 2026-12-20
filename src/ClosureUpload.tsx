@@ -10,6 +10,7 @@ import { blocked, checkClosure } from './lib/closures/validate'
 import type { Check } from './lib/sales/validate'
 import { readWorkbook, type Row } from './lib/xlsx'
 import { DEMO } from './lib/supabase'
+import { STOCK_TEMPLATE, downloadTemplate } from './lib/template'
 
 export interface OpsStore { id: string; name: string; code: string; active: boolean }
 interface Props { stores: OpsStore[]; onDone: (closureId: string) => void; onCancel: () => void }
@@ -174,6 +175,7 @@ export default function ClosureUpload({ stores, onDone, onCancel }: Props) {
           <p>{reading ? 'Reading…' : 'Drop the stock sheet here, or'}</p>
           <div className="actions">
             <button type="button" className="btn" onClick={() => input.current?.click()} disabled={reading || saving !== null}>Choose a file</button>
+            <button type="button" className="btn" onClick={() => void downloadTemplate(STOCK_TEMPLATE)}>Download the template</button>
             {DEMO && <button type="button" className="btn" onClick={() => void sample()} disabled={reading || saving !== null}>Use a sample sheet</button>}
           </div>
           <input ref={input} type="file" accept=".xlsx,.csv" hidden aria-label="Choose the stock sheet" onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = '' }} />

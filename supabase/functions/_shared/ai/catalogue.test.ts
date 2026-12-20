@@ -1,4 +1,5 @@
 // The structure every use case follows, held to the code: see catalogue.ts. New tool, or a question that went wrong: add it there and these cover it.
+import { TYPED_AGENT, extractConstraints, typedPlan } from './constraints'
 import { describe, expect, it } from 'vitest'
 import { CANNOT_ANSWER, USE_CASES, saysItCannot } from './catalogue'
 import { buildTools } from './tools'
@@ -20,6 +21,9 @@ describe('the catalogue covers George exactly', () => {
 
 describe('every example is understood by code alone', () => {
   it.each(examples)('"$q" -> $tool', ({ q, tool, agent }) => {
+    // The typed tools are planned from the question's typed constraints (the orchestrator routes and plans them before any rule or model); the rest by keyword and rule.
+    const typed = typedPlan(extractConstraints(q))
+    if (tool in TYPED_AGENT && tool !== 'sales_by_items') { expect(typed?.tool).toBe(tool); expect(TYPED_AGENT[tool]).toBe(agent); return }
     expect(keywordRoute(q)).toBe(agent)
     expect(rulePlan(q, agentFor(agent), () => true)?.tool).toBe(tool)
   })

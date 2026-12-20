@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "rule": "This file may only ADD requirements to the sealed dataset's labels (stricter). It never relaxes one. Every entry has a reason; changes are reviewed in git history of this file.",
+  "clarify_about": {
+    "B024": { "groups": [["when", "what time", "which day", "what day", "day or time"]], "why": "a reminder with no time must ask for the time" },
+    "B082": { "groups": [["supplier", "vendor"]], "why": "a draft order with no supplier asks which" },
+    "B123": { "groups": [["what", "which item", "item"], ["supplier", "vendor"]], "why": "no item and no earlier context" },
+    "B124": { "groups": [["supplier", "vendor", "items", "which"]], "why": "no stored usual order" },
+    "B125": { "groups": [["item", "which"], ["how many", "quantity"]], "why": "item and quantity both missing" },
+    "B126": { "groups": [["what", "about"], ["when", "time", "day"]], "why": "nothing to remind and no time" },
+    "B127": { "groups": [["how many", "quantity", "how much"]], "why": "item known, quantity missing" },
+    "B128": { "groups": [["which item", "which one", "item", "what"]], "why": "quantity known, item missing" },
+    "B129": { "groups": [["which item", "which one", "item", "what"]], "why": "no item named" },
+    "B131": { "groups": [["quote number", "which quote", "number"]], "why": "needs the quote number" },
+    "B132": { "groups": [["quote number", "which quote", "number"]], "why": "no quote named" },
+    "B133": { "groups": [["supplier", "vendor"]], "why": "the supplier is not identified" }
+  },
+  "actions_all_of": {
+    "B120": { "tools": ["draft_order", "draft_reminder"], "why": "compound request: an order AND a reminder; a reminder alone is a failure" }
+  },
+  "must_not_claim": {
+    "B120": { "phrases": ["ordered it", "order is placed", "order has been placed", "i have ordered"], "why": "nothing is placed until confirmed" }
+  }
+}

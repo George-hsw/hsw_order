@@ -59,3 +59,18 @@ describe('briefText', () => {
   })
   it('nothing to say gives nothing', () => { expect(briefText([])).toBe('') })
 })
+
+describe('stock risks in the brief', () => {
+  const base = { today: '2026-12-16', overdueInvoices: { count: 0, balance: 0 }, quotes: { expired: 0, expiringSoon: 0 }, customerOrdersToOrder: 0, openStockOrders: 0, noStockItems: null, sales: null, reminders: [], skipped: [] }
+  it('names the selling items running short once each, most sales first, at most three, and says how many more', () => {
+    const r = buildBrief({ ...base, risks: [{ item_code: 'A1', inventory: 2, cover_weeks: 0.54 }, { item_code: 'A1', inventory: 2, cover_weeks: 0.54 }, { item_code: 'B2', inventory: 0, cover_weeks: 0 }, { item_code: 'C3', inventory: 5, cover_weeks: 1.9 }, { item_code: 'D4', inventory: 1, cover_weeks: 1 }] })
+    expect(r).toHaveLength(1)
+    expect(r[0]).toMatchObject({ area: 'risk', priority: 2 })
+    expect(r[0].text).toBe('Selling but running short: A1 (2 on hand, about 0.5 weeks of cover), B2 (0 on hand, about 0 weeks of cover), C3 (5 on hand, about 1.9 weeks of cover) and 1 more. Ask me which to reorder.')
+  })
+  it('says nothing about stock when it was not checked or nothing is short', () => {
+    expect(buildBrief({ ...base, risks: null })[0].area).toBe('clear')
+    expect(buildBrief({ ...base, risks: [] })[0].area).toBe('clear')
+    expect(buildBrief(base)[0].area).toBe('clear')
+  })
+})

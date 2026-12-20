@@ -117,6 +117,9 @@ export function aussie(text: string, plain: boolean, turn: number): string {
 /** Answers as they should sound: no source markers or markup read out. */
 export const speakable = (text: string): string => text.replace(/\[\d+\]/g, '').replace(/[*_#`>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 600)
 
+/** Item codes said one character at a time ("ELF001" becomes "E L F 0 0 1"), so a voice does not read a code as a word or as a number. Left alone when it would make the piece too long to send. */
+export const pronounceCodes = (text: string): string => { const out = text.replace(/\b([A-Z]{2,5})(\d{3,9})\b/g, (_m, l: string, d: string) => `${[...l].join(' ')} ${[...d].join(' ')}`); return out.length <= 600 ? out : text }
+
 export const canSpeak = (): boolean => typeof window !== 'undefined' && 'speechSynthesis' in window && !!localVoice(window.speechSynthesis.getVoices())
 
 let current: SpeechSynthesisUtterance | null = null // held so the browser cannot drop it before it reports that it has finished
@@ -143,7 +146,7 @@ export function speak(text: string, onEnd?: () => void, onSilent?: () => void): 
 function utter(words: string, onEnd?: () => void, onSilent?: () => void): void {
   const voice = canSpeak() ? localVoice(window.speechSynthesis.getVoices()) : null
   if (!voice) { onSilent?.(); onEnd?.(); return }
-  const u = new SpeechSynthesisUtterance(words)
+  const u = new SpeechSynthesisUtterance(pronounceCodes(words))
   u.voice = voice as SpeechSynthesisVoice
   u.lang = voice.lang
   window.speechSynthesis.cancel()
@@ -181,7 +184,7 @@ export async function say(text: string, clip: (piece: string) => Promise<string>
   hush()
   const mine = saying
   const parts = pieces(text)
-  const clips = parts.map((p) => { const c = clip(p); c.catch(() => undefined); return c }) // asked for together, played in order
+  const clips = parts.map((p) => { const c = clip(pronounceCodes(p)); c.catch(() => undefined); return c }) // asked for together, played in order
   for (let i = 0; i < parts.length; i++) {
     try {
       const data = await clips[i]
@@ -200,3 +203,14 @@ export async function say(text: string, clip: (piece: string) => Promise<string>
 }
 
 export const hush = (): void => { saying++; player?.pause(); current = null; if (typeof window !== 'undefined' && 'speechSynthesis' in window) window.speechSynthesis.cancel() }
+
+/** Plays one clip (base64 mp3) on the page's one player. Returns a function that stops it. Used by Talk mode's session, which owns the order and the interruption. */
+export function playClip(data: string, done: () => void, failed: () => void): () => void {
+  const p = (player ??= new Audio())
+  let over = false
+  const end = (f: () => void) => () => { if (over) return; over = true; p.onended = p.onerror = null; f() }
+  p.onended = end(done); p.onerror = end(failed)
+  p.src = `data:audio/mpeg;base64,${data}`
+  p.play().catch(end(failed))
+  return () => { over = true; p.onended = p.onerror = null; p.pause() }
+}

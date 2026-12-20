@@ -1,0 +1,45 @@
+{
+  "at": "2026-12-18T06:10:10.230Z",
+  "results": [
+    {
+      "name": "1440x900 one draft card per supplier",
+      "pass": true,
+      "notes": "cards=2 suppliers=MV1,MV2 text=\"I have prepared 2 separate draft orders, one for each of MV1, MV2 (2 lines, 49 units), costing $6,000.00 of your $6,000.00 total budget. Check each one and conf\""
+    },
+    {
+      "name": "1440x900 no sideways scroll",
+      "pass": true,
+      "notes": "scrollWidth vs innerWidth, sideways=false"
+    },
+    {
+      "name": "1440x900 confirming one draft confirms only that one",
+      "pass": true,
+      "notes": "applied +1; other cards still open: 1 of 1 expected"
+    },
+    {
+      "name": "1440x900 no page errors",
+      "pass": true,
+      "notes": "WebSocket connection to 'ws://localhost:54350/realtime/v1/websocket?apikey=anon-local&vsn=2.0.0' failed: Error during WebSocket handshake: Unexpected response code: 404 | WebSocket connection to 'ws://localhost:54350/realtime/v1/websocket?apikey=anon-local&vsn=2.0.0' failed: Error during WebSocket handshake: Unexpected response code: 404"
+    },
+    {
+      "name": "390x844 one draft card per supplier",
+      "pass": true,
+      "notes": "cards=2 suppliers=MV1,MV2 text=\"I have prepared 2 separate draft orders, one for each of MV1, MV2 (2 lines, 49 units), costing $6,000.00 of your $6,000.00 total budget. Check each one and conf\""
+    },
+    {
+      "name": "390x844 no sideways scroll",
+      "pass": true,
+      "notes": "scrollWidth vs innerWidth, sideways=false"
+    },
+    {
+      "name": "390x844 confirming one draft confirms only that one",
+      "pass": true,
+      "notes": "applied +1; other cards still open: 1 of 1 expected"
+    },
+    {
+      "name": "390x844 no page errors",
+      "pass": true,
+      "notes": "WebSocket connection to 'ws://localhost:54350/realtime/v1/websocket?apikey=anon-local&vsn=2.0.0' failed: Error during WebSocket handshake: Unexpected response code: 404 | WebSocket connection to 'ws://localhost:54350/realtime/v1/websocket?apikey=anon-local&vsn=2.0.0' failed: Error during WebSocket handshake: Unexpected response code: 404"
+    }
+  ]
+}

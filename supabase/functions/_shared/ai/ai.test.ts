@@ -113,6 +113,11 @@ describe('output guard: every figure must come from a tool', () => {
   const results: ToolResult[] = [{ rows: [{ week: '2026-11-09', units: 1234, sales: 56789.5 }], as_of: '2026-11-22T00:00:00Z', row_count: 1 }]
   const ctx = { results, question: 'sales for week 45?', otherStores: ['Geelong'], session: sess }
   it('passes figures present in the data, with formatting', () => expect(checkOutput('Sold 1,234 units for $56,789.50 in week 45.', ctx).ok).toBe(true))
+  it('accepts the data date as said in Melbourne, a day after the UTC date in the morning, and no other day', () => {
+    const morning = { ...ctx, results: [{ rows: [{ item_code: 'X1', stock: 14 }], as_of: '2026-12-20T22:46:41.201Z', row_count: 1 }] }
+    expect(checkOutput('X1: 14 in stock. Data as of 21 Dec 2026.', morning).ok).toBe(true)
+    expect(checkOutput('X1: 14 in stock. Data as of 23 Dec 2026.', morning).ok).toBe(false)
+  })
   it('allows faithful rounding but not a different figure', () => {
     const r = { ...ctx, results: [{ rows: [{ s: 56789.9 }], as_of: null, row_count: 1 }] }
     expect(checkOutput('About $56,790 in sales.', r).ok).toBe(true)

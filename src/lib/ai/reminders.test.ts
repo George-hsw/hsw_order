@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { checkReminder, dueReminders, finishReminder, fromLocalInput, saveReminder, toLocalInput } from './reminders'
+import { actionMessage, confirmReminder, declineReminder, checkReminder, dueReminders, finishReminder, fromLocalInput, saveReminder, toLocalInput } from './reminders'
 const NOW = Date.now() // the code under test reads the real clock, so the test clock is the real one too
 const later = (h: number) => new Date(NOW + h * 3600_000)
 
@@ -72,5 +72,38 @@ describe('the bell side', () => {
     expect(ok.calls[0].op).toBe('update ai_reminders id=a'); expect(Object.keys(ok.calls[0].arg as Row)).toEqual(['done_at'])
     expect(await finishReminder(sb({ insertError: 'no' }).client, 'a')).toBe(false)
     expect(await finishReminder(sb({ throws: true }).client, 'a')).toBe(false); expect(await finishReminder(null, 'a')).toBe(false)
+  })
+})
+
+describe('confirming the proposal that was shown', () => {
+  const action = { id: 'a1', hash: 'h1', version: 1, expires_at: new Date(NOW + 3600_000).toISOString() }
+  const shown = { text: 'call Pat', due_at: later(5).toISOString(), label: 'tomorrow' }
+  const rpc = (reply: { data?: unknown; error?: { message: string } | null }) => { const calls: { fn: string; args: Record<string, unknown> }[] = []; return { calls, rpc: (fn: string, args: Record<string, unknown>) => { calls.push({ fn, args }); return Promise.resolve({ data: reply.data ?? null, error: reply.error ?? null }) } } }
+  it('sends the hash and version it was shown, with no edit when nothing changed', async () => {
+    const sb = rpc({ data: [{ state: 'saved' }] })
+    expect(await confirmReminder(sb, action, shown, 'call Pat', new Date(shown.due_at))).toEqual({ ok: true })
+    expect(sb.calls).toEqual([{ fn: 'ai_action_confirm', args: { p_id: 'a1', p_hash: 'h1', p_version: 1, p_edit: null } }])
+  })
+  it('sends the edit when the person changed the words or the time', async () => {
+    const sb = rpc({ data: [{ state: 'saved' }] })
+    await confirmReminder(sb, action, shown, 'call Pat  at the shop', later(6))
+    expect(sb.calls[0].args.p_edit).toEqual({ text: 'call Pat at the shop', due_at: later(6).toISOString(), label: 'tomorrow' })
+  })
+  it('does not call the database for a reminder that fails its own checks', async () => {
+    const sb = rpc({ data: [{ state: 'saved' }] })
+    expect((await confirmReminder(sb, action, shown, '', later(5))).ok).toBe(false)
+    expect((await confirmReminder(sb, action, shown, 'x', later(-1))).ok).toBe(false)
+    expect(sb.calls).toEqual([])
+  })
+  it('says plainly when the proposal is stale, lapsed or gone, and never reports a lapsed one as saved', async () => {
+    expect(await confirmReminder(rpc({ error: { message: 'stale confirmation: the proposal has changed since it was shown' } }), action, shown, 'call Pat', new Date(shown.due_at))).toEqual({ ok: false, message: actionMessage('stale') })
+    const lapsed = await confirmReminder(rpc({ data: [{ state: 'expired' }] }), action, shown, 'call Pat', new Date(shown.due_at))
+    expect(lapsed.ok).toBe(false); expect(actionMessage('expired')).toContain('no longer waiting')
+    expect(actionMessage('boom')).toBe('Could not save the reminder. Try again.')
+  })
+  it('discard tells the database, and a failure there changes nothing', async () => {
+    const sb = rpc({}); await declineReminder(sb, action)
+    expect(sb.calls).toEqual([{ fn: 'ai_action_decline', args: { p_id: 'a1' } }])
+    await expect(declineReminder({ rpc: () => { throw new Error('down') } } as never, action)).resolves.toBeUndefined()
   })
 })

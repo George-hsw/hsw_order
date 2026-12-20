@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<!-- LOCAL ONLY: signs in as one of the synthetic test users of the disposable test database (served by the vite dev server started by try-george.sh). -->
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Try George locally</title></head>
+<body style="font-family: system-ui, sans-serif; max-width: 30rem; margin: 3rem auto; padding: 0 1rem">
+  <h1>Try George locally</h1>
+  <p>Test database with made-up data. Pick who to sign in as:</p>
+  <p><button data-user="a1">Alpha Store manager (a1)</button></p>
+  <p><button data-user="a2">Alpha Store staff (a2)</button></p>
+  <p><button data-user="b1">Bravo Store manager (b1)</button></p>
+  <p><button data-user="admin">Head office admin</button></p>
+  <p id="msg"></p>
+  <script>
+    for (const b of document.querySelectorAll('button[data-user]')) b.onclick = async () => {
+      try {
+        const { token, user } = await (await fetch(`http://localhost:54350/__token?user=${b.dataset.user}`)).json()
+        const exp = Math.floor(Date.now() / 1000) + 86400
+        localStorage.setItem('sb-localhost-auth-token', JSON.stringify({ access_token: token, refresh_token: 'local', expires_at: exp, expires_in: 86400, token_type: 'bearer', user: { id: user.id, email: user.email, aud: 'authenticated', role: 'authenticated', app_metadata: {}, user_metadata: {}, created_at: new Date().toISOString() } }))
+        location.href = '/'
+      } catch { document.getElementById('msg').textContent = 'The local George server is not running. Start it with: bash ai/tests/ui/try-george.sh' }
+    }
+  </script>
+</body>
+</html>

@@ -24,7 +24,7 @@ function fakeDb(data: Record<string, Row[]>, failing: string[] = []): Db & { wri
       if (failing.includes(t)) throw new Error(`${t} is down`)
       let rows = [...(data[t] ?? [])]
       const b = {
-        select: () => b, gte: () => b,
+        select: () => b, gte: () => b, lte: () => b,
         eq: (k: string, v: unknown) => { rows = rows.filter((r) => r[k] === v); return b },
         in: (k: string, vs: unknown[]) => { rows = rows.filter((r) => vs.includes(r[k])); return b },
         is: (k: string, v: unknown) => { rows = rows.filter((r) => (r[k] ?? null) === v); return b },
@@ -194,6 +194,21 @@ describe('through the orchestrator', () => {
     const end = ev.find((e) => e.type === 'tool_end') as { result: { reminder?: { text: string; label: string } } }
     expect(end.result.reminder).toMatchObject({ text: 'Call Pat', label: 'Thu 26 Nov, 3:00 pm' })
     expect(text).toContain('Nothing is saved until you do.')
+  })
+  it('a reminder that depends on an order is NOT prepared when the order could not be, and the status says so (no false completion)', async () => {
+    const { ev, text } = await go('put 12 of ELF002 on order and remind me friday to chase it')
+    expect(text).toContain('two requests')
+    // this test's planner has no order agent, so the order cannot be prepared; the reminder is about that order, so it must not be prepared either
+    expect(ev.some((e) => e.type === 'tool_end' && (e as { result: { reminder?: unknown } }).result.reminder)).toBe(false)
+    expect(text).toMatch(/the order for ELF002: not done/)
+    expect(text).toMatch(/the reminder: not prepared, because the order for ELF002 was not/)
+    expect(text).not.toMatch(/prepared for you to confirm/)
+  })
+  it('an independent reminder in the same request is still prepared when the order cannot be', async () => {
+    const { ev, text } = await go('put 12 of ELF002 on order and remind me friday to call Pat')
+    const reminder = (ev.find((e) => e.type === 'tool_end') as { result: { reminder?: { text: string } } } | undefined)?.result.reminder
+    expect(reminder?.text).toMatch(/Pat/); expect(reminder?.text).not.toMatch(/ELF002|order/i)
+    expect(text).toMatch(/the order for ELF002: not done/)
   })
   it('"my reminders" lists them', async () => {
     expect((await go('What are my reminders?')).text).toContain('You have 3 open reminders, 1 late:')

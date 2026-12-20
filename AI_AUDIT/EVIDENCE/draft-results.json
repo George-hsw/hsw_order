@@ -1,0 +1,45 @@
+{
+  "at": "2026-12-18T06:09:36.538Z",
+  "results": [
+    {
+      "name": "1440x900 turn six prepares the draft within budget",
+      "pass": true,
+      "notes": "I have prepared a draft order of 1 line (14 units) for vendor ELFV01, costing $1,400.00 of your $2,000.00 budget. Nothing is ordered until you tap Add to my order. Data as of 18 Dec 2026. | Draft orde"
+    },
+    {
+      "name": "1440x900 double tap on Add confirms once",
+      "pass": true,
+      "notes": "screen: \"Added to your order for vendor ELFV01.\"; proposals applied +1; ELF001 on orders: 14 (was 0)"
+    },
+    {
+      "name": "1440x900 discard adds nothing",
+      "pass": true,
+      "notes": "screen: \"Draft discarded. Nothing was ordered.\"; ELF001 on orders 14 -> 14"
+    },
+    {
+      "name": "1440x900 no page errors (the stand-in backend has no Realtime socket: that one message is excluded)",
+      "pass": true,
+      "notes": "WebSocket connection to 'ws://localhost:54350/realtime/v1/websocket?apikey=anon-local&vsn=2.0.0' failed: Error during WebSocket handshake: Unexpected response code: 404 | WebSocket connection to 'ws://localhost:54350/realtime/v1/websocket?apikey=anon-local&vsn=2.0.0' failed: Error during WebSocket handshake: Unexpected response code: 404"
+    },
+    {
+      "name": "390x844 turn six prepares the draft within budget",
+      "pass": true,
+      "notes": "I have prepared a draft order of 1 line (14 units) for vendor ELFV01, costing $1,400.00 of your $2,000.00 budget. Nothing is ordered until you tap Add to my order. Data as of 18 Dec 2026. | Draft orde"
+    },
+    {
+      "name": "390x844 double tap on Add confirms once",
+      "pass": true,
+      "notes": "screen: \"Added to your order for vendor ELFV01.\"; proposals applied +1; ELF001 on orders: 28 (was 14)"
+    },
+    {
+      "name": "390x844 discard adds nothing",
+      "pass": true,
+      "notes": "screen: \"Draft discarded. Nothing was ordered.\"; ELF001 on orders 28 -> 28"
+    },
+    {
+      "name": "390x844 no page errors (the stand-in backend has no Realtime socket: that one message is excluded)",
+      "pass": true,
+      "notes": "WebSocket connection to 'ws://localhost:54350/realtime/v1/websocket?apikey=anon-local&vsn=2.0.0' failed: Error during WebSocket handshake: Unexpected response code: 404 | WebSocket connection to 'ws://localhost:54350/realtime/v1/websocket?apikey=anon-local&vsn=2.0.0' failed: Error during WebSocket handshake: Unexpected response code: 404"
+    }
+  ]
+}

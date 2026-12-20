@@ -5,6 +5,7 @@ import { runChat } from './orchestrator'
 import type { Deps, Tool } from './orchestrator'
 import { RateLimiter } from './policy'
 import { Recorder, exportOtlp, summarise, toOtlp } from './trace'
+import { extractConstraints, filtersLabel } from './constraints'
 import type { TraceRecord } from './trace'
 import type { AgentRow, ChatEvent, Session } from './types'
 
@@ -35,6 +36,20 @@ describe('one trace per request', () => {
     expect(t.confidence).toBeGreaterThan(0.9)
     expect(t.spans.every((s, i) => s.seq === i && s.duration_ms >= 0 && s.started_ms >= 0)).toBe(true)
     expect(t.spans[2].attrs).toMatchObject({ tool: 'get_sales_report', rows: 1, cached: false })
+  })
+  it('carries the redacted explanation fields: versions, applied limits, timings, failure category, no data', async () => {
+    const { d, traces } = setup()
+    await run(d)
+    const x = traces[0].t
+    expect(x.agent_version).toBe(agent.version); expect(x.prompt_version).toBe(agent.prompt_version)
+    expect(x.first_answer_ms).not.toBeNull(); expect(x.tool_ms).toBeGreaterThanOrEqual(0); expect(x.model_ms).toBeGreaterThanOrEqual(0)
+    expect(x.retries).toBe(0); expect(x.failure).toBe('')
+    const row = JSON.stringify(x)
+    expect(row).not.toMatch(/net_sales|api[_-]?key|password|@/i) // counts, names and timings only
+  })
+  it('names the limits a question carried, as types and values, never rows', () => {
+    expect(filtersLabel(extractConstraints('Sales of items starting with ELF over the last 12 weeks with fewer than 5 on hand excluding anything on order'))).toBe('prefix:ELF weeks:12 stock_lt:5 exclude_on_order sold_only')
+    expect(filtersLabel(extractConstraints('How are we doing?'))).toBe('')
   })
   it('a cached tool result shows up in the trace', async () => {
     const { d, traces } = setup({ cache: new MemoryCache() })

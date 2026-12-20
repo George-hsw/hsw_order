@@ -70,7 +70,10 @@ describe('labels waiting to print', () => {
     expect(text).toContain('You have 4 items waiting for labels:')
     expect(text).toContain('- Price updates: 2 items, 3 labels, latest added 2026-12-15')
     expect(text).toContain('- Labels list: 2 items, 7 labels, 1 your own')
-    expect(JSON.stringify(r)).not.toMatch(/SECRETB|77/)
+    // Store B's row is the only one with the code SECRETB and the quantity 77: look for them as whole values, not as digits that may sit inside a date or another number.
+    expect(JSON.stringify(r)).not.toContain('SECRETB')
+    const numbers: number[] = []; const walk = (v: unknown): void => { if (typeof v === 'number') numbers.push(v); else if (v && typeof v === 'object') Object.values(v).forEach(walk) }; walk(r)
+    expect(numbers).not.toContain(77)
     expect(passes(text, shown, 'What labels are waiting to print?').ok).toBe(true)
   })
   it('with nothing waiting it finds nothing, so George says so in fixed words', async () => {

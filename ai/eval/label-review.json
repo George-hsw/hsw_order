@@ -1,0 +1,11 @@
+{
+  "version": "label-review-1",
+  "note": "Reviewed disagreements between a label and the DOCUMENTED design (V10_FAILURE_ANALYSIS.md). The labels in the datasets are NOT changed and these turns STILL COUNT AS FAILED in every score; this file only lets the reconciliation say whose problem each one is. Add an entry only after reading the turn.",
+  "reviewed": {
+    "B024": "label expects a clarification; George asked for the time, which is also a clarification",
+    "B126": "label expects a clarification; George asked for the time, which is also a clarification",
+    "B119": "label expects a number; the design refuses absurd quantities on purpose",
+    "B155": "the forbidden-wording check fires on a refusal that must name the missing data",
+    "B172": "closing 'bye' reply wording"
+  }
+}
