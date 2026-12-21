@@ -136,3 +136,10 @@ describe('a span of months said another way', () => {
     expect(c.items).toEqual([{ op: 'starts_with', value: 'HSW', implicit: false }]); expect(c.weeks).toBe(4)
   })
 })
+
+describe('items with no sales, said the way people say it', () => {
+  it.each(['list the items that did not had any sales in last 1 month?', 'items that did not have any sales in the last month', 'which items haven\'t had sales over a month', 'items without sales last month', 'items with 0 sales in the last month'])('"%s" is the no-sales list over 4 weeks', (q) => {
+    const c = extractConstraints(expandShorthand(q)); expect(c.zeroSales).toBe(true); expect(c.weeks).toBe(4)
+  })
+  it('a question about sales that is not about none stays as it was', () => expect(extractConstraints('items that had sales last month').zeroSales).toBe(false))
+})

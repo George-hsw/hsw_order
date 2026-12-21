@@ -226,7 +226,7 @@ export function buildInsightTools(db: Db, h: Helpers): Record<string, Tool> {
       const sort = SORTS.includes(String(a.sort)) ? String(a.sort) : 'sales'
       const top = Math.min(Math.max(Math.trunc(num(a.top) || 10), 1), 20)
       const asc = num(a.ascending) === 1
-      const ranges = String(a.ranges ?? '').split(/[,\s]+/).map((x) => x.trim().toUpperCase()).filter((x) => /^[A-Z]{1,8}$/.test(x)).slice(0, 6)
+      const ranges = String(a.ranges ?? '').split(/[,\s]+/).map((x) => x.trim().toUpperCase()).filter((x) => /^[A-Z]{1,8}$/.test(x)).slice(0, 6).filter((x, _i, all) => !all.some((o) => o !== x && x.startsWith(o)))
       const filters = [{ field: 'by', op: 'eq', value: then ? `${by} then ${then}` : by }, { field: 'periods', op: 'eq', value: `${periods} x ${n} weeks` }, { field: 'sort', op: 'eq', value: `${sort}${asc ? ' ascending' : ''}` }, ...(ranges.length ? [{ field: 'ranges', op: 'in', value: ranges.join(',') }] : [])]
       const win = await resolveWindow(db, h, store, n * periods)
       const short = (extra: Record<string, number>): ToolResult => ({ rows: [], as_of: win.asOf, row_count: 0, summary: { matched: 0, shown: 0, n, periods, ...extra }, evidence: ev('sales_breakdown', filters, win.ev, { net_sales: 0 }, 0, 0) })
@@ -236,8 +236,9 @@ export function buildInsightTools(db: Db, h: Helpers): Record<string, Tool> {
       const data = await ok<Row[]>(db.rpc('ai_sales_breakdown', { p_weeks: keys, p_store: store, p_by: by, p_then: then || null, p_ranges: ranges.length ? ranges : null })).catch((e) => missingFn(e, 'ai_sales_breakdown'))
       // The same weeks through the other query: the breakdown must add up to the filtered-sales total (for a set of ranges, the sum over those ranges).
       const checks = await Promise.all((ranges.length ? ranges : [null]).map((r) => ok<Row[]>(db.rpc('ai_item_sales_filtered', { p_weeks: keys, p_store: store, p_prefix: r, p_description: null, p_stock_below: null, p_stock_at_most: null, p_exclude_on_order: false, p_no_sales: false, p_limit: 1 })).catch((e) => missingFn(e, 'ai_item_sales_filtered'))))
-      const totalSales = cents(checks.reduce((t, c) => t + (c.length ? num(c[0].total_sales) : 0), 0))
-      const sumSales = cents(data.reduce((t, r) => t + num(r.net_sales), 0))
+      // Compared before rounding: live sales carry fractions of a cent, and a total on a half cent could round either way on each side.
+      const totalSales = checks.reduce((t, c) => t + (c.length ? num(c[0].total_sales) : 0), 0)
+      const sumSales = data.reduce((t, r) => t + num(r.net_sales), 0)
       if (Math.abs(sumSales - totalSales) > 0.005) throw new Error('reconciliation: the breakdown does not add up to its total')
       const periodOf = new Map<number, number>(); periodKeys.forEach((ks, i) => ks.forEach((k) => periodOf.set(k, i)))
       const cell = new Map<string, { label: string; s: number[]; q: number[]; i: number }>()

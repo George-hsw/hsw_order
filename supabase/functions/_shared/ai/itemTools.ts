@@ -184,8 +184,9 @@ export function buildItemTools(db: Db, h: Helpers): Record<string, Tool> {
         // The same filters through the other query: the series must add up to its totals (a second, independent path through the database).
         ok<Row[]>(db.rpc('ai_item_sales_filtered', { p_weeks: win.ev.keys, p_store: store, p_prefix: f.prefix, p_description: f.words, p_stock_below: f.below, p_stock_at_most: f.atMost, p_exclude_on_order: f.noOrder, p_no_sales: false, p_limit: 1 })).catch((e) => missingFn(e, 'ai_item_sales_filtered')),
       ])
-      const totalSales = check.length ? cents(num(check[0].total_sales)) : 0, totalQty = check.length ? num(check[0].total_qty) : 0
-      const sumSales = cents(data.reduce((t, r) => t + num(r.net_sales), 0)), sumQty = data.reduce((t, r) => t + num(r.qty), 0)
+      // Compared before rounding (live sales carry fractions of a cent, so a total on a half cent could round either way on each side).
+      const totalSales = check.length ? num(check[0].total_sales) : 0, totalQty = check.length ? num(check[0].total_qty) : 0
+      const sumSales = data.reduce((t, r) => t + num(r.net_sales), 0), sumQty = data.reduce((t, r) => t + num(r.qty), 0)
       if (Math.abs(sumSales - totalSales) > 0.005 || Math.abs(sumQty - totalQty) > 0.0005) throw new Error('reconciliation: the weekly series does not add up to the total')
       // Groups: keep the largest seven and put the rest together, so a chart stays readable and the total is unchanged.
       let names = [...new Set(data.map((r) => String(r.grp ?? '')))]
@@ -203,7 +204,7 @@ export function buildItemTools(db: Db, h: Helpers): Record<string, Tool> {
       for (const w of cal) spanOf.set(num(w.fy) * 100 + num(w.week), { from: String(w.week_start), to: String(w.week_end) })
       // One row per loaded week and group, oldest first; a loaded week with no sales is a real zero.
       const rows = [...win.ev.keys].sort((x, y) => x - y).flatMap((k) => names.map((g) => { const c = cell.get(`${k}|${g}`); const sp = spanOf.get(k); return { week_key: k, week_from: sp?.from ?? null, week_to: sp?.to ?? null, group: g, net_sales: cents(c?.s ?? 0), units: c?.q ?? 0, items: c?.i ?? 0 } }))
-      return { rows, as_of: win.asOf, row_count: rows.length, summary: { total_sales: totalSales, total_qty: totalQty, matched: check.length ? num(check[0].matched) : 0, shown: rows.length, weeks_asked: asked, weeks_covered: win.ev.covered, weeks_missing: win.ev.missing.length }, evidence: base('sales_series', synced ? [...filters, { field: 'stock_synced', op: 'at', value: synced.slice(0, 10) }] : filters, win.ev, { net_sales: totalSales, units: totalQty }, check.length ? num(check[0].matched) : 0, rows.length) }
+      return { rows, as_of: win.asOf, row_count: rows.length, summary: { total_sales: cents(totalSales), total_qty: totalQty, matched: check.length ? num(check[0].matched) : 0, shown: rows.length, weeks_asked: asked, weeks_covered: win.ev.covered, weeks_missing: win.ev.missing.length }, evidence: base('sales_series', synced ? [...filters, { field: 'stock_synced', op: 'at', value: synced.slice(0, 10) }] : filters, win.ev, { net_sales: totalSales, units: totalQty }, check.length ? num(check[0].matched) : 0, rows.length) }
     },
     template: (r) => {
       const ev = r.evidence, s = r.summary ?? {}

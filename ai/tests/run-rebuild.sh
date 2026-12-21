@@ -28,6 +28,7 @@ psql_ < supabase/migrations/133_ai_sales_breakdown.sql   # safe to re-run
 psql_ < supabase/migrations/134_ai_haiku_chat.sql   # safe to re-run
 psql_ < supabase/migrations/135_publish_ai_v10_tools.sql   # safe to re-run (publishes once sales exist, as on live)
 psql_ < supabase/migrations/136_ai_whole_business_item_sales.sql   # safe to re-run
+psql_ < supabase/migrations/137_ai_item_lookups_planned_per_call.sql   # safe to re-run
 psql_ < ai/tests/fixture_elf.sql
 psql_ < ai/tests/assortment.sql 2>&1 | grep -E "FAILED|ALL ASSORTMENT CHECKS PASSED|ERROR" || { echo "assortment SQL checks did not finish"; exit 1; }
 if psql_ < ai/tests/assortment.sql 2>&1 | grep -qE "FAILED|ERROR"; then echo "assortment SQL checks failed"; exit 1; fi
