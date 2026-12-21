@@ -99,7 +99,8 @@ export function extractConstraints(raw: string): Constraints {
   const wm = qp.match(new RegExp(`\\b${NUM}\\s*(?:weeks?|wks?)\\b`, 'i'))
   // Filtered-item lookups count whole weeks, so for them "last month" is the last 4 completed weeks and "the last 3 months" 13 (the answer names the
   // exact dates). One named item keeps its calendar month ("November so far"), so this applies only when items are filtered (see the return).
-  const mm = qp.match(/\b(?:last|past|previous)\s+(?:(\d{1,2}|two|three|four|five|six)\s+)?months?\b/i)
+  // "last month", "past 3 months", and "over 1 month" / "for a month" / "over two months" (a span of months up to now).
+  const mm = qp.match(/\b(?:last|past|previous)\s+(?:(\d{1,2}|two|three|four|five|six)\s+)?months?\b/i) ?? qp.match(/\b(?:over|for|across|in)\s+(?:a|one|(\d{1,2}|two|three|four|five|six))\s+months?\b/i)
   const months = mm ? (mm[1] ? ({ two: 2, three: 3, four: 4, five: 5, six: 6 } as Record<string, number>)[mm[1].toLowerCase()] ?? Number(mm[1]) : 1) : 0
   const weeks = wm && Number.isFinite(num(wm[1])) ? num(wm[1]) : undefined
   const monthWeeks = months > 0 ? Math.min(Math.round((months * 52) / 12), 26) : undefined

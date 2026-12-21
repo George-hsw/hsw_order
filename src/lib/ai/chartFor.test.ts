@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { chartAsk, chartFor, dollars, reshape, type ChartSpec } from './chartFor'
+import { asksLine, chartAsk, chartFor, dollars, reshape, shaped, type ChartSpec } from './chartFor'
 
 describe('chartFor: every bar is a number from the rows', () => {
   const trend = [{ fy: 2026, week: 45, ty_sales: 33440, ly_sales: 31100 }, { fy: 2026, week: 44, ty_sales: 39900, ly_sales: 35000 }, { fy: 2026, week: 43, ty_sales: 38000, ly_sales: 0 }]
@@ -93,5 +93,20 @@ describe('asking for the chart just shown in another shape', () => {
     const ranked: ChartSpec = { kind: 'bars', title: 'Sales', rows: [], table: { head: [], rows: [] } }
     expect(reshape(ranked, 'line')).toEqual({ say: expect.stringContaining('can only be shown as bars') })
     expect(reshape(undefined, 'line').chart).toBeUndefined()
+  })
+})
+
+describe('a question that asks for a line gets its weekly chart as a line', () => {
+  const weekly: ChartSpec = { kind: 'columns', title: 'Weekly sales', cats: ['W1'], series: [{ name: 'Sales', tone: 'ty', values: [1] }], money: true, label: 'Weekly sales', table: { head: [], rows: [] } }
+  it('reads it', () => {
+    expect(asksLine('can yoiu create a line cahrt? with sales over 1 month for items starting with HSW')).toBe(true)
+    expect(asksLine('show weekly sales as a line')).toBe(true)
+    expect(asksLine('how many lines are on the order')).toBe(false)
+  })
+  it('draws only a weekly chart as a line; anything else is as it was', () => {
+    expect(shaped(weekly, 'a line chart of weekly sales')).toEqual({ ...weekly, shape: 'line' })
+    expect(shaped(weekly, 'weekly sales')).toBe(weekly)
+    const ranked: ChartSpec = { kind: 'bars', title: 'Top', rows: [], table: { head: [], rows: [] } }
+    expect(shaped(ranked, 'a line chart of the top items')).toBe(ranked)
   })
 })

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { checkPlan, extractConstraints, foldConstraints, swapRange } from './constraints'
+import { expandShorthand } from './lingo'
 
 const f = (q: string) => extractConstraints(q)
 
@@ -126,4 +127,12 @@ describe('typing slips around a range are read as meant', () => {
     expect(extractConstraints(q).items).toEqual([{ op: 'starts_with', value: 'HSW', implicit: false }])
   })
   it('a word that only begins with "with" is left alone', () => expect(extractConstraints('items withdrawn last week').items).toEqual([]))
+})
+
+describe('a span of months said another way', () => {
+  it.each([['sales over 1 month for items starting with HSW', 4], ['items starting with HSW for a month', 4], ['items starting with HSW over two months', 9], ['items starting with HSW over 3 months', 13]])('"%s" is %i weeks', (q, w) => expect(extractConstraints(q).weeks).toBe(w))
+  it('the question from the screenshot, typed with slips, reads as HSW items over 4 weeks', () => {
+    const c = extractConstraints(expandShorthand('can yoiu create a line cahrt? with sales over 1 moinnth for all the itemms s startaing with HSW'))
+    expect(c.items).toEqual([{ op: 'starts_with', value: 'HSW', implicit: false }]); expect(c.weeks).toBe(4)
+  })
 })

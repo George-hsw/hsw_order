@@ -797,6 +797,10 @@ describe.skipIf(!process.env.AI_E2E_REBUILD)('George rebuild: restricted item qu
       expect(t.text).not.toContain('Sales report by store'); expect(t.text).not.toContain('$17,400') // never the unfiltered report, never XELF004
     }
   })
+  it('typed with slips ("startaing", "itemms", "moinnth", "cahrt"), the question is still the ELF items week by week over 4 weeks, never a failed broad lookup', async () => {
+    const t = await ask('a1', 'can yoiu create a line cahrt? with sales over 1 moinnth for all the itemms s startaing with ELF')
+    expect(t.tools).toEqual(['sales_series']); expect(t.text).not.toMatch(/unavailable/i)
+  })
   it('the whole business with a stock limit asks which store (stock is one store\'s), and a store manager only ever gets their own store', async () => {
     const t = await ask('admin', 'sales of items starting with ELF in the entire business over the last 8 weeks with fewer than 5 on hand')
     expect(t.text).toContain('Which store?'); expect(t.tools).toEqual([])

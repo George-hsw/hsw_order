@@ -26,5 +26,33 @@ export function spokenCodes(q: string): string {
 }
 
 export function expandShorthand(q: string): string {
-  return spokenCodes(stripPleasantries(q)).split(/("[^"]*"|“[^”]*”)/).map((part, i) => (i % 2 ? part : SHORTHAND.reduce((s, [re, to]) => s.replace(re, to), part))).join('')
+  return spokenCodes(stripPleasantries(q)).split(/("[^"]*"|“[^”]*”)/).map((part, i) => (i % 2 ? part : fixSlips(SHORTHAND.reduce((s, [re, to]) => s.replace(re, to), part)))).join('')
+}
+
+// The words a question is read by. A lower-case word within one slip of exactly one of them (two for longer words) is read as that word:
+// "startaing" starting, "itemms" items, "moinnth" month, "cahrt" chart. A word that is itself on the list, or is a real word kept below, is never changed.
+const QUESTION_WORDS = ['starting', 'beginning', 'month', 'months', 'monthly', 'week', 'weeks', 'weekly', 'item', 'items', 'sales', 'sold', 'chart', 'graph',
+  'line', 'lines', 'last', 'previous', 'description', 'between', 'compare', 'stock', 'stores', 'store', 'business', 'whole', 'entire', 'quarter', 'year', 'yesterday',
+  'today', 'order', 'orders', 'ordered', 'units', 'trend', 'breakdown', 'starts', 'started', 'begins', 'fewer', 'less', 'more', 'than', 'with', 'without', 'show', 'create']
+const KEEP = new Set(['weekend', 'weekends', 'ordering', 'standing', 'linen', 'linens', 'stocks', 'stocking', 'monday', 'months', 'stack', 'stacks', 'mouth', 'liner', 'liners', 'lining', 'store', 'storage', 'stored', 'start', 'state', 'states', 'starter', 'wheels', 'shelf', 'shelves', 'sole', 'old', 'bold', 'fold', 'told', 'hold', 'line', 'like', 'lime', 'mine', 'nine', 'fine', 'wine', 'lost', 'list', 'least', 'fast', 'past', 'cast', 'east', 'vast', 'last', 'yeah', 'year', 'dear', 'near', 'week', 'weak', 'seek', 'meek', 'than', 'then', 'that', 'what', 'when', 'with', 'wish', 'which', 'witch', 'width', 'show', 'shoe', 'slow', 'snow', 'grow', 'items', 'item', 'stem', 'stems', 'term', 'terms', 'teams', 'team', 'ideas', 'order', 'older', 'border', 'trend', 'tread', 'treat', 'units', 'unit', 'unites', 'month', 'monthly', 'sales', 'tales', 'scales', 'males', 'bales', 'less', 'mess', 'lens', 'more', 'mode', 'move', 'store', 'shore', 'score', 'stone', 'stove', 'graph', 'grape', 'chart', 'chat', 'charts', 'cart', 'carts', 'about', 'stores', 'compare', 'between', 'business'])
+const dist = (a: string, b: string): number => { // edits, a swap of two letters counting as one
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)])
+  for (let j = 1; j <= b.length; j++) d[0][j] = j
+  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) {
+    d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1))
+    if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1)
+  }
+  return d[a.length][b.length]
+}
+/** "itemms startaing with HSW over 1 moinnth" becomes "items starting with HSW over 1 month". Codes (capitals, digits) and short words are left alone. */
+export function fixSlips(q: string): string {
+  return q.replace(/\b[a-z]{4,}\b/g, (w) => {
+    if (KEEP.has(w) || QUESTION_WORDS.includes(w)) return w
+    const most = w.length >= 7 ? 2 : 1
+    const near = QUESTION_WORDS.filter((t) => Math.abs(t.length - w.length) <= most && dist(w, t) <= most)
+    if (!near.length) return w
+    const best = Math.min(...near.map((t) => dist(w, t)))
+    const top = near.filter((t) => dist(w, t) === best)
+    return top.length === 1 ? top[0] : w
+  })
 }

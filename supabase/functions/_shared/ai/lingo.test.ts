@@ -1,6 +1,6 @@
 // The way staff really type, the subjects the data does not hold, pointers to the last answer, and the specific replies that replace "I did not quite get that".
 import { describe, expect, it } from 'vitest'
-import { expandShorthand, stripPleasantries } from './lingo'
+import { expandShorthand, fixSlips, stripPleasantries } from './lingo'
 import { KNOWN_LIMITS, OTHER_STORES, knownLimit } from './limits'
 import { resolveReference } from './reference'
 import { NO_CONTEXT, WHICH_ITEM, WHICH_SUPPLIER, unclearFor } from './clarify'
@@ -113,4 +113,15 @@ describe('codes said aloud, and a new range in a follow-up', () => {
     expect(knownLimit('put 500000 of ELF001 on the order')?.id).toBe('huge_quantity')
     expect(knownLimit('put 6 of ELF001 on the order')).toBeNull()
   })
+})
+
+describe('spelling slips in the words a question is read by', () => {
+  it.each([
+    ['can yoiu create a line cahrt? with sales over 1 moinnth for all the itemms s startaing with HSW', 'line chart? with sales over 1 month for all the items s starting with HSW'],
+    ['saels for itmes startign with ELF last weke', 'sales for items starting with ELF last week'],
+    ['whoel busness', 'whole business'],
+  ])('"%s"', (q, part) => expect(expandShorthand(q)).toContain(part))
+  it.each(['weekend sales', 'ordering linen baskets', 'a standing shelf', 'stocks of ELF001', 'the mouth of the jar', 'lines on the order'])('leaves "%s" as typed', (q) => expect(fixSlips(q)).toBe(q))
+  it('quoted words are kept exactly as typed', () => expect(expandShorthand('items with "startaing" in the description')).toContain('"startaing"'))
+  it('never touches codes or capitals', () => expect(fixSlips('ITEMS starting with SALS and ELF002')).toBe('ITEMS starting with SALS and ELF002'))
 })

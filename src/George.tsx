@@ -25,7 +25,7 @@ import { readLabel } from './lib/ai/ocr'
 import SpaceMeasure from './SpaceMeasure'
 import GeorgeChart from './GeorgeChart'
 import GeorgeMemory from './GeorgeMemory'
-import { chartAsk, chartFor, reportCsv, reshape, type ChartSpec } from './lib/ai/chartFor'
+import { chartAsk, chartFor, reportCsv, reshape, shaped, type ChartSpec } from './lib/ai/chartFor'
 import GeorgeDraft from './GeorgeDraft'
 import GeorgeReminder, { type ReminderDraft } from './GeorgeReminder'
 import type { DraftLine, DraftMeta } from './lib/ai/draft'
@@ -253,7 +253,7 @@ export default function George({ page }: { page?: string }) {
       if (e.type === 'chat') { chatId.current = e.chatId; told.current = screen.storeId }
       else if (e.type === 'start' && e.traceId) patch((t) => ({ ...t, trace: e.traceId, question: shown, agent: e.agent }))
       else if (e.type === 'token') patch((t) => ({ ...t, text: t.text ? `${t.text} ${e.text}` : e.text }))
-      else if (e.type === 'tool_end' && !e.result.draft && chartFor(e.tool, e.result)) patch((t) => ({ ...t, chart: chartFor(e.tool, e.result) ?? t.chart }))
+      else if (e.type === 'tool_end' && !e.result.draft && chartFor(e.tool, e.result)) patch((t) => ({ ...t, chart: shaped(chartFor(e.tool, e.result), shown) ?? t.chart }))
       else if (e.type === 'tool_end' && e.result.draft && Array.isArray(e.result.rows)) patch((t) => { const all = (e.result.drafts?.length ? e.result.drafts : [e.result.draft!]); const lines = e.result.rows as DraftLine[]; const mine = (m: DraftMeta) => (all.length > 1 ? lines.filter((l) => l.vendor_no === m.vendor_no) : lines); return { ...t, draft: { meta: all[0], lines: mine(all[0]) }, more: all.slice(1).map((m) => ({ meta: m, lines: mine(m) })) } })
       else if (e.type === 'tool_end' && e.result.as_of) patch((t) => ({ ...t, note: staleNote(e.result.as_of) ?? t.note }))
       else if (e.type === 'no_answer') patch((t) => ({ ...t, chart: undefined, report: undefined, scope: undefined, draft: undefined, more: undefined, reminder: undefined, note: undefined }))

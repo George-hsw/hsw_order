@@ -14,6 +14,10 @@ export function chartAsk(text: string): 'line' | 'columns' | null {
   return m[2].toLowerCase() === 'line' ? 'line' : 'columns'
 }
 
+/** A question that itself asks for a line ("a line chart of sales for items starting with HSW"), so its chart is drawn as a line from the start. */
+export const asksLine = (q: string): boolean => /\bline\s+(?:chart|graph|cahrt|chrat|grpah|graf)\b|\bas\s+an?\s+line\b/i.test(q)
+export const shaped = (c: ChartSpec | null, q: string): ChartSpec | null => (c && c.kind === 'columns' && asksLine(q) ? { ...c, shape: 'line' } : c)
+
 /** The chart just shown, drawn the way asked, with what George says. Only weekly (column) charts can be a line; anything else is said plainly. */
 export function reshape(spec: ChartSpec | undefined, want: 'line' | 'columns'): { say: string; chart?: ChartSpec } {
   if (!spec) return { say: 'There is no chart here to redraw yet. Ask me about sales and I will chart the figures.' }
