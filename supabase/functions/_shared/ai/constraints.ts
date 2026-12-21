@@ -52,7 +52,9 @@ const num = (s: string): number => (/^\d+$/.test(s) ? Number(s) : WORDS[s.toLowe
 
 /** Whitespace, "last8", and spaced capitals ("E L F") settled; identifiers, negations, quantities and dates are left as typed. */
 export function normalise(q: string): string {
-  return q.normalize('NFKC').replace(/\s+/g, ' ').replace(/\b(last|past|previous|next)(\d)/gi, '$1 $2').replace(/\b[A-Z](?: [A-Z]){2,4}\b/g, (m) => m.replace(/ /g, '')).trim()
+  return q.normalize('NFKC').replace(/\s+/g, ' ').replace(/\b(last|past|previous|next)(\d)/gi, '$1 $2').replace(/\b[A-Z](?: [A-Z]){2,4}\b/g, (m) => m.replace(/ /g, ''))
+    // Typing slips around a range: "atarting with", "strating with", "starting withHSW".
+    .replace(/\b(?:[a-z]tarting|s[a-z]arting|strating|startng|statring|sarting)\b(?=\s*with)/gi, 'starting').replace(/\b([Ww]ith)([A-Z0-9]{2,12})\b/g, '$1 $2').trim()
 }
 
 /** Capitalised letters that are not a range of item codes. */

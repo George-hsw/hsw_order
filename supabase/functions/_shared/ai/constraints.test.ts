@@ -120,3 +120,10 @@ describe('checkPlan: a plan is held to the question, not to itself', () => {
     for (const q of ['now twelve weeks', 'make it 12 weeks', 'make it that']) expect(swapRange(q), q).toBeNull()
   })
 })
+
+describe('typing slips around a range are read as meant', () => {
+  it.each(['items atarting withHSW', 'items starting withHSW', 'items atarting with HSW', 'sales of items strating with HSW'])('"%s" is items starting with HSW', (q) => {
+    expect(extractConstraints(q).items).toEqual([{ op: 'starts_with', value: 'HSW', implicit: false }])
+  })
+  it('a word that only begins with "with" is left alone', () => expect(extractConstraints('items withdrawn last week').items).toEqual([]))
+})

@@ -79,7 +79,7 @@ describe('chartFor: every bar is a number from the rows', () => {
 
 describe('asking for the chart just shown in another shape', () => {
   it.each([
-    ['Line chart?', 'line'], ['line chart', 'line'], ['show that as a line', 'line'], ['Can you show it as a line graph please?', 'line'], ['make it a line chart', 'line'],
+    ['Line chart?', 'line'], ['line chart', 'line'], ['show that as a line', 'line'], ['Can you show it as a line graph please?', 'line'], ['make it a line chart', 'line'], ['can yoiu create a line cahrt?', 'line'], ['could you plot it as a line', 'line'],
     ['bar chart', 'columns'], ['show it as bars', 'columns'], ['column chart please', 'columns'], ['switch to columns', 'columns'],
   ])('reads "%s" as %s', (q, want) => expect(chartAsk(q)).toBe(want))
   it.each(['line', 'bars', 'what were my sales last week', 'how many lines are on the order', 'show me the line items', 'which bar stools sold best'])('leaves "%s" alone', (q) => expect(chartAsk(q)).toBeNull())

@@ -9,7 +9,7 @@ export type ChartSpec = ChartColumns | ChartBars
 /** A request to redraw the chart just shown ("Line chart?", "show that as a line", "as bars please"): the shape asked for, or null for anything else. */
 export function chartAsk(text: string): 'line' | 'columns' | null {
   const q = text.trim()
-  const m = q.match(/^(?:(?:can|could) you\s+)?(?:please\s+)?(?:(show|draw|make|give|turn|put|change|switch)\s+(?:me\s+)?(?:that|it|this|the chart|the graph)?\s*(?:as|into|in|to)?\s*(?:an?\s+)?)?(line|bar|column)s?(?:\s+(chart|graph))?(?:\s+(?:please|instead))?\s*[?.!]*$/i)
+  const m = q.match(/^(?:(?:can|could|would|will)\s+(?:you|u|yo\w{0,2})\s+)?(?:please\s+)?(?:(show|draw|make|give|turn|put|change|switch|create|do|plot)\s+(?:me\s+)?(?:that|it|this|the chart|the graph)?\s*(?:as|into|in|to)?\s*(?:an?\s+)?)?(line|bar|column)s?(?:\s+(chart|graph|cahrt|chrat|grpah|graf))?(?:\s+(?:please|instead))?\s*[?.!]*$/i)
   if (!m || (!m[1] && !m[3])) return null // a bare "line" or "bars" is not a chart request
   return m[2].toLowerCase() === 'line' ? 'line' : 'columns'
 }
