@@ -1,0 +1,41 @@
+0.8503937007874016 w
+0.24 G
+q
+212.5984251968504282 0 0 212.5984251968504282 42.5196850393700814 572.5986614173227736 cm
+/I3 Do
+Q
+BT
+/F1 7 Tf
+8.0499999999999989 TL
+0.549 g
+42.5196850393700814 83.9055118110237572 Td
+(All prices are in AUD and include GST. Installation and delivery are quoted for the address shown and may) Tj
+ET
+BT
+/F1 7 Tf
+8.0499999999999989 TL
+0.549 g
+42.5196850393700814 74.8346456692914899 Td
+(change if site conditions differ. Special-order items may require a deposit and are non-refundable once) Tj
+ET
+BT
+/F1 7 Tf
+8.0499999999999989 TL
+0.549 g
+42.5196850393700814 65.7637795275592225 Td
+(ordered. Howards' standard returns policy applies: hsw.com.au/pricing-returns) Tj
+ET
+BT
+/F2 8.5 Tf
+9.7749999999999986 TL
+0.549 g
+42.5196850393700814 25.5118110236220446 Td
+(Thank you for choosing Howards Storage World  -  hsw.com.au) Tj
+ET
+BT
+/F1 7.5 Tf
+8.625 TL
+0.549 g
+463.2103149606298302 14.1732283464566535 Td
+(M-MOR-1002   Page 2 of 2) Tj
+ET

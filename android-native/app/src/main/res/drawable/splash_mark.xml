@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The launcher icon's "h" as strokes, for the splash screen: 288 dp with the mark inside the middle 192 dp circle (the platform's safe zone).
+  The paths are traced from mipmap-xxxhdpi/ic_launcher_foreground.png (its 192 px canvas, moved into the middle of the 288 viewport). Android 11
+  and older show this as it is; 12 and later draw it in (drawable-v31/splash_mark.xml).
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="288dp"
+    android:height="288dp"
+    android:viewportWidth="288"
+    android:viewportHeight="288">
+    <group android:translateX="48" android:translateY="48">
+        <path
+            android:pathData="M68.5,55 L68.5,129.5"
+            android:strokeColor="@color/hsw_accent"
+            android:strokeWidth="8"
+            android:strokeLineCap="round" />
+        <path
+            android:pathData="M68.5,104.5 A25,25 0 0,1 118.5,104.5 L118.5,129.5"
+            android:strokeColor="@color/hsw_accent"
+            android:strokeWidth="8"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+    </group>
+</vector>

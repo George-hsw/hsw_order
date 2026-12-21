@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="hsw_paper">#F5F1EA</color>
+    <!-- The brand teal (the accent token in tokens.css): the splash screen's mark. -->
+    <color name="hsw_accent">#0092A9</color>
+</resources>
