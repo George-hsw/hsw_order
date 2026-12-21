@@ -92,8 +92,9 @@ export function ChartCard({ title, sub, legend, table, children, actions }: { ti
 
 export interface ColumnSeries { name: string; tone: Tone; values: number[] }
 
-export function ColumnChart({ cats, series, fmt, selected, onSelect, height = 232, label }: {
+export function ColumnChart({ cats, series, fmt, selected, onSelect, height = 232, label, shape = 'columns' }: {
   cats: string[]; series: ColumnSeries[]; fmt: (n: number) => string; selected?: number | null; onSelect?: (i: number) => void; height?: number; label: string
+  shape?: 'columns' | 'line' // the same figures as a line through each week's value, with a dot on each
 }) {
   const [ref, width] = useWidth<HTMLDivElement>()
   const [hover, setHover] = useState<number | null>(null)
@@ -135,6 +136,7 @@ export function ColumnChart({ cats, series, fmt, selected, onSelect, height = 23
               <text className="axis" x={L - 8} y={y(t)} textAnchor="end" dominantBaseline="middle">{compact(t)}</text>
             </g>
           ))}
+          {shape === 'line' && series.map((s) => <path key={s.name} className={`trend ${s.tone}`} d={cats.map((_, i) => `${i ? 'L' : 'M'}${cx(i)},${y(Math.max(0, s.values[i] ?? 0))}`).join(' ')} />)}
           {cats.map((c, i) => {
             const x0 = cx(i) - (barW * series.length + gap * (series.length - 1)) / 2
             return (
@@ -143,7 +145,9 @@ export function ColumnChart({ cats, series, fmt, selected, onSelect, height = 23
                 onPointerEnter={() => setHover(i)} onFocus={() => setHover(i)} onBlur={() => setHover(null)}
                 onClick={() => onSelect?.(i)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onSelect?.(i) } }}>
                 <rect className="hit" x={L + band * i} y={T} width={band} height={ih + B} />
-                {series.map((s, k) => <path key={s.name} className={`bar ${s.tone}`} d={bar(x0 + k * (barW + gap), s.values[i] ?? 0)} />)}
+                {shape === 'line'
+                  ? series.map((s) => <circle key={s.name} className={`dot ${s.tone}`} cx={cx(i)} cy={y(Math.max(0, s.values[i] ?? 0))} r={active === i || selected === i ? 4.5 : 3} />)
+                  : series.map((s, k) => <path key={s.name} className={`bar ${s.tone}`} d={bar(x0 + k * (barW + gap), s.values[i] ?? 0)} />)}
                 {i % step === 0 && <text className="axis" x={cx(i)} y={height - 8} textAnchor="middle">{c}</text>}
               </g>
             )

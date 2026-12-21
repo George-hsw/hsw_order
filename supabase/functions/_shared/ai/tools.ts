@@ -270,8 +270,10 @@ export function buildTools(db: Db, analytics?: AnalyticsFns, requestId?: string)
     templateOnly: true, // the filter, the weeks and every figure are worked out and checked by code
     filters: ['prefix', 'description'],
     noCache: true, // the last N completed weeks move with the calendar, and stock moves with each sync
+    // The whole business (admins and people who see all sales) adds up every store they may read; a stock limit is one store's, so it asks which store.
+    whole: 'sales', needsStore: (a) => a.stock_below !== undefined || a.stock_at_most !== undefined || !!a.exclude_on_order || !!a.no_sales,
     run: async (a): Promise<ToolResult> => {
-      const store = String(a.store_id)
+      const store = a.store_id ? String(a.store_id) : null
       const asked = Math.min(Math.max(Math.trunc(num(a.weeks) || 8), 1), 26)
       const prefix = typeof a.prefix === 'string' && a.prefix ? a.prefix.toUpperCase() : null
       const words = typeof a.description === 'string' && a.description ? a.description : null
@@ -289,7 +291,7 @@ export function buildTools(db: Db, analytics?: AnalyticsFns, requestId?: string)
       const asOf = win.asOf
       // A stock limit, items on order, or "no sales" read the store's current stock, so they are only answered from a recent sync.
       const needsStock = below !== null || atMost !== null || noOrder || zero
-      const synced = needsStock ? await stockAsOf(store) : null
+      const synced = needsStock && store ? await stockAsOf(store) : null
       if (needsStock && (!synced || Date.now() - Date.parse(synced) > MAX_AGE_MS.stock)) {
         return { rows: [], as_of: asOf, row_count: 0, summary: { total_sales: 0, total_qty: 0, matched: 0, shown: 0, weeks_asked: asked, weeks_covered: covered.length, weeks_missing: missing.length, stock_stale: 1 }, evidence: { tool: 'sales_by_items', filters: [...filters, ...(synced ? [{ field: 'stock_synced', op: 'at', value: synced.slice(0, 10) }] : [])], weeks: weeksEv, matched: 0, shown: 0, totals: { net_sales: 0, units: 0 } } }
       }

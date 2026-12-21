@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { chartFor, dollars } from './chartFor'
+import { chartAsk, chartFor, dollars, reshape, type ChartSpec } from './chartFor'
 
 describe('chartFor: every bar is a number from the rows', () => {
   const trend = [{ fy: 2026, week: 45, ty_sales: 33440, ly_sales: 31100 }, { fy: 2026, week: 44, ty_sales: 39900, ly_sales: 35000 }, { fy: 2026, week: 43, ty_sales: 38000, ly_sales: 0 }]
@@ -74,5 +74,24 @@ describe('chartFor: every bar is a number from the rows', () => {
     const c = chartFor('sales_series', { rows, evidence: { filters: [{ field: 'group_by', op: 'eq', value: 'category' }], weeks: { asked: 2, covered: 2, missing: [] }, matched: 3, totals: { net_sales: 600, units: 6 } } })!
     expect(c.kind).toBe('bars')
     if (c.kind === 'bars') { expect(c.rows.map((r) => [r.label, r.value])).toEqual([['Shelving', 500], ['Boxes', 100]]); expect(c.table.head).toEqual(['Week ending', 'Shelving', 'Boxes']); expect(c.table.rows[1]).toEqual(['11 Oct', '$200', '$0']) }
+  })
+})
+
+describe('asking for the chart just shown in another shape', () => {
+  it.each([
+    ['Line chart?', 'line'], ['line chart', 'line'], ['show that as a line', 'line'], ['Can you show it as a line graph please?', 'line'], ['make it a line chart', 'line'],
+    ['bar chart', 'columns'], ['show it as bars', 'columns'], ['column chart please', 'columns'], ['switch to columns', 'columns'],
+  ])('reads "%s" as %s', (q, want) => expect(chartAsk(q)).toBe(want))
+  it.each(['line', 'bars', 'what were my sales last week', 'how many lines are on the order', 'show me the line items', 'which bar stools sold best'])('leaves "%s" alone', (q) => expect(chartAsk(q)).toBeNull())
+  const weekly: ChartSpec = { kind: 'columns', title: 'Weekly sales', cats: ['W1', 'W2'], series: [{ name: 'Sales', tone: 'ty', values: [1, 2] }], money: true, label: 'Weekly sales', table: { head: [], rows: [] } }
+  it('redraws a weekly chart as a line, with the same figures, and back again', () => {
+    const r = reshape(weekly, 'line')
+    expect(r.say).toBe('Here it is as a line.'); expect(r.chart).toEqual({ ...weekly, shape: 'line' })
+    expect(reshape(r.chart, 'columns').chart).toEqual({ ...weekly, shape: 'columns' })
+  })
+  it('never offers a line it cannot draw: a ranked list stays bars and says why; no chart says so', () => {
+    const ranked: ChartSpec = { kind: 'bars', title: 'Sales', rows: [], table: { head: [], rows: [] } }
+    expect(reshape(ranked, 'line')).toEqual({ say: expect.stringContaining('can only be shown as bars') })
+    expect(reshape(undefined, 'line').chart).toBeUndefined()
   })
 })

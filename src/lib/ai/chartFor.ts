@@ -2,9 +2,24 @@
 // from the data. The model writes no number and draws nothing. A tool with nothing worth drawing returns null and the answer stays text.
 import type { TableData } from '../../Charts'
 
-export interface ChartColumns { kind: 'columns'; title: string; sub?: string; cats: string[]; series: { name: string; tone: 'ty' | 'ly'; values: number[] }[]; money: boolean; label: string; table: TableData }
+export interface ChartColumns { kind: 'columns'; title: string; sub?: string; cats: string[]; series: { name: string; tone: 'ty' | 'ly'; values: number[] }[]; money: boolean; label: string; table: TableData; shape?: 'columns' | 'line' }
 export interface ChartBars { kind: 'bars'; title: string; sub?: string; rows: { key: string; label: string; sub?: string; value: number; text: string; tone?: 'ty' | 'ly' }[]; table: TableData }
 export type ChartSpec = ChartColumns | ChartBars
+
+/** A request to redraw the chart just shown ("Line chart?", "show that as a line", "as bars please"): the shape asked for, or null for anything else. */
+export function chartAsk(text: string): 'line' | 'columns' | null {
+  const q = text.trim()
+  const m = q.match(/^(?:(?:can|could) you\s+)?(?:please\s+)?(?:(show|draw|make|give|turn|put|change|switch)\s+(?:me\s+)?(?:that|it|this|the chart|the graph)?\s*(?:as|into|in|to)?\s*(?:an?\s+)?)?(line|bar|column)s?(?:\s+(chart|graph))?(?:\s+(?:please|instead))?\s*[?.!]*$/i)
+  if (!m || (!m[1] && !m[3])) return null // a bare "line" or "bars" is not a chart request
+  return m[2].toLowerCase() === 'line' ? 'line' : 'columns'
+}
+
+/** The chart just shown, drawn the way asked, with what George says. Only weekly (column) charts can be a line; anything else is said plainly. */
+export function reshape(spec: ChartSpec | undefined, want: 'line' | 'columns'): { say: string; chart?: ChartSpec } {
+  if (!spec) return { say: 'There is no chart here to redraw yet. Ask me about sales and I will chart the figures.' }
+  if (spec.kind !== 'columns') return { say: want === 'line' ? 'That one is a ranked list, so it can only be shown as bars. A line works for figures week by week, such as weekly sales.' : 'Here it is as bars.', ...(want === 'line' ? {} : { chart: spec }) }
+  return { say: want === 'line' ? 'Here it is as a line.' : 'Here it is as columns.', chart: { ...spec, shape: want } }
+}
 
 type Row = Record<string, unknown>
 const num = (v: unknown): number => { const n = Number(v); return Number.isFinite(n) ? n : 0 }

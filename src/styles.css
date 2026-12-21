@@ -624,6 +624,12 @@ table.book.range tr.ordering input.qty { border-color: var(--color-accent-edge);
 .viz-plot .col:focus-visible .hit { stroke: var(--color-focus); stroke-width: 2; }
 .bar.ty { fill: var(--color-accent); }
 .bar.ly { fill: var(--color-muted); }
+/* Line view of the same weekly figures (George's chart switch): a line through each value, a dot on each week. */
+.viz-plot .trend { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; pointer-events: none; }
+.trend.ty { stroke: var(--color-link); }
+.trend.ly { stroke: var(--color-muted); stroke-dasharray: 4 3; }
+.dot.ty { fill: var(--color-link); }
+.dot.ly { fill: var(--color-muted); }
 .viz-tip { position: absolute; transform: translate(-50%, 0); min-width: 150px; max-width: 220px; padding: var(--space-xs) var(--space-sm); background: var(--color-paper-2); border-radius: var(--radius-card); box-shadow: 0 0 0 1px var(--color-ink), var(--shadow-lift); font-size: var(--text-sm); pointer-events: none; z-index: var(--z-dropdown); }
 .viz-tip p { display: flex; align-items: center; margin: var(--space-3xs) 0 0; }
 .viz-tip p span:last-child { margin-left: auto; padding-left: var(--space-sm); font-weight: 600; font-variant-numeric: tabular-nums; }

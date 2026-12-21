@@ -789,6 +789,21 @@ describe.skipIf(!process.env.AI_E2E_REBUILD)('George rebuild: restricted item qu
     expect(t.text).not.toContain('$17,400'); expect(t.text).not.toContain('$9,000')
   })
 
+  it('the whole business, for an admin: the same ELF items added up over every store (Alpha $2,400 + Bravo $50,000), however it is worded', async () => {
+    for (const q of ['How are my sales for items starting with ELF in the entire business for the last 8 weeks?', 'sales of items starting with ELF across the whole business over the last 8 weeks']) {
+      const t = await ask('admin', q)
+      expect(t.tools).toEqual(['sales_by_items']); expect(t.text).toContain('For the whole business')
+      expect(t.text).toContain('$52,400.00'); expect(t.text).toContain('524 units')
+      expect(t.text).not.toContain('Sales report by store'); expect(t.text).not.toContain('$17,400') // never the unfiltered report, never XELF004
+    }
+  })
+  it('the whole business with a stock limit asks which store (stock is one store\'s), and a store manager only ever gets their own store', async () => {
+    const t = await ask('admin', 'sales of items starting with ELF in the entire business over the last 8 weeks with fewer than 5 on hand')
+    expect(t.text).toContain('Which store?'); expect(t.tools).toEqual([])
+    const own = await ask('a1', 'How are my sales for items starting with ELF in the entire business for the last 8 weeks?')
+    expect(own.text).toContain('$2,400.00'); expect(own.text).not.toContain('$52,400'); expect(own.text).not.toContain('$50,000')
+  })
+
   it('a store comparison of stock keeps the item range too (ELF, fewer than 5 on hand) per store, as a side-by-side', async () => {
     const t = await ask('admin', 'compare the stores on items starting with ELF with fewer than 5 on hand')
     expect(t.text).not.toMatch(/Sales report by store/)

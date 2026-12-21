@@ -216,8 +216,9 @@ export function buildInsightTools(db: Db, h: Helpers): Record<string, Tool> {
     spec: { name: 'sales_breakdown', description: 'Item sales for the last N completed weeks (default 4) broken down by category, division, vendor (supplier), status, range (the letters an item code starts with, such as ELF) or item, optionally by two at once (then_by), with up to 4 consecutive periods side by side (periods, newest first), ranked by sales, units, change against the period before, or share of the total (sort; ascending=1 for smallest first), showing the top N (default 10). ranges = comma-separated code prefixes to compare only those product ranges (for example ELF,ABC). All periods must be completely loaded or nothing is compared. It shows where sales are, not why.',
       parameters: { type: 'object', properties: { by: { type: 'string', description: 'category, division, vendor, status, range or item' }, then_by: { type: 'string', description: 'an optional second dimension, different from by' }, weeks: { type: 'number' }, periods: { type: 'number' }, sort: { type: 'string', description: 'sales, units, change or share' }, top: { type: 'number' }, ranges: { type: 'string' }, ascending: { type: 'number' } } } },
     freshness: 'sales', templateOnly: true, noCache: true,
+    whole: 'sales', // the whole business (admins and people who see all sales) adds up every store they may read
     run: async (a): Promise<ToolResult> => {
-      const store = String(a.store_id)
+      const store = a.store_id ? String(a.store_id) : null
       const n = Math.min(Math.max(Math.trunc(num(a.weeks) || 4), 1), 13)
       const periods = Math.min(Math.max(Math.trunc(num(a.periods) || 1), 1), 4)
       const by = DIMS.includes(String(a.by)) ? String(a.by) : 'category'

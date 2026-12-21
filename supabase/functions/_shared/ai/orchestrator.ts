@@ -339,7 +339,9 @@ async function* runChatInner(message: string, s: Session, d: Deps, now: () => nu
   if (mentionsOtherStore(message, d.otherStores)) { yield await block('policy', 'the question names a store outside their access'); return }
   // "How are the stores going?", "give me a view across my stores": the stores side by side for someone who sees more than one; for someone who sees one, that store's
   // day plan (or its stock at risk), said to be about that store alone. No other store is ever looked at here.
-  if (!d.preset && STORES_OVERVIEW.test(message)) {
+  // A question that restricts its items ("items starting with ELF across the whole business") is about those items, never the stores overview.
+  const restricts = (() => { const c = extractConstraints(message); return c.items.length > 0 || c.exactCodes.length > 0 })()
+  if (!d.preset && STORES_OVERVIEW.test(message) && !restricts) {
     if (s.whole || s.storeIds.length > 1) message = 'sales report by store for the latest week'
     else { yield { type: 'token', text: `I can only see ${s.scopeLabel ?? 'your own store'}, so this is about it alone. ` }; message = /\bstock\b/i.test(message) ? 'which items are about to run out' : 'what needs my attention' }
   }

@@ -14,12 +14,13 @@ export interface Helpers { ok<T>(p: PromiseLike<{ data: T; error: { message: str
 export type Window = Evidence['weeks']
 
 /** The last N COMPLETED trading weeks of this store, by date. Item sales are checked per store and week, on their own, never inferred from store totals. */
-export async function resolveWindow(db: Db, h: Helpers, store: string, asked: number): Promise<{ ev: Window; asOf: string; spans: { wk: number; from: string; to: string }[] }> {
+export async function resolveWindow(db: Db, h: Helpers, store: string | null, asked: number): Promise<{ ev: Window; asOf: string; spans: { wk: number; from: string; to: string }[] }> {
   const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Australia/Melbourne' })
   const spans = expectedWeeks(today, asked)
   const cal = await h.ok<Row[]>(db.from('sales_weeks').select('fy,week,week_start,week_end').gte('week_end', spans[spans.length - 1].to).lte('week_end', spans[0].to))
   const known = resolveWeeks(today, asked, cal as unknown as CalWeek[])
-  const present = await Promise.all(known.known.map((w) => h.ok<Row[]>(db.from('sales_item_week').select('wk').eq('wk', w.wk).eq('store_id', store).limit(1))))
+  // No store: the whole business, where a week counts as loaded when any store the person may read has it.
+  const present = await Promise.all(known.known.map((w) => { const q = db.from('sales_item_week').select('wk').eq('wk', w.wk); return h.ok<Row[]>((store ? q.eq('store_id', store) : q).limit(1)) }))
   const covered = known.known.filter((_, i) => present[i].length > 0)
   const missing = [...known.missing, ...known.known.filter((_, i) => !present[i].length)].sort((x, y) => (x.to < y.to ? 1 : -1))
   const ev: Window = { asked, covered: covered.length, keys: covered.map((w) => w.wk as number), from: covered.length ? covered[covered.length - 1].from : null, to: covered.length ? covered[0].to : null, missing: missing.map((w) => ({ wk: w.wk ?? 0, from: w.from, to: w.to })) }
@@ -162,14 +163,16 @@ export function buildItemTools(db: Db, h: Helpers): Record<string, Tool> {
       parameters: { type: 'object', properties: { prefix: { type: 'string' }, description: { type: 'string' }, weeks: { type: 'number' }, stock_below: { type: 'number' }, stock_at_most: { type: 'number' }, exclude_on_order: { type: 'number' }, group_by: { type: 'string' } } },
     },
     freshness: 'sales', templateOnly: true, filters: ['prefix', 'description'], noCache: true,
+    // The whole business (admins and people who see all sales) adds up every store they may read; a stock limit is one store's, so it asks which store.
+    whole: 'sales', needsStore: (a) => a.stock_below !== undefined || a.stock_at_most !== undefined || !!a.exclude_on_order,
     run: async (a): Promise<ToolResult> => {
-      const store = String(a.store_id), f = readFilt(a)
+      const store = a.store_id ? String(a.store_id) : null, f = readFilt(a)
       const asked = Math.min(Math.max(Math.trunc(num(a.weeks) || 8), 1), 26)
       const group = GROUPS.includes(String(a.group_by)) ? String(a.group_by) : 'none'
       const filters = [...filtersEvidence({ ...f, codes: null, vendor: null }), ...(group !== 'none' ? [{ field: 'group_by', op: 'eq', value: group }] : [])]
       const win = await resolveWindow(db, h, store, asked)
       const needsStock = f.below !== null || f.atMost !== null || f.noOrder
-      const synced = needsStock ? await h.stockAsOf(store) : null
+      const synced = needsStock && store ? await h.stockAsOf(store) : null
       const empty = (extra: Record<string, number>): ToolResult => ({ rows: [], as_of: win.asOf, row_count: 0, summary: { matched: 0, shown: 0, weeks_asked: asked, weeks_covered: win.ev.covered, weeks_missing: win.ev.missing.length, ...extra }, evidence: base('sales_series', synced ? [...filters, { field: 'stock_synced', op: 'at', value: synced.slice(0, 10) }] : filters, win.ev, { net_sales: 0, units: 0 }, 0, 0) })
       if (needsStock && stockStale(synced)) return empty({ stock_stale: 1 })
       if (!win.ev.covered) return empty({})

@@ -25,7 +25,7 @@ import { readLabel } from './lib/ai/ocr'
 import SpaceMeasure from './SpaceMeasure'
 import GeorgeChart from './GeorgeChart'
 import GeorgeMemory from './GeorgeMemory'
-import { chartFor, reportCsv, type ChartSpec } from './lib/ai/chartFor'
+import { chartAsk, chartFor, reportCsv, reshape, type ChartSpec } from './lib/ai/chartFor'
 import GeorgeDraft from './GeorgeDraft'
 import GeorgeReminder, { type ReminderDraft } from './GeorgeReminder'
 import type { DraftLine, DraftMeta } from './lib/ai/draft'
@@ -295,6 +295,15 @@ export default function George({ page }: { page?: string }) {
       if (flow.current) { setText(''); stepFlow(q); return }
       const intent = startIntent(q)
       if (intent) { setText(''); await beginFlow(q, intent.docType); return }
+      // "Line chart?" redraws the chart just shown from the same figures: nothing is looked up again and no model is asked.
+      const shape = chartAsk(q)
+      const shown = shape ? [...turns].reverse().find((t) => t.who === 'george' && t.chart)?.chart : undefined
+      if (shape && shown) {
+        const r = reshape(shown, shape), id = next.current++
+        setText('')
+        setTurns((t) => [...t, { id, who: 'me', text: q }, { id: id + 0.5, who: 'george', text: r.say, at: Date.now(), revealed: true, ...(r.chart ? { chart: r.chart } : {}) }])
+        return
+      }
     }
     setText(''); setAttached(null)
     const line = photo ? await photo.line : ''
