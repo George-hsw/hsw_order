@@ -49,11 +49,13 @@ import au.com.hsw.orders.domain.applyDraft
 import au.com.hsw.orders.domain.aussie
 import au.com.hsw.orders.domain.bargeWatcher
 import au.com.hsw.orders.domain.byTime
+import au.com.hsw.orders.domain.chartAsk
 import au.com.hsw.orders.domain.chartFor
 import au.com.hsw.orders.domain.draftLines
 import au.com.hsw.orders.domain.flowSummary
 import au.com.hsw.orders.domain.nextChips
 import au.com.hsw.orders.domain.readLabel
+import au.com.hsw.orders.domain.reshape
 import au.com.hsw.orders.domain.staleNote
 import au.com.hsw.orders.domain.startFlow
 import au.com.hsw.orders.domain.startIntent
@@ -272,6 +274,16 @@ class GeorgeViewModel @Inject constructor(
             if (flow != null) { text = ""; stepFlow(q); return }
             val intent = startIntent(q)
             if (intent != null) { text = ""; beginFlow(q, intent); return }
+            // "Line chart?" redraws the chart just shown from the same figures: nothing is looked up again and no model is asked.
+            val shape = chartAsk(q)
+            val shown = if (shape != null) turns.lastOrNull { it.who == Who.George && it.chart != null }?.chart else null
+            if (shape != null && shown != null) {
+                val (say, chart) = reshape(shown, shape)
+                val id = next; next += 1
+                text = ""
+                turns = turns + Turn(id, Who.Me, q) + Turn(id + 0.5, Who.George, say, at = System.currentTimeMillis(), revealed = true, chart = chart)
+                return
+            }
         }
         text = ""; attached = null
         val line = photo?.line?.await() ?: ""

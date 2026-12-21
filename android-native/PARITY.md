@@ -192,3 +192,8 @@ To make that possible, Order, Orders, the Builder, Documents, Reports, Price che
 - 0.1.9: opening the app is written down before the first idle check, so nobody is signed out seconds after signing in. Talk mode ends a question after 1 s of quiet (the web waits 1.5 s) and the talk screen draws its animation without rebuilding.
 - 0.1.10: talk mode asks for the voice with the question (`speak` on ai-chat, web commit after `cc363ffb`). The clips arrive as `speech` events after the answer and play as they land. Against a server without it, or when a clip is missing, the app asks for the voice separately as before. The web's talk mode still makes the separate request.
 - `voice_turn` and `voice_speech` usage events record the waits (transcribe, first clip), for tuning.
+
+## Android 0.1.14: George's line charts (web `25f89ec0` and the chart-request fix after it)
+- A weekly George chart has a Columns / Line switch beside Chart / Table; the line view draws the same figures as a line with a dot per week (last year dashed), in `ColumnChart(line = true)`.
+- "Line chart?", "show that as a line", "can you create a line chart" redraw the chart just shown without asking the server (`chartAsk` and `reshape` in `GeorgeCards.kt`, the web's `chartFor.ts`, with the same test cases). A ranked list says it can only be bars.
+- Everything else in that web release (whole-business item sales, typing slips, Claude Haiku) is on the server, so the phone already has it.

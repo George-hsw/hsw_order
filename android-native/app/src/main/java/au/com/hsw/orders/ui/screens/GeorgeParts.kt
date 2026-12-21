@@ -231,9 +231,14 @@ private fun tone(t: String?) = if (t == "ly") VizTone.Ly else VizTone.Ty
 fun GeorgeChart(spec: ChartSpec) {
     val table = TableData(spec.table.head, spec.table.rows)
     when (spec) {
-        is ChartSpec.Columns -> ChartCard(spec.title, spec.sub, table, legend = if (spec.series.size > 1) ({ Legend(spec.series.map { tone(it.tone) to it.name }) }) else null) {
-            ColumnChart(spec.cats, spec.series.map { ColumnSeries(it.name, tone(it.tone), it.values) },
-                fmt = if (spec.money) ({ n -> if (n >= 1000) "$${compact(n)}" else wholeDollars(n) }) else ({ n -> jsNum(Math.round(n * 10) / 10.0) }), label = spec.label, height = 180.dp)
+        is ChartSpec.Columns -> {
+            // Weekly figures can also be a line: this switch, or asking George "Line chart?" (which arrives as spec.shape).
+            var shape by remember(spec) { mutableStateOf(spec.shape) }
+            ChartCard(spec.title, spec.sub, table, legend = if (spec.series.size > 1) ({ Legend(spec.series.map { tone(it.tone) to it.name }) }) else null,
+                actions = { Segmented(listOf("columns" to "Columns", "line" to "Line"), shape, { shape = it }, Modifier.semantics { contentDescription = "${spec.title} shape" }) }) {
+                ColumnChart(spec.cats, spec.series.map { ColumnSeries(it.name, tone(it.tone), it.values) },
+                    fmt = if (spec.money) ({ n -> if (n >= 1000) "$${compact(n)}" else wholeDollars(n) }) else ({ n -> jsNum(Math.round(n * 10) / 10.0) }), label = spec.label, height = 180.dp, line = shape == "line")
+            }
         }
         is ChartSpec.Bars -> ChartCard(spec.title, spec.sub, table) { BarList(spec.rows.map { BarRow(it.key, it.label, it.value, it.text, it.sub, tone = it.tone?.let(::tone)) }) }
     }

@@ -136,4 +136,23 @@ class GeorgeCardsTest {
         val csv = reportCsv(rows("""[{"key":"=1+1","label":"Bins, tubs","net_sales":10,"share_pct":50,"qty":2}]"""), false)
         assertEquals("Code,Name,Sales,Share %,Units\r\n'=1+1,\"Bins, tubs\",10,50,2", csv)
     }
+
+    // ---------- asking for the chart just shown in another shape (chartFor.test.ts) ----------
+
+    @Test fun chartAskReadsRedrawRequests() {
+        listOf("Line chart?", "line chart", "show that as a line", "Can you show it as a line graph please?", "make it a line chart", "can yoiu create a line cahrt?", "could you plot it as a line").forEach { assertEquals(it, "line", chartAsk(it)) }
+        listOf("bar chart", "show it as bars", "column chart please", "switch to columns").forEach { assertEquals(it, "columns", chartAsk(it)) }
+        listOf("line", "bars", "what were my sales last week", "how many lines are on the order", "show me the line items", "which bar stools sold best").forEach { assertNull(it, chartAsk(it)) }
+    }
+
+    @Test fun reshapeRedrawsWeeklyChartsAndNeverOffersALineItCannotDraw() {
+        val weekly = ChartSpec.Columns("Weekly sales", null, listOf("W1", "W2"), listOf(ChartSeries("Sales", "ty", listOf(1.0, 2.0))), true, "Weekly sales", ChartTable(emptyList(), emptyList()))
+        val (say, line) = reshape(weekly, "line")
+        assertEquals("Here it is as a line.", say); assertEquals(weekly.copy(shape = "line"), line)
+        assertEquals(weekly.copy(shape = "columns"), reshape(line, "columns").second)
+        val ranked = ChartSpec.Bars("Sales", null, emptyList(), ChartTable(emptyList(), emptyList()))
+        val (why, none) = reshape(ranked, "line")
+        assertTrue(why.contains("can only be shown as bars")); assertNull(none)
+        assertNull(reshape(null, "line").second)
+    }
 }

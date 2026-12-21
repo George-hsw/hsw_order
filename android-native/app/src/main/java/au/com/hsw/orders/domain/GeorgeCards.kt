@@ -117,8 +117,24 @@ data class ChartBar(val key: String, val label: String, val value: Double, val t
 
 sealed interface ChartSpec {
     val title: String; val sub: String?; val table: ChartTable
-    data class Columns(override val title: String, override val sub: String?, val cats: List<String>, val series: List<ChartSeries>, val money: Boolean, val label: String, override val table: ChartTable) : ChartSpec
+    data class Columns(override val title: String, override val sub: String?, val cats: List<String>, val series: List<ChartSeries>, val money: Boolean, val label: String, override val table: ChartTable, val shape: String = "columns") : ChartSpec // shape: "columns" or "line"
     data class Bars(override val title: String, override val sub: String?, val rows: List<ChartBar>, override val table: ChartTable) : ChartSpec
+}
+
+private val CHART_ASK = Regex("""^(?:(?:can|could|would|will)\s+(?:you|u|yo\w{0,2})\s+)?(?:please\s+)?(?:(show|draw|make|give|turn|put|change|switch|create|do|plot)\s+(?:me\s+)?(?:that|it|this|the chart|the graph)?\s*(?:as|into|in|to)?\s*(?:an?\s+)?)?(line|bar|column)s?(?:\s+(chart|graph|cahrt|chrat|grpah|graf))?(?:\s+(?:please|instead))?\s*[?.!]*$""", RegexOption.IGNORE_CASE)
+
+/** A request to redraw the chart just shown ("Line chart?", "show that as a line", "as bars please"): "line" or "columns", or null for anything else (chartFor.ts chartAsk). */
+fun chartAsk(text: String): String? {
+    val m = CHART_ASK.find(text.trim()) ?: return null
+    if (m.groupValues[1].isEmpty() && m.groupValues[3].isEmpty()) return null // a bare "line" or "bars" is not a chart request
+    return if (m.groupValues[2].equals("line", ignoreCase = true)) "line" else "columns"
+}
+
+/** The chart just shown, drawn the way asked, with what George says. Only weekly (column) charts can be a line; anything else is said plainly (chartFor.ts reshape). */
+fun reshape(spec: ChartSpec?, want: String): Pair<String, ChartSpec?> = when (spec) {
+    null -> "There is no chart here to redraw yet. Ask me about sales and I will chart the figures." to null
+    is ChartSpec.Bars -> if (want == "line") "That one is a ranked list, so it can only be shown as bars. A line works for figures week by week, such as weekly sales." to null else "Here it is as bars." to spec
+    is ChartSpec.Columns -> (if (want == "line") "Here it is as a line." else "Here it is as columns.") to spec.copy(shape = want)
 }
 
 /** JavaScript's Number(v) for a JSON value, with anything that is not a finite number as 0. */

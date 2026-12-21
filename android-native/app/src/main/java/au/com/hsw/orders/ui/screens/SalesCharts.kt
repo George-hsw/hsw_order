@@ -44,6 +44,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
@@ -177,7 +180,7 @@ data class ColumnSeries(val name: String, val tone: VizTone, val values: List<Do
  * selected or read column is shaded. Every column is also a button for TalkBack, with all its figures in its description.
  */
 @Composable
-fun ColumnChart(cats: List<String>, series: List<ColumnSeries>, fmt: (Double) -> String, label: String, selected: Int? = null, onSelect: ((Int) -> Unit)? = null, height: Dp = 232.dp) {
+fun ColumnChart(cats: List<String>, series: List<ColumnSeries>, fmt: (Double) -> String, label: String, selected: Int? = null, onSelect: ((Int) -> Unit)? = null, height: Dp = 232.dp, line: Boolean = false) {
     var hover by remember(cats, series) { mutableStateOf<Int?>(null) }
     val grow = rememberGrow(cats to series)
     val measurer = rememberTextMeasurer()
@@ -205,10 +208,18 @@ fun ColumnChart(cats: List<String>, series: List<ColumnSeries>, fmt: (Double) ->
                 drawText(txt, topLeft = Offset(l - 8.dp.toPx() - txt.size.width, yy - txt.size.height / 2f))
             }
             val step = max(1, ceil(46.dp.toPx() / max(band, 1f)).toInt())
+            // The line view of the same figures (George's Columns / Line switch): a line through each week's value and a dot on each week; last year dashed.
+            if (line) series.forEach { s ->
+                val c = if (s.tone == VizTone.Ty) HswColor.link else HswColor.muted
+                val pts = cats.indices.map { i -> Offset(l + band * (i + 0.5f), t + ih - (((s.values.getOrElse(i) { 0.0 }).coerceAtLeast(0.0) / top) * ih).toFloat() * grow) }
+                if (pts.size > 1) drawPath(Path().apply { moveTo(pts[0].x, pts[0].y); pts.drop(1).forEach { lineTo(it.x, it.y) } }, c,
+                    style = Stroke(2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round, pathEffect = if (s.tone == VizTone.Ty) null else PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx()))))
+                pts.forEachIndexed { i, p -> drawCircle(c, (if (i == hover || i == selected) 4.5f else 3f).dp.toPx(), p) }
+            }
             cats.forEachIndexed { i, c ->
                 val cx = l + band * (i + 0.5f)
                 val x0 = cx - (barW * series.size + gap * (series.size - 1)) / 2
-                series.forEachIndexed { k, s ->
+                if (!line) series.forEachIndexed { k, s ->
                     val v = s.values.getOrElse(i) { 0.0 }
                     val h = max(if (v > 0) 1f else 0f, ((v / top) * ih).toFloat()) * grow
                     if (h > 0f) {
