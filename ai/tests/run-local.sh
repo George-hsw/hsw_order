@@ -37,3 +37,5 @@ psql_ < supabase/tests/roles.sql 2>&1 | grep -E "FAILED|ALL ROLE CHECKS PASSED|E
 psql_ < supabase/tests/document_sms.sql 2>&1 | grep -E "FAILED|ALL SMS CHECKS PASSED|ERROR" || { echo "sms tests did not finish"; exit 1; }
 # Customer orders stay open after a deposit (109): editable, ticked Ordered and Arrived, never below what is paid. Rolls back.
 psql_ < supabase/tests/customer_order_open.sql 2>&1 | grep -E "FAILED|ALL CUSTOMER ORDER CHECKS PASSED|ERROR" || { echo "customer order tests did not finish"; exit 1; }
+# The oldest Android app that still works (138): anyone may ask, and a store login before two-step. Rolls back.
+psql_ < supabase/tests/app_min_version.sql 2>&1 | grep -E "FAILED|APP VERSION CHECKS PASSED|ERROR" || { echo "app version tests did not finish"; exit 1; }

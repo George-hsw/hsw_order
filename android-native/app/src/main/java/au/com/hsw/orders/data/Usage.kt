@@ -9,7 +9,13 @@ import android.location.Location
 import android.location.LocationManager
 import android.os.Build
 import androidx.core.content.ContextCompat
+import au.com.hsw.orders.BuildConfig
+import au.com.hsw.orders.domain.Crash
 import au.com.hsw.orders.domain.Place
+import au.com.hsw.orders.domain.crashFrom
+import au.com.hsw.orders.domain.crashStack
+import au.com.hsw.orders.domain.errorText
+import au.com.hsw.orders.domain.toJson
 import au.com.hsw.orders.domain.roundedPlace
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.auth.auth
@@ -63,7 +69,7 @@ object Usage {
         // The web records any error that reaches the screen. Here an uncaught error closes the app, so it is kept and sent when the app next starts.
         val before = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { t, e ->
-            runCatching { prefs?.edit()?.putString(CRASH_KEY, clean(e))?.commit() }
+            runCatching { prefs?.edit()?.putString(CRASH_KEY, Crash(errorText(e), BuildConfig.VERSION_NAME, crashStack(e)).toJson())?.commit() }
             before?.uncaughtException(t, e)
         }
     }
@@ -97,23 +103,20 @@ object Usage {
     fun startSession() {
         if (started) return
         started = true
-        track("session_start")
-        runCatching { prefs?.getString(CRASH_KEY, null)?.let { prefs?.edit()?.remove(CRASH_KEY)?.apply(); trackError("screen", it) } }
+        track("session_start", mapOf("version" to BuildConfig.VERSION_NAME))
+        runCatching { prefs?.getString(CRASH_KEY, null)?.let { prefs?.edit()?.remove(CRASH_KEY)?.apply(); crashFrom(it).let { c -> trackError("screen", c.message, c.version, c.stack) } } }
     }
 
-    private fun clean(message: Any?): String = (if (message is Throwable) message.message ?: message.javaClass.simpleName else (message ?: "Unknown error").toString())
-        .replace(Regex("\\s+"), " ").take(200)
-
     /** Records a problem, at most five a run and each message once, trimmed so nothing long or private is kept. */
-    fun trackError(where: String, message: Any?) {
+    fun trackError(where: String, message: Any?, version: String = BuildConfig.VERSION_NAME, stack: String = "") {
         if (message is CancellationException) return
-        val text = clean(message)
+        val text = errorText(message)
         synchronized(sentErrors) {
             if (errorsSent >= 5 || (where + text) in sentErrors) return
             errorsSent++
             sentErrors += where + text
         }
-        track("error", mapOf("message" to text, "where" to where))
+        track("error", mapOf("message" to text, "where" to where, "version" to version) + if (stack.isEmpty()) emptyMap() else mapOf("stack" to stack))
     }
 
     // ---------- where someone signs in (location.ts) ----------

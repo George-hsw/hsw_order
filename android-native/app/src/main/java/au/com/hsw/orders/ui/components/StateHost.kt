@@ -77,7 +77,7 @@ fun EmptyState(title: String, detail: String) {
 }
 
 @Composable
-fun MessageState(title: String, detail: String, onRetry: () -> Unit) {
+fun MessageState(title: String, detail: String, action: String = stringResource(R.string.state_retry), onRetry: () -> Unit) {
     Box(Modifier.fillMaxSize().padding(HswSize.spaceLg), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(HswSize.spaceSm)) {
             Text(title, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
@@ -87,7 +87,7 @@ fun MessageState(title: String, detail: String, onRetry: () -> Unit) {
                 color = HswColor.muted,
                 textAlign = TextAlign.Center
             )
-            HswButton(stringResource(R.string.state_retry), onRetry, primary = false)
+            HswButton(action, onRetry, primary = false)
         }
     }
 }

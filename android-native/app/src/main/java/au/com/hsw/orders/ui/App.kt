@@ -77,6 +77,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import au.com.hsw.orders.domain.IdleStatus
@@ -123,11 +124,14 @@ import au.com.hsw.orders.ui.theme.rememberReducedMotion
 @Composable
 fun App(vm: AppViewModel = hiltViewModel()) {
     val gate by vm.gate.collectAsState()
+    val updateNeeded by vm.updateNeeded.collectAsState()
+    LifecycleResumeEffect(vm) { vm.checkVersion(); onPauseOrDispose {} }
     val reduced = rememberReducedMotion()
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(Unit) { vm.messages.collect { snackbar.showSnackbar(it) } }
 
     Box(Modifier.fillMaxSize().background(HswColor.paper)) {
+        if (updateNeeded) { UpdateNeeded(); return@Box }
         // Each step of signing in cross-fades into the next; with animations off it is a quick fade.
         AnimatedContent(
             targetState = gate,

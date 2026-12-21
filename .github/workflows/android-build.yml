@@ -7,7 +7,7 @@ on:
   pull_request:
     paths: ['android-native/**', 'supabase/**', '.github/workflows/android-build.yml']
   push:
-    branches: [main]
+    branches: [main, native-android]
     paths: ['android-native/**', 'supabase/**', '.github/workflows/android-build.yml']
   workflow_dispatch:
 
@@ -28,7 +28,7 @@ jobs:
           java-version: 21
       - uses: gradle/actions/setup-gradle@v4
       # No Supabase keys, no google-services.json and no release key here: the tests use fakes and push stays off.
-      - run: ./gradlew --no-daemon :app:testDebugUnitTest :app:assembleDebug
+      - run: ./gradlew --no-daemon :app:testDebugUnitTest :app:assembleDebug :app:lintVitalRelease
       - uses: actions/upload-artifact@v4
         if: always()
         with:

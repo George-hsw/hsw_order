@@ -197,3 +197,8 @@ To make that possible, Order, Orders, the Builder, Documents, Reports, Price che
 - A weekly George chart has a Columns / Line switch beside Chart / Table; the line view draws the same figures as a line with a dot per week (last year dashed), in `ColumnChart(line = true)`.
 - "Line chart?", "show that as a line", "can you create a line chart" redraw the chart just shown without asking the server (`chartAsk` and `reshape` in `GeorgeCards.kt`, the web's `chartFor.ts`, with the same test cases). A ranked list says it can only be bars.
 - Everything else in that web release (whole-business item sales, typing slips, Claude Haiku) is on the server, so the phone already has it.
+
+## Android 0.1.15: safety (web migration 138)
+- Backup and phone-to-phone transfer are off: the sign-in session is kept on the phone and must not leave it. Drafts and caches never did.
+- `app_min_version` is the oldest versionCode the server works with. An older app shows Update needed and nothing else; offline, or against a server without the function, the app carries on. It is 0 (every version) until a migration raises it, and only versions from 0.1.15 on look at it.
+- An error that closed the app is sent with its version and up to 15 lines of where it happened (no message from the cause). `session_start` carries the version too, so Analytics data shows who is on which. The names are shortened in a release: read them with that release's `mapping.txt`, kept beside its bundle.

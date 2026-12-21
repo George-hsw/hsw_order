@@ -55,6 +55,8 @@ class StaffScreenshotTest {
 
     @Composable private fun keypad(s: KeypadState) = StaffLockBody(listOf(fyshwick), "s1", {}, s, onDigit = {}, onDelete = {}, onBackToId = {}, onSignOut = {})
 
+    @Test fun updateNeeded() = shot("update_needed") { UpdateNeeded() }
+
     @Test fun keypadId() = shot("keypad_id") { keypad(KeypadState(id = "10")) }
 
     @Test fun keypadPasscode() = shot("keypad_passcode") { keypad(KeypadState(step = KeypadStep.Passcode, id = "1001", passcode = "482")) }

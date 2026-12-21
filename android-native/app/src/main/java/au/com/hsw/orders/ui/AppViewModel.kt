@@ -3,6 +3,7 @@ package au.com.hsw.orders.ui
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import au.com.hsw.orders.data.Access
+import au.com.hsw.orders.data.AppVersion
 import au.com.hsw.orders.data.AuthRepository
 import au.com.hsw.orders.data.Enrolment
 import au.com.hsw.orders.data.MfaNeed
@@ -45,11 +46,23 @@ class AppViewModel @Inject constructor(
     /** The staff session on a store device; dormant ([au.com.hsw.orders.data.StaffState.Off]) for every personal login. */
     val staff: StaffSession,
     private val staffAdmin: StaffRepository,
+    private val version: AppVersion,
 ) : ViewModel() {
     /** Asks once whether the server has staff logins, for an admin or a store manager (see [StaffLogins]). */
     fun probeStaffLogins(storeId: String) {
         if (StaffLogins.available.value) return
         viewModelScope.launch { StaffLogins.available.value = staffAdmin.available(storeId) }
+    }
+
+    /** The server no longer works with this version: the app asks for the update and shows nothing else. */
+    private val _updateNeeded = MutableStateFlow(false)
+    val updateNeeded: StateFlow<Boolean> = _updateNeeded.asStateFlow()
+    private var versionChecked = 0L
+
+    /** Asked as the app opens, and on coming back to it after [VERSION_AGAIN_MS] (a store device can stay open for days), or at once while it is stopped. */
+    fun checkVersion() {
+        if (!_updateNeeded.value && System.currentTimeMillis() - versionChecked < VERSION_AGAIN_MS) return
+        viewModelScope.launch { version.tooOld()?.let { versionChecked = System.currentTimeMillis(); _updateNeeded.value = it } }
     }
 
     private val _gate = MutableStateFlow<Gate>(Gate.Checking)
@@ -183,5 +196,8 @@ class AppViewModel @Inject constructor(
         }
     }
 
-    companion object { const val MIN_PASSWORD = 10 }
+    companion object {
+        const val MIN_PASSWORD = 10
+        private const val VERSION_AGAIN_MS = 6 * 60 * 60_000L
+    }
 }
