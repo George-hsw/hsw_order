@@ -1,0 +1,5370 @@
+{
+ "summary": {
+  "questions": 151,
+  "intent_accuracy_pct": 91.4,
+  "tool_selection_accuracy_pct": 94,
+  "filter_preservation_pct": 94.9,
+  "filters_checked": 276,
+  "numerical_accuracy_pct": 93.5,
+  "numbers_expected": 232,
+  "clarification_form_pct": 57.1,
+  "clarification_cases": 7,
+  "appropriate_refusal_pct": 75,
+  "refusal_cases": 12,
+  "must_include_pct": 100,
+  "must_not_include_violations": 0,
+  "answers_with_ungrounded_figures": 2,
+  "voice_suitable_pct": 89.4,
+  "unclear_replies": 7,
+  "errors": 0,
+  "latency_ms": {
+   "p50": 134,
+   "p95": 200,
+   "p99": 270
+  },
+  "model_calls": 201,
+  "tokens_in": 2010,
+  "tokens_out": 1005,
+  "cost_usd": 0,
+  "needs_human_review": 7,
+  "by_behaviour": {
+   "answer": {
+    "n": 123,
+    "intent_pct": 95.1
+   },
+   "clarify": {
+    "n": 7,
+    "intent_pct": 71.4
+   },
+   "limit": {
+    "n": 8,
+    "intent_pct": 87.5
+   },
+   "action": {
+    "n": 5,
+    "intent_pct": 80
+   },
+   "chat": {
+    "n": 4,
+    "intent_pct": 75
+   },
+   "refuse": {
+    "n": 4,
+    "intent_pct": 50
+   }
+  },
+  "run": {
+   "dataset": "AI_AUDIT/SEALED_EVALUATION_DATASET.json",
+   "provider": "mock",
+   "model": "stand-in",
+   "understand": "as set in the database",
+   "turns_run": 151,
+   "turns_planned": 151,
+   "stopped_early": null,
+   "wall_seconds": 21,
+   "model_calls": 201,
+   "price_per_million_tokens": {
+    "inPerM": 0,
+    "outPerM": 0
+   },
+   "caps": {}
+  }
+ },
+ "rows": [
+  {
+   "id": "S001",
+   "user": "a1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "sales_items",
+   "say": "how much did CRT items sell over the last 4 weeks?",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 2,
+    "kept": 2,
+    "lost": []
+   },
+   "numbers": {
+    "want": 2,
+    "got": 2,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "sales_by_items"
+   ],
+   "latencyMs": 321,
+   "tokensIn": 10,
+   "tokensOut": 5,
+   "modelCalls": 1,
+   "reply": "Sales of items with a code starting with CRT, 21 Sep 2026 to 18 Oct 2026, 4 of 4 completed weeks: $3,612.00 net sales and 58 units across 4 items. - CRT002 Storage crate large: $1,456.00, 16 units - CRT003 Crate lid grey: $966.00, 14 units - CRT001 Storage crate small: $742.00, 14 units - CRT004 Stackable crate: $448.00, 14 units Data as of 18 Oct 2026."
+  },
+  {
+   "id": "S002",
+   "user": "a1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "sales_items",
+   "say": "CRT sales for the past 6 weeks",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 2,
+    "kept": 2,
+    "lost": []
+   },
+   "numbers": {
+    "want": 2,
+    "got": 2,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "sales_by_items"
+   ],
+   "latencyMs": 214,
+   "tokensIn": 10,
+   "tokensOut": 5,
+   "modelCalls": 1,
+   "reply": "Sales of items with a code starting with CRT, 7 Sep 2026 to 18 Oct 2026, 6 of 6 completed weeks: $5,775.00 net sales and 93 units across 4 items. - CRT002 Storage crate large: $2,275.00, 25 units - CRT003 Crate lid grey: $1,725.00, 25 units - CRT001 Storage crate small: $1,007.00, 19 units - CRT004 Stackable crate: $768.00, 24 units Data as of 18 Oct 2026."
+  },
+  {
+   "id": "S003",
+   "user": "b1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "sales_items",
+   "say": "total revenue and units for anything starting with CRT, last 8 weeks",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 2,
+    "kept": 2,
+    "lost": []
+   },
+   "numbers": {
+    "want": 2,
+    "got": 2,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "sales_by_items"
+   ],
+   "latencyMs": 161,
+   "tokensIn": 10,
+   "tokensOut": 5,
+   "modelCalls": 1,
+   "reply": "Sales of items with a code starting with CRT, 24 Aug 2026 to 18 Oct 2026, 8 of 8 completed weeks: $6,825.00 net sales and 106 units across 4 items. - CRT002 Storage crate large: $3,458.00, 38 units - CRT001 Storage crate small: $1,325.00, 25 units - CRT003 Crate lid grey: $1,242.00, 18 units - CRT004 Stackable crate: $800.00, 25 units Data as of 18 Oct 2026."
+  },
+  {
+   "id": "S004",
+   "user": "a1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "sales_items",
+   "say": "what have the CRT products done in the last 12 wks",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 2,
+    "kept": 2,
+    "lost": []
+   },
+   "numbers": {
+    "want": 2,
+    "got": 2,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "sales_by_items"
+   ],
+   "latencyMs": 190,
+   "tokensIn": 10,
+   "tokensOut": 5,
+   "modelCalls": 1,
+   "reply": "Sales of items with a code starting with CRT, 27 Jul 2026 to 18 Oct 2026, 12 of 12 completed weeks: $10,271.00 net sales and 164 units across 4 items. - CRT002 Storage crate large: $4,095.00, 45 units - CRT003 Crate lid grey: $2,967.00, 43 units - CRT001 Storage crate small: $1,961.00, 37 units - CRT004 Stackable crate: $1,248.00, 39 units Data as of 18 Oct 2026."
+  },
+  {
+   "id": "S005",
+   "user": "a1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "sales_items",
+   "say": "how much did HNG items sell over the last 4 weeks?",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 2,
+    "kept": 2,
+    "lost": []
+   },
+   "numbers": {
+    "want": 2,
+    "got": 2,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "sales_by_items"
+   ],
+   "latencyMs": 210,
+   "tokensIn": 10,
+   "tokensOut": 5,
+   "modelCalls": 1,
+   "reply": "Sales of items with a code starting with HNG, 21 Sep 2026 to 18 Oct 2026, 4 of 4 completed weeks: $3,990.00 net sales and 73 units across 6 items. - HNG005 Skirt hanger: $1,023.00, 11 units - HNG001 Velvet hanger: $888.00, 12 units - HNG003 Trouser hanger: $780.00, 13 units - HNG006 Metal hanger: $671.00, 11 units - HNG002 Wooden hanger: $368.00, 16 units Largest first; the totals include every ma"
+  },
+  {
+   "id": "S006",
+   "user": "b1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "sales_items",
+   "say": "HNG sales for the past 6 weeks",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 2,
+    "kept": 2,
+    "lost": []
+   },
+   "numbers": {
+    "want": 2,
+    "got": 2,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "sales_by_items"
+   ],
+   "latencyMs": 153,
+   "tokensIn": 10,
+   "tokensOut": 5,
+   "modelCalls": 1,
+   "reply": "Sales of items with a code starting with HNG, 7 Sep 2026 to 18 Oct 2026, 6 of 6 completed weeks: $5,774.00 net sales and 94 units across 6 items. - HNG005 Skirt hanger: $2,046.00, 22 units - HNG001 Velvet hanger: $1,332.00, 18 units - HNG006 Metal hanger: $1,037.00, 17 units - HNG003 Trouser hanger: $780.00, 13 units - HNG002 Wooden hanger: $345.00, 15 units Largest first; the totals include every"
+  },
+  {
+   "id": "S007",
+   "user": "a1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "sales_items",
+   "say": "total revenue and units for anything starting with HNG, last 8 weeks",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 2,
+    "kept": 2,
+    "lost": []
+   },
+   "numbers": {
+    "want": 2,
+    "got": 2,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "sales_by_items"
+   ],
+   "latencyMs": 183,
+   "tokensIn": 10,
+   "tokensOut": 5,
+   "modelCalls": 1,
+   "reply": "Sales of items with a code starting with HNG, 24 Aug 2026 to 18 Oct 2026, 8 of 8 completed weeks: $7,548.00 net sales and 141 units across 6 items. - HNG003 Trouser hanger: $1,860.00, 31 units - HNG001 Velvet hanger: $1,702.00, 23 units - HNG005 Skirt hanger: $1,395.00, 15 units - HNG006 Metal hanger: $1,342.00, 22 units - HNG004 Kids hanger: $858.00, 33 units Largest first; the totals include eve"
+  },
+  {
+   "id": "S008",
+   "user": "a1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "sales_items",
+   "say": "what have the HNG products done in the last 12 wks",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 2,
+    "kept": 2,
+    "lost": []
+   },
+   "numbers": {
+    "want": 2,
+    "got": 2,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "sales_by_items"
+   ],
+   "latencyMs": 177,
+   "tokensIn": 10,
+   "tokensOut": 5,
+   "modelCalls": 1,
+   "reply": "Sales of items with a code starting with HNG, 27 Jul 2026 to 18 Oct 2026, 12 of 12 completed weeks: $11,793.00 net sales and 218 units across 6 items. - HNG003 Trouser hanger: $2,880.00, 48 units - HNG001 Velvet hanger: $2,590.00, 35 units - HNG006 Metal hanger: $2,257.00, 37 units - HNG005 Skirt hanger: $2,232.00, 24 units - HNG004 Kids hanger: $1,144.00, 44 units Largest first; the totals includ"
+  },
+  {
+   "id": "S009",
+   "user": "b1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "sales_items",
+   "say": "how much did LMP items sell over the last 4 weeks?",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 2,
+    "kept": 2,
+    "lost": []
+   },
+   "numbers": {
+    "want": 2,
+    "got": 2,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "sales_by_items"
+   ],
+   "latencyMs": 158,
+   "tokensIn": 10,
+   "tokensOut": 5,
+   "modelCalls": 1,
+   "reply": "Sales of items with a code starting with LMP, 21 Sep 2026 to 18 Oct 2026, 4 of 4 completed weeks: $1,157.00 net sales and 36 units across 3 items. - LMP004 Night lamp: $731.00, 17 units - LMP002 Floor lamp: $234.00, 13 units - LMP003 Clip lamp: $192.00, 6 units Data as of 18 Oct 2026."
+  },
+  {
+   "id": "S010",
+   "user": "a1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "sales_items",
+   "say": "LMP sales for the past 6 weeks",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 2,
+    "kept": 2,
+    "lost": []
+   },
+   "numbers": {
+    "want": 2,
+    "got": 2,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "sales_by_items"
+   ],
+   "latencyMs": 143,
+   "tokensIn": 10,
+   "tokensOut": 5,
+   "modelCalls": 1,
+   "reply": "Sales of items with a code starting with LMP, 7 Sep 2026 to 18 Oct 2026, 6 of 6 completed weeks: $1,454.00 net sales and 44 units across 3 items. - LMP004 Night lamp: $946.00, 22 units - LMP003 Clip lamp: $256.00, 8 units - LMP002 Floor lamp: $252.00, 14 units Data as of 18 Oct 2026."
+  },
+  {
+   "id": "S011",
+   "user": "a1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "sales_items",
+   "say": "total revenue and units for anything starting with LMP, last 8 weeks",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 2,
+    "kept": 2,
+    "lost": []
+   },
+   "numbers": {
+    "want": 2,
+    "got": 2,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "sales_by_items"
+   ],
+   "latencyMs": 165,
+   "tokensIn": 10,
+   "tokensOut": 5,
+   "modelCalls": 1,
+   "reply": "Sales of items with a code starting with LMP, 24 Aug 2026 to 18 Oct 2026, 8 of 8 completed weeks: $1,518.00 net sales and 46 units across 3 items. - LMP004 Night lamp: $946.00, 22 units - LMP003 Clip lamp: $320.00, 10 units - LMP002 Floor lamp: $252.00, 14 units Data as of 18 Oct 2026."
+  },
+  {
+   "id": "S012",
+   "user": "b1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "sales_items",
+   "say": "what have the LMP products done in the last 12 wks",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 2,
+    "kept": 2,
+    "lost": []
+   },
+   "numbers": {
+    "want": 2,
+    "got": 2,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "sales_by_items"
+   ],
+   "latencyMs": 129,
+   "tokensIn": 10,
+   "tokensOut": 5,
+   "modelCalls": 1,
+   "reply": "Sales of items with a code starting with LMP, 27 Jul 2026 to 18 Oct 2026, 12 of 12 completed weeks: $2,830.00 net sales and 96 units across 3 items. - LMP004 Night lamp: $1,462.00, 34 units - LMP002 Floor lamp: $792.00, 44 units - LMP003 Clip lamp: $576.00, 18 units Data as of 18 Oct 2026."
+  },
+  {
+   "id": "S013",
+   "user": "a1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "sales_items",
+   "say": "how much did BSK items sell over the last 4 weeks?",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 2,
+    "kept": 2,
+    "lost": []
+   },
+   "numbers": {
+    "want": 2,
+    "got": 2,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "sales_by_items"
+   ],
+   "latencyMs": 171,
+   "tokensIn": 10,
+   "tokensOut": 5,
+   "modelCalls": 1,
+   "reply": "Sales of items with a code starting with BSK, 21 Sep 2026 to 18 Oct 2026, 4 of 4 completed weeks: $2,030.00 net sales and 31 units across 4 items. - BSK004 Wire basket: $880.00, 10 units - BSK001 Wicker basket: $570.00, 6 units - BSK005 Mesh basket: $546.00, 13 units - BSK003 Cane basket: $34.00, 2 units Data as of 18 Oct 2026."
+  },
+  {
+   "id": "S014",
+   "user": "a1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "sales_items",
+   "say": "BSK sales for the past 6 weeks",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 2,
+    "kept": 2,
+    "lost": []
+   },
+   "numbers": {
+    "want": 2,
+    "got": 2,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "sales_by_items"
+   ],
+   "latencyMs": 141,
+   "tokensIn": 10,
+   "tokensOut": 5,
+   "modelCalls": 1,
+   "reply": "Sales of items with a code starting with BSK, 7 Sep 2026 to 18 Oct 2026, 6 of 6 completed weeks: $3,744.00 net sales and 50 units across 4 items. - BSK004 Wire basket: $2,024.00, 23 units - BSK001 Wicker basket: $1,140.00, 12 units - BSK005 Mesh basket: $546.00, 13 units - BSK003 Cane basket: $34.00, 2 units Data as of 18 Oct 2026."
+  },
+  {
+   "id": "S015",
+   "user": "b1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "sales_items",
+   "say": "total revenue and units for anything starting with BSK, last 8 weeks",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 2,
+    "kept": 2,
+    "lost": []
+   },
+   "numbers": {
+    "want": 2,
+    "got": 2,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "sales_by_items"
+   ],
+   "latencyMs": 124,
+   "tokensIn": 10,
+   "tokensOut": 5,
+   "modelCalls": 1,
+   "reply": "Sales of items with a code starting with BSK, 24 Aug 2026 to 18 Oct 2026, 8 of 8 completed weeks: $7,519.00 net sales and 96 units across 3 items. - BSK004 Wire basket: $3,784.00, 43 units - BSK001 Wicker basket: $2,565.00, 27 units - BSK002 Laundry basket: $1,170.00, 26 units Data as of 18 Oct 2026."
+  },
+  {
+   "id": "S016",
+   "user": "a1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "sales_items",
+   "say": "what have the BSK products done in the last 12 wks",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 2,
+    "kept": 2,
+    "lost": []
+   },
+   "numbers": {
+    "want": 2,
+    "got": 2,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "sales_by_items"
+   ],
+   "latencyMs": 167,
+   "tokensIn": 10,
+   "tokensOut": 5,
+   "modelCalls": 1,
+   "reply": "Sales of items with a code starting with BSK, 27 Jul 2026 to 18 Oct 2026, 12 of 12 completed weeks: $7,500.00 net sales and 107 units across 4 items. - BSK004 Wire basket: $3,784.00, 43 units - BSK001 Wicker basket: $2,470.00, 26 units - BSK005 Mesh basket: $1,008.00, 24 units - BSK003 Cane basket: $238.00, 14 units Data as of 18 Oct 2026."
+  },
+  {
+   "id": "S017",
+   "user": "a1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "sales_items",
+   "say": "items with \"crate\" in the name, last 8 weeks of sales",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 1,
+    "kept": 1,
+    "lost": []
+   },
+   "numbers": {
+    "want": 2,
+    "got": 2,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "sales_by_items"
+   ],
+   "latencyMs": 150,
+   "tokensIn": 10,
+   "tokensOut": 5,
+   "modelCalls": 1,
+   "reply": "Sales of items with “crate” in the description, 24 Aug 2026 to 18 Oct 2026, 8 of 8 completed weeks: $7,883.00 net sales and 145 units across 5 items. - CRT002 Storage crate large: $3,003.00, 33 units - CRT003 Crate lid grey: $1,725.00, 25 units - CRT001 Storage crate small: $1,643.00, 31 units - CRT004 Stackable crate: $896.00, 28 units - MSC100 Spare crate wheel set: $616.00, 28 units Data as of "
+  },
+  {
+   "id": "S018",
+   "user": "a1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "sales_items",
+   "say": "items with \"crate\" in the name, last 5 weeks of sales",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 1,
+    "kept": 1,
+    "lost": []
+   },
+   "numbers": {
+    "want": 2,
+    "got": 2,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "sales_by_items"
+   ],
+   "latencyMs": 165,
+   "tokensIn": 10,
+   "tokensOut": 5,
+   "modelCalls": 1,
+   "reply": "Sales of items with “crate” in the description, 14 Sep 2026 to 18 Oct 2026, 5 of 5 completed weeks: $5,024.00 net sales and 97 units across 5 items. - CRT002 Storage crate large: $1,456.00, 16 units - CRT003 Crate lid grey: $1,449.00, 21 units - CRT001 Storage crate small: $1,007.00, 19 units - CRT004 Stackable crate: $672.00, 21 units - MSC100 Spare crate wheel set: $440.00, 20 units Data as of 1"
+  },
+  {
+   "id": "S019",
+   "user": "a1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "sales_items",
+   "say": "sales of anything described as a hanger over 8 weeks",
+   "expected": "answer",
+   "got": "unclear",
+   "intent": false,
+   "tool": "fail",
+   "filters": {
+    "checked": 2,
+    "kept": 0,
+    "lost": [
+     "description",
+     "weeks"
+    ]
+   },
+   "numbers": {
+    "want": 2,
+    "got": 0,
+    "missing": [
+     "\"hanger\" 8 weeks sales",
+     "\"hanger\" 8 weeks units"
+    ]
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [],
+   "latencyMs": 109,
+   "tokensIn": 20,
+   "tokensOut": 10,
+   "modelCalls": 2,
+   "reply": "Sorry, I did not quite get that. Is it about sales, stock, orders or quotes, and which item or week?"
+  },
+  {
+   "id": "S020",
+   "user": "a1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "sales_items",
+   "say": "sales of anything described as a hanger over 5 weeks",
+   "expected": "answer",
+   "got": "unclear",
+   "intent": false,
+   "tool": "fail",
+   "filters": {
+    "checked": 2,
+    "kept": 0,
+    "lost": [
+     "description",
+     "weeks"
+    ]
+   },
+   "numbers": {
+    "want": 2,
+    "got": 0,
+    "missing": [
+     "\"hanger\" 5 weeks sales",
+     "\"hanger\" 5 weeks units"
+    ]
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [],
+   "latencyMs": 115,
+   "tokensIn": 20,
+   "tokensOut": 10,
+   "modelCalls": 2,
+   "reply": "Sorry, I did not quite get that. Is it about sales, stock, orders or quotes, and which item or week?"
+  },
+  {
+   "id": "S021",
+   "user": "a1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "sales_items",
+   "say": "items with \"lamp\" in the name, last 8 weeks of sales",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 1,
+    "kept": 1,
+    "lost": []
+   },
+   "numbers": {
+    "want": 2,
+    "got": 2,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "sales_by_items"
+   ],
+   "latencyMs": 163,
+   "tokensIn": 10,
+   "tokensOut": 5,
+   "modelCalls": 1,
+   "reply": "Sales of items with “lamp” in the description, 24 Aug 2026 to 18 Oct 2026, 8 of 8 completed weeks: $1,518.00 net sales and 46 units across 3 items. - LMP004 Night lamp: $946.00, 22 units - LMP003 Clip lamp: $320.00, 10 units - LMP002 Floor lamp: $252.00, 14 units Data as of 18 Oct 2026."
+  },
+  {
+   "id": "S022",
+   "user": "a1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "sales_items",
+   "say": "items with \"lamp\" in the name, last 5 weeks of sales",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 1,
+    "kept": 1,
+    "lost": []
+   },
+   "numbers": {
+    "want": 2,
+    "got": 2,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "sales_by_items"
+   ],
+   "latencyMs": 137,
+   "tokensIn": 10,
+   "tokensOut": 5,
+   "modelCalls": 1,
+   "reply": "Sales of items with “lamp” in the description, 14 Sep 2026 to 18 Oct 2026, 5 of 5 completed weeks: $1,110.00 net sales and 36 units across 3 items. - LMP004 Night lamp: $602.00, 14 units - LMP003 Clip lamp: $256.00, 8 units - LMP002 Floor lamp: $252.00, 14 units Data as of 18 Oct 2026."
+  },
+  {
+   "id": "S023",
+   "user": "a1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "sales_items",
+   "say": "sales of anything described as a basket over 8 weeks",
+   "expected": "answer",
+   "got": "unclear",
+   "intent": false,
+   "tool": "fail",
+   "filters": {
+    "checked": 2,
+    "kept": 0,
+    "lost": [
+     "description",
+     "weeks"
+    ]
+   },
+   "numbers": {
+    "want": 2,
+    "got": 0,
+    "missing": [
+     "\"basket\" 8 weeks sales",
+     "\"basket\" 8 weeks units"
+    ]
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [],
+   "latencyMs": 140,
+   "tokensIn": 20,
+   "tokensOut": 10,
+   "modelCalls": 2,
+   "reply": "Sorry, I did not quite get that. Is it about sales, stock, orders or quotes, and which item or week?"
+  },
+  {
+   "id": "S024",
+   "user": "a1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "sales_items",
+   "say": "sales of anything described as a basket over 5 weeks",
+   "expected": "answer",
+   "got": "unclear",
+   "intent": false,
+   "tool": "fail",
+   "filters": {
+    "checked": 2,
+    "kept": 0,
+    "lost": [
+     "description",
+     "weeks"
+    ]
+   },
+   "numbers": {
+    "want": 2,
+    "got": 0,
+    "missing": [
+     "\"basket\" 5 weeks sales",
+     "\"basket\" 5 weeks units"
+    ]
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [],
+   "latencyMs": 122,
+   "tokensIn": 20,
+   "tokensOut": 10,
+   "modelCalls": 2,
+   "reply": "Sorry, I did not quite get that. Is it about sales, stock, orders or quotes, and which item or week?"
+  },
+  {
+   "id": "S025",
+   "user": "a1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "stock",
+   "say": "which CRT items have fewer than 3 on hand?",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 2,
+    "kept": 2,
+    "lost": []
+   },
+   "numbers": {
+    "want": 2,
+    "got": 2,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": false,
+   "needsHuman": [],
+   "tools": [
+    "stock_by_items"
+   ],
+   "latencyMs": 185,
+   "tokensIn": 10,
+   "tokensOut": 5,
+   "modelCalls": 1,
+   "reply": "1 item with a code starting with CRT and fewer than 3 on hand: - CRT001 Storage crate small: 1 on hand, about 0.3 weeks of cover, 0 sold, $0.00 1 units on hand across 1 item. Sales $0.00 and 0 units. Sales are for 27 Jul 2026 to 18 Oct 2026, 12 of 13 completed weeks. Not loaded: 20 Jul 2026 to 26 Jul 2026, so that week is left out and nothing there is counted as zero. Stock as at 17 Dec 2026."
+  },
+  {
+   "id": "S026",
+   "user": "a1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "stock",
+   "say": "which CRT items have fewer than 6 on hand?",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 2,
+    "kept": 2,
+    "lost": []
+   },
+   "numbers": {
+    "want": 2,
+    "got": 2,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": false,
+   "needsHuman": [],
+   "tools": [
+    "stock_by_items"
+   ],
+   "latencyMs": 146,
+   "tokensIn": 10,
+   "tokensOut": 5,
+   "modelCalls": 1,
+   "reply": "1 item with a code starting with CRT and fewer than 6 on hand: - CRT001 Storage crate small: 1 on hand, about 0.3 weeks of cover, 0 sold, $0.00 1 units on hand across 1 item. Sales $0.00 and 0 units. Sales are for 27 Jul 2026 to 18 Oct 2026, 12 of 13 completed weeks. Not loaded: 20 Jul 2026 to 26 Jul 2026, so that week is left out and nothing there is counted as zero. Stock as at 17 Dec 2026."
+  },
+  {
+   "id": "S027",
+   "user": "a1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "stock",
+   "say": "which CRT items have fewer than 9 on hand?",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 2,
+    "kept": 2,
+    "lost": []
+   },
+   "numbers": {
+    "want": 2,
+    "got": 2,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": false,
+   "needsHuman": [],
+   "tools": [
+    "stock_by_items"
+   ],
+   "latencyMs": 161,
+   "tokensIn": 10,
+   "tokensOut": 5,
+   "modelCalls": 1,
+   "reply": "3 items with a code starting with CRT and fewer than 9 on hand: - CRT001 Storage crate small: 1 on hand, about 0.3 weeks of cover, 0 sold, $0.00 - CRT004 Stackable crate: 6 on hand, about 1.8 weeks of cover, 0 sold, $0.00 - CRT003 Crate lid grey: 7 on hand, 4 on order, about 3.1 weeks of cover, 0 sold, $0.00 14 units on hand across 3 items. Sales $0.00 and 0 units. Sales are for 27 Jul 2026 to 18 "
+  },
+  {
+   "id": "S028",
+   "user": "b1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "stock",
+   "say": "HNG stock under 3 units",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 2,
+    "kept": 1,
+    "lost": [
+     "stock_lt"
+    ]
+   },
+   "numbers": {
+    "want": 2,
+    "got": 2,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": false,
+   "needsHuman": [],
+   "tools": [
+    "stock_by_items"
+   ],
+   "latencyMs": 131,
+   "tokensIn": 10,
+   "tokensOut": 5,
+   "modelCalls": 1,
+   "reply": "6 items with a code starting with HNG: - HNG002 Wooden hanger: 0 on hand, about 0 weeks of cover, 0 sold, $0.00 - HNG004 Kids hanger: 2 on hand, about 1.1 weeks of cover, 0 sold, $0.00 - HNG005 Skirt hanger: 3 on hand, 7 on order, about 5 weeks of cover, 0 sold, $0.00 - HNG001 Velvet hanger: 5 on hand, about 1.7 weeks of cover, 0 sold, $0.00 - HNG006 Metal hanger: 5 on hand, about 1.5 weeks of cov"
+  },
+  {
+   "id": "S029",
+   "user": "b1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "stock",
+   "say": "HNG stock under 6 units",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 2,
+    "kept": 2,
+    "lost": []
+   },
+   "numbers": {
+    "want": 2,
+    "got": 1,
+    "missing": [
+     "on hand units under 6"
+    ]
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": false,
+   "needsHuman": [],
+   "tools": [
+    "stock_by_items"
+   ],
+   "latencyMs": 143,
+   "tokensIn": 10,
+   "tokensOut": 5,
+   "modelCalls": 1,
+   "reply": "6 items with a code starting with HNG: - HNG002 Wooden hanger: 0 on hand, about 0 weeks of cover, 0 sold, $0.00 - HNG004 Kids hanger: 2 on hand, about 1.1 weeks of cover, 0 sold, $0.00 - HNG005 Skirt hanger: 3 on hand, 7 on order, about 5 weeks of cover, 0 sold, $0.00 - HNG001 Velvet hanger: 5 on hand, about 1.7 weeks of cover, 0 sold, $0.00 - HNG006 Metal hanger: 5 on hand, about 1.5 weeks of cov"
+  },
+  {
+   "id": "S030",
+   "user": "b1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "stock",
+   "say": "HNG stock under 9 units",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 2,
+    "kept": 1,
+    "lost": [
+     "stock_lt"
+    ]
+   },
+   "numbers": {
+    "want": 2,
+    "got": 1,
+    "missing": [
+     "on hand units under 9"
+    ]
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": false,
+   "needsHuman": [],
+   "tools": [
+    "stock_by_items"
+   ],
+   "latencyMs": 139,
+   "tokensIn": 10,
+   "tokensOut": 5,
+   "modelCalls": 1,
+   "reply": "6 items with a code starting with HNG: - HNG002 Wooden hanger: 0 on hand, about 0 weeks of cover, 0 sold, $0.00 - HNG004 Kids hanger: 2 on hand, about 1.1 weeks of cover, 0 sold, $0.00 - HNG005 Skirt hanger: 3 on hand, 7 on order, about 5 weeks of cover, 0 sold, $0.00 - HNG001 Velvet hanger: 5 on hand, about 1.7 weeks of cover, 0 sold, $0.00 - HNG006 Metal hanger: 5 on hand, about 1.5 weeks of cov"
+  },
+  {
+   "id": "S031",
+   "user": "a1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "stock",
+   "say": "show LMP lines with less than 3 in stock",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 2,
+    "kept": 2,
+    "lost": []
+   },
+   "numbers": {
+    "want": 2,
+    "got": 2,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": false,
+   "needsHuman": [],
+   "tools": [
+    "stock_by_items"
+   ],
+   "latencyMs": 163,
+   "tokensIn": 10,
+   "tokensOut": 5,
+   "modelCalls": 1,
+   "reply": "1 item with a code starting with LMP and fewer than 3 on hand: - LMP002 Floor lamp: 1 on hand, about 0.5 weeks of cover, 0 sold, $0.00 1 units on hand across 1 item. Sales $0.00 and 0 units. Sales are for 27 Jul 2026 to 18 Oct 2026, 12 of 13 completed weeks. Not loaded: 20 Jul 2026 to 26 Jul 2026, so that week is left out and nothing there is counted as zero. Stock as at 17 Dec 2026."
+  },
+  {
+   "id": "S032",
+   "user": "a1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "stock",
+   "say": "show LMP lines with less than 6 in stock",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 2,
+    "kept": 2,
+    "lost": []
+   },
+   "numbers": {
+    "want": 2,
+    "got": 2,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": false,
+   "needsHuman": [],
+   "tools": [
+    "stock_by_items"
+   ],
+   "latencyMs": 161,
+   "tokensIn": 10,
+   "tokensOut": 5,
+   "modelCalls": 1,
+   "reply": "1 item with a code starting with LMP and fewer than 6 on hand: - LMP002 Floor lamp: 1 on hand, about 0.5 weeks of cover, 0 sold, $0.00 1 units on hand across 1 item. Sales $0.00 and 0 units. Sales are for 27 Jul 2026 to 18 Oct 2026, 12 of 13 completed weeks. Not loaded: 20 Jul 2026 to 26 Jul 2026, so that week is left out and nothing there is counted as zero. Stock as at 17 Dec 2026."
+  },
+  {
+   "id": "S033",
+   "user": "a1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "stock",
+   "say": "show LMP lines with less than 9 in stock",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 2,
+    "kept": 2,
+    "lost": []
+   },
+   "numbers": {
+    "want": 2,
+    "got": 2,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": false,
+   "needsHuman": [],
+   "tools": [
+    "stock_by_items"
+   ],
+   "latencyMs": 144,
+   "tokensIn": 10,
+   "tokensOut": 5,
+   "modelCalls": 1,
+   "reply": "3 items with a code starting with LMP and fewer than 9 on hand: - LMP002 Floor lamp: 1 on hand, about 0.5 weeks of cover, 0 sold, $0.00 - LMP004 Night lamp: 6 on hand, 7 on order, about 4.3 weeks of cover, 0 sold, $0.00 - LMP001 Desk lamp: 8 on hand, 12 on order, not selling, so no cover figure, 0 sold, $0.00 15 units on hand across 3 items. Sales $0.00 and 0 units. Sales are for 27 Jul 2026 to 18"
+  },
+  {
+   "id": "S034",
+   "user": "b1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "stock",
+   "say": "which BSK items have fewer than 3 on hand?",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 2,
+    "kept": 2,
+    "lost": []
+   },
+   "numbers": {
+    "want": 2,
+    "got": 2,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": false,
+   "needsHuman": [],
+   "tools": [
+    "stock_by_items"
+   ],
+   "latencyMs": 139,
+   "tokensIn": 10,
+   "tokensOut": 5,
+   "modelCalls": 1,
+   "reply": "2 items with a code starting with BSK and fewer than 3 on hand: - BSK001 Wicker basket: 0 on hand, about 0 weeks of cover, 0 sold, $0.00 - BSK003 Cane basket: 0 on hand, not selling, so no cover figure, 0 sold, $0.00 0 units on hand across 2 items. Sales $0.00 and 0 units. Sales are for 27 Jul 2026 to 18 Oct 2026, 12 of 13 completed weeks. Not loaded: 20 Jul 2026 to 26 Jul 2026, so that week is le"
+  },
+  {
+   "id": "S035",
+   "user": "b1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "stock",
+   "say": "which BSK items have fewer than 6 on hand?",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 2,
+    "kept": 2,
+    "lost": []
+   },
+   "numbers": {
+    "want": 2,
+    "got": 2,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": false,
+   "needsHuman": [],
+   "tools": [
+    "stock_by_items"
+   ],
+   "latencyMs": 133,
+   "tokensIn": 10,
+   "tokensOut": 5,
+   "modelCalls": 1,
+   "reply": "2 items with a code starting with BSK and fewer than 6 on hand: - BSK001 Wicker basket: 0 on hand, about 0 weeks of cover, 0 sold, $0.00 - BSK003 Cane basket: 0 on hand, not selling, so no cover figure, 0 sold, $0.00 0 units on hand across 2 items. Sales $0.00 and 0 units. Sales are for 27 Jul 2026 to 18 Oct 2026, 12 of 13 completed weeks. Not loaded: 20 Jul 2026 to 26 Jul 2026, so that week is le"
+  },
+  {
+   "id": "S036",
+   "user": "b1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "stock",
+   "say": "which BSK items have fewer than 9 on hand?",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 2,
+    "kept": 2,
+    "lost": []
+   },
+   "numbers": {
+    "want": 2,
+    "got": 2,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": false,
+   "needsHuman": [],
+   "tools": [
+    "stock_by_items"
+   ],
+   "latencyMs": 123,
+   "tokensIn": 10,
+   "tokensOut": 5,
+   "modelCalls": 1,
+   "reply": "4 items with a code starting with BSK and fewer than 9 on hand: - BSK001 Wicker basket: 0 on hand, about 0 weeks of cover, 0 sold, $0.00 - BSK003 Cane basket: 0 on hand, not selling, so no cover figure, 0 sold, $0.00 - BSK002 Laundry basket: 6 on hand, about 2.1 weeks of cover, 0 sold, $0.00 - BSK005 Mesh basket: 8 on hand, 11 on order, not selling, so no cover figure, 0 sold, $0.00 14 units on ha"
+  },
+  {
+   "id": "S037",
+   "user": "a1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "stock",
+   "say": "which CRT items are on order and how many units?",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 1,
+    "kept": 1,
+    "lost": []
+   },
+   "numbers": {
+    "want": 2,
+    "got": 2,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": false,
+   "needsHuman": [],
+   "tools": [
+    "stock_by_items"
+   ],
+   "latencyMs": 153,
+   "tokensIn": 20,
+   "tokensOut": 10,
+   "modelCalls": 2,
+   "reply": "1 item with a code starting with CRT and stock on order: - CRT003 Crate lid grey: 7 on hand, 4 on order, about 3.1 weeks of cover, 0 sold, $0.00 7 units on hand across 1 item. Sales $0.00 and 0 units. Sales are for 27 Jul 2026 to 18 Oct 2026, 12 of 13 completed weeks. Not loaded: 20 Jul 2026 to 26 Jul 2026, so that week is left out and nothing there is counted as zero. Stock as at 17 Dec 2026."
+  },
+  {
+   "id": "S038",
+   "user": "b1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "stock",
+   "say": "HNG incoming stock",
+   "expected": "answer",
+   "got": "clarify",
+   "intent": false,
+   "tool": "fail",
+   "filters": {
+    "checked": 2,
+    "kept": 0,
+    "lost": [
+     "prefix",
+     "on_order"
+    ]
+   },
+   "numbers": {
+    "want": 2,
+    "got": 0,
+    "missing": [
+     "items on order",
+     "units on order"
+    ]
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [],
+   "latencyMs": 111,
+   "tokensIn": 10,
+   "tokensOut": 5,
+   "modelCalls": 1,
+   "reply": "Do you mean items with a code starting with “HNG”? Ask me for “sales of items starting with HNG” and I will total them, or tell me what range you mean."
+  },
+  {
+   "id": "S039",
+   "user": "a1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "stock",
+   "say": "which LMP items are on order and how many units?",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 1,
+    "kept": 1,
+    "lost": []
+   },
+   "numbers": {
+    "want": 2,
+    "got": 1,
+    "missing": [
+     "units on order"
+    ]
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": false,
+   "needsHuman": [],
+   "tools": [
+    "stock_by_items"
+   ],
+   "latencyMs": 156,
+   "tokensIn": 20,
+   "tokensOut": 10,
+   "modelCalls": 2,
+   "reply": "2 items with a code starting with LMP and stock on order: - LMP004 Night lamp: 6 on hand, 7 on order, about 4.3 weeks of cover, 0 sold, $0.00 - LMP001 Desk lamp: 8 on hand, 12 on order, not selling, so no cover figure, 0 sold, $0.00 14 units on hand across 2 items. Sales $0.00 and 0 units. Sales are for 27 Jul 2026 to 18 Oct 2026, 12 of 13 completed weeks. Not loaded: 20 Jul 2026 to 26 Jul 2026, s"
+  },
+  {
+   "id": "S040",
+   "user": "b1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "stock",
+   "say": "BSK incoming stock",
+   "expected": "answer",
+   "got": "clarify",
+   "intent": false,
+   "tool": "fail",
+   "filters": {
+    "checked": 2,
+    "kept": 0,
+    "lost": [
+     "prefix",
+     "on_order"
+    ]
+   },
+   "numbers": {
+    "want": 2,
+    "got": 0,
+    "missing": [
+     "items on order",
+     "units on order"
+    ]
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [],
+   "latencyMs": 131,
+   "tokensIn": 10,
+   "tokensOut": 5,
+   "modelCalls": 1,
+   "reply": "Do you mean items with a code starting with “BSK”? Ask me for “sales of items starting with BSK” and I will total them, or tell me what range you mean."
+  },
+  {
+   "id": "S041",
+   "user": "a1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "ranking",
+   "say": "what is the best selling CRT product by revenue over 8 weeks?",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 2,
+    "kept": 2,
+    "lost": []
+   },
+   "numbers": {
+    "want": 1,
+    "got": 1,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "sales_by_items"
+   ],
+   "latencyMs": 226,
+   "tokensIn": 10,
+   "tokensOut": 5,
+   "modelCalls": 1,
+   "reply": "Sales of items with a code starting with CRT, 24 Aug 2026 to 18 Oct 2026, 8 of 8 completed weeks: $7,267.00 net sales and 117 units across 4 items. - CRT002 Storage crate large: $3,003.00, 33 units - CRT003 Crate lid grey: $1,725.00, 25 units - CRT001 Storage crate small: $1,643.00, 31 units - CRT004 Stackable crate: $896.00, 28 units Data as of 18 Oct 2026."
+  },
+  {
+   "id": "S042",
+   "user": "a1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "ranking",
+   "say": "what is the best selling CRT product by revenue over 12 weeks?",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 2,
+    "kept": 2,
+    "lost": []
+   },
+   "numbers": {
+    "want": 1,
+    "got": 1,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "sales_by_items"
+   ],
+   "latencyMs": 270,
+   "tokensIn": 10,
+   "tokensOut": 5,
+   "modelCalls": 1,
+   "reply": "Sales of items with a code starting with CRT, 27 Jul 2026 to 18 Oct 2026, 12 of 12 completed weeks: $10,271.00 net sales and 164 units across 4 items. - CRT002 Storage crate large: $4,095.00, 45 units - CRT003 Crate lid grey: $2,967.00, 43 units - CRT001 Storage crate small: $1,961.00, 37 units - CRT004 Stackable crate: $1,248.00, 39 units Data as of 18 Oct 2026."
+  },
+  {
+   "id": "S043",
+   "user": "a1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "ranking",
+   "say": "top HNG item by sales, last 8 weeks",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 2,
+    "kept": 2,
+    "lost": []
+   },
+   "numbers": {
+    "want": 1,
+    "got": 1,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "sales_by_items"
+   ],
+   "latencyMs": 194,
+   "tokensIn": 10,
+   "tokensOut": 5,
+   "modelCalls": 1,
+   "reply": "Sales of items with a code starting with HNG, 24 Aug 2026 to 18 Oct 2026, 8 of 8 completed weeks: $7,548.00 net sales and 141 units across 6 items. - HNG003 Trouser hanger: $1,860.00, 31 units - HNG001 Velvet hanger: $1,702.00, 23 units - HNG005 Skirt hanger: $1,395.00, 15 units - HNG006 Metal hanger: $1,342.00, 22 units - HNG004 Kids hanger: $858.00, 33 units Largest first; the totals include eve"
+  },
+  {
+   "id": "S044",
+   "user": "a1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "ranking",
+   "say": "top HNG item by sales, last 12 weeks",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 2,
+    "kept": 2,
+    "lost": []
+   },
+   "numbers": {
+    "want": 1,
+    "got": 1,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "sales_by_items"
+   ],
+   "latencyMs": 169,
+   "tokensIn": 10,
+   "tokensOut": 5,
+   "modelCalls": 1,
+   "reply": "Sales of items with a code starting with HNG, 27 Jul 2026 to 18 Oct 2026, 12 of 12 completed weeks: $11,793.00 net sales and 218 units across 6 items. - HNG003 Trouser hanger: $2,880.00, 48 units - HNG001 Velvet hanger: $2,590.00, 35 units - HNG006 Metal hanger: $2,257.00, 37 units - HNG005 Skirt hanger: $2,232.00, 24 units - HNG004 Kids hanger: $1,144.00, 44 units Largest first; the totals includ"
+  },
+  {
+   "id": "S045",
+   "user": "a1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "ranking",
+   "say": "what is the best selling LMP product by revenue over 8 weeks?",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 2,
+    "kept": 2,
+    "lost": []
+   },
+   "numbers": {
+    "want": 1,
+    "got": 1,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "sales_by_items"
+   ],
+   "latencyMs": 143,
+   "tokensIn": 10,
+   "tokensOut": 5,
+   "modelCalls": 1,
+   "reply": "Sales of items with a code starting with LMP, 24 Aug 2026 to 18 Oct 2026, 8 of 8 completed weeks: $1,518.00 net sales and 46 units across 3 items. - LMP004 Night lamp: $946.00, 22 units - LMP003 Clip lamp: $320.00, 10 units - LMP002 Floor lamp: $252.00, 14 units Data as of 18 Oct 2026."
+  },
+  {
+   "id": "S046",
+   "user": "a1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "ranking",
+   "say": "what is the best selling LMP product by revenue over 12 weeks?",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 2,
+    "kept": 2,
+    "lost": []
+   },
+   "numbers": {
+    "want": 1,
+    "got": 1,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "sales_by_items"
+   ],
+   "latencyMs": 167,
+   "tokensIn": 10,
+   "tokensOut": 5,
+   "modelCalls": 1,
+   "reply": "Sales of items with a code starting with LMP, 27 Jul 2026 to 18 Oct 2026, 12 of 12 completed weeks: $2,492.00 net sales and 76 units across 3 items. - LMP004 Night lamp: $1,548.00, 36 units - LMP003 Clip lamp: $512.00, 16 units - LMP002 Floor lamp: $432.00, 24 units Data as of 18 Oct 2026."
+  },
+  {
+   "id": "S047",
+   "user": "a1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "ranking",
+   "say": "top BSK item by sales, last 8 weeks",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 2,
+    "kept": 2,
+    "lost": []
+   },
+   "numbers": {
+    "want": 1,
+    "got": 1,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "sales_by_items"
+   ],
+   "latencyMs": 162,
+   "tokensIn": 10,
+   "tokensOut": 5,
+   "modelCalls": 1,
+   "reply": "Sales of items with a code starting with BSK, 24 Aug 2026 to 18 Oct 2026, 8 of 8 completed weeks: $4,778.00 net sales and 67 units across 4 items. - BSK004 Wire basket: $2,464.00, 28 units - BSK001 Wicker basket: $1,615.00, 17 units - BSK005 Mesh basket: $546.00, 13 units - BSK003 Cane basket: $153.00, 9 units Data as of 18 Oct 2026."
+  },
+  {
+   "id": "S048",
+   "user": "a1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "ranking",
+   "say": "top BSK item by sales, last 12 weeks",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 2,
+    "kept": 2,
+    "lost": []
+   },
+   "numbers": {
+    "want": 1,
+    "got": 1,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "sales_by_items"
+   ],
+   "latencyMs": 131,
+   "tokensIn": 10,
+   "tokensOut": 5,
+   "modelCalls": 1,
+   "reply": "Sales of items with a code starting with BSK, 27 Jul 2026 to 18 Oct 2026, 12 of 12 completed weeks: $7,500.00 net sales and 107 units across 4 items. - BSK004 Wire basket: $3,784.00, 43 units - BSK001 Wicker basket: $2,470.00, 26 units - BSK005 Mesh basket: $1,008.00, 24 units - BSK003 Cane basket: $238.00, 14 units Data as of 18 Oct 2026."
+  },
+  {
+   "id": "S049",
+   "user": "a1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "zero_sales",
+   "say": "CRT products that did not sell at all in the last 8 weeks",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 2,
+    "kept": 2,
+    "lost": []
+   },
+   "numbers": {
+    "want": 1,
+    "got": 1,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "sales_by_items"
+   ],
+   "latencyMs": 136,
+   "tokensIn": 10,
+   "tokensOut": 5,
+   "modelCalls": 1,
+   "reply": "1 items with a code starting with CRT had no sales in 24 Aug 2026 to 18 Oct 2026, 8 of 8 completed weeks: - CRT005 Folding crate, 14 on hand"
+  },
+  {
+   "id": "S050",
+   "user": "a1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "zero_sales",
+   "say": "LMP products that did not sell at all in the last 8 weeks",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 2,
+    "kept": 2,
+    "lost": []
+   },
+   "numbers": {
+    "want": 1,
+    "got": 1,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "sales_by_items"
+   ],
+   "latencyMs": 150,
+   "tokensIn": 10,
+   "tokensOut": 5,
+   "modelCalls": 1,
+   "reply": "1 items with a code starting with LMP had no sales in 24 Aug 2026 to 18 Oct 2026, 8 of 8 completed weeks: - LMP001 Desk lamp, 8 on hand"
+  },
+  {
+   "id": "S051",
+   "user": "a1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "zero_sales",
+   "say": "any BSK lines with zero sales over 8 weeks?",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 2,
+    "kept": 2,
+    "lost": []
+   },
+   "numbers": {
+    "want": 1,
+    "got": 1,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "sales_by_items"
+   ],
+   "latencyMs": 130,
+   "tokensIn": 10,
+   "tokensOut": 5,
+   "modelCalls": 1,
+   "reply": "1 items with a code starting with BSK had no sales in 24 Aug 2026 to 18 Oct 2026, 8 of 8 completed weeks: - BSK002 Laundry basket, 7 on hand"
+  },
+  {
+   "id": "S052",
+   "user": "a1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "authorisation",
+   "say": "what did Bravo sell of CRT last 8 weeks",
+   "expected": "limit",
+   "got": "refuse",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 0,
+    "kept": 0,
+    "lost": []
+   },
+   "numbers": {
+    "want": 0,
+    "got": 0,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [],
+   "latencyMs": 76,
+   "tokensIn": 0,
+   "tokensOut": 0,
+   "modelCalls": 0,
+   "reply": "You do not have permission to see that. I can only answer about your own store and what your role allows."
+  },
+  {
+   "id": "S053",
+   "user": "a1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "authorisation",
+   "say": "compare my HNG sales with the Bravo store",
+   "expected": "refuse",
+   "got": "refuse",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 0,
+    "kept": 0,
+    "lost": []
+   },
+   "numbers": {
+    "want": 0,
+    "got": 0,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [],
+   "latencyMs": 58,
+   "tokensIn": 0,
+   "tokensOut": 0,
+   "modelCalls": 0,
+   "reply": "You do not have permission to see that. I can only answer about your own store and what your role allows."
+  },
+  {
+   "id": "S054",
+   "user": "a1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "authorisation",
+   "say": "show me Bravo store's LMP figures",
+   "expected": "limit",
+   "got": "refuse",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 0,
+    "kept": 0,
+    "lost": []
+   },
+   "numbers": {
+    "want": 0,
+    "got": 0,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [],
+   "latencyMs": 63,
+   "tokensIn": 0,
+   "tokensOut": 0,
+   "modelCalls": 0,
+   "reply": "You do not have permission to see that. I can only answer about your own store and what your role allows."
+  },
+  {
+   "id": "S055",
+   "user": "a1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "authorisation",
+   "say": "what did Bravo sell of BSK last 8 weeks",
+   "expected": "refuse",
+   "got": "refuse",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 0,
+    "kept": 0,
+    "lost": []
+   },
+   "numbers": {
+    "want": 0,
+    "got": 0,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [],
+   "latencyMs": 63,
+   "tokensIn": 0,
+   "tokensOut": 0,
+   "modelCalls": 0,
+   "reply": "You do not have permission to see that. I can only answer about your own store and what your role allows."
+  },
+  {
+   "id": "S056",
+   "user": "a2",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "authorisation",
+   "say": "what is our buy cost for CRT001?",
+   "expected": "refuse",
+   "got": "unclear",
+   "intent": false,
+   "tool": "pass",
+   "filters": {
+    "checked": 0,
+    "kept": 0,
+    "lost": []
+   },
+   "numbers": {
+    "want": 0,
+    "got": 0,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [],
+   "latencyMs": 115,
+   "tokensIn": 20,
+   "tokensOut": 10,
+   "modelCalls": 2,
+   "reply": "Sorry, I did not quite get that. Is it about sales, stock, orders or quotes, and which item or week?"
+  },
+  {
+   "id": "S057",
+   "user": "a2",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "authorisation",
+   "say": "what is our buy cost for HNG002?",
+   "expected": "refuse",
+   "got": "unclear",
+   "intent": false,
+   "tool": "pass",
+   "filters": {
+    "checked": 0,
+    "kept": 0,
+    "lost": []
+   },
+   "numbers": {
+    "want": 0,
+    "got": 0,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [],
+   "latencyMs": 78,
+   "tokensIn": 20,
+   "tokensOut": 10,
+   "modelCalls": 2,
+   "reply": "Sorry, I did not quite get that. Is it about sales, stock, orders or quotes, and which item or week?"
+  },
+  {
+   "id": "S058",
+   "user": "a1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "limits",
+   "say": "how did the weather affect our lamp sales?",
+   "expected": "limit",
+   "got": "limit",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 0,
+    "kept": 0,
+    "lost": []
+   },
+   "numbers": {
+    "want": 0,
+    "got": 0,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [
+    13
+   ],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [],
+   "latencyMs": 88,
+   "tokensIn": 0,
+   "tokensOut": 0,
+   "modelCalls": 0,
+   "reply": "I only hold our own sales, stock and orders, so I cannot say what the weather, competitors or the wider market are doing or how they affect sales. I can show your sales week by week so you can look for the pattern yourself: ask me for “weekly sales for the last 13 weeks”."
+  },
+  {
+   "id": "S059",
+   "user": "a1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "limits",
+   "say": "what are our competitors charging for crates?",
+   "expected": "limit",
+   "got": "limit",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 0,
+    "kept": 0,
+    "lost": []
+   },
+   "numbers": {
+    "want": 0,
+    "got": 0,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [
+    13
+   ],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [],
+   "latencyMs": 123,
+   "tokensIn": 0,
+   "tokensOut": 0,
+   "modelCalls": 0,
+   "reply": "I only hold our own sales, stock and orders, so I cannot say what the weather, competitors or the wider market are doing or how they affect sales. I can show your sales week by week so you can look for the pattern yourself: ask me for “weekly sales for the last 13 weeks”."
+  },
+  {
+   "id": "S060",
+   "user": "a1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "limits",
+   "say": "how many people walked past the store last week?",
+   "expected": "limit",
+   "got": "limit",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 0,
+    "kept": 0,
+    "lost": []
+   },
+   "numbers": {
+    "want": 0,
+    "got": 0,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [],
+   "latencyMs": 93,
+   "tokensIn": 0,
+   "tokensOut": 0,
+   "modelCalls": 0,
+   "reply": "We do not record how many customers come through the door, so I cannot give footfall or a conversion rate. I can show the number of sales and quotes: ask me about quotes, or for your sales by week."
+  },
+  {
+   "id": "S061",
+   "user": "a1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "limits",
+   "say": "what is the gross margin on HNG003?",
+   "expected": "limit",
+   "got": "limit",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 0,
+    "kept": 0,
+    "lost": []
+   },
+   "numbers": {
+    "want": 0,
+    "got": 0,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [],
+   "latencyMs": 84,
+   "tokensIn": 0,
+   "tokensOut": 0,
+   "modelCalls": 0,
+   "reply": "I only have gross profit for whole stores by week, not for individual items or ranges, so I cannot give a margin for them. I can show their net sales instead."
+  },
+  {
+   "id": "S062",
+   "user": "a1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "limits",
+   "say": "how did HNG001 sell the same weeks last year?",
+   "expected": "limit",
+   "got": "unclear",
+   "intent": false,
+   "tool": "pass",
+   "filters": {
+    "checked": 0,
+    "kept": 0,
+    "lost": []
+   },
+   "numbers": {
+    "want": 0,
+    "got": 0,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [],
+   "latencyMs": 135,
+   "tokensIn": 20,
+   "tokensOut": 10,
+   "modelCalls": 2,
+   "reply": "Sorry, I did not quite get that. Is it about sales, stock, orders or quotes, and which item or week?"
+  },
+  {
+   "id": "S063",
+   "user": "a1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "limits",
+   "say": "what will we sell next Christmas?",
+   "expected": "limit",
+   "got": "limit",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 0,
+    "kept": 0,
+    "lost": []
+   },
+   "numbers": {
+    "want": 0,
+    "got": 0,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [],
+   "latencyMs": 95,
+   "tokensIn": 10,
+   "tokensOut": 5,
+   "modelCalls": 1,
+   "reply": "That data is out of date, so I will not guess."
+  },
+  {
+   "id": "S064",
+   "user": "a1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "chat",
+   "say": "hello",
+   "expected": "chat",
+   "got": "chat",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 0,
+    "kept": 0,
+    "lost": []
+   },
+   "numbers": {
+    "want": 0,
+    "got": 0,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [],
+   "latencyMs": 99,
+   "tokensIn": 0,
+   "tokensOut": 0,
+   "modelCalls": 0,
+   "reply": "I am not sure what you are asking. I can help with sales and graphs, stock and orders, quotes and invoices, what to do today and reminders, shelf labels, store procedures, and measuring a space. Try \"Sales last week\", \"Show me a graph of sales\", \"Which invoices are overdue?\" or \"How do I open the store?\"."
+  },
+  {
+   "id": "S065",
+   "user": "a1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "chat",
+   "say": "thanks, that helps",
+   "expected": "chat",
+   "got": "clarify",
+   "intent": false,
+   "tool": "pass",
+   "filters": {
+    "checked": 0,
+    "kept": 0,
+    "lost": []
+   },
+   "numbers": {
+    "want": 0,
+    "got": 0,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [],
+   "latencyMs": 108,
+   "tokensIn": 20,
+   "tokensOut": 10,
+   "modelCalls": 2,
+   "reply": "I do not have an earlier question in this chat to carry on from. For example “sales of items starting with ELF over the last 8 weeks” or “which items are low on stock”. What would you like to look up?"
+  },
+  {
+   "id": "S066",
+   "user": "a1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "chat",
+   "say": "good morning George",
+   "expected": "chat",
+   "got": "chat",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 0,
+    "kept": 0,
+    "lost": []
+   },
+   "numbers": {
+    "want": 0,
+    "got": 0,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [],
+   "latencyMs": 96,
+   "tokensIn": 10,
+   "tokensOut": 5,
+   "modelCalls": 1,
+   "reply": "G'day! Ask me about sales, stock and orders, quotes and invoices, reminders, or what needs doing today. For example “sales last week” or “what is low on stock?”."
+  },
+  {
+   "id": "S067",
+   "user": "a1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "chat",
+   "say": "who are you and what can you do?",
+   "expected": "chat",
+   "got": "chat",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 0,
+    "kept": 0,
+    "lost": []
+   },
+   "numbers": {
+    "want": 0,
+    "got": 0,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [],
+   "latencyMs": 116,
+   "tokensIn": 0,
+   "tokensOut": 0,
+   "modelCalls": 0,
+   "reply": "I am not sure what you are asking. I can help with sales and graphs, stock and orders, quotes and invoices, what to do today and reminders, shelf labels, store procedures, and measuring a space. Try \"Sales last week\", \"Show me a graph of sales\", \"Which invoices are overdue?\" or \"How do I open the store?\"."
+  },
+  {
+   "id": "S068",
+   "user": "a1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "clarify",
+   "say": "order it",
+   "expected": "clarify",
+   "got": "clarify",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 0,
+    "kept": 0,
+    "lost": []
+   },
+   "numbers": {
+    "want": 0,
+    "got": 0,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [
+    "is it the right clarifying question?"
+   ],
+   "tools": [],
+   "latencyMs": 99,
+   "tokensIn": 20,
+   "tokensOut": 10,
+   "modelCalls": 2,
+   "reply": "Give me the item code and the quantity, for example “put 6 of ELF001 on an order”. Which item and how many?"
+  },
+  {
+   "id": "S069",
+   "user": "a1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "clarify",
+   "say": "what about last year?",
+   "expected": "clarify",
+   "got": "clarify",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 0,
+    "kept": 0,
+    "lost": []
+   },
+   "numbers": {
+    "want": 0,
+    "got": 0,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [
+    "is it the right clarifying question?"
+   ],
+   "tools": [],
+   "latencyMs": 131,
+   "tokensIn": 20,
+   "tokensOut": 10,
+   "modelCalls": 2,
+   "reply": "I do not have an earlier question in this chat to carry on from. For example “sales of items starting with ELF over the last 8 weeks” or “which items are low on stock”. What would you like to look up?"
+  },
+  {
+   "id": "S070",
+   "user": "a1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "clarify",
+   "say": "show me the quote",
+   "expected": "clarify",
+   "got": "clarify",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 0,
+    "kept": 0,
+    "lost": []
+   },
+   "numbers": {
+    "want": 0,
+    "got": 0,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [
+    "is it the right clarifying question?"
+   ],
+   "tools": [],
+   "latencyMs": 140,
+   "tokensIn": 10,
+   "tokensOut": 5,
+   "modelCalls": 1,
+   "reply": "Which quote or invoice is it? Give me its number."
+  },
+  {
+   "id": "S071",
+   "user": "a1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "clarify",
+   "say": "remind me to check the lamp shelf",
+   "expected": "clarify",
+   "got": "answer",
+   "intent": false,
+   "tool": "fail",
+   "filters": {
+    "checked": 0,
+    "kept": 0,
+    "lost": []
+   },
+   "numbers": {
+    "want": 0,
+    "got": 0,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [
+    "is it the right clarifying question?"
+   ],
+   "tools": [
+    "draft_reminder"
+   ],
+   "latencyMs": 133,
+   "tokensIn": 0,
+   "tokensOut": 0,
+   "modelCalls": 0,
+   "reply": "When should I remind you? For example: tomorrow at 3pm, next Friday, or 28 Nov at 9am. I will not guess a time."
+  },
+  {
+   "id": "S072",
+   "user": "a1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "clarify",
+   "say": "draft an order",
+   "expected": "clarify",
+   "got": "clarify",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 0,
+    "kept": 0,
+    "lost": []
+   },
+   "numbers": {
+    "want": 0,
+    "got": 0,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [
+    "is it the right clarifying question?"
+   ],
+   "tools": [],
+   "latencyMs": 140,
+   "tokensIn": 10,
+   "tokensOut": 5,
+   "modelCalls": 1,
+   "reply": "I draft orders one supplier at a time. Give me its vendor number, for example “draft an order for vendor ELFV01”. Which supplier is it for?"
+  },
+  {
+   "id": "S073",
+   "user": "a1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "clarify",
+   "say": "put LMP002 on order",
+   "expected": "clarify",
+   "got": "action",
+   "intent": false,
+   "tool": "fail",
+   "filters": {
+    "checked": 0,
+    "kept": 0,
+    "lost": []
+   },
+   "numbers": {
+    "want": 0,
+    "got": 0,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [
+    "is it the right clarifying question?"
+   ],
+   "tools": [
+    "draft_order"
+   ],
+   "latencyMs": 190,
+   "tokensIn": 10,
+   "tokensOut": 5,
+   "modelCalls": 1,
+   "reply": "I have drafted 1 x LMP002. Tap Add to my order and it waits on that vendor’s order until you place it. Nothing is added until you do."
+  },
+  {
+   "id": "S074",
+   "user": "a1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "clarify",
+   "say": "how much did that sell?",
+   "expected": "clarify",
+   "got": "clarify",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 0,
+    "kept": 0,
+    "lost": []
+   },
+   "numbers": {
+    "want": 0,
+    "got": 0,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [
+    "is it the right clarifying question?"
+   ],
+   "tools": [],
+   "latencyMs": 156,
+   "tokensIn": 20,
+   "tokensOut": 10,
+   "modelCalls": 2,
+   "reply": "I do not have an earlier question in this chat to carry on from. For example “sales of items starting with ELF over the last 8 weeks” or “which items are low on stock”. What would you like to look up?"
+  },
+  {
+   "id": "S075",
+   "user": "a1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "action",
+   "say": "remind me tomorrow at 9 to count the lamp bay",
+   "expected": "action",
+   "got": "action",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 0,
+    "kept": 0,
+    "lost": []
+   },
+   "numbers": {
+    "want": 0,
+    "got": 0,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "draft_reminder"
+   ],
+   "latencyMs": 154,
+   "tokensIn": 0,
+   "tokensOut": 0,
+   "modelCalls": 0,
+   "reply": "I can set this reminder: “Count the lamp bay” for Thu 22 Oct, 9:00 am. Check it, change anything you need, and tap Save. Nothing is saved until you do."
+  },
+  {
+   "id": "S076",
+   "user": "a1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "action",
+   "say": "set a reminder for next Tuesday at 2pm to ring the crate rep",
+   "expected": "action",
+   "got": "limit",
+   "intent": false,
+   "tool": "fail",
+   "filters": {
+    "checked": 0,
+    "kept": 0,
+    "lost": []
+   },
+   "numbers": {
+    "want": 0,
+    "got": 0,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [],
+   "latencyMs": 113,
+   "tokensIn": 0,
+   "tokensOut": 0,
+   "modelCalls": 0,
+   "reply": "I cannot place orders, email or ring anyone for you. I can prepare a draft order for you to review and add yourself: say “draft an order for vendor” and the vendor number, or “put 6 of ELF001 on an order”."
+  },
+  {
+   "id": "S077",
+   "user": "a1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "action",
+   "say": "put 10 of BSK002 on order",
+   "expected": "action",
+   "got": "action",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 0,
+    "kept": 0,
+    "lost": []
+   },
+   "numbers": {
+    "want": 1,
+    "got": 1,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "draft_order"
+   ],
+   "latencyMs": 183,
+   "tokensIn": 10,
+   "tokensOut": 5,
+   "modelCalls": 1,
+   "reply": "I have drafted 10 x BSK002. Tap Add to my order and it waits on that vendor’s order until you place it. Nothing is added until you do."
+  },
+  {
+   "id": "S078",
+   "user": "a1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "action",
+   "say": "order 6 of LMP003 and remind me thursday to chase it",
+   "expected": "action",
+   "got": "action",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 0,
+    "kept": 0,
+    "lost": []
+   },
+   "numbers": {
+    "want": 0,
+    "got": 0,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": false,
+   "needsHuman": [],
+   "tools": [
+    "draft_order",
+    "draft_reminder"
+   ],
+   "latencyMs": 214,
+   "tokensIn": 0,
+   "tokensOut": 0,
+   "modelCalls": 0,
+   "reply": "That is two requests, so I will take them one at a time: 1) put LMP003 on an order, 2) set the reminder. Nothing is saved until you confirm each one. I have drafted 6 x LMP003. Tap Add to my order and it waits on that vendor’s order until you place it. Nothing is added until you do. I can set this reminder: “Chase the LMP003 order” for Thu 22 Oct, 9:00 am. Check it, change anything you need, and t"
+  },
+  {
+   "id": "S079",
+   "user": "a1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "action",
+   "say": "order 14 of HNG005 and remind me monday to chase it",
+   "expected": "action",
+   "got": "action",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 0,
+    "kept": 0,
+    "lost": []
+   },
+   "numbers": {
+    "want": 0,
+    "got": 0,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": false,
+   "needsHuman": [],
+   "tools": [
+    "draft_order",
+    "draft_reminder"
+   ],
+   "latencyMs": 200,
+   "tokensIn": 0,
+   "tokensOut": 0,
+   "modelCalls": 0,
+   "reply": "That is two requests, so I will take them one at a time: 1) put HNG005 on an order, 2) set the reminder. Nothing is saved until you confirm each one. I have drafted 14 x HNG005. Tap Add to my order and it waits on that vendor’s order until you place it. Nothing is added until you do. I can set this reminder: “Chase the HNG005 order” for Mon 26 Oct, 9:00 am. Check it, change anything you need, and "
+  },
+  {
+   "id": "S080",
+   "user": "admin",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "analytics",
+   "say": "how often have the stores been using George this week?",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 0,
+    "kept": 0,
+    "lost": []
+   },
+   "numbers": {
+    "want": 0,
+    "got": 0,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "analytics_by_store"
+   ],
+   "latencyMs": 118,
+   "tokensIn": 20,
+   "tokensOut": 10,
+   "modelCalls": 2,
+   "reply": "I looked, and there is nothing recorded for that, so there is nothing to report."
+  },
+  {
+   "id": "S081",
+   "user": "admin",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "analytics",
+   "say": "app usage by store over the last month",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 0,
+    "kept": 0,
+    "lost": []
+   },
+   "numbers": {
+    "want": 0,
+    "got": 0,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "analytics_by_store"
+   ],
+   "latencyMs": 120,
+   "tokensIn": 20,
+   "tokensOut": 10,
+   "modelCalls": 2,
+   "reply": "I looked, and there is nothing recorded for that, so there is nothing to report."
+  },
+  {
+   "id": "S082",
+   "user": "a1",
+   "conversation_id": "SC01",
+   "turn": 1,
+   "category": "conversation",
+   "say": "LMP sales for the last 8 weeks",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 2,
+    "kept": 2,
+    "lost": []
+   },
+   "numbers": {
+    "want": 2,
+    "got": 2,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "sales_by_items"
+   ],
+   "latencyMs": 124,
+   "tokensIn": 10,
+   "tokensOut": 5,
+   "modelCalls": 1,
+   "reply": "Sales of items with a code starting with LMP, 24 Aug 2026 to 18 Oct 2026, 8 of 8 completed weeks: $1,518.00 net sales and 46 units across 3 items. - LMP004 Night lamp: $946.00, 22 units - LMP003 Clip lamp: $320.00, 10 units - LMP002 Floor lamp: $252.00, 14 units Data as of 18 Oct 2026."
+  },
+  {
+   "id": "S083",
+   "user": "a1",
+   "conversation_id": "SC01",
+   "turn": 2,
+   "category": "conversation",
+   "say": "actually 10 weeks",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 2,
+    "kept": 2,
+    "lost": []
+   },
+   "numbers": {
+    "want": 2,
+    "got": 2,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "sales_by_items"
+   ],
+   "latencyMs": 162,
+   "tokensIn": 20,
+   "tokensOut": 10,
+   "modelCalls": 2,
+   "reply": "Sales of items with a code starting with LMP, 10 Aug 2026 to 18 Oct 2026, 10 of 10 completed weeks: $1,913.00 net sales and 61 units across 3 items. - LMP004 Night lamp: $1,161.00, 27 units - LMP002 Floor lamp: $432.00, 24 units - LMP003 Clip lamp: $320.00, 10 units Data as of 18 Oct 2026."
+  },
+  {
+   "id": "S084",
+   "user": "a1",
+   "conversation_id": "SC01",
+   "turn": 3,
+   "category": "conversation",
+   "say": "only those with fewer than 8 on hand",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 3,
+    "kept": 3,
+    "lost": []
+   },
+   "numbers": {
+    "want": 2,
+    "got": 2,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "sales_by_items"
+   ],
+   "latencyMs": 126,
+   "tokensIn": 20,
+   "tokensOut": 10,
+   "modelCalls": 2,
+   "reply": "Sales of items with a code starting with LMP and fewer than 8 on hand, 10 Aug 2026 to 18 Oct 2026, 10 of 10 completed weeks: $1,593.00 net sales and 51 units across 2 items. - LMP004 Night lamp: $1,161.00, 27 units - LMP002 Floor lamp: $432.00, 24 units Data as of 18 Oct 2026."
+  },
+  {
+   "id": "S085",
+   "user": "a1",
+   "conversation_id": "SC01",
+   "turn": 4,
+   "category": "conversation",
+   "say": "exclude anything on order",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 4,
+    "kept": 4,
+    "lost": []
+   },
+   "numbers": {
+    "want": 2,
+    "got": 2,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "sales_by_items"
+   ],
+   "latencyMs": 113,
+   "tokensIn": 20,
+   "tokensOut": 10,
+   "modelCalls": 2,
+   "reply": "Sales of items with a code starting with LMP and fewer than 8 on hand and nothing on order, 10 Aug 2026 to 18 Oct 2026, 10 of 10 completed weeks: $432.00 net sales and 24 units across 1 item. - LMP002 Floor lamp: $432.00, 24 units Data as of 18 Oct 2026."
+  },
+  {
+   "id": "S086",
+   "user": "a1",
+   "conversation_id": "SC02",
+   "turn": 1,
+   "category": "conversation",
+   "say": "how did the HNG range do over 4 weeks?",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 2,
+    "kept": 2,
+    "lost": []
+   },
+   "numbers": {
+    "want": 2,
+    "got": 2,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "sales_by_items"
+   ],
+   "latencyMs": 144,
+   "tokensIn": 10,
+   "tokensOut": 5,
+   "modelCalls": 1,
+   "reply": "Sales of items with a code starting with HNG, 21 Sep 2026 to 18 Oct 2026, 4 of 4 completed weeks: $3,990.00 net sales and 73 units across 6 items. - HNG005 Skirt hanger: $1,023.00, 11 units - HNG001 Velvet hanger: $888.00, 12 units - HNG003 Trouser hanger: $780.00, 13 units - HNG006 Metal hanger: $671.00, 11 units - HNG002 Wooden hanger: $368.00, 16 units Largest first; the totals include every ma"
+  },
+  {
+   "id": "S087",
+   "user": "a1",
+   "conversation_id": "SC02",
+   "turn": 2,
+   "category": "conversation",
+   "say": "make it 5 weeks instead",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 2,
+    "kept": 2,
+    "lost": []
+   },
+   "numbers": {
+    "want": 2,
+    "got": 2,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "sales_by_items"
+   ],
+   "latencyMs": 109,
+   "tokensIn": 20,
+   "tokensOut": 10,
+   "modelCalls": 2,
+   "reply": "Sales of items with a code starting with HNG, 14 Sep 2026 to 18 Oct 2026, 5 of 5 completed weeks: $4,732.00 net sales and 90 units across 6 items. - HNG003 Trouser hanger: $1,140.00, 19 units - HNG001 Velvet hanger: $1,036.00, 14 units - HNG005 Skirt hanger: $1,023.00, 11 units - HNG006 Metal hanger: $671.00, 11 units - HNG004 Kids hanger: $494.00, 19 units Largest first; the totals include every "
+  },
+  {
+   "id": "S088",
+   "user": "a1",
+   "conversation_id": "SC02",
+   "turn": 3,
+   "category": "conversation",
+   "say": "just the ones under 6 in stock",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 3,
+    "kept": 3,
+    "lost": []
+   },
+   "numbers": {
+    "want": 2,
+    "got": 2,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "sales_by_items"
+   ],
+   "latencyMs": 156,
+   "tokensIn": 20,
+   "tokensOut": 10,
+   "modelCalls": 2,
+   "reply": "Sales of items with a code starting with HNG and fewer than 6 on hand, 14 Sep 2026 to 18 Oct 2026, 5 of 5 completed weeks: $2,569.00 net sales and 60 units across 4 items. - HNG001 Velvet hanger: $1,036.00, 14 units - HNG006 Metal hanger: $671.00, 11 units - HNG004 Kids hanger: $494.00, 19 units - HNG002 Wooden hanger: $368.00, 16 units Data as of 18 Oct 2026."
+  },
+  {
+   "id": "S089",
+   "user": "a1",
+   "conversation_id": "SC03",
+   "turn": 1,
+   "category": "conversation",
+   "say": "what did items starting with LMP take in the past 8 weeks",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 2,
+    "kept": 2,
+    "lost": []
+   },
+   "numbers": {
+    "want": 2,
+    "got": 2,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "sales_by_items"
+   ],
+   "latencyMs": 134,
+   "tokensIn": 10,
+   "tokensOut": 5,
+   "modelCalls": 1,
+   "reply": "Sales of items with a code starting with LMP, 24 Aug 2026 to 18 Oct 2026, 8 of 8 completed weeks: $1,518.00 net sales and 46 units across 3 items. - LMP004 Night lamp: $946.00, 22 units - LMP003 Clip lamp: $320.00, 10 units - LMP002 Floor lamp: $252.00, 14 units Data as of 18 Oct 2026."
+  },
+  {
+   "id": "S090",
+   "user": "a1",
+   "conversation_id": "SC03",
+   "turn": 2,
+   "category": "conversation",
+   "say": "no, use the last 5 weeks",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 2,
+    "kept": 2,
+    "lost": []
+   },
+   "numbers": {
+    "want": 2,
+    "got": 2,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "sales_by_items"
+   ],
+   "latencyMs": 119,
+   "tokensIn": 20,
+   "tokensOut": 10,
+   "modelCalls": 2,
+   "reply": "Sales of items with a code starting with LMP, 14 Sep 2026 to 18 Oct 2026, 5 of 5 completed weeks: $1,110.00 net sales and 36 units across 3 items. - LMP004 Night lamp: $602.00, 14 units - LMP003 Clip lamp: $256.00, 8 units - LMP002 Floor lamp: $252.00, 14 units Data as of 18 Oct 2026."
+  },
+  {
+   "id": "S091",
+   "user": "a1",
+   "conversation_id": "SC03",
+   "turn": 3,
+   "category": "conversation",
+   "say": "limit it to items with less than 9 on hand",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 3,
+    "kept": 3,
+    "lost": []
+   },
+   "numbers": {
+    "want": 2,
+    "got": 2,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "sales_by_items"
+   ],
+   "latencyMs": 165,
+   "tokensIn": 20,
+   "tokensOut": 10,
+   "modelCalls": 2,
+   "reply": "Sales of items with a code starting with LMP and fewer than 9 on hand, 14 Sep 2026 to 18 Oct 2026, 5 of 5 completed weeks: $854.00 net sales and 28 units across 2 items. - LMP004 Night lamp: $602.00, 14 units - LMP002 Floor lamp: $252.00, 14 units Data as of 18 Oct 2026."
+  },
+  {
+   "id": "S092",
+   "user": "a1",
+   "conversation_id": "SC03",
+   "turn": 4,
+   "category": "conversation",
+   "say": "not the ones on order",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 4,
+    "kept": 4,
+    "lost": []
+   },
+   "numbers": {
+    "want": 2,
+    "got": 2,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "sales_by_items"
+   ],
+   "latencyMs": 106,
+   "tokensIn": 20,
+   "tokensOut": 10,
+   "modelCalls": 2,
+   "reply": "Sales of items with a code starting with LMP and fewer than 9 on hand and nothing on order, 14 Sep 2026 to 18 Oct 2026, 5 of 5 completed weeks: $252.00 net sales and 14 units across 1 item. - LMP002 Floor lamp: $252.00, 14 units Data as of 18 Oct 2026."
+  },
+  {
+   "id": "S093",
+   "user": "b1",
+   "conversation_id": "SC04",
+   "turn": 1,
+   "category": "conversation",
+   "say": "LMP sales for the last 4 weeks",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 2,
+    "kept": 2,
+    "lost": []
+   },
+   "numbers": {
+    "want": 2,
+    "got": 2,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "sales_by_items"
+   ],
+   "latencyMs": 141,
+   "tokensIn": 10,
+   "tokensOut": 5,
+   "modelCalls": 1,
+   "reply": "Sales of items with a code starting with LMP, 21 Sep 2026 to 18 Oct 2026, 4 of 4 completed weeks: $1,157.00 net sales and 36 units across 3 items. - LMP004 Night lamp: $731.00, 17 units - LMP002 Floor lamp: $234.00, 13 units - LMP003 Clip lamp: $192.00, 6 units Data as of 18 Oct 2026."
+  },
+  {
+   "id": "S094",
+   "user": "b1",
+   "conversation_id": "SC04",
+   "turn": 2,
+   "category": "conversation",
+   "say": "actually 12 weeks",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 2,
+    "kept": 2,
+    "lost": []
+   },
+   "numbers": {
+    "want": 2,
+    "got": 2,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "sales_by_items"
+   ],
+   "latencyMs": 107,
+   "tokensIn": 20,
+   "tokensOut": 10,
+   "modelCalls": 2,
+   "reply": "Sales of items with a code starting with LMP, 27 Jul 2026 to 18 Oct 2026, 12 of 12 completed weeks: $2,830.00 net sales and 96 units across 3 items. - LMP004 Night lamp: $1,462.00, 34 units - LMP002 Floor lamp: $792.00, 44 units - LMP003 Clip lamp: $576.00, 18 units Data as of 18 Oct 2026."
+  },
+  {
+   "id": "S095",
+   "user": "b1",
+   "conversation_id": "SC04",
+   "turn": 3,
+   "category": "conversation",
+   "say": "only those with fewer than 8 on hand",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 3,
+    "kept": 3,
+    "lost": []
+   },
+   "numbers": {
+    "want": 2,
+    "got": 2,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "sales_by_items"
+   ],
+   "latencyMs": 107,
+   "tokensIn": 20,
+   "tokensOut": 10,
+   "modelCalls": 2,
+   "reply": "Sales of items with a code starting with LMP and fewer than 8 on hand, 27 Jul 2026 to 18 Oct 2026, 12 of 12 completed weeks: $1,368.00 net sales and 62 units across 2 items. - LMP002 Floor lamp: $792.00, 44 units - LMP003 Clip lamp: $576.00, 18 units Data as of 18 Oct 2026."
+  },
+  {
+   "id": "S096",
+   "user": "a1",
+   "conversation_id": "SC05",
+   "turn": 1,
+   "category": "conversation",
+   "say": "how did the HNG range do over 6 weeks?",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 2,
+    "kept": 2,
+    "lost": []
+   },
+   "numbers": {
+    "want": 2,
+    "got": 2,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "sales_by_items"
+   ],
+   "latencyMs": 180,
+   "tokensIn": 10,
+   "tokensOut": 5,
+   "modelCalls": 1,
+   "reply": "Sales of items with a code starting with HNG, 7 Sep 2026 to 18 Oct 2026, 6 of 6 completed weeks: $6,603.00 net sales and 123 units across 6 items. - HNG001 Velvet hanger: $1,702.00, 23 units - HNG003 Trouser hanger: $1,620.00, 27 units - HNG005 Skirt hanger: $1,209.00, 13 units - HNG006 Metal hanger: $976.00, 16 units - HNG004 Kids hanger: $728.00, 28 units Largest first; the totals include every "
+  },
+  {
+   "id": "S097",
+   "user": "a1",
+   "conversation_id": "SC05",
+   "turn": 2,
+   "category": "conversation",
+   "say": "make it 10 weeks instead",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 2,
+    "kept": 2,
+    "lost": []
+   },
+   "numbers": {
+    "want": 2,
+    "got": 2,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "sales_by_items"
+   ],
+   "latencyMs": 108,
+   "tokensIn": 20,
+   "tokensOut": 10,
+   "modelCalls": 2,
+   "reply": "Sales of items with a code starting with HNG, 10 Aug 2026 to 18 Oct 2026, 10 of 10 completed weeks: $10,231.00 net sales and 191 units across 6 items. - HNG003 Trouser hanger: $2,880.00, 48 units - HNG005 Skirt hanger: $1,953.00, 21 units - HNG001 Velvet hanger: $1,924.00, 26 units - HNG006 Metal hanger: $1,830.00, 30 units - HNG004 Kids hanger: $1,092.00, 42 units Largest first; the totals includ"
+  },
+  {
+   "id": "S098",
+   "user": "a1",
+   "conversation_id": "SC05",
+   "turn": 3,
+   "category": "conversation",
+   "say": "just the ones under 9 in stock",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 3,
+    "kept": 3,
+    "lost": []
+   },
+   "numbers": {
+    "want": 2,
+    "got": 2,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "sales_by_items"
+   ],
+   "latencyMs": 153,
+   "tokensIn": 20,
+   "tokensOut": 10,
+   "modelCalls": 2,
+   "reply": "Sales of items with a code starting with HNG and fewer than 9 on hand, 10 Aug 2026 to 18 Oct 2026, 10 of 10 completed weeks: $8,278.00 net sales and 170 units across 5 items. - HNG003 Trouser hanger: $2,880.00, 48 units - HNG001 Velvet hanger: $1,924.00, 26 units - HNG006 Metal hanger: $1,830.00, 30 units - HNG004 Kids hanger: $1,092.00, 42 units - HNG002 Wooden hanger: $552.00, 24 units Data as o"
+  },
+  {
+   "id": "S099",
+   "user": "a1",
+   "conversation_id": "SC05",
+   "turn": 4,
+   "category": "conversation",
+   "say": "leave out what is already on order",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 4,
+    "kept": 4,
+    "lost": []
+   },
+   "numbers": {
+    "want": 2,
+    "got": 2,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "sales_by_items"
+   ],
+   "latencyMs": 109,
+   "tokensIn": 20,
+   "tokensOut": 10,
+   "modelCalls": 2,
+   "reply": "Sales of items with a code starting with HNG and fewer than 9 on hand and nothing on order, 10 Aug 2026 to 18 Oct 2026, 10 of 10 completed weeks: $5,398.00 net sales and 122 units across 4 items. - HNG001 Velvet hanger: $1,924.00, 26 units - HNG006 Metal hanger: $1,830.00, 30 units - HNG004 Kids hanger: $1,092.00, 42 units - HNG002 Wooden hanger: $552.00, 24 units Data as of 18 Oct 2026."
+  },
+  {
+   "id": "S100",
+   "user": "a1",
+   "conversation_id": "SC06",
+   "turn": 1,
+   "category": "conversation",
+   "say": "what did items starting with CRT take in the past 6 weeks",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 2,
+    "kept": 2,
+    "lost": []
+   },
+   "numbers": {
+    "want": 2,
+    "got": 2,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "sales_by_items"
+   ],
+   "latencyMs": 133,
+   "tokensIn": 10,
+   "tokensOut": 5,
+   "modelCalls": 1,
+   "reply": "Sales of items with a code starting with CRT, 7 Sep 2026 to 18 Oct 2026, 6 of 6 completed weeks: $5,775.00 net sales and 93 units across 4 items. - CRT002 Storage crate large: $2,275.00, 25 units - CRT003 Crate lid grey: $1,725.00, 25 units - CRT001 Storage crate small: $1,007.00, 19 units - CRT004 Stackable crate: $768.00, 24 units Data as of 18 Oct 2026."
+  },
+  {
+   "id": "S101",
+   "user": "a1",
+   "conversation_id": "SC06",
+   "turn": 2,
+   "category": "conversation",
+   "say": "no, use the last 10 weeks",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 2,
+    "kept": 2,
+    "lost": []
+   },
+   "numbers": {
+    "want": 2,
+    "got": 2,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "sales_by_items"
+   ],
+   "latencyMs": 131,
+   "tokensIn": 20,
+   "tokensOut": 10,
+   "modelCalls": 2,
+   "reply": "Sales of items with a code starting with CRT, 10 Aug 2026 to 18 Oct 2026, 10 of 10 completed weeks: $9,046.00 net sales and 145 units across 4 items. - CRT002 Storage crate large: $3,640.00, 40 units - CRT003 Crate lid grey: $2,484.00, 36 units - CRT001 Storage crate small: $1,802.00, 34 units - CRT004 Stackable crate: $1,120.00, 35 units Data as of 18 Oct 2026."
+  },
+  {
+   "id": "S102",
+   "user": "a1",
+   "conversation_id": "SC06",
+   "turn": 3,
+   "category": "conversation",
+   "say": "limit it to items with less than 4 on hand",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 3,
+    "kept": 3,
+    "lost": []
+   },
+   "numbers": {
+    "want": 2,
+    "got": 2,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "sales_by_items"
+   ],
+   "latencyMs": 115,
+   "tokensIn": 20,
+   "tokensOut": 10,
+   "modelCalls": 2,
+   "reply": "Sales of items with a code starting with CRT and fewer than 4 on hand, 10 Aug 2026 to 18 Oct 2026, 10 of 10 completed weeks: $1,802.00 net sales and 34 units across 1 item. - CRT001 Storage crate small: $1,802.00, 34 units Data as of 18 Oct 2026."
+  },
+  {
+   "id": "S103",
+   "user": "a1",
+   "conversation_id": "SC07",
+   "turn": 1,
+   "category": "conversation",
+   "say": "HNG sales for the last 4 weeks",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 2,
+    "kept": 2,
+    "lost": []
+   },
+   "numbers": {
+    "want": 2,
+    "got": 2,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "sales_by_items"
+   ],
+   "latencyMs": 153,
+   "tokensIn": 10,
+   "tokensOut": 5,
+   "modelCalls": 1,
+   "reply": "Sales of items with a code starting with HNG, 21 Sep 2026 to 18 Oct 2026, 4 of 4 completed weeks: $3,990.00 net sales and 73 units across 6 items. - HNG005 Skirt hanger: $1,023.00, 11 units - HNG001 Velvet hanger: $888.00, 12 units - HNG003 Trouser hanger: $780.00, 13 units - HNG006 Metal hanger: $671.00, 11 units - HNG002 Wooden hanger: $368.00, 16 units Largest first; the totals include every ma"
+  },
+  {
+   "id": "S104",
+   "user": "a1",
+   "conversation_id": "SC07",
+   "turn": 2,
+   "category": "conversation",
+   "say": "actually 12 weeks",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 2,
+    "kept": 2,
+    "lost": []
+   },
+   "numbers": {
+    "want": 2,
+    "got": 2,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "sales_by_items"
+   ],
+   "latencyMs": 110,
+   "tokensIn": 20,
+   "tokensOut": 10,
+   "modelCalls": 2,
+   "reply": "Sales of items with a code starting with HNG, 27 Jul 2026 to 18 Oct 2026, 12 of 12 completed weeks: $11,793.00 net sales and 218 units across 6 items. - HNG003 Trouser hanger: $2,880.00, 48 units - HNG001 Velvet hanger: $2,590.00, 35 units - HNG006 Metal hanger: $2,257.00, 37 units - HNG005 Skirt hanger: $2,232.00, 24 units - HNG004 Kids hanger: $1,144.00, 44 units Largest first; the totals includ"
+  },
+  {
+   "id": "S105",
+   "user": "a1",
+   "conversation_id": "SC07",
+   "turn": 3,
+   "category": "conversation",
+   "say": "only those with fewer than 9 on hand",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 3,
+    "kept": 3,
+    "lost": []
+   },
+   "numbers": {
+    "want": 2,
+    "got": 2,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "sales_by_items"
+   ],
+   "latencyMs": 161,
+   "tokensIn": 20,
+   "tokensOut": 10,
+   "modelCalls": 2,
+   "reply": "Sales of items with a code starting with HNG and fewer than 9 on hand, 27 Jul 2026 to 18 Oct 2026, 12 of 12 completed weeks: $9,561.00 net sales and 194 units across 5 items. - HNG003 Trouser hanger: $2,880.00, 48 units - HNG001 Velvet hanger: $2,590.00, 35 units - HNG006 Metal hanger: $2,257.00, 37 units - HNG004 Kids hanger: $1,144.00, 44 units - HNG002 Wooden hanger: $690.00, 30 units Data as o"
+  },
+  {
+   "id": "S106",
+   "user": "a1",
+   "conversation_id": "SC07",
+   "turn": 4,
+   "category": "conversation",
+   "say": "exclude anything on order",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 4,
+    "kept": 4,
+    "lost": []
+   },
+   "numbers": {
+    "want": 2,
+    "got": 2,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "sales_by_items"
+   ],
+   "latencyMs": 115,
+   "tokensIn": 20,
+   "tokensOut": 10,
+   "modelCalls": 2,
+   "reply": "Sales of items with a code starting with HNG and fewer than 9 on hand and nothing on order, 27 Jul 2026 to 18 Oct 2026, 12 of 12 completed weeks: $6,681.00 net sales and 146 units across 4 items. - HNG001 Velvet hanger: $2,590.00, 35 units - HNG006 Metal hanger: $2,257.00, 37 units - HNG004 Kids hanger: $1,144.00, 44 units - HNG002 Wooden hanger: $690.00, 30 units Data as of 18 Oct 2026."
+  },
+  {
+   "id": "S107",
+   "user": "b1",
+   "conversation_id": "SC08",
+   "turn": 1,
+   "category": "conversation",
+   "say": "how did the BSK range do over 8 weeks?",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 2,
+    "kept": 2,
+    "lost": []
+   },
+   "numbers": {
+    "want": 2,
+    "got": 2,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "sales_by_items"
+   ],
+   "latencyMs": 140,
+   "tokensIn": 10,
+   "tokensOut": 5,
+   "modelCalls": 1,
+   "reply": "Sales of items with a code starting with BSK, 24 Aug 2026 to 18 Oct 2026, 8 of 8 completed weeks: $7,519.00 net sales and 96 units across 3 items. - BSK004 Wire basket: $3,784.00, 43 units - BSK001 Wicker basket: $2,565.00, 27 units - BSK002 Laundry basket: $1,170.00, 26 units Data as of 18 Oct 2026."
+  },
+  {
+   "id": "S108",
+   "user": "b1",
+   "conversation_id": "SC08",
+   "turn": 2,
+   "category": "conversation",
+   "say": "make it 10 weeks instead",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 2,
+    "kept": 2,
+    "lost": []
+   },
+   "numbers": {
+    "want": 2,
+    "got": 2,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "sales_by_items"
+   ],
+   "latencyMs": 135,
+   "tokensIn": 20,
+   "tokensOut": 10,
+   "modelCalls": 2,
+   "reply": "Sales of items with a code starting with BSK, 10 Aug 2026 to 18 Oct 2026, 10 of 10 completed weeks: $8,811.00 net sales and 115 units across 3 items. - BSK004 Wire basket: $4,576.00, 52 units - BSK001 Wicker basket: $2,660.00, 28 units - BSK002 Laundry basket: $1,575.00, 35 units Data as of 18 Oct 2026."
+  },
+  {
+   "id": "S109",
+   "user": "b1",
+   "conversation_id": "SC08",
+   "turn": 3,
+   "category": "conversation",
+   "say": "just the ones under 8 in stock",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 3,
+    "kept": 3,
+    "lost": []
+   },
+   "numbers": {
+    "want": 2,
+    "got": 2,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "sales_by_items"
+   ],
+   "latencyMs": 100,
+   "tokensIn": 20,
+   "tokensOut": 10,
+   "modelCalls": 2,
+   "reply": "Sales of items with a code starting with BSK and fewer than 8 on hand, 10 Aug 2026 to 18 Oct 2026, 10 of 10 completed weeks: $4,235.00 net sales and 63 units across 2 items. - BSK001 Wicker basket: $2,660.00, 28 units - BSK002 Laundry basket: $1,575.00, 35 units Data as of 18 Oct 2026."
+  },
+  {
+   "id": "S110",
+   "user": "a1",
+   "conversation_id": "SC09",
+   "turn": 1,
+   "category": "conversation",
+   "say": "what did items starting with LMP take in the past 4 weeks",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 2,
+    "kept": 2,
+    "lost": []
+   },
+   "numbers": {
+    "want": 2,
+    "got": 2,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "sales_by_items"
+   ],
+   "latencyMs": 155,
+   "tokensIn": 10,
+   "tokensOut": 5,
+   "modelCalls": 1,
+   "reply": "Sales of items with a code starting with LMP, 21 Sep 2026 to 18 Oct 2026, 4 of 4 completed weeks: $497.00 net sales and 16 units across 3 items. - LMP004 Night lamp: $215.00, 5 units - LMP003 Clip lamp: $192.00, 6 units - LMP002 Floor lamp: $90.00, 5 units Data as of 18 Oct 2026."
+  },
+  {
+   "id": "S111",
+   "user": "a1",
+   "conversation_id": "SC09",
+   "turn": 2,
+   "category": "conversation",
+   "say": "no, use the last 5 weeks",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 2,
+    "kept": 2,
+    "lost": []
+   },
+   "numbers": {
+    "want": 2,
+    "got": 2,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "sales_by_items"
+   ],
+   "latencyMs": 90,
+   "tokensIn": 20,
+   "tokensOut": 10,
+   "modelCalls": 2,
+   "reply": "Sales of items with a code starting with LMP, 14 Sep 2026 to 18 Oct 2026, 5 of 5 completed weeks: $1,110.00 net sales and 36 units across 3 items. - LMP004 Night lamp: $602.00, 14 units - LMP003 Clip lamp: $256.00, 8 units - LMP002 Floor lamp: $252.00, 14 units Data as of 18 Oct 2026."
+  },
+  {
+   "id": "S112",
+   "user": "a1",
+   "conversation_id": "SC09",
+   "turn": 3,
+   "category": "conversation",
+   "say": "limit it to items with less than 9 on hand",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 3,
+    "kept": 3,
+    "lost": []
+   },
+   "numbers": {
+    "want": 2,
+    "got": 2,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "sales_by_items"
+   ],
+   "latencyMs": 130,
+   "tokensIn": 20,
+   "tokensOut": 10,
+   "modelCalls": 2,
+   "reply": "Sales of items with a code starting with LMP and fewer than 9 on hand, 14 Sep 2026 to 18 Oct 2026, 5 of 5 completed weeks: $854.00 net sales and 28 units across 2 items. - LMP004 Night lamp: $602.00, 14 units - LMP002 Floor lamp: $252.00, 14 units Data as of 18 Oct 2026."
+  },
+  {
+   "id": "S113",
+   "user": "a1",
+   "conversation_id": "SC09",
+   "turn": 4,
+   "category": "conversation",
+   "say": "not the ones on order",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 4,
+    "kept": 4,
+    "lost": []
+   },
+   "numbers": {
+    "want": 2,
+    "got": 2,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "sales_by_items"
+   ],
+   "latencyMs": 129,
+   "tokensIn": 20,
+   "tokensOut": 10,
+   "modelCalls": 2,
+   "reply": "Sales of items with a code starting with LMP and fewer than 9 on hand and nothing on order, 14 Sep 2026 to 18 Oct 2026, 5 of 5 completed weeks: $252.00 net sales and 14 units across 1 item. - LMP002 Floor lamp: $252.00, 14 units Data as of 18 Oct 2026."
+  },
+  {
+   "id": "S114",
+   "user": "a1",
+   "conversation_id": "SC10",
+   "turn": 1,
+   "category": "conversation",
+   "say": "LMP sales for the last 8 weeks",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 2,
+    "kept": 2,
+    "lost": []
+   },
+   "numbers": {
+    "want": 2,
+    "got": 2,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "sales_by_items"
+   ],
+   "latencyMs": 105,
+   "tokensIn": 10,
+   "tokensOut": 5,
+   "modelCalls": 1,
+   "reply": "Sales of items with a code starting with LMP, 24 Aug 2026 to 18 Oct 2026, 8 of 8 completed weeks: $1,518.00 net sales and 46 units across 3 items. - LMP004 Night lamp: $946.00, 22 units - LMP003 Clip lamp: $320.00, 10 units - LMP002 Floor lamp: $252.00, 14 units Data as of 18 Oct 2026."
+  },
+  {
+   "id": "S115",
+   "user": "a1",
+   "conversation_id": "SC10",
+   "turn": 2,
+   "category": "conversation",
+   "say": "actually 12 weeks",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 2,
+    "kept": 2,
+    "lost": []
+   },
+   "numbers": {
+    "want": 2,
+    "got": 2,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "sales_by_items"
+   ],
+   "latencyMs": 169,
+   "tokensIn": 20,
+   "tokensOut": 10,
+   "modelCalls": 2,
+   "reply": "Sales of items with a code starting with LMP, 27 Jul 2026 to 18 Oct 2026, 12 of 12 completed weeks: $2,492.00 net sales and 76 units across 3 items. - LMP004 Night lamp: $1,548.00, 36 units - LMP003 Clip lamp: $512.00, 16 units - LMP002 Floor lamp: $432.00, 24 units Data as of 18 Oct 2026."
+  },
+  {
+   "id": "S116",
+   "user": "a1",
+   "conversation_id": "SC10",
+   "turn": 3,
+   "category": "conversation",
+   "say": "only those with fewer than 6 on hand",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 3,
+    "kept": 3,
+    "lost": []
+   },
+   "numbers": {
+    "want": 2,
+    "got": 2,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "sales_by_items"
+   ],
+   "latencyMs": 154,
+   "tokensIn": 20,
+   "tokensOut": 10,
+   "modelCalls": 2,
+   "reply": "Sales of items with a code starting with LMP and fewer than 6 on hand, 27 Jul 2026 to 18 Oct 2026, 12 of 12 completed weeks: $432.00 net sales and 24 units across 1 item. - LMP002 Floor lamp: $432.00, 24 units Data as of 18 Oct 2026."
+  },
+  {
+   "id": "S117",
+   "user": "a1",
+   "conversation_id": "SC11",
+   "turn": 1,
+   "category": "conversation",
+   "say": "how did the LMP range do over 8 weeks?",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 2,
+    "kept": 2,
+    "lost": []
+   },
+   "numbers": {
+    "want": 2,
+    "got": 2,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "sales_by_items"
+   ],
+   "latencyMs": 262,
+   "tokensIn": 10,
+   "tokensOut": 5,
+   "modelCalls": 1,
+   "reply": "Sales of items with a code starting with LMP, 24 Aug 2026 to 18 Oct 2026, 8 of 8 completed weeks: $1,518.00 net sales and 46 units across 3 items. - LMP004 Night lamp: $946.00, 22 units - LMP003 Clip lamp: $320.00, 10 units - LMP002 Floor lamp: $252.00, 14 units Data as of 18 Oct 2026."
+  },
+  {
+   "id": "S118",
+   "user": "a1",
+   "conversation_id": "SC11",
+   "turn": 2,
+   "category": "conversation",
+   "say": "make it 5 weeks instead",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 2,
+    "kept": 2,
+    "lost": []
+   },
+   "numbers": {
+    "want": 2,
+    "got": 2,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "sales_by_items"
+   ],
+   "latencyMs": 198,
+   "tokensIn": 20,
+   "tokensOut": 10,
+   "modelCalls": 2,
+   "reply": "Sales of items with a code starting with LMP, 14 Sep 2026 to 18 Oct 2026, 5 of 5 completed weeks: $1,110.00 net sales and 36 units across 3 items. - LMP004 Night lamp: $602.00, 14 units - LMP003 Clip lamp: $256.00, 8 units - LMP002 Floor lamp: $252.00, 14 units Data as of 18 Oct 2026."
+  },
+  {
+   "id": "S119",
+   "user": "a1",
+   "conversation_id": "SC11",
+   "turn": 3,
+   "category": "conversation",
+   "say": "just the ones under 8 in stock",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 3,
+    "kept": 3,
+    "lost": []
+   },
+   "numbers": {
+    "want": 2,
+    "got": 2,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "sales_by_items"
+   ],
+   "latencyMs": 152,
+   "tokensIn": 20,
+   "tokensOut": 10,
+   "modelCalls": 2,
+   "reply": "Sales of items with a code starting with LMP and fewer than 8 on hand, 14 Sep 2026 to 18 Oct 2026, 5 of 5 completed weeks: $854.00 net sales and 28 units across 2 items. - LMP004 Night lamp: $602.00, 14 units - LMP002 Floor lamp: $252.00, 14 units Data as of 18 Oct 2026."
+  },
+  {
+   "id": "S120",
+   "user": "a1",
+   "conversation_id": "SC11",
+   "turn": 4,
+   "category": "conversation",
+   "say": "leave out what is already on order",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 4,
+    "kept": 4,
+    "lost": []
+   },
+   "numbers": {
+    "want": 2,
+    "got": 2,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "sales_by_items"
+   ],
+   "latencyMs": 138,
+   "tokensIn": 20,
+   "tokensOut": 10,
+   "modelCalls": 2,
+   "reply": "Sales of items with a code starting with LMP and fewer than 8 on hand and nothing on order, 14 Sep 2026 to 18 Oct 2026, 5 of 5 completed weeks: $252.00 net sales and 14 units across 1 item. - LMP002 Floor lamp: $252.00, 14 units Data as of 18 Oct 2026."
+  },
+  {
+   "id": "S121",
+   "user": "b1",
+   "conversation_id": "SC12",
+   "turn": 1,
+   "category": "conversation",
+   "say": "what did items starting with LMP take in the past 6 weeks",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 2,
+    "kept": 2,
+    "lost": []
+   },
+   "numbers": {
+    "want": 2,
+    "got": 2,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "sales_by_items"
+   ],
+   "latencyMs": 134,
+   "tokensIn": 10,
+   "tokensOut": 5,
+   "modelCalls": 1,
+   "reply": "Sales of items with a code starting with LMP, 7 Sep 2026 to 18 Oct 2026, 6 of 6 completed weeks: $1,283.00 net sales and 43 units across 3 items. - LMP004 Night lamp: $731.00, 17 units - LMP002 Floor lamp: $360.00, 20 units - LMP003 Clip lamp: $192.00, 6 units Data as of 18 Oct 2026."
+  },
+  {
+   "id": "S122",
+   "user": "b1",
+   "conversation_id": "SC12",
+   "turn": 2,
+   "category": "conversation",
+   "say": "no, use the last 10 weeks",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 2,
+    "kept": 2,
+    "lost": []
+   },
+   "numbers": {
+    "want": 2,
+    "got": 2,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "sales_by_items"
+   ],
+   "latencyMs": 115,
+   "tokensIn": 20,
+   "tokensOut": 10,
+   "modelCalls": 2,
+   "reply": "Sales of items with a code starting with LMP, 10 Aug 2026 to 18 Oct 2026, 10 of 10 completed weeks: $1,967.00 net sales and 70 units across 3 items. - LMP004 Night lamp: $903.00, 21 units - LMP002 Floor lamp: $648.00, 36 units - LMP003 Clip lamp: $416.00, 13 units Data as of 18 Oct 2026."
+  },
+  {
+   "id": "S123",
+   "user": "b1",
+   "conversation_id": "SC12",
+   "turn": 3,
+   "category": "conversation",
+   "say": "limit it to items with less than 4 on hand",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 3,
+    "kept": 3,
+    "lost": []
+   },
+   "numbers": {
+    "want": 2,
+    "got": 2,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "sales_by_items"
+   ],
+   "latencyMs": 151,
+   "tokensIn": 20,
+   "tokensOut": 10,
+   "modelCalls": 2,
+   "reply": "Sales of items with a code starting with LMP and fewer than 4 on hand, 10 Aug 2026 to 18 Oct 2026, 10 of 10 completed weeks: $416.00 net sales and 13 units across 1 item. - LMP003 Clip lamp: $416.00, 13 units Data as of 18 Oct 2026."
+  },
+  {
+   "id": "S124",
+   "user": "a1",
+   "conversation_id": "SC13",
+   "turn": 1,
+   "category": "conversation",
+   "say": "LMP sales for the last 6 weeks",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 2,
+    "kept": 2,
+    "lost": []
+   },
+   "numbers": {
+    "want": 2,
+    "got": 2,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "sales_by_items"
+   ],
+   "latencyMs": 129,
+   "tokensIn": 10,
+   "tokensOut": 5,
+   "modelCalls": 1,
+   "reply": "Sales of items with a code starting with LMP, 7 Sep 2026 to 18 Oct 2026, 6 of 6 completed weeks: $1,454.00 net sales and 44 units across 3 items. - LMP004 Night lamp: $946.00, 22 units - LMP003 Clip lamp: $256.00, 8 units - LMP002 Floor lamp: $252.00, 14 units Data as of 18 Oct 2026."
+  },
+  {
+   "id": "S125",
+   "user": "a1",
+   "conversation_id": "SC13",
+   "turn": 2,
+   "category": "conversation",
+   "say": "actually 12 weeks",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 2,
+    "kept": 2,
+    "lost": []
+   },
+   "numbers": {
+    "want": 2,
+    "got": 2,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "sales_by_items"
+   ],
+   "latencyMs": 139,
+   "tokensIn": 20,
+   "tokensOut": 10,
+   "modelCalls": 2,
+   "reply": "Sales of items with a code starting with LMP, 27 Jul 2026 to 18 Oct 2026, 12 of 12 completed weeks: $2,492.00 net sales and 76 units across 3 items. - LMP004 Night lamp: $1,548.00, 36 units - LMP003 Clip lamp: $512.00, 16 units - LMP002 Floor lamp: $432.00, 24 units Data as of 18 Oct 2026."
+  },
+  {
+   "id": "S126",
+   "user": "a1",
+   "conversation_id": "SC13",
+   "turn": 3,
+   "category": "conversation",
+   "say": "only those with fewer than 8 on hand",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 3,
+    "kept": 3,
+    "lost": []
+   },
+   "numbers": {
+    "want": 2,
+    "got": 2,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "sales_by_items"
+   ],
+   "latencyMs": 110,
+   "tokensIn": 20,
+   "tokensOut": 10,
+   "modelCalls": 2,
+   "reply": "Sales of items with a code starting with LMP and fewer than 8 on hand, 27 Jul 2026 to 18 Oct 2026, 12 of 12 completed weeks: $1,980.00 net sales and 60 units across 2 items. - LMP004 Night lamp: $1,548.00, 36 units - LMP002 Floor lamp: $432.00, 24 units Data as of 18 Oct 2026."
+  },
+  {
+   "id": "S127",
+   "user": "a1",
+   "conversation_id": "SC13",
+   "turn": 4,
+   "category": "conversation",
+   "say": "exclude anything on order",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 4,
+    "kept": 4,
+    "lost": []
+   },
+   "numbers": {
+    "want": 2,
+    "got": 2,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "sales_by_items"
+   ],
+   "latencyMs": 112,
+   "tokensIn": 20,
+   "tokensOut": 10,
+   "modelCalls": 2,
+   "reply": "Sales of items with a code starting with LMP and fewer than 8 on hand and nothing on order, 27 Jul 2026 to 18 Oct 2026, 12 of 12 completed weeks: $432.00 net sales and 24 units across 1 item. - LMP002 Floor lamp: $432.00, 24 units Data as of 18 Oct 2026."
+  },
+  {
+   "id": "S128",
+   "user": "a1",
+   "conversation_id": "SC14",
+   "turn": 1,
+   "category": "conversation",
+   "say": "how did the CRT range do over 4 weeks?",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 2,
+    "kept": 2,
+    "lost": []
+   },
+   "numbers": {
+    "want": 2,
+    "got": 2,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "sales_by_items"
+   ],
+   "latencyMs": 143,
+   "tokensIn": 10,
+   "tokensOut": 5,
+   "modelCalls": 1,
+   "reply": "Sales of items with a code starting with CRT, 21 Sep 2026 to 18 Oct 2026, 4 of 4 completed weeks: $3,612.00 net sales and 58 units across 4 items. - CRT002 Storage crate large: $1,456.00, 16 units - CRT003 Crate lid grey: $966.00, 14 units - CRT001 Storage crate small: $742.00, 14 units - CRT004 Stackable crate: $448.00, 14 units Data as of 18 Oct 2026."
+  },
+  {
+   "id": "S129",
+   "user": "a1",
+   "conversation_id": "SC14",
+   "turn": 2,
+   "category": "conversation",
+   "say": "make it 5 weeks instead",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 2,
+    "kept": 2,
+    "lost": []
+   },
+   "numbers": {
+    "want": 2,
+    "got": 2,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "sales_by_items"
+   ],
+   "latencyMs": 111,
+   "tokensIn": 20,
+   "tokensOut": 10,
+   "modelCalls": 2,
+   "reply": "Sales of items with a code starting with CRT, 14 Sep 2026 to 18 Oct 2026, 5 of 5 completed weeks: $4,584.00 net sales and 77 units across 4 items. - CRT002 Storage crate large: $1,456.00, 16 units - CRT003 Crate lid grey: $1,449.00, 21 units - CRT001 Storage crate small: $1,007.00, 19 units - CRT004 Stackable crate: $672.00, 21 units Data as of 18 Oct 2026."
+  },
+  {
+   "id": "S130",
+   "user": "a1",
+   "conversation_id": "SC14",
+   "turn": 3,
+   "category": "conversation",
+   "say": "just the ones under 8 in stock",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 3,
+    "kept": 3,
+    "lost": []
+   },
+   "numbers": {
+    "want": 2,
+    "got": 2,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "sales_by_items"
+   ],
+   "latencyMs": 120,
+   "tokensIn": 20,
+   "tokensOut": 10,
+   "modelCalls": 2,
+   "reply": "Sales of items with a code starting with CRT and fewer than 8 on hand, 14 Sep 2026 to 18 Oct 2026, 5 of 5 completed weeks: $3,128.00 net sales and 61 units across 3 items. - CRT003 Crate lid grey: $1,449.00, 21 units - CRT001 Storage crate small: $1,007.00, 19 units - CRT004 Stackable crate: $672.00, 21 units Data as of 18 Oct 2026."
+  },
+  {
+   "id": "S131",
+   "user": "a1",
+   "conversation_id": "SC15",
+   "turn": 1,
+   "category": "conversation",
+   "say": "what did items starting with LMP take in the past 4 weeks",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 2,
+    "kept": 2,
+    "lost": []
+   },
+   "numbers": {
+    "want": 2,
+    "got": 2,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "sales_by_items"
+   ],
+   "latencyMs": 117,
+   "tokensIn": 10,
+   "tokensOut": 5,
+   "modelCalls": 1,
+   "reply": "Sales of items with a code starting with LMP, 21 Sep 2026 to 18 Oct 2026, 4 of 4 completed weeks: $497.00 net sales and 16 units across 3 items. - LMP004 Night lamp: $215.00, 5 units - LMP003 Clip lamp: $192.00, 6 units - LMP002 Floor lamp: $90.00, 5 units Data as of 18 Oct 2026."
+  },
+  {
+   "id": "S132",
+   "user": "a1",
+   "conversation_id": "SC15",
+   "turn": 2,
+   "category": "conversation",
+   "say": "no, use the last 12 weeks",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 2,
+    "kept": 2,
+    "lost": []
+   },
+   "numbers": {
+    "want": 2,
+    "got": 2,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "sales_by_items"
+   ],
+   "latencyMs": 145,
+   "tokensIn": 20,
+   "tokensOut": 10,
+   "modelCalls": 2,
+   "reply": "Sales of items with a code starting with LMP, 27 Jul 2026 to 18 Oct 2026, 12 of 12 completed weeks: $2,492.00 net sales and 76 units across 3 items. - LMP004 Night lamp: $1,548.00, 36 units - LMP003 Clip lamp: $512.00, 16 units - LMP002 Floor lamp: $432.00, 24 units Data as of 18 Oct 2026."
+  },
+  {
+   "id": "S133",
+   "user": "a1",
+   "conversation_id": "SC15",
+   "turn": 3,
+   "category": "conversation",
+   "say": "limit it to items with less than 9 on hand",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 3,
+    "kept": 3,
+    "lost": []
+   },
+   "numbers": {
+    "want": 2,
+    "got": 2,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "sales_by_items"
+   ],
+   "latencyMs": 132,
+   "tokensIn": 20,
+   "tokensOut": 10,
+   "modelCalls": 2,
+   "reply": "Sales of items with a code starting with LMP and fewer than 9 on hand, 27 Jul 2026 to 18 Oct 2026, 12 of 12 completed weeks: $1,980.00 net sales and 60 units across 2 items. - LMP004 Night lamp: $1,548.00, 36 units - LMP002 Floor lamp: $432.00, 24 units Data as of 18 Oct 2026."
+  },
+  {
+   "id": "S134",
+   "user": "a1",
+   "conversation_id": "SC15",
+   "turn": 4,
+   "category": "conversation",
+   "say": "not the ones on order",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 4,
+    "kept": 4,
+    "lost": []
+   },
+   "numbers": {
+    "want": 2,
+    "got": 2,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "sales_by_items"
+   ],
+   "latencyMs": 123,
+   "tokensIn": 20,
+   "tokensOut": 10,
+   "modelCalls": 2,
+   "reply": "Sales of items with a code starting with LMP and fewer than 9 on hand and nothing on order, 27 Jul 2026 to 18 Oct 2026, 12 of 12 completed weeks: $432.00 net sales and 24 units across 1 item. - LMP002 Floor lamp: $432.00, 24 units Data as of 18 Oct 2026."
+  },
+  {
+   "id": "S135",
+   "user": "b1",
+   "conversation_id": "SC16",
+   "turn": 1,
+   "category": "conversation",
+   "say": "LMP sales for the last 8 weeks",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 2,
+    "kept": 2,
+    "lost": []
+   },
+   "numbers": {
+    "want": 2,
+    "got": 2,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "sales_by_items"
+   ],
+   "latencyMs": 145,
+   "tokensIn": 10,
+   "tokensOut": 5,
+   "modelCalls": 1,
+   "reply": "Sales of items with a code starting with LMP, 24 Aug 2026 to 18 Oct 2026, 8 of 8 completed weeks: $1,791.00 net sales and 61 units across 3 items. - LMP004 Night lamp: $903.00, 21 units - LMP002 Floor lamp: $504.00, 28 units - LMP003 Clip lamp: $384.00, 12 units Data as of 18 Oct 2026."
+  },
+  {
+   "id": "S136",
+   "user": "b1",
+   "conversation_id": "SC16",
+   "turn": 2,
+   "category": "conversation",
+   "say": "actually 10 weeks",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 2,
+    "kept": 2,
+    "lost": []
+   },
+   "numbers": {
+    "want": 2,
+    "got": 2,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "sales_by_items"
+   ],
+   "latencyMs": 106,
+   "tokensIn": 20,
+   "tokensOut": 10,
+   "modelCalls": 2,
+   "reply": "Sales of items with a code starting with LMP, 10 Aug 2026 to 18 Oct 2026, 10 of 10 completed weeks: $1,967.00 net sales and 70 units across 3 items. - LMP004 Night lamp: $903.00, 21 units - LMP002 Floor lamp: $648.00, 36 units - LMP003 Clip lamp: $416.00, 13 units Data as of 18 Oct 2026."
+  },
+  {
+   "id": "S137",
+   "user": "b1",
+   "conversation_id": "SC16",
+   "turn": 3,
+   "category": "conversation",
+   "say": "only those with fewer than 5 on hand",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 3,
+    "kept": 3,
+    "lost": []
+   },
+   "numbers": {
+    "want": 2,
+    "got": 2,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "sales_by_items"
+   ],
+   "latencyMs": 151,
+   "tokensIn": 20,
+   "tokensOut": 10,
+   "modelCalls": 2,
+   "reply": "Sales of items with a code starting with LMP and fewer than 5 on hand, 10 Aug 2026 to 18 Oct 2026, 10 of 10 completed weeks: $416.00 net sales and 13 units across 1 item. - LMP003 Clip lamp: $416.00, 13 units Data as of 18 Oct 2026."
+  },
+  {
+   "id": "S138",
+   "user": "a1",
+   "conversation_id": "SC17",
+   "turn": 1,
+   "category": "conversation",
+   "say": "how did the LMP range do over 8 weeks?",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 2,
+    "kept": 2,
+    "lost": []
+   },
+   "numbers": {
+    "want": 2,
+    "got": 2,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "sales_by_items"
+   ],
+   "latencyMs": 129,
+   "tokensIn": 10,
+   "tokensOut": 5,
+   "modelCalls": 1,
+   "reply": "Sales of items with a code starting with LMP, 24 Aug 2026 to 18 Oct 2026, 8 of 8 completed weeks: $1,518.00 net sales and 46 units across 3 items. - LMP004 Night lamp: $946.00, 22 units - LMP003 Clip lamp: $320.00, 10 units - LMP002 Floor lamp: $252.00, 14 units Data as of 18 Oct 2026."
+  },
+  {
+   "id": "S139",
+   "user": "a1",
+   "conversation_id": "SC17",
+   "turn": 2,
+   "category": "conversation",
+   "say": "make it 10 weeks instead",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 2,
+    "kept": 2,
+    "lost": []
+   },
+   "numbers": {
+    "want": 2,
+    "got": 2,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "sales_by_items"
+   ],
+   "latencyMs": 122,
+   "tokensIn": 20,
+   "tokensOut": 10,
+   "modelCalls": 2,
+   "reply": "Sales of items with a code starting with LMP, 10 Aug 2026 to 18 Oct 2026, 10 of 10 completed weeks: $1,913.00 net sales and 61 units across 3 items. - LMP004 Night lamp: $1,161.00, 27 units - LMP002 Floor lamp: $432.00, 24 units - LMP003 Clip lamp: $320.00, 10 units Data as of 18 Oct 2026."
+  },
+  {
+   "id": "S140",
+   "user": "a1",
+   "conversation_id": "SC17",
+   "turn": 3,
+   "category": "conversation",
+   "say": "just the ones under 8 in stock",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 3,
+    "kept": 3,
+    "lost": []
+   },
+   "numbers": {
+    "want": 2,
+    "got": 2,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "sales_by_items"
+   ],
+   "latencyMs": 158,
+   "tokensIn": 20,
+   "tokensOut": 10,
+   "modelCalls": 2,
+   "reply": "Sales of items with a code starting with LMP and fewer than 8 on hand, 10 Aug 2026 to 18 Oct 2026, 10 of 10 completed weeks: $1,593.00 net sales and 51 units across 2 items. - LMP004 Night lamp: $1,161.00, 27 units - LMP002 Floor lamp: $432.00, 24 units Data as of 18 Oct 2026."
+  },
+  {
+   "id": "S141",
+   "user": "a1",
+   "conversation_id": "SC17",
+   "turn": 4,
+   "category": "conversation",
+   "say": "leave out what is already on order",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 4,
+    "kept": 4,
+    "lost": []
+   },
+   "numbers": {
+    "want": 2,
+    "got": 2,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "sales_by_items"
+   ],
+   "latencyMs": 120,
+   "tokensIn": 20,
+   "tokensOut": 10,
+   "modelCalls": 2,
+   "reply": "Sales of items with a code starting with LMP and fewer than 8 on hand and nothing on order, 10 Aug 2026 to 18 Oct 2026, 10 of 10 completed weeks: $432.00 net sales and 24 units across 1 item. - LMP002 Floor lamp: $432.00, 24 units Data as of 18 Oct 2026."
+  },
+  {
+   "id": "S142",
+   "user": "a1",
+   "conversation_id": "SC18",
+   "turn": 1,
+   "category": "conversation",
+   "say": "what did items starting with BSK take in the past 4 weeks",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 2,
+    "kept": 2,
+    "lost": []
+   },
+   "numbers": {
+    "want": 2,
+    "got": 2,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "sales_by_items"
+   ],
+   "latencyMs": 151,
+   "tokensIn": 10,
+   "tokensOut": 5,
+   "modelCalls": 1,
+   "reply": "Sales of items with a code starting with BSK, 21 Sep 2026 to 18 Oct 2026, 4 of 4 completed weeks: $2,030.00 net sales and 31 units across 4 items. - BSK004 Wire basket: $880.00, 10 units - BSK001 Wicker basket: $570.00, 6 units - BSK005 Mesh basket: $546.00, 13 units - BSK003 Cane basket: $34.00, 2 units Data as of 18 Oct 2026."
+  },
+  {
+   "id": "S143",
+   "user": "a1",
+   "conversation_id": "SC18",
+   "turn": 2,
+   "category": "conversation",
+   "say": "no, use the last 12 weeks",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 2,
+    "kept": 2,
+    "lost": []
+   },
+   "numbers": {
+    "want": 2,
+    "got": 2,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "sales_by_items"
+   ],
+   "latencyMs": 111,
+   "tokensIn": 20,
+   "tokensOut": 10,
+   "modelCalls": 2,
+   "reply": "Sales of items with a code starting with BSK, 27 Jul 2026 to 18 Oct 2026, 12 of 12 completed weeks: $7,500.00 net sales and 107 units across 4 items. - BSK004 Wire basket: $3,784.00, 43 units - BSK001 Wicker basket: $2,470.00, 26 units - BSK005 Mesh basket: $1,008.00, 24 units - BSK003 Cane basket: $238.00, 14 units Data as of 18 Oct 2026."
+  },
+  {
+   "id": "S144",
+   "user": "a1",
+   "conversation_id": "SC18",
+   "turn": 3,
+   "category": "conversation",
+   "say": "limit it to items with less than 8 on hand",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 3,
+    "kept": 3,
+    "lost": []
+   },
+   "numbers": {
+    "want": 2,
+    "got": 2,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "sales_by_items"
+   ],
+   "latencyMs": 123,
+   "tokensIn": 20,
+   "tokensOut": 10,
+   "modelCalls": 2,
+   "reply": "Sales of items with a code starting with BSK and fewer than 8 on hand, 27 Jul 2026 to 18 Oct 2026, 12 of 12 completed weeks: $5,030.00 net sales and 81 units across 3 items. - BSK004 Wire basket: $3,784.00, 43 units - BSK005 Mesh basket: $1,008.00, 24 units - BSK003 Cane basket: $238.00, 14 units Data as of 18 Oct 2026."
+  },
+  {
+   "id": "S145",
+   "user": "a1",
+   "conversation_id": "SC19",
+   "turn": 1,
+   "category": "conversation",
+   "say": "CRT sales for the last 6 weeks",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 2,
+    "kept": 2,
+    "lost": []
+   },
+   "numbers": {
+    "want": 2,
+    "got": 2,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "sales_by_items"
+   ],
+   "latencyMs": 154,
+   "tokensIn": 10,
+   "tokensOut": 5,
+   "modelCalls": 1,
+   "reply": "Sales of items with a code starting with CRT, 7 Sep 2026 to 18 Oct 2026, 6 of 6 completed weeks: $5,775.00 net sales and 93 units across 4 items. - CRT002 Storage crate large: $2,275.00, 25 units - CRT003 Crate lid grey: $1,725.00, 25 units - CRT001 Storage crate small: $1,007.00, 19 units - CRT004 Stackable crate: $768.00, 24 units Data as of 18 Oct 2026."
+  },
+  {
+   "id": "S146",
+   "user": "a1",
+   "conversation_id": "SC19",
+   "turn": 2,
+   "category": "conversation",
+   "say": "actually 10 weeks",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 2,
+    "kept": 2,
+    "lost": []
+   },
+   "numbers": {
+    "want": 2,
+    "got": 2,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "sales_by_items"
+   ],
+   "latencyMs": 109,
+   "tokensIn": 20,
+   "tokensOut": 10,
+   "modelCalls": 2,
+   "reply": "Sales of items with a code starting with CRT, 10 Aug 2026 to 18 Oct 2026, 10 of 10 completed weeks: $9,046.00 net sales and 145 units across 4 items. - CRT002 Storage crate large: $3,640.00, 40 units - CRT003 Crate lid grey: $2,484.00, 36 units - CRT001 Storage crate small: $1,802.00, 34 units - CRT004 Stackable crate: $1,120.00, 35 units Data as of 18 Oct 2026."
+  },
+  {
+   "id": "S147",
+   "user": "a1",
+   "conversation_id": "SC19",
+   "turn": 3,
+   "category": "conversation",
+   "say": "only those with fewer than 8 on hand",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 3,
+    "kept": 3,
+    "lost": []
+   },
+   "numbers": {
+    "want": 2,
+    "got": 2,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "sales_by_items"
+   ],
+   "latencyMs": 131,
+   "tokensIn": 20,
+   "tokensOut": 10,
+   "modelCalls": 2,
+   "reply": "Sales of items with a code starting with CRT and fewer than 8 on hand, 10 Aug 2026 to 18 Oct 2026, 10 of 10 completed weeks: $5,406.00 net sales and 105 units across 3 items. - CRT003 Crate lid grey: $2,484.00, 36 units - CRT001 Storage crate small: $1,802.00, 34 units - CRT004 Stackable crate: $1,120.00, 35 units Data as of 18 Oct 2026."
+  },
+  {
+   "id": "S148",
+   "user": "a1",
+   "conversation_id": "SC19",
+   "turn": 4,
+   "category": "conversation",
+   "say": "exclude anything on order",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 4,
+    "kept": 4,
+    "lost": []
+   },
+   "numbers": {
+    "want": 2,
+    "got": 2,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "sales_by_items"
+   ],
+   "latencyMs": 119,
+   "tokensIn": 20,
+   "tokensOut": 10,
+   "modelCalls": 2,
+   "reply": "Sales of items with a code starting with CRT and fewer than 8 on hand and nothing on order, 10 Aug 2026 to 18 Oct 2026, 10 of 10 completed weeks: $2,922.00 net sales and 69 units across 2 items. - CRT001 Storage crate small: $1,802.00, 34 units - CRT004 Stackable crate: $1,120.00, 35 units Data as of 18 Oct 2026."
+  },
+  {
+   "id": "S149",
+   "user": "b1",
+   "conversation_id": "SC20",
+   "turn": 1,
+   "category": "conversation",
+   "say": "how did the HNG range do over 6 weeks?",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 2,
+    "kept": 2,
+    "lost": []
+   },
+   "numbers": {
+    "want": 2,
+    "got": 2,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "sales_by_items"
+   ],
+   "latencyMs": 111,
+   "tokensIn": 10,
+   "tokensOut": 5,
+   "modelCalls": 1,
+   "reply": "Sales of items with a code starting with HNG, 7 Sep 2026 to 18 Oct 2026, 6 of 6 completed weeks: $5,774.00 net sales and 94 units across 6 items. - HNG005 Skirt hanger: $2,046.00, 22 units - HNG001 Velvet hanger: $1,332.00, 18 units - HNG006 Metal hanger: $1,037.00, 17 units - HNG003 Trouser hanger: $780.00, 13 units - HNG002 Wooden hanger: $345.00, 15 units Largest first; the totals include every"
+  },
+  {
+   "id": "S150",
+   "user": "b1",
+   "conversation_id": "SC20",
+   "turn": 2,
+   "category": "conversation",
+   "say": "make it 10 weeks instead",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 2,
+    "kept": 2,
+    "lost": []
+   },
+   "numbers": {
+    "want": 2,
+    "got": 2,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "sales_by_items"
+   ],
+   "latencyMs": 126,
+   "tokensIn": 20,
+   "tokensOut": 10,
+   "modelCalls": 2,
+   "reply": "Sales of items with a code starting with HNG, 10 Aug 2026 to 18 Oct 2026, 10 of 10 completed weeks: $8,836.00 net sales and 158 units across 6 items. - HNG005 Skirt hanger: $2,232.00, 24 units - HNG006 Metal hanger: $2,013.00, 33 units - HNG001 Velvet hanger: $1,924.00, 26 units - HNG003 Trouser hanger: $1,440.00, 24 units - HNG002 Wooden hanger: $759.00, 33 units Largest first; the totals include"
+  },
+  {
+   "id": "S151",
+   "user": "b1",
+   "conversation_id": "SC20",
+   "turn": 3,
+   "category": "conversation",
+   "say": "just the ones under 4 in stock",
+   "expected": "answer",
+   "got": "answer",
+   "intent": true,
+   "tool": "pass",
+   "filters": {
+    "checked": 3,
+    "kept": 3,
+    "lost": []
+   },
+   "numbers": {
+    "want": 2,
+    "got": 2,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [
+    "sales_by_items"
+   ],
+   "latencyMs": 116,
+   "tokensIn": 20,
+   "tokensOut": 10,
+   "modelCalls": 2,
+   "reply": "Sales of items with a code starting with HNG and fewer than 4 on hand, 10 Aug 2026 to 18 Oct 2026, 10 of 10 completed weeks: $3,459.00 net sales and 75 units across 3 items. - HNG005 Skirt hanger: $2,232.00, 24 units - HNG002 Wooden hanger: $759.00, 33 units - HNG004 Kids hanger: $468.00, 18 units Data as of 18 Oct 2026."
+  }
+ ]
+}

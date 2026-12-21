@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { MAX_SPEECH_CHARS, SPEECH_VOICES, synthesize, validSpeech } from './voice'
+import { MAX_SPEECH_CHARS, SPEECH_VOICES, aussie, pieces, speakable, synthesize, validSpeak, validSpeech } from './voice'
 import { openrouterProvider } from './providers'
 import type { GatewayOpts } from './gateway'
 import type { ModelRow } from './types'
@@ -30,5 +30,31 @@ describe('speaking an answer', () => {
   it('sends nothing on a real-data setup, where no voice row is approved for it', async () => {
     const { sent, gw } = gateway('real')
     expect((await synthesize({ text: 'Hello', voice: 'george' }, gw)).ok).toBe(false); expect(sent).toEqual([])
+  })
+})
+
+describe('talk mode: the line that is said', () => {
+  it('adds an opener to a real answer and never changes the answer itself', () => {
+    expect(aussie('In week 21 you sold $32,084.66.', true, 0)).toBe('Righto. In week 21 you sold $32,084.66.')
+    expect(aussie('In week 21 you sold $32,084.66.', true, 5)).toBe('No worries. In week 21 you sold $32,084.66.')
+  })
+  it('says a refusal, a failure or bad news exactly as written', () => {
+    expect(aussie('I can only help with store questions.', false, 0)).toBe('I can only help with store questions.')
+    expect(aussie('You have no open reminders.', true, 0)).toBe('You have no open reminders.')
+    expect(aussie('You are welcome.', true, 0)).toBe('No worries, mate.')
+  })
+  it('speaks a long answer in two pieces, the first short, without splitting a figure', () => {
+    expect(pieces('In week 21 you sold $32,084.66.')).toEqual(['In week 21 you sold $32,084.66.'])
+    const long = `In week 21 you sold $32,084.66 across the whole store. ${'The same week last year was higher than that. '.repeat(3)}`.trim()
+    const two = pieces(long)
+    expect(two).toHaveLength(2)
+    expect(two[0]).toBe('In week 21 you sold $32,084.66 across the whole store.')
+    expect(two.join(' ')).toBe(long)
+    expect(pieces('  ')).toEqual([])
+  })
+  it('does not read markers or markup', () => { expect(speakable('Sales were up [1]. **Good** news.')).toBe('Sales were up . Good news.') })
+  it('takes only a known voice and a sensible turn number', () => {
+    expect(validSpeak({ voice: 'george', turn: 0 })).toBe(true)
+    for (const bad of [{ voice: 'nobody', turn: 0 }, { voice: '__proto__', turn: 0 }, { voice: 'george' }, { voice: 'george', turn: -1 }, { voice: 'george', turn: 1.5 }, { voice: 'george', turn: '1' }, null, true]) expect(validSpeak(bad)).toBe(false)
   })
 })

@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import Scanner from './Scanner'
+import ItemPhoto from './ItemPhoto'
 import { useToast } from './Toast'
 import { api } from './lib/api'
 import { trackError, track } from './lib/analytics/track'
 import { beep, primeAudio } from './lib/beep'
 import { money, type Product } from './lib/order'
+import { dayOf, offerOn, priceOn, untilText } from './lib/offers'
 import { divisionLabel } from './lib/sales/model'
 import type { StoreRow } from './lib/supabase'
 import type { OrderJump } from './Sales'
@@ -20,7 +22,7 @@ const LIVE_DELAY = 220 // ms after the last key
  * Scan a barcode or type an item number or name, and see the price, the stock at this store and how it has sold here.
  * An item can be added to the store's label print queue, which shows in Labels on every device straight away.
  */
-export default function PriceCheck({ stores, multi, onOrder, onQuote, onSales }: { stores: StoreRow[]; multi: boolean; onOrder: (j: OrderJump) => void; onQuote: (lines: Line[]) => void; onSales: (storeId: string, code: string) => void }) {
+export default function PriceCheck({ stores, multi, onOrder, onQuote, onSales }: { stores: StoreRow[]; multi: boolean; onOrder?: (j: OrderJump) => void; onQuote: (lines: Line[]) => void; onSales?: (storeId: string, code: string) => void }) {
   const toast = useToast()
   const [queuing, setQueuing] = useState(false)
   const [storeId, setStoreId] = useState(() => { try { const s = localStorage.getItem(STORE_KEY); if (s && stores.some((x) => x.id === s)) return s } catch { /* ignore */ } return stores[0]?.id ?? '' })
@@ -44,7 +46,7 @@ export default function PriceCheck({ stores, multi, onOrder, onQuote, onSales }:
     asked.current = v
     setState('looking'); setPicked(null)
     try {
-      const found = await api.findItems(storeId, v)
+      const found = await api.findItems(storeId, v, true)
       if (asked.current !== v || (live && typed.current !== v)) return false // a newer search has started, or the person has typed on
       setResults(found)
       setState(found.length ? 'idle' : 'none')
@@ -75,7 +77,11 @@ export default function PriceCheck({ stores, multi, onOrder, onQuote, onSales }:
   const p = picked
   const it = p?.item
   const st = p?.stock
-  const price = it?.price ?? null
+  const today = dayOf()
+  const offer = it ? offerOn(it.offers, today) : undefined // sets the price
+  const memberOffer = it ? offerOn(it.offers, today, true) : undefined // shown beside it, for members only
+  const rrp = it?.price ?? null
+  const price = offer?.price ?? rrp
   const status = it?.status.trim().toUpperCase() ?? ''
 
   const queueLabel = async () => {
@@ -128,7 +134,7 @@ export default function PriceCheck({ stores, multi, onOrder, onQuote, onSales }:
               <li key={r.item.code}>
                 <button type="button" className="linkish" onClick={() => setPicked(r)}>
                   <b>{r.item.description || r.item.code}</b>
-                  <small>{r.item.code}{r.item.price !== null ? `, ${money(r.item.price)}` : ''}{r.item.promotion ? ', on promotion' : ''}</small>
+                  <small>{r.item.code}{priceOn(r.item, today) !== null ? `, ${money(priceOn(r.item, today)!)}` : ''}{offerOn(r.item.offers, today) ? ', on offer' : ''}{r.item.promotion ? ', on promotion' : ''}</small>
                 </button>
               </li>
             ))}
@@ -140,20 +146,33 @@ export default function PriceCheck({ stores, multi, onOrder, onQuote, onSales }:
       {p && it && (
         <section className="sheet viz-card priceitem">
           <div className="viz-head">
-            <div>
-              <h2>{it.description || it.code}</h2>
-              <p className="muted">{it.code}{it.barcode ? `, barcode ${it.barcode}` : ''}</p>
+            <div className="itemhead">
+              <ItemPhoto code={it.code} name={it.description || it.code} />
+              <div>
+                <h2>{it.description || it.code}</h2>
+                <p className="muted">{it.code}{it.barcode ? `, barcode ${it.barcode}` : ''}</p>
+              </div>
             </div>
             {results.length > 1 && <button type="button" className="btn" onClick={() => setPicked(null)}>Back to the list</button>}
           </div>
 
-          <div className="bigprice">
-            <b className="num">{price !== null ? money(price) : 'No price'}</b>
-            <small className="muted">{price !== null ? 'Price including GST, from NAV' : 'This item has no price in NAV'}</small>
-          </div>
-          {(status && status !== 'ACTIVE') || it.blocked || it.promotion ? (
-            <p className="note">{status && status !== 'ACTIVE' && <span className="chip">{status === 'NEW' ? 'New item' : status}</span>} {it.blocked && <span className="chip warn">Blocked in NAV</span>} {it.promotion && <span className="chip paid">On promotion</span>}</p>
+          {(status && status !== 'ACTIVE') || it.blocked || it.promotion || offer ? (
+            <p className="pricetags">{offer && <span className="chip paid">On offer</span>}{it.promotion && <span className="chip paid">On promotion</span>}{status && status !== 'ACTIVE' && <span className="chip">{status === 'NEW' ? 'New item' : status}</span>}{it.blocked && <span className="chip warn">Blocked in LS</span>}</p>
           ) : null}
+          <div className="bigprice">
+            <span className="pricenow">
+              <b className="num">{price !== null ? money(price) : 'No price'}</b>
+              {offer && rrp !== null && rrp > offer.price && <s className="num" aria-label={`Regular price ${money(rrp)}`}>{money(rrp)}</s>}
+            </span>
+            <small className="muted">{offer ? `${offer.name}${rrp !== null && rrp > offer.price ? `, save ${money(Math.round((rrp - offer.price) * 100) / 100)}` : ''}${untilText(offer) ? `, ${untilText(offer)}` : ''}` : price !== null ? 'Regular price including GST' : 'This item has no price in LS'}</small>
+          </div>
+          {memberOffer && (
+            <div className="memberprice">
+              <span>Member price</span>
+              <b className="num">{money(memberOffer.price)}</b>
+              <small>{memberOffer.name}{untilText(memberOffer) ? `, ${untilText(memberOffer)}` : ''}. Add the member on the POS.</small>
+            </div>
+          )}
 
           <dl className="facts">
             <div><dt>In stock here</dt><dd className="num">{st ? st.inventory : 'No stock record'}</dd></div>
@@ -165,10 +184,10 @@ export default function PriceCheck({ stores, multi, onOrder, onQuote, onSales }:
           </dl>
 
           <div className="actions">
-            <button type="button" className="btn" onClick={() => onSales(storeId, it.code)}>How it has sold here</button>
+            {onSales && <button type="button" className="btn" onClick={() => onSales(storeId, it.code)}>How it has sold here</button>}
             <button type="button" className="btn" onClick={() => { track('price_check_quote', {}, storeId); onQuote([{ code: it.code, qty: '1', ownDescription: '', ownPrice: '', discPct: '' }]) }}>Start a quote</button>
             {price !== null && <button type="button" className="btn" onClick={() => void queueLabel()} disabled={queuing}>Add to print queue</button>}
-            {(st?.vendor_no ?? it.vendor_no) && <button type="button" className="btn primary" onClick={() => onOrder({ storeId, vendor: (st?.vendor_no ?? it.vendor_no)!, item: it.code })}>Order this item</button>}
+            {onOrder && (st?.vendor_no ?? it.vendor_no) && <button type="button" className="btn primary" onClick={() => onOrder({ storeId, vendor: (st?.vendor_no ?? it.vendor_no)!, item: it.code })}>Order this item</button>}
           </div>
         </section>
       )}

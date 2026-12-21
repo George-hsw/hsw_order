@@ -1,5 +1,20 @@
 import { describe, expect, it } from 'vitest'
-import { NEXT_STEP, codeLines, needsByItem, type CustomerOrderNeed } from './customerOrders'
+import { NEXT_STEP, codeLines, fromSupplier, needsByItem, suppliersOf, type CustomerOrderNeed } from './customerOrders'
+
+describe('finding customer orders by supplier', () => {
+  const vendor: Record<string, string | null> = { A1: 'TANS001', A2: 'MYHO001', A3: 'TANS001', A4: null }
+  const payload = { lines: [{ code: 'A2', qty: '1' }, { code: 'A1', qty: '2' }, { code: 'A3', qty: '' }, { code: 'A4', qty: '1' }, { code: 'ZZ', qty: '1' }, { code: '', ownDescription: 'Custom shelf' }] }
+  it('lists each supplier once, leaving out items with no supplier', () => {
+    expect(suppliersOf(payload, (c) => vendor[c])).toEqual(['MYHO001', 'TANS001'])
+    expect(suppliersOf({}, (c) => vendor[c])).toEqual([])
+  })
+  it('matches part of the supplier number in any case, and a blank search matches everything', () => {
+    expect(fromSupplier(['MYHO001', 'TANS001'], 'tans')).toBe(true)
+    expect(fromSupplier(['MYHO001'], 'TANS')).toBe(false)
+    expect(fromSupplier(undefined, 'TANS')).toBe(false)
+    expect(fromSupplier(undefined, '  ')).toBe(true)
+  })
+})
 
 describe('codeLines', () => {
   it('reads item codes and quantities from the saved form, blank quantity = 1, own descriptions left out', () => {

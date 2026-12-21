@@ -1,14 +1,16 @@
 // Pure quote logic. Mirrors the formulas in HSW_Quote_Invoice_Builder.xlsx
 // (NEW QUOTE + PRINT QUOTE sheets). Money is held in integer cents.
+import { dayOf, priceOn, type ItemOffer } from './offers'
 
 export type DocType = 'Quote' | 'Tax Invoice' | 'Customer Order' | 'Measurements'
 
 export interface Item {
   code: string
   description: string
-  price: number | null // dollars, GST inclusive
+  price: number | null // dollars, GST inclusive (RRP)
   status: string
   barcode?: string
+  offers?: ItemOffer[] // NAV Discount Offers it is in: see priceOn
 }
 
 export interface Store {
@@ -64,6 +66,7 @@ export interface QuoteInput {
   date: string // yyyy-mm-dd
   validUntil: string // quotes: yyyy-mm-dd, blank = date + the default validity days
   servedBy: string
+  customerRef: string // tax invoices: the customer's own reference (a PO number, a job name), printed by the invoice number when given
   customer: {
     name: string
     company: string
@@ -104,6 +107,7 @@ export const emptyQuote = (): QuoteInput => ({
   date: todayISO(),
   validUntil: '',
   servedBy: '',
+  customerRef: '',
   customer: { name: '', company: '', abn: '', phone: '', email: '', address: '', suburb: '', deliverTo: '' },
   lines: Array.from({ length: MAX_LINES }, emptyLine),
   deliveryFee: '',
@@ -208,7 +212,7 @@ export function compute(
     const item = code ? itemIndex.get(code) : undefined
     const description = own || item?.description || ''
     const ownPrice = num(l.ownPrice)
-    const lsPrice = item?.price ?? undefined
+    const lsPrice = item ? priceOn(item, dayOf(date)) ?? undefined : undefined // the offer price on the quote's date, else RRP
     const price = ownPrice ?? lsPrice
 
     const qtyRaw = num(l.qty)

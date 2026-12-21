@@ -26,8 +26,12 @@ export const TEMPLATES: Template[] = [
 export const templateOf = (id: TemplateId): Template => TEMPLATES.find((t) => t.id === id) ?? TEMPLATES[0]
 export const perSheet = (t: Template) => t.cols * t.rows
 
-/** Where a waiting line is: the normal list ('', called To sort when the store separates by type), or the label type it was sorted into. */
-export type Category = '' | TemplateId
+/** Price updates: items operations sent to the store for a price change, waiting to be given a label type. */
+export const PRICE = 'price' as const
+/** Where a line a store adds itself can wait: the normal list ('', called To sort when the store separates by type), or a label type. */
+export type Sorted = '' | TemplateId
+/** Where a waiting line is: one of those, or Price updates. */
+export type Category = Sorted | typeof PRICE
 
 /** One line in the print queue: an item and how many labels of it. */
 export interface QueueItem {
@@ -38,6 +42,7 @@ export interface QueueItem {
   qty: number
   discount: string // raw input, 0-100, clearance labels only
   category?: Category // none is the normal list
+  custom?: boolean // typed in by staff for something not on the system: its number, description and price can be edited
 }
 
 export const categoryOf = (i: { category?: Category }): Category => i.category ?? ''
@@ -134,6 +139,24 @@ export function moveInQueue(queue: QueueItem[], code: string, from: Category, to
 export function problemOf(i: QueueItem, t: Template): string {
   if (i.price === null || i.price <= 0) return 'No price'
   if (t.clearance && discountOf(i.discount) === null) return 'Add a discount %'
+  return ''
+}
+
+/** A typed price as dollars to the cent, or null when it is not a price above 0. */
+export function priceOf(raw: string): number | null {
+  const t = raw.trim().replace(/^\$/, '')
+  if (!/^\d+(\.\d+)?$/.test(t)) return null
+  const n = Math.round(Number(t) * 100) / 100
+  return n > 0 && n < 1e10 ? n : null
+}
+
+/** What is wrong with an item staff typed in themselves (empty when it is fine). The price is as typed. */
+export function customProblem(code: string, description: string, price: string): string {
+  if (!code.trim()) return 'Enter an item number.'
+  if (code.trim().length > 60) return 'The item number is too long (60 characters at most).'
+  if (!description.trim()) return 'Enter a description.'
+  if (description.trim().length > 250) return 'The description is too long (250 characters at most).'
+  if (priceOf(price) === null) return 'Enter a price above 0, like 24.95.'
   return ''
 }
 

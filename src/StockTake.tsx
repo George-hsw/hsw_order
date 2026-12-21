@@ -118,7 +118,7 @@ export default function StockTake({ multi, stores, canManage }: Props) {
       <div className="hometiles">
         <button type="button" className="flagbtn hometile" onClick={() => void startFull()} disabled={starting}>
           <b>Full stock take</b>
-          <span>Count every item in the store, then copy the gains and losses for NAV.</span>
+          <span>Count every item in the store, then copy the gains and losses for LS.</span>
           {openCounts.some((c) => c.kind === 'full') && <small className="muted">One is open. Tap to continue it.</small>}
         </button>
         <button type="button" className="flagbtn hometile" aria-expanded={rolling} onClick={() => setRolling((r) => !r)}>

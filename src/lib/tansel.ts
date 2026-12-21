@@ -14,7 +14,7 @@ export interface CabinetInput {
   product: Product
   mount: MountPref
   across: 1 | 2 | 3 // bottom mount: baskets side by side
-  depthChoice: 'auto' | 485 | 400 | 600
+  depthChoice: 'auto' | 485 | 400 | 600 | 700
   width: number // internal cabinet width
   depth: number // internal cabinet depth
   fixedShelves: boolean
@@ -47,7 +47,10 @@ export const SETTINGS = {
 }
 const S = SETTINGS
 
-const PACKS = data.packs as number[][]
+const ALL_PACKS = data.packs as number[][]
+/** 400, 600 and 700 deep come from Tansel as a made-to-order range: widths 300 to 550 only, and battens of 11, 16 and 18mm only. */
+const isMadeToOrder = (depth: number) => depth === 400 || depth === 600 || depth === 700
+const MTO_MIN = 300, MTO_MAX = 550
 const PCOL = { left: 0, right: 1, total: 2, pieces: 3, score: 4, descL: 5, descR: 6, n11: 7, n16: 8, n18: 9, n21: 10, n25: 11, spacers: 12, batten: 13 }
 const DESCS = data.descs as string[]
 const CODES = new Map<string, { code: string; desc: string }>((data.codes as string[][]).map(([k, code, desc]) => [k, { code, desc }]))
@@ -56,17 +59,20 @@ const has = (key: string) => CODES.has(key)
 export const describeCode = (code: string): string => [...CODES.values()].find((c) => c.code === code)?.desc ?? ''
 
 /** Does any packer combination exist with these limits? (COUNTIFS) and the lowest score among them (MINIFS). */
-const packRows = (minL: number, minR: number, minTot: number, maxTot: number, exactTot?: number): number[] => {
-  const out: number[] = []
-  for (let i = 0; i < PACKS.length; i++) {
-    const p = PACKS[i]
-    if (exactTot !== undefined) { if (p[PCOL.total] === exactTot) out.push(i); continue }
-    if (p[PCOL.left] >= minL && p[PCOL.right] >= minR && p[PCOL.total] >= minTot && p[PCOL.total] <= maxTot) out.push(i)
+const packTools = (PACKS: number[][]) => {
+  const packRows = (minL: number, minR: number, minTot: number, maxTot: number, exactTot?: number): number[] => {
+    const out: number[] = []
+    for (let i = 0; i < PACKS.length; i++) {
+      const p = PACKS[i]
+      if (exactTot !== undefined) { if (p[PCOL.total] === exactTot) out.push(i); continue }
+      if (p[PCOL.left] >= minL && p[PCOL.right] >= minR && p[PCOL.total] >= minTot && p[PCOL.total] <= maxTot) out.push(i)
+    }
+    return out
   }
-  return out
+  const lowestScore = (rows: number[]) => rows.reduce((m, i) => Math.min(m, PACKS[i][PCOL.score]), Infinity)
+  const rowOfScore = (score: number) => PACKS.findIndex((p) => p[PCOL.score] === score) // -1 when none; the workbook's MATCH is 1-based
+  return { packRows, lowestScore, rowOfScore }
 }
-const lowestScore = (rows: number[]) => rows.reduce((m, i) => Math.min(m, PACKS[i][PCOL.score]), Infinity)
-const rowOfScore = (score: number) => PACKS.findIndex((p) => p[PCOL.score] === score) // -1 when none; the workbook's MATCH is 1-based
 const fmt1 = (n: number) => String(Math.round(n * 10) / 10) // TEXT(n,"0.#")
 
 const WIDTHS = Array.from({ length: 17 }, (_, i) => 100 + 50 * i) // 100 ... 900
@@ -84,16 +90,36 @@ export interface Result {
   height: string
   depthCheck: string
   notes: string
+  wide: number // the widest (or, side by side, the narrowest) basket chosen, for the depth fallback
   compare: MountRow[]
   codes: CodeLine[]
 }
 
 const FRAME_NAME = 'Multi-frame'
 
+/** The deepest range that fits the cabinet: 700+, 600, 485 (APL, in stock), 400. Under 400 nothing fits. */
+export const autoDepth = (D: number): number => (D >= 700 ? 700 : D >= 600 ? 600 : D >= 485 ? 485 : D >= 400 ? 400 : 0)
+
+const NOTE_WIDE = "600 and 700 deep baskets come in 300-550mm wide. For this cabinet we've used our standard 485 deep basket. To use the deeper baskets, choose 2 baskets side by side."
+const NOTE_NARROW = "The deeper baskets start at 300mm wide. For this cabinet we've used our standard 485 deep basket."
+
+/** Auto depth picks the deepest range, but the made-to-order range is only 300-550 wide: outside that the 485 (APL) basket is used and the staff are told why. */
 export function fit(c: CabinetInput): Result {
+  if (c.product !== 'baskets' || c.depthChoice !== 'auto') return run(c, c.depthChoice === 'auto' ? undefined : c.depthChoice)
+  const want = autoDepth(c.depth)
+  if (!isMadeToOrder(want) || want === 400) return run(c, want || undefined) // under 485 deep there is no stock basket to fall back to
+  const apl = run(c, 485)
+  if (!apl.fits || apl.wide === 0) return apl
+  const split = c.across > 1
+  if (apl.wide < MTO_MIN) return { ...apl, notes: (NOTE_NARROW + ' ' + apl.notes).trim() }
+  if (!split && apl.wide > MTO_MAX) return { ...apl, notes: (NOTE_WIDE + ' ' + apl.notes).trim() }
+  return run(c, want)
+}
+
+function run(c: CabinetInput, forceDepth?: number): Result {
   const fam = c.product === 'baskets' ? 'BSK' : c.product === 'laundry' ? 'LDY' : c.product === 'undersink' ? 'USR' : 'MF'
   const W = c.width, D = c.depth // K10 and C15
-  const autoDepth = c.depthChoice === 'auto'
+  const isAuto = c.depthChoice === 'auto'
   const split = fam === 'BSK' ? c.across : 1 // K22
   const hingeW = c.hingeWidth > 0 ? c.hingeWidth : S.defaultHinge // K6
   const hL = c.hinges === 'left' || c.hinges === 'both' ? hingeW : 0 // K7
@@ -109,11 +135,10 @@ export function fit(c: CabinetInput): Result {
   const levels = fam === 'BSK' ? total : fam === 'LDY' || fam === 'USR' ? c.units : 0 // K18
 
   // K3: basket depth
-  const sideCap = 550 + S.spMax + S.sideTol
-  const depth = fam !== 'BSK' ? 485
-    : autoDepth ? (D >= 600 + S.depthMargin && (W <= sideCap || split > 1) ? 600 : D >= 485 + S.depthMargin ? 485 : D >= 400 + S.depthMargin ? 400 : 0)
-      : Number(c.depthChoice)
+  const depth = fam !== 'BSK' ? 485 : forceDepth !== undefined ? forceDepth : isAuto ? autoDepth(D - S.depthMargin) : Number(c.depthChoice)
   const depthOK = fam === 'MF' ? D >= S.mfD : depth > 0 && D >= depth + S.depthMargin // K4
+  const PACKS = isMadeToOrder(depth) ? ALL_PACKS.filter((p) => p[PCOL.n21] === 0 && p[PCOL.n25] === 0) : ALL_PACKS // no 21 or 25mm battens in the made-to-order lengths
+  const { packRows, lowestScore, rowOfScore } = packTools(PACKS)
   const usrSel = c.rack // K23
   const usrW = usrSel === 'TAN040' ? 100 : usrSel === 'TAN050' ? 150 : usrSel === 'TAN051' || usrSel === 'TAN052' ? 200 : 0 // K24
 
@@ -168,14 +193,14 @@ export function fit(c: CabinetInput): Result {
   const weight = S.weight - (battens ? S.weightCut : 0) // K71
 
   // Splitting a wide space into 2 or 3 bottom-mount baskets (K72 to K79)
-  const splitTotal = split > 1 ? Math.min(split * (depth === 600 ? 550 : 900), Math.floor((clear - split * S.offB - S.tolB) / 50) * 50) : 0
+  const splitTotal = split > 1 ? Math.min(split * (isMadeToOrder(depth) ? MTO_MAX : 900), Math.floor((clear - split * S.offB - S.tolB) / 50) * 50) : 0
   const splitBase = split > 1 ? Math.floor(splitTotal / split / 50) * 50 : 0
   const splitExtra = split > 1 ? (splitTotal - split * splitBase) / 50 : 0
   const WA = split === 1 ? wide : splitExtra > 0 ? splitBase + 50 : splitBase
   const nA = split === 1 ? 1 : splitExtra > 0 ? splitExtra : split
   const WB = split > 1 && splitExtra > 0 ? splitBase : 0
   const nB = split > 1 && splitExtra > 0 ? split - splitExtra : 0
-  const splitOK = split === 1 ? true : splitBase >= 100
+  const splitOK = split === 1 ? true : splitBase >= (isMadeToOrder(depth) ? MTO_MIN : 100)
 
   const needH = fam === 'LDY' ? S.ldyH + (mount === 'B' ? S.raise : 0) : fam === 'USR' ? S.usrH + (mount === 'B' ? S.raise : 0) : fam === 'MF' ? S.mfH : S.pitch // K80
   const heightOK = H >= needH // K81
@@ -224,7 +249,7 @@ export function fit(c: CabinetInput): Result {
 
   // What to pick, slides, packers, weight (C37 to C41)
   const pickText = !fits ? '' : fam === 'BSK'
-    ? `${split === 1 ? `${WA}mm wide basket` : `${nA} x ${WA}mm${nB > 0 ? ` + ${nB} x ${WB}mm` : ''} baskets side by side`}, ${depth}mm deep${depth !== 485 ? ' (SPECIAL ORDER)' : ''}  -  ${total}${split > 1 ? ' levels high' : total === 1 ? ' basket high' : ' baskets high'}: ${q100 > 0 ? `${q100} x 100mm high` : ''}${q100 > 0 && q150 > 0 ? ' + ' : ''}${q150 > 0 ? `${q150} x 150mm high` : ''}`
+    ? `${split === 1 ? `${WA}mm wide basket` : `${nA} x ${WA}mm${nB > 0 ? ` + ${nB} x ${WB}mm` : ''} baskets side by side`}, ${depth}mm deep${isMadeToOrder(depth) ? ' (made to order)' : ''}  -  ${total}${split > 1 ? ' levels high' : total === 1 ? ' basket high' : ' baskets high'}: ${q100 > 0 ? `${q100} x 100mm high` : ''}${q100 > 0 && q150 > 0 ? ' + ' : ''}${q150 > 0 ? `${q150} x 150mm high` : ''}`
     : fam === 'LDY' ? `${levels} x ${wide}mm laundry hamper (${unitCode})${c.calico ? ' + calico bag' : ''}`
       : fam === 'USR' ? `${levels} x under-sink double rack ${unitCode}`
         : `${FRAME_NAME} TAN055 + ${[c.mf100 > 0 ? `${c.mf100} x 100W` : '', c.mf200 > 0 ? `${c.mf200} x 200W` : '', c.mf300 > 0 ? `${c.mf300} x 300W` : ''].filter(Boolean).join(' ')} hanging baskets`
@@ -249,10 +274,10 @@ export function fit(c: CabinetInput): Result {
 
   // Notes for staff (C44)
   let notes: string
-  if (!fits) notes = W > 0 && maxW === 0 && fam !== 'MF' ? 'Tansel can do non-standard sizes (400/600/700 deep, 200H, corner units). Call 02 9440 9800 or email sales2@tansel.com.au with measurements + photos.' : ''
+  if (!fits) notes = W > 0 && maxW === 0 && fam !== 'MF' ? 'Not a standard size. Call Tansel on 02 9440 9800 or email sales2@tansel.com.au with measurements + photos.' : ''
   else {
     const n: string[] = []
-    if (depth !== 485) n.push('400/600 deep baskets are SPECIAL ORDER - confirm with Tansel.')
+    if (isMadeToOrder(depth)) n.push('Made to order by Tansel. Please allow extra time for delivery.')
     if (pair && pair[PCOL.total] > 0) n.push('Packers listed are for EACH drawer - the code list multiplies them.')
     if (mount === 'S' && reqL + reqR > 0) n.push(`Hinge is bigger than ${S.clears}mm so it is packed out on that side.`)
     if (hasHinge && mount === 'S') n.push(`Cabinet has hinges, so side mount = spacer slides (${slideCode}).`)
@@ -260,8 +285,7 @@ export function fit(c: CabinetInput): Result {
     if (fam === 'BSK' && split === 1 && Wb >= 600) n.push('Tip: this space could also take 2 smaller bottom-mount baskets side by side.')
     if (fam === 'USR' && usrSel === 'auto' && wide === 200) n.push('TAN051 (100mm top) also fits - pick the one that clears the plumbing.')
     if (fam === 'USR') n.push('Check the sink plumbing/waste pipes before ordering.')
-    if (fam === 'BSK' && depth === 485 && D >= 600 + S.depthMargin && autoDepth) n.push('Cabinet is deep enough for 600mm deep baskets, but they only come up to 550mm wide - choose 2 baskets side by side to use 600 deep.')
-    if (fam === 'BSK' && depth === 600 && autoDepth) n.push('485 deep (APL, in stock) also fits - choose 485 in Basket depth if the customer prefers stock.')
+    if (fam === 'BSK' && isMadeToOrder(depth) && isAuto && D >= 485 + S.depthMargin) n.push('485 deep (APL) is the in-stock option - choose 485 in Basket depth if the customer prefers stock.')
     if (fam === 'MF') n.push(`Widest basket that fits: ${mfWidest}mm.`)
     notes = n.join(' ')
   }
@@ -298,5 +322,5 @@ export function fit(c: CabinetInput): Result {
   }
   const codes: CodeLine[] = raw.filter(([code, qty]) => qty > 0 && code !== '' && code !== 'MISSING').map(([code, qty]) => ({ code, description: describeCode(code), qty }))
 
-  return { fits, headline, pick: pickText, slides: slidesText, packersLeft: packers('L'), packersRight: packers('R'), weight: weightText, height: heightText, depthCheck: depthText, notes, compare, codes }
+  return { fits, headline, pick: pickText, slides: slidesText, packersLeft: packers('L'), packersRight: packers('R'), weight: weightText, height: heightText, depthCheck: depthText, notes, wide: split > 1 && WB > 0 ? WB : WA, compare, codes }
 }

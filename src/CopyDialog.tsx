@@ -49,14 +49,14 @@ export default function CopyDialog({ lines, wasCopied, onCopied, onOrdered, onDe
     if (!(await copyText(navText(g)))) return toast.error('Could not copy. Select the lines and copy them by hand.')
     setCopied((c) => (c.includes(vendor) ? c : [...c, vendor]))
     if (!startedCopied.current && !asked.current) onCopied()
-    toast.success(`Copied ${g.lines.length} ${g.lines.length === 1 ? 'line' : 'lines'} for ${vendor}. Paste them into NAV.`)
+    toast.success(`Copied ${g.lines.length} ${g.lines.length === 1 ? 'line' : 'lines'} for ${vendor}. Paste them into LS.`)
 
     // The first time an order is copied, offer to delete it: some stores only need the app to get the lines into NAV.
     if (!startedCopied.current && !asked.current) {
       asked.current = true
       if (await ask({
-        title: 'Copied for NAV',
-        body: <p>The lines are on your clipboard. Do you want to delete this order now, or keep it to record the NAV order number?</p>,
+        title: 'Copied for LS',
+        body: <p>The lines are on your clipboard. Do you want to delete this order now, or keep it to record the LS order number?</p>,
         confirmLabel: 'Delete order', cancelLabel: 'Keep it', danger: true,
       })) await onDelete()
     }
@@ -70,8 +70,8 @@ export default function CopyDialog({ lines, wasCopied, onCopied, onOrdered, onDe
         <button type="button" className="modal-x" aria-label="Close" onClick={onClose}>
           <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
         </button>
-        <h2 id="copy-title">Copy for NAV</h2>
-        <p className="muted">Copy the lines, then paste them into the first empty line of the NAV purchase order for this vendor. NAV fills in the costs.</p>
+        <h2 id="copy-title">Copy for LS</h2>
+        <p className="muted">Copy the lines, then paste them into the first empty line of the LS purchase order for this vendor. LS fills in the costs.</p>
 
         <ul className="people vendors">
           {groups.map((g) => (
@@ -89,9 +89,9 @@ export default function CopyDialog({ lines, wasCopied, onCopied, onOrdered, onDe
         </ul>
 
         <form className="addperson" onSubmit={(e) => { e.preventDefault(); if (valid) onOrdered(ref.trim()) }}>
-          <h3>Entered in NAV?</h3>
+          <h3>Entered in LS?</h3>
           <div className="grid one">
-            <label>NAV order number
+            <label>LS order number
               <input name="navRef" autoComplete="off" value={ref} onChange={(e) => setRef(e.target.value)} placeholder="PO-004512" />
             </label>
           </div>

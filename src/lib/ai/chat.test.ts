@@ -67,10 +67,29 @@ describe('ask with a photo', () => {
     const ok = (async (_u: unknown, i: RequestInit) => { bodies.push(String(i.body)); return new Response(new ReadableStream({ start(c) { c.close() } }), { status: 200 }) }) as typeof fetch
     await ask(api, 'what is this', () => {}, undefined, ok, 'data:image/jpeg;base64,AAAA')
     await ask(api, 'no photo', () => {}, undefined, ok)
-    expect(JSON.parse(bodies[0])).toEqual({ message: 'what is this', image: 'data:image/jpeg;base64,AAAA' })
-    expect(JSON.parse(bodies[1])).toEqual({ message: 'no photo' })
+    expect(JSON.parse(bodies[0])).toEqual({ message: 'what is this', request_id: expect.stringMatching(/^[0-9a-f-]{36}$/), image: 'data:image/jpeg;base64,AAAA' })
+    expect(JSON.parse(bodies[1])).toEqual({ message: 'no photo', request_id: expect.stringMatching(/^[0-9a-f-]{36}$/) })
     const off = (async () => new Response(JSON.stringify({ error: 'Photo search is not available right now.' }), { status: 503 })) as typeof fetch
     await expect(ask(api, 'x', () => {}, undefined, off, 'data:image/jpeg;base64,AAAA')).rejects.toThrow('Photo search is not available')
+  })
+})
+
+describe('stopping a request tells the server', () => {
+  it('sends the cancel for the same request id when the screen stops waiting, and not when the answer completed', async () => {
+    const calls: Record<string, unknown>[] = []
+    const f = (async (_u: unknown, i: RequestInit) => { calls.push(JSON.parse(String(i.body))); return new Response(JSON.stringify({ state: 'cancelled', withdrawn: 0, acted: 0 }), { status: 200 }) }) as typeof fetch
+    const ac = new AbortController()
+    const slow = (async (u: unknown, i: RequestInit) => { if (!String(i.body).includes('cancel_request')) { calls.push(JSON.parse(String(i.body))); ac.abort(); return new Response(new ReadableStream({ start(c) { c.close() } }), { status: 200 }) } return f(u as string, i) }) as typeof fetch
+    await ask(api, 'prepare an order', () => {}, ac.signal, slow)
+    await new Promise((r) => setTimeout(r, 10))
+    const asked = calls.find((c) => c.message) as { request_id: string }
+    expect(calls.find((c) => c.cancel_request)).toEqual({ cancel_request: asked.request_id })
+    const done: Record<string, unknown>[] = []
+    const fine = (async (_u: unknown, i: RequestInit) => { done.push(JSON.parse(String(i.body))); return new Response(new ReadableStream({ start(c) { c.close() } }), { status: 200 }) }) as typeof fetch
+    const ac2 = new AbortController()
+    await ask(api, 'finished', () => {}, ac2.signal, fine)
+    ac2.abort(); await new Promise((r) => setTimeout(r, 10))
+    expect(done.some((c) => c.cancel_request)).toBe(false)
   })
 })
 
@@ -103,5 +122,20 @@ describe('measurePhoto', () => {
     let called = 0
     await expect(measurePhoto({ ...api, token: async () => null }, 'x', (async () => { called++; return new Response('{}') }) as unknown as typeof fetch)).rejects.toThrow(/sign in/)
     expect(called).toBe(0)
+  })
+})
+
+describe('the answer\'s voice on the same stream', () => {
+  it('asks for it only when told to, and delivers the speech events after the end, in the order they came', async () => {
+    let sent: Record<string, unknown> = {}
+    const text = sse({ type: 'end', degraded: false, model: 'm' }, { type: 'speech', index: 0, of: 2, line: 'L', piece: 'A.', check: false, audio: 'x' }, { type: 'speech', index: 1, of: 2, line: 'L', piece: 'B.', check: false })
+    const f = (async (_u: string, init: RequestInit) => { sent = JSON.parse(String(init.body)); return new Response(text, { status: 200 }) }) as unknown as typeof fetch
+    const got: GeorgeEvent[] = []
+    await ask(api, 'hi', (e) => got.push(e), undefined, f, undefined, undefined, undefined, undefined, { voice: 'george', turn: 3 })
+    expect(sent.speak).toEqual({ voice: 'george', turn: 3 })
+    expect(got.map((e) => e.type)).toEqual(['end', 'speech', 'speech'])
+    expect((got[2] as { audio?: string }).audio).toBeUndefined() // a clip that could not be made arrives without audio: the device voice takes its place
+    await ask(api, 'hi', () => {}, undefined, f)
+    expect('speak' in sent).toBe(false)
   })
 })

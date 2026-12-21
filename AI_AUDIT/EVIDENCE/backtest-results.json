@@ -1,0 +1,221 @@
+{
+  "at": "2026-12-17T02:17:55.827Z",
+  "data": "synthetic, deterministic (seed 20261217); 40 series of 52 weeks per shape; NOT real sales",
+  "method": "rolling origin: each week is forecast from the weeks before it only; the assistant forecast (average of the last 13 weeks) against \"same as last week\" and \"average of the last 4 weeks\"",
+  "metrics": "MAE (units a week), bias (forecast minus actual, positive = too high), WAPE (sum of absolute errors / sum of actuals)",
+  "interval_coverage": "not applicable: the outlook gives a point forecast and a stated lower/upper band built from the same history, not a calibrated prediction interval, so no interval coverage claim is made",
+  "shapes": [
+    {
+      "shape": "steady (mean 20, sd 3)",
+      "series": 40,
+      "used": 40,
+      "points": 1920,
+      "model": {
+        "n": 1920,
+        "mae": 2.434,
+        "bias": -0.001,
+        "wape": 0.122
+      },
+      "last_week": {
+        "n": 1920,
+        "mae": 3.277,
+        "bias": 0.011,
+        "wape": 0.165
+      },
+      "last_four": {
+        "n": 1920,
+        "mae": 2.59,
+        "bias": 0.01,
+        "wape": 0.13
+      },
+      "beats_baselines": true
+    },
+    {
+      "shape": "noisy (mean 20, sd 8)",
+      "series": 40,
+      "used": 40,
+      "points": 1920,
+      "model": {
+        "n": 1920,
+        "mae": 6.559,
+        "bias": 0.133,
+        "wape": 0.328
+      },
+      "last_week": {
+        "n": 1920,
+        "mae": 8.857,
+        "bias": 0.073,
+        "wape": 0.443
+      },
+      "last_four": {
+        "n": 1920,
+        "mae": 6.996,
+        "bias": 0.052,
+        "wape": 0.35
+      },
+      "beats_baselines": true
+    },
+    {
+      "shape": "trending up (+0.5 a week)",
+      "series": 40,
+      "used": 40,
+      "points": 1920,
+      "model": {
+        "n": 1920,
+        "mae": 3.395,
+        "bias": -3.267,
+        "wape": 0.143
+      },
+      "last_week": {
+        "n": 1920,
+        "mae": 2.274,
+        "bias": -0.484,
+        "wape": 0.096
+      },
+      "last_four": {
+        "n": 1920,
+        "mae": 2.042,
+        "bias": -1.24,
+        "wape": 0.086
+      },
+      "beats_baselines": false
+    },
+    {
+      "shape": "trending down (-0.3 a week)",
+      "series": 40,
+      "used": 40,
+      "points": 1920,
+      "model": {
+        "n": 1920,
+        "mae": 2.362,
+        "bias": 1.943,
+        "wape": 0.109
+      },
+      "last_week": {
+        "n": 1920,
+        "mae": 2.284,
+        "bias": 0.284,
+        "wape": 0.105
+      },
+      "last_four": {
+        "n": 1920,
+        "mae": 1.875,
+        "bias": 0.74,
+        "wape": 0.086
+      },
+      "beats_baselines": false
+    },
+    {
+      "shape": "seasonal (yearly swing of 40 percent, peak week 46)",
+      "series": 40,
+      "used": 40,
+      "points": 1920,
+      "model": {
+        "n": 1920,
+        "mae": 4.181,
+        "bias": -0.445,
+        "wape": 0.213
+      },
+      "last_week": {
+        "n": 1920,
+        "mae": 2.365,
+        "bias": -0.065,
+        "wape": 0.121
+      },
+      "last_four": {
+        "n": 1920,
+        "mae": 2.309,
+        "bias": -0.128,
+        "wape": 0.118
+      },
+      "beats_baselines": false
+    },
+    {
+      "shape": "intermittent (a sale in 1 week of 4)",
+      "series": 40,
+      "used": 40,
+      "points": 1920,
+      "model": {
+        "n": 1920,
+        "mae": 3.119,
+        "bias": -0.022,
+        "wape": 1.482
+      },
+      "last_week": {
+        "n": 1920,
+        "mae": 3.361,
+        "bias": -0.021,
+        "wape": 1.598
+      },
+      "last_four": {
+        "n": 1920,
+        "mae": 3.207,
+        "bias": -0.014,
+        "wape": 1.524
+      },
+      "beats_baselines": true
+    },
+    {
+      "shape": "step change (15 then 30 from week 30)",
+      "series": 40,
+      "used": 40,
+      "points": 1920,
+      "model": {
+        "n": 1920,
+        "mae": 3.445,
+        "bias": -2.155,
+        "wape": 0.158
+      },
+      "last_week": {
+        "n": 1920,
+        "mae": 2.464,
+        "bias": -0.3,
+        "wape": 0.113
+      },
+      "last_four": {
+        "n": 1920,
+        "mae": 2.448,
+        "bias": -0.763,
+        "wape": 0.112
+      },
+      "beats_baselines": false
+    },
+    {
+      "shape": "promotion spikes (every 8th week x4)",
+      "series": 40,
+      "used": 40,
+      "points": 1920,
+      "model": {
+        "n": 1920,
+        "mae": 13.35,
+        "bias": -0.8,
+        "wape": 0.485
+      },
+      "last_week": {
+        "n": 1920,
+        "mae": 16.688,
+        "bias": -0.001,
+        "wape": 0.606
+      },
+      "last_four": {
+        "n": 1920,
+        "mae": 15.662,
+        "bias": -0.002,
+        "wape": 0.569
+      },
+      "beats_baselines": true
+    }
+  ],
+  "short_history": {
+    "series": 10,
+    "used": 0,
+    "skipped_short": 10,
+    "points": 0
+  },
+  "flat_check": {
+    "n": 16,
+    "mae": 0,
+    "bias": 0,
+    "wape": 0
+  }
+}

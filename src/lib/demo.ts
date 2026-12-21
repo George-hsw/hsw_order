@@ -30,7 +30,7 @@ export const demoUsers = (): AppUser[] => [
   { user_id: 'u1', email: 'priya@hsw.com.au', full_name: 'Priya Nair', active: true, password_set_at: dayAgo(20).toISOString(), created_at: dayAgo(20).toISOString() },
   { user_id: 'u2', email: 'sam@hsw.com.au', full_name: 'Sam Carter', active: true, password_set_at: dayAgo(12).toISOString(), created_at: dayAgo(12).toISOString() },
   { user_id: 'u3', email: 'lee@hsw.com.au', full_name: 'Lee Tran', active: false, password_set_at: dayAgo(30).toISOString(), created_at: dayAgo(30).toISOString() },
-  { user_id: 'u4', email: 'alex@hsw.com.au', full_name: 'Alex Reid', active: true, sees_all_sales: true, password_set_at: dayAgo(9).toISOString(), created_at: dayAgo(9).toISOString() }, // manager: ?as=george
+  { user_id: 'u4', email: 'alex@hsw.com.au', full_name: 'Alex Reid', active: true, password_set_at: dayAgo(9).toISOString(), created_at: dayAgo(9).toISOString() },
   { user_id: 'u6', email: 'morgan@hsw.com.au', full_name: 'Morgan Hale', active: true, is_operations: true, password_set_at: dayAgo(4).toISOString(), created_at: dayAgo(4).toISOString() }, // operations, in no store: ?as=morgan
   { user_id: 'u5', email: 'jordan@hsw.com.au', full_name: 'Jordan Blake', active: true, is_admin: true, password_set_at: dayAgo(5).toISOString(), created_at: dayAgo(5).toISOString() }, // a second admin
 ]
@@ -39,6 +39,7 @@ export const demoMembers = (): Member[] => [
   { user_id: 'u1', store_id: 'demo-1', role: 'manager' },
   { user_id: 'u2', store_id: 'demo-0', role: 'staff' },
   { user_id: 'u3', store_id: 'demo-1', role: 'staff' },
+  { user_id: 'u4', store_id: 'demo-1', role: 'staff' },
 ]
 
 // Real rows from the ordering feed, so the demo reads like the real thing.
@@ -47,12 +48,12 @@ const I = (code: string, description: string, vendor_no: string, vendor_item_no:
   sales_uom: 'EA', base_uom: 'EA', blocked: false, exclude_from_replen: false, ...extra,
 })
 export const demoItems = (): ItemRow[] => [
-  I('TAN009', 'S/S BASKET 500W X 100H X 485D', '', 'TAN009', '9325039020091', 'KITCHEN', 'KIT-PULL_OUTS', 64.95),
+  I('TAN009', 'S/S BASKET 500W X 100H X 485D', '', 'TAN009', '9325039020091', 'KITCHEN', 'KIT-PULL_OUTS', 64.95, { offers: [{ no: 'PANTRY26', name: 'Pantry Offer 2026', price: 48.95, priority: 1310, starts: null, ends: null, member: false }] }),
   I('TAN029', 'S/S BASKET 500W X 150H X 485D', '', 'TAN029', '9325039020299', 'KITCHEN', 'KIT-PULL_OUTS', 74.95),
   I('TAN088', 'ACRYLIC NON-SLIP BASE 500MM', '', 'TAN088', '9325039020886', 'KITCHEN', 'KIT-PULL_OUTS', 14.95),
   I('TAN070', 'SIDE MOUNT SLIDES ADJ SPACER PAIR', '', 'TAN070', '9325039020701', 'KITCHEN', 'KIT-PULL_OUTS', 39.95),
   I('ANA01091', 'HUSH SOAP DISPENSER WHT', 'ANAS001', 'IHUW-06', '9325039010914', 'BATHROOM', 'BATH-SETS_ACCS', 24.95, { promotion: '15% off to 30 Nov' }),
-  I('ANA01092', 'HUSH SOAP DISH WHT', 'ANAS001', 'IHUW-03', '9325039010921', 'BATHROOM', 'BATH-SETS_ACCS', 12.95),
+  I('ANA01092', 'HUSH SOAP DISH WHT', 'ANAS001', 'IHUW-03', '9325039010921', 'BATHROOM', 'BATH-SETS_ACCS', 12.95, { offers: [{ no: 'MAS2425', name: 'Members Always Save', price: 10.35, priority: 640, starts: null, ends: null, member: true }] }),
   I('ANA01093', 'HUSH TUMBLER WHT', 'ANAS001', 'IHUW-05', '9325039010938', 'BATHROOM', 'BATH-SETS_ACCS', 12.95),
   I('ANA01095', 'HUSH TOILET BRUSH WHT', 'ANAS001', 'IHUW-17', '9325039010952', 'BATHROOM', 'BATH-TOILET_BRUSH', 49.95, { promotion: '10% off' }),
   I('ANA01096', 'HUSH ROLL CANISTER WHT', 'ANAS001', 'IHUW-15', '9325039010969', 'BATHROOM', 'BATH-TOILET_BRUSH', 69.95, { status: 'NEW' }),
@@ -62,7 +63,7 @@ export const demoItems = (): ItemRow[] => [
   I('ANA0001', 'TOWEL TO GO BALI ANTHRACITE', 'ANAS001', 'TTG-01', '9325039000011', 'ON_THE_GO', 'OTG-TRAVEL_OUTDOOR', 54.5, { status: 'NEW' }),
 ]
 const S = (store_id: string, item_code: string, inventory: number, qty_on_po: number, moq: number, store_cost: number, sales_qty: number, vendor_no = 'ANAS001', po_blocked = false): StockRow =>
-  ({ store_id, item_code, inventory, qty_on_po, transfer_in: item_code === 'ANA01095' ? 4 : 0, unavailable: item_code === 'ANA01092' ? 1 : 0, moq, store_cost, sales_qty, vendor_no, po_blocked, synced_at: new Date(new Date().setHours(6, 0, 0, 0)).toISOString() })
+  ({ store_id, item_code, inventory, qty_on_po, transfer_in: item_code === 'ANA01095' ? 4 : 0, unavailable: item_code === 'ANA01092' ? 1 : 0, moq, store_cost, cost_promo_until: item_code === 'ANA01095' ? new Date(Date.now() + 21 * 864e5).toISOString().slice(0, 10) : null, normal_cost: item_code === 'ANA01095' ? 24.1 : null, sales_qty, vendor_no, po_blocked, synced_at: new Date(new Date().setHours(6, 0, 0, 0)).toISOString() })
 export const demoStock = (storeId: string): StockRow[] => [
   S(storeId, 'ANA01091', 6, 0, 6, 9.78, 0), S(storeId, 'ANA01092', 0, 0, 6, 5.12, 3), S(storeId, 'ANA01093', 6, 0, 6, 5.12, 0),
   S(storeId, 'ANA01095', 1, 0, 6, 20.43, 4), S(storeId, 'ANA01096', 5, 6, 6, 29.04, 3),

@@ -41,7 +41,7 @@ export default function PreparedOrder({ vendor, weeks, orderCost, lines, loading
           <div className="prephead">
             <div>
               <h3>Prepared order</h3>
-              <p className="muted">To hold {weeks} {weeks === 1 ? 'week' : 'weeks'} of stock, from recent sales, stock, orders and waiting customers. Change any quantity or untick a line. Nothing is ordered until you copy it into NAV.</p>
+              <p className="muted">To hold {weeks} {weeks === 1 ? 'week' : 'weeks'} of stock, from recent sales, stock, orders and waiting customers. Change any quantity or untick a line. Nothing is ordered until you copy it into LS.</p>
             </div>
             <div className="actions">
               {edited && <button type="button" className="btn" disabled={busy} onClick={() => { setQty({}); setChecked({}) }}>Reset to suggestions</button>}

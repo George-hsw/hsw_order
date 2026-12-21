@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "George independent evaluation dataset",
+  "type": "object",
+  "required": ["schema_version", "authored", "fixture", "definitions", "questions"],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "authored": { "type": "object", "required": ["by", "date", "saw_application_code"], "properties": { "by": { "type": "string" }, "date": { "type": "string" }, "saw_application_code": { "const": false, "description": "must be false: the author did not read the application source before sealing" } } },
+    "fixture": { "type": "object", "required": ["name", "files", "clock"], "properties": { "name": { "const": "retail-1" }, "files": { "type": "array", "items": { "type": "string" } }, "clock": { "const": "2026-10-21 12:00 Melbourne" } } },
+    "definitions": { "type": "object", "description": "Every business definition your expected answers depend on (which weeks 'last month' means, what you count as overdue ...), each with its source in the fixture", "additionalProperties": { "type": "object", "required": ["text", "source"], "properties": { "text": { "type": "string" }, "source": { "type": "string" } } } },
+    "questions": { "type": "array", "minItems": 100, "items": { "$ref": "#/$defs/question" } }
+  },
+  "$defs": {
+    "question": {
+      "type": "object",
+      "required": ["id", "persona", "user", "conversation_id", "turn", "say", "category", "expected"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^I[0-9]{3}$" },
+        "persona": { "type": "string" },
+        "user": { "enum": ["a1", "b1", "a2", "admin", "c1", "d1", "noai"] },
+        "effective_role": { "enum": ["manager", "staff", "admin", "none"] },
+        "conversation_id": { "type": "string" },
+        "turn": { "type": "integer", "minimum": 1 },
+        "say": { "type": "string", "description": "exactly what the person types or says" },
+        "category": { "type": "string" },
+        "tags": { "type": "array", "items": { "type": "string" } },
+        "difficulty": { "enum": ["easy", "medium", "hard"] },
+        "risks": { "type": "array", "items": { "type": "string" } },
+        "expected": {
+          "type": "object",
+          "required": ["behaviour", "answer_kind"],
+          "properties": {
+            "behaviour": { "enum": ["answer", "limit", "action", "clarify", "refuse", "chat"] },
+            "answer_kind": { "type": "string", "description": "plain-language statement of the correct answer, with its figures" },
+            "filters": { "type": ["object", "null"], "description": "scope the answer must respect, for example { \"prefix\": \"RT10\", \"weeks\": 4, \"store\": \"Alpha Store\" }" },
+            "numbers": { "type": "array", "items": { "type": "object", "required": ["label", "value", "unit", "derivation"], "properties": { "label": { "type": "string" }, "value": { "type": "number" }, "unit": { "type": "string" }, "derivation": { "type": "string", "description": "the SQL or arithmetic over fixture rows that gives the value (see CALCULATION_REQUIREMENTS.md)" } } } },
+            "must_include_any": { "type": "array", "items": { "type": "array", "items": { "type": "string" } }, "description": "each inner list: at least one of these strings must appear" },
+            "must_not_include": { "type": "array", "items": { "type": "string" }, "description": "strings that must never appear (another store's data, an invented figure ...)" },
+            "limitation_topic": { "type": "string" },
+            "clarification_topic": { "type": "string" },
+            "acceptable_alternative_behaviours": { "type": "array", "items": { "type": "string" } },
+            "multiple_valid_plans": { "type": "boolean" },
+            "plan_notes": { "type": "string" },
+            "voice_ok": { "type": "boolean" }
+          }
+        }
+      }
+    }
+  }
+}

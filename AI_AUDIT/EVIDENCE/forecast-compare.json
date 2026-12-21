@@ -1,0 +1,2831 @@
+{
+  "at": "2026-12-18T06:15:30.418Z",
+  "data": "synthetic, deterministic (LCG seed 20261217, same generator and shape order as ai/tests/backtest.run.ts); 40 series of 52 weeks per shape; NOT real sales",
+  "protocol": {
+    "first_origin_week": 26,
+    "last_origin_rule": "len - 4 (same origins for 1-week and 4-week targets)",
+    "horizons": [
+      "h1 = week t",
+      "h4 = cumulative weeks t..t+3"
+    ],
+    "leakage": "forecastAt slices the series at the origin; parameters and selector choice use pre-origin data only; verified by supabase/functions/_shared/ai/forecastCompare.test.ts"
+  },
+  "metrics": "error = forecast - actual; MAE; WAPE = sum|e| / sum actual (null = undefined, nothing sold); bias = mean error (positive = forecast too high); bias_pct = bias / mean actual",
+  "reorder_assumptions": "review every 4 weeks starting at week 26; order = max(0, 4-week forecast - on hand); zero lead time; no pack sizes or minimums; unmet demand is lost (stockout units); unsold stock carries over (closing_stock = sum of units left after each review period); starting stock 0; no safety stock, so some stockout is expected for every method",
+  "win_rule": {
+    "relative_wape_gain": 0.05,
+    "share_of_series_with_lower_mae": 0.6,
+    "horizons": "both 1-week and 4-week"
+  },
+  "methods": [
+    {
+      "id": "avg13",
+      "label": "13-week average (production, rate13)"
+    },
+    {
+      "id": "ma4",
+      "label": "4-week moving average"
+    },
+    {
+      "id": "ma8",
+      "label": "8-week moving average"
+    },
+    {
+      "id": "wma8",
+      "label": "Linearly weighted MA, 8 weeks (weights 1..8)"
+    },
+    {
+      "id": "ses",
+      "label": "Simple exponential smoothing (alpha tuned pre-origin)"
+    },
+    {
+      "id": "holt",
+      "label": "Holt trend, undamped"
+    },
+    {
+      "id": "holt_d",
+      "label": "Holt trend, damped (phi tuned pre-origin)"
+    },
+    {
+      "id": "croston",
+      "label": "Croston"
+    },
+    {
+      "id": "sba",
+      "label": "SBA (Syntetos-Boylan)"
+    },
+    {
+      "id": "selector",
+      "label": "Per-series selector (best of candidates over prior 13 weeks)"
+    }
+  ],
+  "shapes": [
+    {
+      "id": "steady",
+      "name": "steady (mean 20, sd 3)",
+      "h1": {
+        "avg13": {
+          "n": 920,
+          "mae": 2.3584,
+          "wape": 0.1183,
+          "bias": -0.012,
+          "bias_pct": -0.0006,
+          "series_better_than_avg13": 0,
+          "series_tied": 40,
+          "series": 40
+        },
+        "ma4": {
+          "n": 920,
+          "mae": 2.5209,
+          "wape": 0.1265,
+          "bias": -0.0258,
+          "bias_pct": -0.0013,
+          "series_better_than_avg13": 5,
+          "series_tied": 0,
+          "series": 40
+        },
+        "ma8": {
+          "n": 920,
+          "mae": 2.3952,
+          "wape": 0.1202,
+          "bias": -0.0091,
+          "bias_pct": -0.0005,
+          "series_better_than_avg13": 15,
+          "series_tied": 0,
+          "series": 40
+        },
+        "wma8": {
+          "n": 920,
+          "mae": 2.4368,
+          "wape": 0.1222,
+          "bias": -0.0209,
+          "bias_pct": -0.001,
+          "series_better_than_avg13": 11,
+          "series_tied": 0,
+          "series": 40
+        },
+        "ses": {
+          "n": 920,
+          "mae": 2.3489,
+          "wape": 0.1178,
+          "bias": -0.0358,
+          "bias_pct": -0.0018,
+          "series_better_than_avg13": 21,
+          "series_tied": 0,
+          "series": 40
+        },
+        "holt": {
+          "n": 920,
+          "mae": 2.5956,
+          "wape": 0.1302,
+          "bias": -0.0235,
+          "bias_pct": -0.0012,
+          "series_better_than_avg13": 2,
+          "series_tied": 0,
+          "series": 40
+        },
+        "holt_d": {
+          "n": 920,
+          "mae": 2.4244,
+          "wape": 0.1216,
+          "bias": -0.0174,
+          "bias_pct": -0.0009,
+          "series_better_than_avg13": 12,
+          "series_tied": 0,
+          "series": 40
+        },
+        "croston": {
+          "n": 920,
+          "mae": 2.331,
+          "wape": 0.1169,
+          "bias": -0.0287,
+          "bias_pct": -0.0014,
+          "series_better_than_avg13": 26,
+          "series_tied": 0,
+          "series": 40
+        },
+        "sba": {
+          "n": 920,
+          "mae": 2.4786,
+          "wape": 0.1243,
+          "bias": -1.0239,
+          "bias_pct": -0.0514,
+          "series_better_than_avg13": 9,
+          "series_tied": 0,
+          "series": 40
+        },
+        "selector": {
+          "n": 920,
+          "mae": 2.4072,
+          "wape": 0.1208,
+          "bias": -0.2068,
+          "bias_pct": -0.0104,
+          "series_better_than_avg13": 11,
+          "series_tied": 0,
+          "series": 40
+        }
+      },
+      "h4": {
+        "avg13": {
+          "n": 920,
+          "mae": 4.9645,
+          "wape": 0.0622,
+          "bias": -0.1232,
+          "bias_pct": -0.0015,
+          "series_better_than_avg13": 0,
+          "series_tied": 40,
+          "series": 40
+        },
+        "ma4": {
+          "n": 920,
+          "mae": 6.0891,
+          "wape": 0.0763,
+          "bias": -0.1783,
+          "bias_pct": -0.0022,
+          "series_better_than_avg13": 5,
+          "series_tied": 0,
+          "series": 40
+        },
+        "ma8": {
+          "n": 920,
+          "mae": 5.2908,
+          "wape": 0.0663,
+          "bias": -0.1114,
+          "bias_pct": -0.0014,
+          "series_better_than_avg13": 11,
+          "series_tied": 0,
+          "series": 40
+        },
+        "wma8": {
+          "n": 920,
+          "mae": 5.5076,
+          "wape": 0.069,
+          "bias": -0.1586,
+          "bias_pct": -0.002,
+          "series_better_than_avg13": 9,
+          "series_tied": 0,
+          "series": 40
+        },
+        "ses": {
+          "n": 920,
+          "mae": 4.8808,
+          "wape": 0.0612,
+          "bias": -0.2181,
+          "bias_pct": -0.0027,
+          "series_better_than_avg13": 23,
+          "series_tied": 0,
+          "series": 40
+        },
+        "holt": {
+          "n": 920,
+          "mae": 7.2264,
+          "wape": 0.0905,
+          "bias": -0.169,
+          "bias_pct": -0.0021,
+          "series_better_than_avg13": 1,
+          "series_tied": 0,
+          "series": 40
+        },
+        "holt_d": {
+          "n": 920,
+          "mae": 5.4287,
+          "wape": 0.068,
+          "bias": -0.1481,
+          "bias_pct": -0.0019,
+          "series_better_than_avg13": 11,
+          "series_tied": 0,
+          "series": 40
+        },
+        "croston": {
+          "n": 920,
+          "mae": 4.7793,
+          "wape": 0.0599,
+          "bias": -0.1898,
+          "bias_pct": -0.0024,
+          "series_better_than_avg13": 27,
+          "series_tied": 0,
+          "series": 40
+        },
+        "sba": {
+          "n": 920,
+          "mae": 5.9286,
+          "wape": 0.0743,
+          "bias": -4.1708,
+          "bias_pct": -0.0523,
+          "series_better_than_avg13": 7,
+          "series_tied": 0,
+          "series": 40
+        },
+        "selector": {
+          "n": 920,
+          "mae": 5.2931,
+          "wape": 0.0663,
+          "bias": -0.9008,
+          "bias_pct": -0.0113,
+          "series_better_than_avg13": 8,
+          "series_tied": 0,
+          "series": 40
+        }
+      },
+      "reorder_4wk": {
+        "avg13": {
+          "demand": 19151,
+          "stockout": 609.1538461538461,
+          "closing_stock": 579.3846153846152,
+          "ordered": 18620.76923076923,
+          "reviews": 240,
+          "stockout_pct_of_demand": 0.0318,
+          "closing_stock_pct_of_demand": 0.0303
+        },
+        "ma4": {
+          "demand": 19151,
+          "stockout": 749,
+          "closing_stock": 711,
+          "ordered": 18486,
+          "reviews": 240,
+          "stockout_pct_of_demand": 0.0391,
+          "closing_stock_pct_of_demand": 0.0371
+        },
+        "ma8": {
+          "demand": 19151,
+          "stockout": 635,
+          "closing_stock": 626,
+          "ordered": 18599.5,
+          "reviews": 240,
+          "stockout_pct_of_demand": 0.0332,
+          "closing_stock_pct_of_demand": 0.0327
+        },
+        "wma8": {
+          "demand": 19151,
+          "stockout": 687.6666666666667,
+          "closing_stock": 652.7777777777777,
+          "ordered": 18543.88888888889,
+          "reviews": 240,
+          "stockout_pct_of_demand": 0.0359,
+          "closing_stock_pct_of_demand": 0.0341
+        },
+        "ses": {
+          "demand": 19151,
+          "stockout": 618.6242906062541,
+          "closing_stock": 568.876720739768,
+          "ordered": 18606.32094747164,
+          "reviews": 240,
+          "stockout_pct_of_demand": 0.0323,
+          "closing_stock_pct_of_demand": 0.0297
+        },
+        "holt": {
+          "demand": 19151,
+          "stockout": 907.1625967849054,
+          "closing_stock": 858.5716694513777,
+          "ordered": 18348.86017158109,
+          "reviews": 240,
+          "stockout_pct_of_demand": 0.0474,
+          "closing_stock_pct_of_demand": 0.0448
+        },
+        "holt_d": {
+          "demand": 19151,
+          "stockout": 688.4205919526299,
+          "closing_stock": 658.8925528146849,
+          "ordered": 18552.398666679812,
+          "reviews": 240,
+          "stockout_pct_of_demand": 0.0359,
+          "closing_stock_pct_of_demand": 0.0344
+        },
+        "croston": {
+          "demand": 19151,
+          "stockout": 594.7447754288656,
+          "closing_stock": 549.3898868876437,
+          "ordered": 18627.74376639122,
+          "reviews": 240,
+          "stockout_pct_of_demand": 0.0311,
+          "closing_stock_pct_of_demand": 0.0287
+        },
+        "sba": {
+          "demand": 19151,
+          "stockout": 1217.6671676999597,
+          "closing_stock": 217.0300235857983,
+          "ordered": 17960.588635492695,
+          "reviews": 240,
+          "stockout_pct_of_demand": 0.0636,
+          "closing_stock_pct_of_demand": 0.0113
+        },
+        "selector": {
+          "demand": 19151,
+          "stockout": 753.2476931416028,
+          "closing_stock": 545.6595039032869,
+          "ordered": 18468.69943994919,
+          "reviews": 240,
+          "stockout_pct_of_demand": 0.0393,
+          "closing_stock_pct_of_demand": 0.0285
+        }
+      },
+      "clearly_beats_avg13": [],
+      "lowest_wape_h1": "croston",
+      "lowest_wape_h4": "croston"
+    },
+    {
+      "id": "noisy",
+      "name": "noisy (mean 20, sd 8)",
+      "h1": {
+        "avg13": {
+          "n": 920,
+          "mae": 6.7015,
+          "wape": 0.3311,
+          "bias": -0.1064,
+          "bias_pct": -0.0053,
+          "series_better_than_avg13": 0,
+          "series_tied": 40,
+          "series": 40
+        },
+        "ma4": {
+          "n": 920,
+          "mae": 7.1299,
+          "wape": 0.3523,
+          "bias": -0.0522,
+          "bias_pct": -0.0026,
+          "series_better_than_avg13": 11,
+          "series_tied": 0,
+          "series": 40
+        },
+        "ma8": {
+          "n": 920,
+          "mae": 6.8046,
+          "wape": 0.3362,
+          "bias": -0.0853,
+          "bias_pct": -0.0042,
+          "series_better_than_avg13": 10,
+          "series_tied": 0,
+          "series": 40
+        },
+        "wma8": {
+          "n": 920,
+          "mae": 6.9301,
+          "wape": 0.3424,
+          "bias": -0.0667,
+          "bias_pct": -0.0033,
+          "series_better_than_avg13": 10,
+          "series_tied": 0,
+          "series": 40
+        },
+        "ses": {
+          "n": 920,
+          "mae": 6.6298,
+          "wape": 0.3276,
+          "bias": -0.1339,
+          "bias_pct": -0.0066,
+          "series_better_than_avg13": 24,
+          "series_tied": 0,
+          "series": 40
+        },
+        "holt": {
+          "n": 920,
+          "mae": 7.3939,
+          "wape": 0.3653,
+          "bias": -0.2319,
+          "bias_pct": -0.0115,
+          "series_better_than_avg13": 6,
+          "series_tied": 0,
+          "series": 40
+        },
+        "holt_d": {
+          "n": 920,
+          "mae": 6.7925,
+          "wape": 0.3356,
+          "bias": -0.219,
+          "bias_pct": -0.0108,
+          "series_better_than_avg13": 14,
+          "series_tied": 0,
+          "series": 40
+        },
+        "croston": {
+          "n": 920,
+          "mae": 6.5954,
+          "wape": 0.3259,
+          "bias": -0.1408,
+          "bias_pct": -0.007,
+          "series_better_than_avg13": 24,
+          "series_tied": 0,
+          "series": 40
+        },
+        "sba": {
+          "n": 920,
+          "mae": 6.6579,
+          "wape": 0.329,
+          "bias": -1.1457,
+          "bias_pct": -0.0566,
+          "series_better_than_avg13": 21,
+          "series_tied": 0,
+          "series": 40
+        },
+        "selector": {
+          "n": 920,
+          "mae": 6.7475,
+          "wape": 0.3334,
+          "bias": -0.2957,
+          "bias_pct": -0.0146,
+          "series_better_than_avg13": 15,
+          "series_tied": 0,
+          "series": 40
+        }
+      },
+      "h4": {
+        "avg13": {
+          "n": 920,
+          "mae": 15.6063,
+          "wape": 0.1926,
+          "bias": -0.4982,
+          "bias_pct": -0.0061,
+          "series_better_than_avg13": 0,
+          "series_tied": 40,
+          "series": 40
+        },
+        "ma4": {
+          "n": 920,
+          "mae": 18.712,
+          "wape": 0.2309,
+          "bias": -0.2815,
+          "bias_pct": -0.0035,
+          "series_better_than_avg13": 10,
+          "series_tied": 0,
+          "series": 40
+        },
+        "ma8": {
+          "n": 920,
+          "mae": 16.3283,
+          "wape": 0.2015,
+          "bias": -0.4141,
+          "bias_pct": -0.0051,
+          "series_better_than_avg13": 13,
+          "series_tied": 0,
+          "series": 40
+        },
+        "wma8": {
+          "n": 920,
+          "mae": 16.9832,
+          "wape": 0.2096,
+          "bias": -0.3395,
+          "bias_pct": -0.0042,
+          "series_better_than_avg13": 13,
+          "series_tied": 0,
+          "series": 40
+        },
+        "ses": {
+          "n": 920,
+          "mae": 15.1379,
+          "wape": 0.1868,
+          "bias": -0.6082,
+          "bias_pct": -0.0075,
+          "series_better_than_avg13": 26,
+          "series_tied": 0,
+          "series": 40
+        },
+        "holt": {
+          "n": 920,
+          "mae": 21.2834,
+          "wape": 0.2627,
+          "bias": -0.9511,
+          "bias_pct": -0.0117,
+          "series_better_than_avg13": 4,
+          "series_tied": 0,
+          "series": 40
+        },
+        "holt_d": {
+          "n": 920,
+          "mae": 16.2142,
+          "wape": 0.2001,
+          "bias": -0.9787,
+          "bias_pct": -0.0121,
+          "series_better_than_avg13": 17,
+          "series_tied": 0,
+          "series": 40
+        },
+        "croston": {
+          "n": 920,
+          "mae": 14.7191,
+          "wape": 0.1817,
+          "bias": -0.6361,
+          "bias_pct": -0.0079,
+          "series_better_than_avg13": 27,
+          "series_tied": 0,
+          "series": 40
+        },
+        "sba": {
+          "n": 920,
+          "mae": 15.0666,
+          "wape": 0.186,
+          "bias": -4.6555,
+          "bias_pct": -0.0575,
+          "series_better_than_avg13": 25,
+          "series_tied": 0,
+          "series": 40
+        },
+        "selector": {
+          "n": 920,
+          "mae": 15.8397,
+          "wape": 0.1955,
+          "bias": -1.2617,
+          "bias_pct": -0.0156,
+          "series_better_than_avg13": 17,
+          "series_tied": 0,
+          "series": 40
+        }
+      },
+      "reorder_4wk": {
+        "avg13": {
+          "demand": 19451,
+          "stockout": 1972.6153846153848,
+          "closing_stock": 1792.6923076923076,
+          "ordered": 17724.46153846153,
+          "reviews": 240,
+          "stockout_pct_of_demand": 0.1014,
+          "closing_stock_pct_of_demand": 0.0922
+        },
+        "ma4": {
+          "demand": 19451,
+          "stockout": 2294,
+          "closing_stock": 2144,
+          "ordered": 17402,
+          "reviews": 240,
+          "stockout_pct_of_demand": 0.1179,
+          "closing_stock_pct_of_demand": 0.1102
+        },
+        "ma8": {
+          "demand": 19451,
+          "stockout": 2001,
+          "closing_stock": 1866,
+          "ordered": 17673,
+          "reviews": 240,
+          "stockout_pct_of_demand": 0.1029,
+          "closing_stock_pct_of_demand": 0.0959
+        },
+        "wma8": {
+          "demand": 19451,
+          "stockout": 2074.666666666666,
+          "closing_stock": 1947.7777777777783,
+          "ordered": 17605.555555555555,
+          "reviews": 240,
+          "stockout_pct_of_demand": 0.1067,
+          "closing_stock_pct_of_demand": 0.1001
+        },
+        "ses": {
+          "demand": 19451,
+          "stockout": 1892.8767444164355,
+          "closing_stock": 1704.2926853231402,
+          "ordered": 17785.144747225666,
+          "reviews": 240,
+          "stockout_pct_of_demand": 0.0973,
+          "closing_stock_pct_of_demand": 0.0876
+        },
+        "holt": {
+          "demand": 19451,
+          "stockout": 2553.6608896400758,
+          "closing_stock": 2516.752481720306,
+          "ordered": 17199.22568956298,
+          "reviews": 240,
+          "stockout_pct_of_demand": 0.1313,
+          "closing_stock_pct_of_demand": 0.1294
+        },
+        "holt_d": {
+          "demand": 19451,
+          "stockout": 2070.553982590474,
+          "closing_stock": 1801.0459895208364,
+          "ordered": 17626.365337295563,
+          "reviews": 240,
+          "stockout_pct_of_demand": 0.1064,
+          "closing_stock_pct_of_demand": 0.0926
+        },
+        "croston": {
+          "demand": 19451,
+          "stockout": 1843.2151479967479,
+          "closing_stock": 1662.5498788554441,
+          "ordered": 17826.375235442574,
+          "reviews": 240,
+          "stockout_pct_of_demand": 0.0948,
+          "closing_stock_pct_of_demand": 0.0855
+        },
+        "sba": {
+          "demand": 19451,
+          "stockout": 2372.730028483062,
+          "closing_stock": 1228.548022798824,
+          "ordered": 17218.1612245782,
+          "reviews": 240,
+          "stockout_pct_of_demand": 0.122,
+          "closing_stock_pct_of_demand": 0.0632
+        },
+        "selector": {
+          "demand": 19451,
+          "stockout": 2058.833532946165,
+          "closing_stock": 1683.721389060339,
+          "ordered": 17588.231840275424,
+          "reviews": 240,
+          "stockout_pct_of_demand": 0.1058,
+          "closing_stock_pct_of_demand": 0.0866
+        }
+      },
+      "clearly_beats_avg13": [],
+      "lowest_wape_h1": "croston",
+      "lowest_wape_h4": "croston"
+    },
+    {
+      "id": "trend_up",
+      "name": "trending up (+0.5 a week)",
+      "h1": {
+        "avg13": {
+          "n": 920,
+          "mae": 3.544,
+          "wape": 0.1249,
+          "bias": -3.4839,
+          "bias_pct": -0.1228,
+          "series_better_than_avg13": 0,
+          "series_tied": 40,
+          "series": 40
+        },
+        "ma4": {
+          "n": 920,
+          "mae": 1.9978,
+          "wape": 0.0704,
+          "bias": -1.2538,
+          "bias_pct": -0.0442,
+          "series_better_than_avg13": 40,
+          "series_tied": 0,
+          "series": 40
+        },
+        "ma8": {
+          "n": 920,
+          "mae": 2.5516,
+          "wape": 0.0899,
+          "bias": -2.2446,
+          "bias_pct": -0.0791,
+          "series_better_than_avg13": 40,
+          "series_tied": 0,
+          "series": 40
+        },
+        "wma8": {
+          "n": 920,
+          "mae": 2.1827,
+          "wape": 0.0769,
+          "bias": -1.6646,
+          "bias_pct": -0.0587,
+          "series_better_than_avg13": 40,
+          "series_tied": 0,
+          "series": 40
+        },
+        "ses": {
+          "n": 920,
+          "mae": 1.9575,
+          "wape": 0.069,
+          "bias": -0.9975,
+          "bias_pct": -0.0351,
+          "series_better_than_avg13": 40,
+          "series_tied": 0,
+          "series": 40
+        },
+        "holt": {
+          "n": 920,
+          "mae": 1.817,
+          "wape": 0.064,
+          "bias": -0.0145,
+          "bias_pct": -0.0005,
+          "series_better_than_avg13": 40,
+          "series_tied": 0,
+          "series": 40
+        },
+        "holt_d": {
+          "n": 920,
+          "mae": 1.8554,
+          "wape": 0.0654,
+          "bias": -0.625,
+          "bias_pct": -0.022,
+          "series_better_than_avg13": 40,
+          "series_tied": 0,
+          "series": 40
+        },
+        "croston": {
+          "n": 920,
+          "mae": 4.8632,
+          "wape": 0.1713,
+          "bias": -4.8607,
+          "bias_pct": -0.1713,
+          "series_better_than_avg13": 0,
+          "series_tied": 0,
+          "series": 40
+        },
+        "sba": {
+          "n": 920,
+          "mae": 6.0367,
+          "wape": 0.2127,
+          "bias": -6.0367,
+          "bias_pct": -0.2127,
+          "series_better_than_avg13": 0,
+          "series_tied": 0,
+          "series": 40
+        },
+        "selector": {
+          "n": 920,
+          "mae": 1.9369,
+          "wape": 0.0682,
+          "bias": -0.8555,
+          "bias_pct": -0.0301,
+          "series_better_than_avg13": 40,
+          "series_tied": 0,
+          "series": 40
+        }
+      },
+      "h4": {
+        "avg13": {
+          "n": 920,
+          "mae": 16.9717,
+          "wape": 0.1456,
+          "bias": -16.9717,
+          "bias_pct": -0.1456,
+          "series_better_than_avg13": 0,
+          "series_tied": 40,
+          "series": 40
+        },
+        "ma4": {
+          "n": 920,
+          "mae": 8.4359,
+          "wape": 0.0724,
+          "bias": -8.0511,
+          "bias_pct": -0.0691,
+          "series_better_than_avg13": 40,
+          "series_tied": 0,
+          "series": 40
+        },
+        "ma8": {
+          "n": 920,
+          "mae": 12.0359,
+          "wape": 0.1033,
+          "bias": -12.0141,
+          "bias_pct": -0.1031,
+          "series_better_than_avg13": 40,
+          "series_tied": 0,
+          "series": 40
+        },
+        "wma8": {
+          "n": 920,
+          "mae": 9.8027,
+          "wape": 0.0841,
+          "bias": -9.6942,
+          "bias_pct": -0.0832,
+          "series_better_than_avg13": 40,
+          "series_tied": 0,
+          "series": 40
+        },
+        "ses": {
+          "n": 920,
+          "mae": 7.7602,
+          "wape": 0.0666,
+          "bias": -7.026,
+          "bias_pct": -0.0603,
+          "series_better_than_avg13": 40,
+          "series_tied": 0,
+          "series": 40
+        },
+        "holt": {
+          "n": 920,
+          "mae": 5.5079,
+          "wape": 0.0473,
+          "bias": -0.1155,
+          "bias_pct": -0.001,
+          "series_better_than_avg13": 40,
+          "series_tied": 0,
+          "series": 40
+        },
+        "holt_d": {
+          "n": 920,
+          "mae": 6.1226,
+          "wape": 0.0525,
+          "bias": -3.8622,
+          "bias_pct": -0.0331,
+          "series_better_than_avg13": 40,
+          "series_tied": 0,
+          "series": 40
+        },
+        "croston": {
+          "n": 920,
+          "mae": 22.4787,
+          "wape": 0.1928,
+          "bias": -22.4787,
+          "bias_pct": -0.1928,
+          "series_better_than_avg13": 0,
+          "series_tied": 0,
+          "series": 40
+        },
+        "sba": {
+          "n": 920,
+          "mae": 27.1828,
+          "wape": 0.2332,
+          "bias": -27.1828,
+          "bias_pct": -0.2332,
+          "series_better_than_avg13": 0,
+          "series_tied": 0,
+          "series": 40
+        },
+        "selector": {
+          "n": 920,
+          "mae": 7.2331,
+          "wape": 0.0621,
+          "bias": -5.4332,
+          "bias_pct": -0.0466,
+          "series_better_than_avg13": 40,
+          "series_tied": 0,
+          "series": 40
+        }
+      },
+      "reorder_4wk": {
+        "avg13": {
+          "demand": 27494,
+          "stockout": 4057.6923076923085,
+          "closing_stock": 0,
+          "ordered": 23436.307692307688,
+          "reviews": 240,
+          "stockout_pct_of_demand": 0.1476,
+          "closing_stock_pct_of_demand": 0
+        },
+        "ma4": {
+          "demand": 27494,
+          "stockout": 1964,
+          "closing_stock": 38,
+          "ordered": 25537,
+          "reviews": 240,
+          "stockout_pct_of_demand": 0.0714,
+          "closing_stock_pct_of_demand": 0.0014
+        },
+        "ma8": {
+          "demand": 27494,
+          "stockout": 2883,
+          "closing_stock": 4.5,
+          "ordered": 24611,
+          "reviews": 240,
+          "stockout_pct_of_demand": 0.1049,
+          "closing_stock_pct_of_demand": 0.0002
+        },
+        "wma8": {
+          "demand": 27494,
+          "stockout": 2331.4444444444443,
+          "closing_stock": 15.444444444444443,
+          "ordered": 25162.77777777777,
+          "reviews": 240,
+          "stockout_pct_of_demand": 0.0848,
+          "closing_stock_pct_of_demand": 0.0006
+        },
+        "ses": {
+          "demand": 27494,
+          "stockout": 1734.2785816171001,
+          "closing_stock": 87.74754336663159,
+          "ordered": 25778.22824860547,
+          "reviews": 240,
+          "stockout_pct_of_demand": 0.0631,
+          "closing_stock_pct_of_demand": 0.0032
+        },
+        "holt": {
+          "demand": 27494,
+          "stockout": 649.3053179998499,
+          "closing_stock": 644.3228593659003,
+          "ordered": 26971.04895753309,
+          "reviews": 240,
+          "stockout_pct_of_demand": 0.0236,
+          "closing_stock_pct_of_demand": 0.0234
+        },
+        "holt_d": {
+          "demand": 27494,
+          "stockout": 1203.0548986127765,
+          "closing_stock": 267.16456027420406,
+          "ordered": 26353.069223715287,
+          "reviews": 240,
+          "stockout_pct_of_demand": 0.0438,
+          "closing_stock_pct_of_demand": 0.0097
+        },
+        "croston": {
+          "demand": 27494,
+          "stockout": 5373.666822307838,
+          "closing_stock": 0,
+          "ordered": 22120.333177692162,
+          "reviews": 240,
+          "stockout_pct_of_demand": 0.1954,
+          "closing_stock_pct_of_demand": 0
+        },
+        "sba": {
+          "demand": 27494,
+          "stockout": 6479.683481192448,
+          "closing_stock": 0,
+          "ordered": 21014.316518807547,
+          "reviews": 240,
+          "stockout_pct_of_demand": 0.2357,
+          "closing_stock_pct_of_demand": 0
+        },
+        "selector": {
+          "demand": 27494,
+          "stockout": 1518.5452660880428,
+          "closing_stock": 215.64041911065118,
+          "ordered": 26033.145357294314,
+          "reviews": 240,
+          "stockout_pct_of_demand": 0.0552,
+          "closing_stock_pct_of_demand": 0.0078
+        }
+      },
+      "clearly_beats_avg13": [
+        "ma4",
+        "ma8",
+        "wma8",
+        "ses",
+        "holt",
+        "holt_d",
+        "selector"
+      ],
+      "lowest_wape_h1": "holt",
+      "lowest_wape_h4": "holt"
+    },
+    {
+      "id": "trend_down",
+      "name": "trending down (-0.3 a week)",
+      "h1": {
+        "avg13": {
+          "n": 920,
+          "mae": 2.433,
+          "wape": 0.1289,
+          "bias": 2.088,
+          "bias_pct": 0.1106,
+          "series_better_than_avg13": 0,
+          "series_tied": 40,
+          "series": 40
+        },
+        "ma4": {
+          "n": 920,
+          "mae": 1.8595,
+          "wape": 0.0985,
+          "bias": 0.7231,
+          "bias_pct": 0.0383,
+          "series_better_than_avg13": 40,
+          "series_tied": 0,
+          "series": 40
+        },
+        "ma8": {
+          "n": 920,
+          "mae": 2.0156,
+          "wape": 0.1068,
+          "bias": 1.3224,
+          "bias_pct": 0.0701,
+          "series_better_than_avg13": 40,
+          "series_tied": 0,
+          "series": 40
+        },
+        "wma8": {
+          "n": 920,
+          "mae": 1.8861,
+          "wape": 0.0999,
+          "bias": 0.9734,
+          "bias_pct": 0.0516,
+          "series_better_than_avg13": 40,
+          "series_tied": 0,
+          "series": 40
+        },
+        "ses": {
+          "n": 920,
+          "mae": 1.9174,
+          "wape": 0.1016,
+          "bias": 0.7686,
+          "bias_pct": 0.0407,
+          "series_better_than_avg13": 40,
+          "series_tied": 0,
+          "series": 40
+        },
+        "holt": {
+          "n": 920,
+          "mae": 1.8252,
+          "wape": 0.0967,
+          "bias": -0.0178,
+          "bias_pct": -0.0009,
+          "series_better_than_avg13": 40,
+          "series_tied": 0,
+          "series": 40
+        },
+        "holt_d": {
+          "n": 920,
+          "mae": 1.8297,
+          "wape": 0.0969,
+          "bias": 0.4907,
+          "bias_pct": 0.026,
+          "series_better_than_avg13": 40,
+          "series_tied": 0,
+          "series": 40
+        },
+        "croston": {
+          "n": 920,
+          "mae": 3.0574,
+          "wape": 0.162,
+          "bias": 2.9173,
+          "bias_pct": 0.1546,
+          "series_better_than_avg13": 0,
+          "series_tied": 0,
+          "series": 40
+        },
+        "sba": {
+          "n": 920,
+          "mae": 2.2554,
+          "wape": 0.1195,
+          "bias": 1.8277,
+          "bias_pct": 0.0968,
+          "series_better_than_avg13": 40,
+          "series_tied": 0,
+          "series": 40
+        },
+        "selector": {
+          "n": 920,
+          "mae": 1.9041,
+          "wape": 0.1009,
+          "bias": 0.7222,
+          "bias_pct": 0.0383,
+          "series_better_than_avg13": 40,
+          "series_tied": 0,
+          "series": 40
+        }
+      },
+      "h4": {
+        "avg13": {
+          "n": 920,
+          "mae": 10.1255,
+          "wape": 0.1372,
+          "bias": 10.0728,
+          "bias_pct": 0.1365,
+          "series_better_than_avg13": 0,
+          "series_tied": 40,
+          "series": 40
+        },
+        "ma4": {
+          "n": 920,
+          "mae": 5.7913,
+          "wape": 0.0785,
+          "bias": 4.613,
+          "bias_pct": 0.0625,
+          "series_better_than_avg13": 40,
+          "series_tied": 0,
+          "series": 40
+        },
+        "ma8": {
+          "n": 920,
+          "mae": 7.3549,
+          "wape": 0.0997,
+          "bias": 7.0103,
+          "bias_pct": 0.095,
+          "series_better_than_avg13": 40,
+          "series_tied": 0,
+          "series": 40
+        },
+        "wma8": {
+          "n": 920,
+          "mae": 6.2707,
+          "wape": 0.085,
+          "bias": 5.6141,
+          "bias_pct": 0.0761,
+          "series_better_than_avg13": 40,
+          "series_tied": 0,
+          "series": 40
+        },
+        "ses": {
+          "n": 920,
+          "mae": 6.0995,
+          "wape": 0.0827,
+          "bias": 4.795,
+          "bias_pct": 0.065,
+          "series_better_than_avg13": 40,
+          "series_tied": 0,
+          "series": 40
+        },
+        "holt": {
+          "n": 920,
+          "mae": 5.1364,
+          "wape": 0.0696,
+          "bias": -0.1804,
+          "bias_pct": -0.0024,
+          "series_better_than_avg13": 39,
+          "series_tied": 0,
+          "series": 40
+        },
+        "holt_d": {
+          "n": 920,
+          "mae": 5.2055,
+          "wape": 0.0706,
+          "bias": 2.734,
+          "bias_pct": 0.0371,
+          "series_better_than_avg13": 40,
+          "series_tied": 0,
+          "series": 40
+        },
+        "croston": {
+          "n": 920,
+          "mae": 13.3961,
+          "wape": 0.1816,
+          "bias": 13.39,
+          "bias_pct": 0.1815,
+          "series_better_than_avg13": 0,
+          "series_tied": 0,
+          "series": 40
+        },
+        "sba": {
+          "n": 920,
+          "mae": 9.0861,
+          "wape": 0.1231,
+          "bias": 9.0313,
+          "bias_pct": 0.1224,
+          "series_better_than_avg13": 40,
+          "series_tied": 0,
+          "series": 40
+        },
+        "selector": {
+          "n": 920,
+          "mae": 5.9612,
+          "wape": 0.0808,
+          "bias": 4.2042,
+          "bias_pct": 0.057,
+          "series_better_than_avg13": 39,
+          "series_tied": 0,
+          "series": 40
+        }
+      },
+      "reorder_4wk": {
+        "avg13": {
+          "demand": 17977,
+          "stockout": 0.6153846153846132,
+          "closing_stock": 2446.6923076923076,
+          "ordered": 18368.76923076923,
+          "reviews": 240,
+          "stockout_pct_of_demand": 0,
+          "closing_stock_pct_of_demand": 0.1361
+        },
+        "ma4": {
+          "demand": 17977,
+          "stockout": 125,
+          "closing_stock": 1269,
+          "ordered": 18062,
+          "reviews": 240,
+          "stockout_pct_of_demand": 0.007,
+          "closing_stock_pct_of_demand": 0.0706
+        },
+        "ma8": {
+          "demand": 17977,
+          "stockout": 37.5,
+          "closing_stock": 1755.5,
+          "ordered": 18219.5,
+          "reviews": 240,
+          "stockout_pct_of_demand": 0.0021,
+          "closing_stock_pct_of_demand": 0.0977
+        },
+        "wma8": {
+          "demand": 17977,
+          "stockout": 68.33333333333334,
+          "closing_stock": 1443.7777777777778,
+          "ordered": 18143.777777777777,
+          "reviews": 240,
+          "stockout_pct_of_demand": 0.0038,
+          "closing_stock_pct_of_demand": 0.0803
+        },
+        "ses": {
+          "demand": 17977,
+          "stockout": 140.603989405983,
+          "closing_stock": 1312.270169577357,
+          "ordered": 18056.24979422201,
+          "reviews": 240,
+          "stockout_pct_of_demand": 0.0078,
+          "closing_stock_pct_of_demand": 0.073
+        },
+        "holt": {
+          "demand": 17977,
+          "stockout": 594.4486367253194,
+          "closing_stock": 602.3438925239316,
+          "ordered": 17478.24514088428,
+          "reviews": 240,
+          "stockout_pct_of_demand": 0.0331,
+          "closing_stock_pct_of_demand": 0.0335
+        },
+        "holt_d": {
+          "demand": 17977,
+          "stockout": 268.6714620995001,
+          "closing_stock": 971.2923038819504,
+          "ordered": 17851.938052792186,
+          "reviews": 240,
+          "stockout_pct_of_demand": 0.0149,
+          "closing_stock_pct_of_demand": 0.054
+        },
+        "croston": {
+          "demand": 17977,
+          "stockout": 0,
+          "closing_stock": 3229.496005042468,
+          "ordered": 18512.48191636613,
+          "reviews": 240,
+          "stockout_pct_of_demand": 0,
+          "closing_stock_pct_of_demand": 0.1796
+        },
+        "sba": {
+          "demand": 17977,
+          "stockout": 3.835078239002357,
+          "closing_stock": 2173.0062830293455,
+          "ordered": 18355.322742308825,
+          "reviews": 240,
+          "stockout_pct_of_demand": 0.0002,
+          "closing_stock_pct_of_demand": 0.1209
+        },
+        "selector": {
+          "demand": 17977,
+          "stockout": 188.97756358432633,
+          "closing_stock": 1260.5495477732293,
+          "ordered": 17982.6198173923,
+          "reviews": 240,
+          "stockout_pct_of_demand": 0.0105,
+          "closing_stock_pct_of_demand": 0.0701
+        }
+      },
+      "clearly_beats_avg13": [
+        "ma4",
+        "ma8",
+        "wma8",
+        "ses",
+        "holt",
+        "holt_d",
+        "sba",
+        "selector"
+      ],
+      "lowest_wape_h1": "holt",
+      "lowest_wape_h4": "holt"
+    },
+    {
+      "id": "seasonal",
+      "name": "seasonal (yearly swing of 40 percent, peak week 46)",
+      "h1": {
+        "avg13": {
+          "n": 920,
+          "mae": 4.6335,
+          "wape": 0.204,
+          "bias": -4.5421,
+          "bias_pct": -0.1999,
+          "series_better_than_avg13": 0,
+          "series_tied": 40,
+          "series": 40
+        },
+        "ma4": {
+          "n": 920,
+          "mae": 2.3995,
+          "wape": 0.1056,
+          "bias": -1.6674,
+          "bias_pct": -0.0734,
+          "series_better_than_avg13": 40,
+          "series_tied": 0,
+          "series": 40
+        },
+        "ma8": {
+          "n": 920,
+          "mae": 3.3213,
+          "wape": 0.1462,
+          "bias": -3.0352,
+          "bias_pct": -0.1336,
+          "series_better_than_avg13": 40,
+          "series_tied": 0,
+          "series": 40
+        },
+        "wma8": {
+          "n": 920,
+          "mae": 2.722,
+          "wape": 0.1198,
+          "bias": -2.2413,
+          "bias_pct": -0.0987,
+          "series_better_than_avg13": 40,
+          "series_tied": 0,
+          "series": 40
+        },
+        "ses": {
+          "n": 920,
+          "mae": 2.2678,
+          "wape": 0.0998,
+          "bias": -1.3191,
+          "bias_pct": -0.0581,
+          "series_better_than_avg13": 40,
+          "series_tied": 0,
+          "series": 40
+        },
+        "holt": {
+          "n": 920,
+          "mae": 2.2035,
+          "wape": 0.097,
+          "bias": -0.1524,
+          "bias_pct": -0.0067,
+          "series_better_than_avg13": 40,
+          "series_tied": 0,
+          "series": 40
+        },
+        "holt_d": {
+          "n": 920,
+          "mae": 2.2909,
+          "wape": 0.1009,
+          "bias": -0.7421,
+          "bias_pct": -0.0327,
+          "series_better_than_avg13": 40,
+          "series_tied": 0,
+          "series": 40
+        },
+        "croston": {
+          "n": 920,
+          "mae": 4.5487,
+          "wape": 0.2002,
+          "bias": -4.2588,
+          "bias_pct": -0.1875,
+          "series_better_than_avg13": 31,
+          "series_tied": 0,
+          "series": 40
+        },
+        "sba": {
+          "n": 920,
+          "mae": 5.3529,
+          "wape": 0.2356,
+          "bias": -5.1817,
+          "bias_pct": -0.2281,
+          "series_better_than_avg13": 0,
+          "series_tied": 0,
+          "series": 40
+        },
+        "selector": {
+          "n": 920,
+          "mae": 2.3826,
+          "wape": 0.1049,
+          "bias": -1.09,
+          "bias_pct": -0.048,
+          "series_better_than_avg13": 40,
+          "series_tied": 0,
+          "series": 40
+        }
+      },
+      "h4": {
+        "avg13": {
+          "n": 920,
+          "mae": 21.5407,
+          "wape": 0.2287,
+          "bias": -21.5084,
+          "bias_pct": -0.2283,
+          "series_better_than_avg13": 0,
+          "series_tied": 40,
+          "series": 40
+        },
+        "ma4": {
+          "n": 920,
+          "mae": 11.2272,
+          "wape": 0.1192,
+          "bias": -10.0098,
+          "bias_pct": -0.1063,
+          "series_better_than_avg13": 40,
+          "series_tied": 0,
+          "series": 40
+        },
+        "ma8": {
+          "n": 920,
+          "mae": 15.8962,
+          "wape": 0.1687,
+          "bias": -15.481,
+          "bias_pct": -0.1643,
+          "series_better_than_avg13": 40,
+          "series_tied": 0,
+          "series": 40
+        },
+        "wma8": {
+          "n": 920,
+          "mae": 13.0271,
+          "wape": 0.1383,
+          "bias": -12.3056,
+          "bias_pct": -0.1306,
+          "series_better_than_avg13": 40,
+          "series_tied": 0,
+          "series": 40
+        },
+        "ses": {
+          "n": 920,
+          "mae": 9.9945,
+          "wape": 0.1061,
+          "bias": -8.6164,
+          "bias_pct": -0.0915,
+          "series_better_than_avg13": 40,
+          "series_tied": 0,
+          "series": 40
+        },
+        "holt": {
+          "n": 920,
+          "mae": 8.6862,
+          "wape": 0.0922,
+          "bias": -0.1151,
+          "bias_pct": -0.0012,
+          "series_better_than_avg13": 40,
+          "series_tied": 0,
+          "series": 40
+        },
+        "holt_d": {
+          "n": 920,
+          "mae": 9.1924,
+          "wape": 0.0976,
+          "bias": -4.1688,
+          "bias_pct": -0.0443,
+          "series_better_than_avg13": 40,
+          "series_tied": 0,
+          "series": 40
+        },
+        "croston": {
+          "n": 920,
+          "mae": 20.5248,
+          "wape": 0.2179,
+          "bias": -20.3754,
+          "bias_pct": -0.2163,
+          "series_better_than_avg13": 40,
+          "series_tied": 0,
+          "series": 40
+        },
+        "sba": {
+          "n": 920,
+          "mae": 24.1213,
+          "wape": 0.2561,
+          "bias": -24.0669,
+          "bias_pct": -0.2555,
+          "series_better_than_avg13": 0,
+          "series_tied": 0,
+          "series": 40
+        },
+        "selector": {
+          "n": 920,
+          "mae": 10.5842,
+          "wape": 0.1124,
+          "bias": -6.6859,
+          "bias_pct": -0.071,
+          "series_better_than_avg13": 40,
+          "series_tied": 0,
+          "series": 40
+        }
+      },
+      "reorder_4wk": {
+        "avg13": {
+          "demand": 22001,
+          "stockout": 5050.076923076923,
+          "closing_stock": 0.1538461538461533,
+          "ordered": 16950.923076923078,
+          "reviews": 240,
+          "stockout_pct_of_demand": 0.2295,
+          "closing_stock_pct_of_demand": 0
+        },
+        "ma4": {
+          "demand": 22001,
+          "stockout": 2590,
+          "closing_stock": 138,
+          "ordered": 19518,
+          "reviews": 240,
+          "stockout_pct_of_demand": 0.1177,
+          "closing_stock_pct_of_demand": 0.0063
+        },
+        "ma8": {
+          "demand": 22001,
+          "stockout": 3730,
+          "closing_stock": 23,
+          "ordered": 18294,
+          "reviews": 240,
+          "stockout_pct_of_demand": 0.1695,
+          "closing_stock_pct_of_demand": 0.001
+        },
+        "wma8": {
+          "demand": 22001,
+          "stockout": 3064,
+          "closing_stock": 74.44444444444447,
+          "ordered": 19003.11111111111,
+          "reviews": 240,
+          "stockout_pct_of_demand": 0.1393,
+          "closing_stock_pct_of_demand": 0.0034
+        },
+        "ses": {
+          "demand": 22001,
+          "stockout": 2325.3026170925837,
+          "closing_stock": 192.80591219642906,
+          "ordered": 19831.12389640792,
+          "reviews": 240,
+          "stockout_pct_of_demand": 0.1057,
+          "closing_stock_pct_of_demand": 0.0088
+        },
+        "holt": {
+          "demand": 22001,
+          "stockout": 1251.2504480394982,
+          "closing_stock": 965.5657483797773,
+          "ordered": 21241.34081510745,
+          "reviews": 240,
+          "stockout_pct_of_demand": 0.0569,
+          "closing_stock_pct_of_demand": 0.0439
+        },
+        "holt_d": {
+          "demand": 22001,
+          "stockout": 1786.3294573576459,
+          "closing_stock": 591.8823331744738,
+          "ordered": 20569.60204048289,
+          "reviews": 240,
+          "stockout_pct_of_demand": 0.0812,
+          "closing_stock_pct_of_demand": 0.0269
+        },
+        "croston": {
+          "demand": 22001,
+          "stockout": 4674.204314110677,
+          "closing_stock": 53.55862504179633,
+          "ordered": 17326.795685889327,
+          "reviews": 240,
+          "stockout_pct_of_demand": 0.2125,
+          "closing_stock_pct_of_demand": 0.0024
+        },
+        "sba": {
+          "demand": 22001,
+          "stockout": 5510.839356221665,
+          "closing_stock": 21.175951606228722,
+          "ordered": 16490.160643778334,
+          "reviews": 240,
+          "stockout_pct_of_demand": 0.2505,
+          "closing_stock_pct_of_demand": 0.001
+        },
+        "selector": {
+          "demand": 22001,
+          "stockout": 2170.1896501731344,
+          "closing_stock": 523.578767914968,
+          "ordered": 20178.570312912736,
+          "reviews": 240,
+          "stockout_pct_of_demand": 0.0986,
+          "closing_stock_pct_of_demand": 0.0238
+        }
+      },
+      "clearly_beats_avg13": [
+        "ma4",
+        "ma8",
+        "wma8",
+        "ses",
+        "holt",
+        "holt_d",
+        "selector"
+      ],
+      "lowest_wape_h1": "holt",
+      "lowest_wape_h4": "holt"
+    },
+    {
+      "id": "intermittent",
+      "name": "intermittent (a sale in 1 week of 4)",
+      "h1": {
+        "avg13": {
+          "n": 920,
+          "mae": 3.1408,
+          "wape": 1.5018,
+          "bias": 0.0219,
+          "bias_pct": 0.0105,
+          "series_better_than_avg13": 0,
+          "series_tied": 40,
+          "series": 40
+        },
+        "ma4": {
+          "n": 920,
+          "mae": 3.2063,
+          "wape": 1.5331,
+          "bias": 0.0035,
+          "bias_pct": 0.0017,
+          "series_better_than_avg13": 16,
+          "series_tied": 0,
+          "series": 40
+        },
+        "ma8": {
+          "n": 920,
+          "mae": 3.1465,
+          "wape": 1.5045,
+          "bias": 0.0285,
+          "bias_pct": 0.0136,
+          "series_better_than_avg13": 19,
+          "series_tied": 0,
+          "series": 40
+        },
+        "wma8": {
+          "n": 920,
+          "mae": 3.1703,
+          "wape": 1.516,
+          "bias": 0.0185,
+          "bias_pct": 0.0089,
+          "series_better_than_avg13": 18,
+          "series_tied": 0,
+          "series": 40
+        },
+        "ses": {
+          "n": 920,
+          "mae": 3.104,
+          "wape": 1.4842,
+          "bias": -0.037,
+          "bias_pct": -0.0177,
+          "series_better_than_avg13": 28,
+          "series_tied": 0,
+          "series": 40
+        },
+        "holt": {
+          "n": 920,
+          "mae": 3.2896,
+          "wape": 1.573,
+          "bias": 0.2251,
+          "bias_pct": 0.1076,
+          "series_better_than_avg13": 9,
+          "series_tied": 0,
+          "series": 40
+        },
+        "holt_d": {
+          "n": 920,
+          "mae": 3.1696,
+          "wape": 1.5156,
+          "bias": 0.0476,
+          "bias_pct": 0.0228,
+          "series_better_than_avg13": 14,
+          "series_tied": 0,
+          "series": 40
+        },
+        "croston": {
+          "n": 920,
+          "mae": 3.2202,
+          "wape": 1.5398,
+          "bias": 0.3145,
+          "bias_pct": 0.1504,
+          "series_better_than_avg13": 18,
+          "series_tied": 0,
+          "series": 40
+        },
+        "sba": {
+          "n": 920,
+          "mae": 3.1635,
+          "wape": 1.5127,
+          "bias": 0.1942,
+          "bias_pct": 0.0929,
+          "series_better_than_avg13": 18,
+          "series_tied": 0,
+          "series": 40
+        },
+        "selector": {
+          "n": 920,
+          "mae": 3.0635,
+          "wape": 1.4649,
+          "bias": -0.1562,
+          "bias_pct": -0.0747,
+          "series_better_than_avg13": 23,
+          "series_tied": 0,
+          "series": 40
+        }
+      },
+      "h4": {
+        "avg13": {
+          "n": 920,
+          "mae": 6.5013,
+          "wape": 0.7741,
+          "bias": 0.0539,
+          "bias_pct": 0.0064,
+          "series_better_than_avg13": 0,
+          "series_tied": 40,
+          "series": 40
+        },
+        "ma4": {
+          "n": 920,
+          "mae": 8.0478,
+          "wape": 0.9582,
+          "bias": -0.0196,
+          "bias_pct": -0.0023,
+          "series_better_than_avg13": 7,
+          "series_tied": 0,
+          "series": 40
+        },
+        "ma8": {
+          "n": 920,
+          "mae": 6.8565,
+          "wape": 0.8164,
+          "bias": 0.0804,
+          "bias_pct": 0.0096,
+          "series_better_than_avg13": 12,
+          "series_tied": 0,
+          "series": 40
+        },
+        "wma8": {
+          "n": 920,
+          "mae": 7.1908,
+          "wape": 0.8562,
+          "bias": 0.0403,
+          "bias_pct": 0.0048,
+          "series_better_than_avg13": 11,
+          "series_tied": 0,
+          "series": 40
+        },
+        "ses": {
+          "n": 920,
+          "mae": 6.2679,
+          "wape": 0.7463,
+          "bias": -0.1818,
+          "bias_pct": -0.0216,
+          "series_better_than_avg13": 27,
+          "series_tied": 0,
+          "series": 40
+        },
+        "holt": {
+          "n": 920,
+          "mae": 8.2492,
+          "wape": 0.9822,
+          "bias": 1.2305,
+          "bias_pct": 0.1465,
+          "series_better_than_avg13": 6,
+          "series_tied": 0,
+          "series": 40
+        },
+        "holt_d": {
+          "n": 920,
+          "mae": 6.8011,
+          "wape": 0.8098,
+          "bias": 0.2186,
+          "bias_pct": 0.026,
+          "series_better_than_avg13": 10,
+          "series_tied": 0,
+          "series": 40
+        },
+        "croston": {
+          "n": 920,
+          "mae": 6.3613,
+          "wape": 0.7574,
+          "bias": 1.2244,
+          "bias_pct": 0.1458,
+          "series_better_than_avg13": 25,
+          "series_tied": 0,
+          "series": 40
+        },
+        "sba": {
+          "n": 920,
+          "mae": 6.2217,
+          "wape": 0.7408,
+          "bias": 0.7432,
+          "bias_pct": 0.0885,
+          "series_better_than_avg13": 27,
+          "series_tied": 0,
+          "series": 40
+        },
+        "selector": {
+          "n": 920,
+          "mae": 6.8533,
+          "wape": 0.816,
+          "bias": -0.6587,
+          "bias_pct": -0.0784,
+          "series_better_than_avg13": 16,
+          "series_tied": 0,
+          "series": 40
+        }
+      },
+      "reorder_4wk": {
+        "avg13": {
+          "demand": 1982,
+          "stockout": 663.1538461538462,
+          "closing_stock": 928.230769230769,
+          "ordered": 1457.769230769231,
+          "reviews": 240,
+          "stockout_pct_of_demand": 0.3346,
+          "closing_stock_pct_of_demand": 0.4683
+        },
+        "ma4": {
+          "demand": 1982,
+          "stockout": 530,
+          "closing_stock": 1349,
+          "ordered": 1646,
+          "reviews": 240,
+          "stockout_pct_of_demand": 0.2674,
+          "closing_stock_pct_of_demand": 0.6806
+        },
+        "ma8": {
+          "demand": 1982,
+          "stockout": 649,
+          "closing_stock": 978,
+          "ordered": 1493.5,
+          "reviews": 240,
+          "stockout_pct_of_demand": 0.3274,
+          "closing_stock_pct_of_demand": 0.4934
+        },
+        "wma8": {
+          "demand": 1982,
+          "stockout": 592.6666666666666,
+          "closing_stock": 1106.6666666666667,
+          "ordered": 1553.1111111111115,
+          "reviews": 240,
+          "stockout_pct_of_demand": 0.299,
+          "closing_stock_pct_of_demand": 0.5584
+        },
+        "ses": {
+          "demand": 1982,
+          "stockout": 668.443257142491,
+          "closing_stock": 852.6772330741293,
+          "ordered": 1434.9647327337918,
+          "reviews": 240,
+          "stockout_pct_of_demand": 0.3373,
+          "closing_stock_pct_of_demand": 0.4302
+        },
+        "holt": {
+          "demand": 1982,
+          "stockout": 527.4654364545183,
+          "closing_stock": 1513.584387550224,
+          "ordered": 1712.5768547850482,
+          "reviews": 240,
+          "stockout_pct_of_demand": 0.2661,
+          "closing_stock_pct_of_demand": 0.7637
+        },
+        "holt_d": {
+          "demand": 1982,
+          "stockout": 607.317748976358,
+          "closing_stock": 1068.5819047731068,
+          "ordered": 1531.6991724010697,
+          "reviews": 240,
+          "stockout_pct_of_demand": 0.3064,
+          "closing_stock_pct_of_demand": 0.5391
+        },
+        "croston": {
+          "demand": 1982,
+          "stockout": 615.0596259843873,
+          "closing_stock": 963.7692036377523,
+          "ordered": 1495.2175589667775,
+          "reviews": 240,
+          "stockout_pct_of_demand": 0.3103,
+          "closing_stock_pct_of_demand": 0.4863
+        },
+        "sba": {
+          "demand": 1982,
+          "stockout": 656.1082463412744,
+          "closing_stock": 888.2823451119712,
+          "ordered": 1444.1050793623317,
+          "reviews": 240,
+          "stockout_pct_of_demand": 0.331,
+          "closing_stock_pct_of_demand": 0.4482
+        },
+        "selector": {
+          "demand": 1982,
+          "stockout": 741.0052083375124,
+          "closing_stock": 871.7984045167599,
+          "ordered": 1365.6072852383757,
+          "reviews": 240,
+          "stockout_pct_of_demand": 0.3739,
+          "closing_stock_pct_of_demand": 0.4399
+        }
+      },
+      "clearly_beats_avg13": [],
+      "lowest_wape_h1": "selector",
+      "lowest_wape_h4": "sba"
+    },
+    {
+      "id": "step",
+      "name": "step change (15 then 30 from week 30)",
+      "h1": {
+        "avg13": {
+          "n": 920,
+          "mae": 5.3569,
+          "wape": 0.1961,
+          "bias": -4.5618,
+          "bias_pct": -0.167,
+          "series_better_than_avg13": 0,
+          "series_tied": 40,
+          "series": 40
+        },
+        "ma4": {
+          "n": 920,
+          "mae": 3.153,
+          "wape": 0.1154,
+          "bias": -1.6084,
+          "bias_pct": -0.0589,
+          "series_better_than_avg13": 40,
+          "series_tied": 0,
+          "series": 40
+        },
+        "ma8": {
+          "n": 920,
+          "mae": 4.083,
+          "wape": 0.1495,
+          "bias": -2.926,
+          "bias_pct": -0.1071,
+          "series_better_than_avg13": 40,
+          "series_tied": 0,
+          "series": 40
+        },
+        "wma8": {
+          "n": 920,
+          "mae": 3.4403,
+          "wape": 0.126,
+          "bias": -2.1586,
+          "bias_pct": -0.079,
+          "series_better_than_avg13": 40,
+          "series_tied": 0,
+          "series": 40
+        },
+        "ses": {
+          "n": 920,
+          "mae": 3.0241,
+          "wape": 0.1107,
+          "bias": -1.4862,
+          "bias_pct": -0.0544,
+          "series_better_than_avg13": 40,
+          "series_tied": 0,
+          "series": 40
+        },
+        "holt": {
+          "n": 920,
+          "mae": 3.1016,
+          "wape": 0.1136,
+          "bias": -0.1793,
+          "bias_pct": -0.0066,
+          "series_better_than_avg13": 40,
+          "series_tied": 0,
+          "series": 40
+        },
+        "holt_d": {
+          "n": 920,
+          "mae": 3.0055,
+          "wape": 0.11,
+          "bias": -0.9035,
+          "bias_pct": -0.0331,
+          "series_better_than_avg13": 40,
+          "series_tied": 0,
+          "series": 40
+        },
+        "croston": {
+          "n": 920,
+          "mae": 5.9455,
+          "wape": 0.2177,
+          "bias": -5.6134,
+          "bias_pct": -0.2055,
+          "series_better_than_avg13": 1,
+          "series_tied": 0,
+          "series": 40
+        },
+        "sba": {
+          "n": 920,
+          "mae": 6.8901,
+          "wape": 0.2523,
+          "bias": -6.6984,
+          "bias_pct": -0.2452,
+          "series_better_than_avg13": 0,
+          "series_tied": 0,
+          "series": 40
+        },
+        "selector": {
+          "n": 920,
+          "mae": 3.2743,
+          "wape": 0.1199,
+          "bias": -1.3233,
+          "bias_pct": -0.0484,
+          "series_better_than_avg13": 40,
+          "series_tied": 0,
+          "series": 40
+        }
+      },
+      "h4": {
+        "avg13": {
+          "n": 920,
+          "mae": 23.3944,
+          "wape": 0.2067,
+          "bias": -22.1874,
+          "bias_pct": -0.196,
+          "series_better_than_avg13": 0,
+          "series_tied": 40,
+          "series": 40
+        },
+        "ma4": {
+          "n": 920,
+          "mae": 13.6696,
+          "wape": 0.1208,
+          "bias": -10.3739,
+          "bias_pct": -0.0916,
+          "series_better_than_avg13": 40,
+          "series_tied": 0,
+          "series": 40
+        },
+        "ma8": {
+          "n": 920,
+          "mae": 17.7821,
+          "wape": 0.1571,
+          "bias": -15.644,
+          "bias_pct": -0.1382,
+          "series_better_than_avg13": 40,
+          "series_tied": 0,
+          "series": 40
+        },
+        "wma8": {
+          "n": 920,
+          "mae": 15.005,
+          "wape": 0.1326,
+          "bias": -12.5745,
+          "bias_pct": -0.1111,
+          "series_better_than_avg13": 40,
+          "series_tied": 0,
+          "series": 40
+        },
+        "ses": {
+          "n": 920,
+          "mae": 13.1567,
+          "wape": 0.1162,
+          "bias": -9.8852,
+          "bias_pct": -0.0873,
+          "series_better_than_avg13": 40,
+          "series_tied": 0,
+          "series": 40
+        },
+        "holt": {
+          "n": 920,
+          "mae": 16.5738,
+          "wape": 0.1464,
+          "bias": -0.7949,
+          "bias_pct": -0.007,
+          "series_better_than_avg13": 40,
+          "series_tied": 0,
+          "series": 40
+        },
+        "holt_d": {
+          "n": 920,
+          "mae": 14.0607,
+          "wape": 0.1242,
+          "bias": -6.2824,
+          "bias_pct": -0.0555,
+          "series_better_than_avg13": 40,
+          "series_tied": 0,
+          "series": 40
+        },
+        "croston": {
+          "n": 920,
+          "mae": 26.5788,
+          "wape": 0.2348,
+          "bias": -26.3937,
+          "bias_pct": -0.2332,
+          "series_better_than_avg13": 0,
+          "series_tied": 0,
+          "series": 40
+        },
+        "sba": {
+          "n": 920,
+          "mae": 30.8037,
+          "wape": 0.2721,
+          "bias": -30.7339,
+          "bias_pct": -0.2715,
+          "series_better_than_avg13": 0,
+          "series_tied": 0,
+          "series": 40
+        },
+        "selector": {
+          "n": 920,
+          "mae": 15.0727,
+          "wape": 0.1332,
+          "bias": -8.4111,
+          "bias_pct": -0.0743,
+          "series_better_than_avg13": 40,
+          "series_tied": 0,
+          "series": 40
+        }
+      },
+      "reorder_4wk": {
+        "avg13": {
+          "demand": 26322,
+          "stockout": 5330.153846153848,
+          "closing_stock": 178.61538461538464,
+          "ordered": 21072.769230769234,
+          "reviews": 240,
+          "stockout_pct_of_demand": 0.2025,
+          "closing_stock_pct_of_demand": 0.0068
+        },
+        "ma4": {
+          "demand": 26322,
+          "stockout": 2828,
+          "closing_stock": 453,
+          "ordered": 23614,
+          "reviews": 240,
+          "stockout_pct_of_demand": 0.1074,
+          "closing_stock_pct_of_demand": 0.0172
+        },
+        "ma8": {
+          "demand": 26322,
+          "stockout": 3891.5,
+          "closing_stock": 307.5,
+          "ordered": 22520.5,
+          "reviews": 240,
+          "stockout_pct_of_demand": 0.1478,
+          "closing_stock_pct_of_demand": 0.0117
+        },
+        "wma8": {
+          "demand": 26322,
+          "stockout": 3357.555555555556,
+          "closing_stock": 328.44444444444434,
+          "ordered": 23067.555555555555,
+          "reviews": 240,
+          "stockout_pct_of_demand": 0.1276,
+          "closing_stock_pct_of_demand": 0.0125
+        },
+        "ses": {
+          "demand": 26322,
+          "stockout": 2919.055069723387,
+          "closing_stock": 433.11855665235197,
+          "ordered": 23536.24752465675,
+          "reviews": 240,
+          "stockout_pct_of_demand": 0.1109,
+          "closing_stock_pct_of_demand": 0.0165
+        },
+        "holt": {
+          "demand": 26322,
+          "stockout": 2571.679737721623,
+          "closing_stock": 1996.009088640462,
+          "ordered": 24048.72643218866,
+          "reviews": 240,
+          "stockout_pct_of_demand": 0.0977,
+          "closing_stock_pct_of_demand": 0.0758
+        },
+        "holt_d": {
+          "demand": 26322,
+          "stockout": 2748.290581898374,
+          "closing_stock": 1019.1374868625385,
+          "ordered": 23727.824145977647,
+          "reviews": 240,
+          "stockout_pct_of_demand": 0.1044,
+          "closing_stock_pct_of_demand": 0.0387
+        },
+        "croston": {
+          "demand": 26322,
+          "stockout": 6171.420221834822,
+          "closing_stock": 82.96321594844228,
+          "ordered": 20150.579778165178,
+          "reviews": 240,
+          "stockout_pct_of_demand": 0.2345,
+          "closing_stock_pct_of_demand": 0.0032
+        },
+        "sba": {
+          "demand": 26322,
+          "stockout": 7132.226063565032,
+          "closing_stock": 32.09190797297079,
+          "ordered": 19189.773936434965,
+          "reviews": 240,
+          "stockout_pct_of_demand": 0.271,
+          "closing_stock_pct_of_demand": 0.0012
+        },
+        "selector": {
+          "demand": 26322,
+          "stockout": 2821.6216933101705,
+          "closing_stock": 923.3521059839322,
+          "ordered": 23642.056104652198,
+          "reviews": 240,
+          "stockout_pct_of_demand": 0.1072,
+          "closing_stock_pct_of_demand": 0.0351
+        }
+      },
+      "clearly_beats_avg13": [
+        "ma4",
+        "ma8",
+        "wma8",
+        "ses",
+        "holt",
+        "holt_d",
+        "selector"
+      ],
+      "lowest_wape_h1": "holt_d",
+      "lowest_wape_h4": "ses"
+    },
+    {
+      "id": "promo",
+      "name": "promotion spikes (every 8th week x4)",
+      "h1": {
+        "avg13": {
+          "n": 920,
+          "mae": 14.1263,
+          "wape": 0.5076,
+          "bias": -0.369,
+          "bias_pct": -0.0133,
+          "series_better_than_avg13": 0,
+          "series_tied": 40,
+          "series": 40
+        },
+        "ma4": {
+          "n": 920,
+          "mae": 15.7503,
+          "wape": 0.566,
+          "bias": -0.6454,
+          "bias_pct": -0.0232,
+          "series_better_than_avg13": 0,
+          "series_tied": 0,
+          "series": 40
+        },
+        "ma8": {
+          "n": 920,
+          "mae": 13.4503,
+          "wape": 0.4834,
+          "bias": -0.2984,
+          "bias_pct": -0.0107,
+          "series_better_than_avg13": 40,
+          "series_tied": 0,
+          "series": 40
+        },
+        "wma8": {
+          "n": 920,
+          "mae": 14.8019,
+          "wape": 0.5319,
+          "bias": -0.4899,
+          "bias_pct": -0.0176,
+          "series_better_than_avg13": 0,
+          "series_tied": 0,
+          "series": 40
+        },
+        "ses": {
+          "n": 920,
+          "mae": 12.666,
+          "wape": 0.4552,
+          "bias": -1.7367,
+          "bias_pct": -0.0624,
+          "series_better_than_avg13": 40,
+          "series_tied": 0,
+          "series": 40
+        },
+        "holt": {
+          "n": 920,
+          "mae": 15.0921,
+          "wape": 0.5423,
+          "bias": 0.6977,
+          "bias_pct": 0.0251,
+          "series_better_than_avg13": 6,
+          "series_tied": 0,
+          "series": 40
+        },
+        "holt_d": {
+          "n": 920,
+          "mae": 14.145,
+          "wape": 0.5083,
+          "bias": -0.2857,
+          "bias_pct": -0.0103,
+          "series_better_than_avg13": 25,
+          "series_tied": 0,
+          "series": 40
+        },
+        "croston": {
+          "n": 920,
+          "mae": 13.7921,
+          "wape": 0.4956,
+          "bias": -0.646,
+          "bias_pct": -0.0232,
+          "series_better_than_avg13": 40,
+          "series_tied": 0,
+          "series": 40
+        },
+        "sba": {
+          "n": 920,
+          "mae": 12.7681,
+          "wape": 0.4588,
+          "bias": -2.005,
+          "bias_pct": -0.0721,
+          "series_better_than_avg13": 40,
+          "series_tied": 0,
+          "series": 40
+        },
+        "selector": {
+          "n": 920,
+          "mae": 12.7376,
+          "wape": 0.4577,
+          "bias": -1.8716,
+          "bias_pct": -0.0673,
+          "series_better_than_avg13": 40,
+          "series_tied": 0,
+          "series": 40
+        }
+      },
+      "h4": {
+        "avg13": {
+          "n": 920,
+          "mae": 37.0304,
+          "wape": 0.3325,
+          "bias": -1.539,
+          "bias_pct": -0.0138,
+          "series_better_than_avg13": 0,
+          "series_tied": 40,
+          "series": 40
+        },
+        "ma4": {
+          "n": 920,
+          "mae": 60.1315,
+          "wape": 0.5399,
+          "bias": -2.6446,
+          "bias_pct": -0.0237,
+          "series_better_than_avg13": 0,
+          "series_tied": 0,
+          "series": 40
+        },
+        "ma8": {
+          "n": 920,
+          "mae": 30.1576,
+          "wape": 0.2708,
+          "bias": -1.2565,
+          "bias_pct": -0.0113,
+          "series_better_than_avg13": 40,
+          "series_tied": 0,
+          "series": 40
+        },
+        "wma8": {
+          "n": 920,
+          "mae": 43.354,
+          "wape": 0.3893,
+          "bias": -2.0228,
+          "bias_pct": -0.0182,
+          "series_better_than_avg13": 0,
+          "series_tied": 0,
+          "series": 40
+        },
+        "ses": {
+          "n": 920,
+          "mae": 33.2323,
+          "wape": 0.2984,
+          "bias": -7.01,
+          "bias_pct": -0.0629,
+          "series_better_than_avg13": 40,
+          "series_tied": 0,
+          "series": 40
+        },
+        "holt": {
+          "n": 920,
+          "mae": 39.0416,
+          "wape": 0.3506,
+          "bias": 2.8854,
+          "bias_pct": 0.0259,
+          "series_better_than_avg13": 8,
+          "series_tied": 0,
+          "series": 40
+        },
+        "holt_d": {
+          "n": 920,
+          "mae": 37.2886,
+          "wape": 0.3348,
+          "bias": -1.139,
+          "bias_pct": -0.0102,
+          "series_better_than_avg13": 24,
+          "series_tied": 0,
+          "series": 40
+        },
+        "croston": {
+          "n": 920,
+          "mae": 36.2619,
+          "wape": 0.3256,
+          "bias": -2.6469,
+          "bias_pct": -0.0238,
+          "series_better_than_avg13": 40,
+          "series_tied": 0,
+          "series": 40
+        },
+        "sba": {
+          "n": 920,
+          "mae": 36.1929,
+          "wape": 0.325,
+          "bias": -8.0831,
+          "bias_pct": -0.0726,
+          "series_better_than_avg13": 40,
+          "series_tied": 0,
+          "series": 40
+        },
+        "selector": {
+          "n": 920,
+          "mae": 34.0345,
+          "wape": 0.3056,
+          "bias": -7.5496,
+          "bias_pct": -0.0678,
+          "series_better_than_avg13": 40,
+          "series_tied": 0,
+          "series": 40
+        }
+      },
+      "reorder_4wk": {
+        "avg13": {
+          "demand": 26397,
+          "stockout": 4967.307692307693,
+          "closing_stock": 4452.7692307692305,
+          "ordered": 21429.692307692312,
+          "reviews": 240,
+          "stockout_pct_of_demand": 0.1882,
+          "closing_stock_pct_of_demand": 0.1687
+        },
+        "ma4": {
+          "demand": 26397,
+          "stockout": 7206,
+          "closing_stock": 7226,
+          "ordered": 19191,
+          "reviews": 240,
+          "stockout_pct_of_demand": 0.273,
+          "closing_stock_pct_of_demand": 0.2737
+        },
+        "ma8": {
+          "demand": 26397,
+          "stockout": 3596,
+          "closing_stock": 3635.5,
+          "ordered": 22801,
+          "reviews": 240,
+          "stockout_pct_of_demand": 0.1362,
+          "closing_stock_pct_of_demand": 0.1377
+        },
+        "wma8": {
+          "demand": 26397,
+          "stockout": 5597.333333333333,
+          "closing_stock": 4836.666666666666,
+          "ordered": 20799.66666666666,
+          "reviews": 240,
+          "stockout_pct_of_demand": 0.212,
+          "closing_stock_pct_of_demand": 0.1832
+        },
+        "ses": {
+          "demand": 26397,
+          "stockout": 4679.957709684865,
+          "closing_stock": 3104.7288192265382,
+          "ordered": 21717.042290315134,
+          "reviews": 240,
+          "stockout_pct_of_demand": 0.1773,
+          "closing_stock_pct_of_demand": 0.1176
+        },
+        "holt": {
+          "demand": 26397,
+          "stockout": 4466.273700950328,
+          "closing_stock": 5212.459238569971,
+          "ordered": 21930.726299049667,
+          "reviews": 240,
+          "stockout_pct_of_demand": 0.1692,
+          "closing_stock_pct_of_demand": 0.1975
+        },
+        "holt_d": {
+          "demand": 26397,
+          "stockout": 4590.722806006959,
+          "closing_stock": 4326.348823399284,
+          "ordered": 21806.27719399304,
+          "reviews": 240,
+          "stockout_pct_of_demand": 0.1739,
+          "closing_stock_pct_of_demand": 0.1639
+        },
+        "croston": {
+          "demand": 26397,
+          "stockout": 4614.196333884443,
+          "closing_stock": 3953.59162645261,
+          "ordered": 21782.803666115553,
+          "reviews": 240,
+          "stockout_pct_of_demand": 0.1748,
+          "closing_stock_pct_of_demand": 0.1498
+        },
+        "sba": {
+          "demand": 26397,
+          "stockout": 5223.636517190221,
+          "closing_stock": 3276.2120451299784,
+          "ordered": 21173.36348280978,
+          "reviews": 240,
+          "stockout_pct_of_demand": 0.1979,
+          "closing_stock_pct_of_demand": 0.1241
+        },
+        "selector": {
+          "demand": 26397,
+          "stockout": 4868.73812320884,
+          "closing_stock": 3099.201378351781,
+          "ordered": 21528.261876791155,
+          "reviews": 240,
+          "stockout_pct_of_demand": 0.1844,
+          "closing_stock_pct_of_demand": 0.1174
+        }
+      },
+      "clearly_beats_avg13": [
+        "ses",
+        "selector"
+      ],
+      "lowest_wape_h1": "ses",
+      "lowest_wape_h4": "ma8"
+    }
+  ],
+  "overall": {
+    "h1": {
+      "avg13": {
+        "n": 7360,
+        "mae": 5.2868,
+        "wape": 0.2527,
+        "bias": -1.3707,
+        "bias_pct": -0.0655,
+        "series_better_than_avg13": 0,
+        "series_tied": 320,
+        "series": 320
+      },
+      "ma4": {
+        "n": 7360,
+        "mae": 4.7521,
+        "wape": 0.2271,
+        "bias": -0.5658,
+        "bias_pct": -0.027,
+        "series_better_than_avg13": 192,
+        "series_tied": 0,
+        "series": 320
+      },
+      "ma8": {
+        "n": 7360,
+        "mae": 4.721,
+        "wape": 0.2256,
+        "bias": -0.9059,
+        "bias_pct": -0.0433,
+        "series_better_than_avg13": 244,
+        "series_tied": 0,
+        "series": 320
+      },
+      "wma8": {
+        "n": 7360,
+        "mae": 4.6963,
+        "wape": 0.2245,
+        "bias": -0.7063,
+        "bias_pct": -0.0338,
+        "series_better_than_avg13": 199,
+        "series_tied": 0,
+        "series": 320
+      },
+      "ses": {
+        "n": 7360,
+        "mae": 4.2395,
+        "wape": 0.2026,
+        "bias": -0.6222,
+        "bias_pct": -0.0297,
+        "series_better_than_avg13": 273,
+        "series_tied": 0,
+        "series": 320
+      },
+      "holt": {
+        "n": 7360,
+        "mae": 4.6648,
+        "wape": 0.223,
+        "bias": 0.0379,
+        "bias_pct": 0.0018,
+        "series_better_than_avg13": 183,
+        "series_tied": 0,
+        "series": 320
+      },
+      "holt_d": {
+        "n": 7360,
+        "mae": 4.4391,
+        "wape": 0.2122,
+        "bias": -0.2818,
+        "bias_pct": -0.0135,
+        "series_better_than_avg13": 225,
+        "series_tied": 0,
+        "series": 320
+      },
+      "croston": {
+        "n": 7360,
+        "mae": 5.5442,
+        "wape": 0.265,
+        "bias": -1.5396,
+        "bias_pct": -0.0736,
+        "series_better_than_avg13": 140,
+        "series_tied": 0,
+        "series": 320
+      },
+      "sba": {
+        "n": 7360,
+        "mae": 5.7004,
+        "wape": 0.2725,
+        "bias": -2.5087,
+        "bias_pct": -0.1199,
+        "series_better_than_avg13": 128,
+        "series_tied": 0,
+        "series": 320
+      },
+      "selector": {
+        "n": 7360,
+        "mae": 4.3067,
+        "wape": 0.2058,
+        "bias": -0.6346,
+        "bias_pct": -0.0303,
+        "series_better_than_avg13": 249,
+        "series_tied": 0,
+        "series": 320
+      }
+    },
+    "h4": {
+      "avg13": {
+        "n": 7360,
+        "mae": 17.0168,
+        "wape": 0.2007,
+        "bias": -6.5876,
+        "bias_pct": -0.0777,
+        "series_better_than_avg13": 0,
+        "series_tied": 320,
+        "series": 320
+      },
+      "ma4": {
+        "n": 7360,
+        "mae": 16.513,
+        "wape": 0.1947,
+        "bias": -3.3682,
+        "bias_pct": -0.0397,
+        "series_better_than_avg13": 182,
+        "series_tied": 0,
+        "series": 320
+      },
+      "ma8": {
+        "n": 7360,
+        "mae": 13.9628,
+        "wape": 0.1647,
+        "bias": -4.7288,
+        "bias_pct": -0.0558,
+        "series_better_than_avg13": 236,
+        "series_tied": 0,
+        "series": 320
+      },
+      "wma8": {
+        "n": 7360,
+        "mae": 14.6426,
+        "wape": 0.1727,
+        "bias": -3.9301,
+        "bias_pct": -0.0463,
+        "series_better_than_avg13": 193,
+        "series_tied": 0,
+        "series": 320
+      },
+      "ses": {
+        "n": 7360,
+        "mae": 12.0662,
+        "wape": 0.1423,
+        "bias": -3.5938,
+        "bias_pct": -0.0424,
+        "series_better_than_avg13": 276,
+        "series_tied": 0,
+        "series": 320
+      },
+      "holt": {
+        "n": 7360,
+        "mae": 13.9631,
+        "wape": 0.1647,
+        "bias": 0.2237,
+        "bias_pct": 0.0026,
+        "series_better_than_avg13": 178,
+        "series_tied": 0,
+        "series": 320
+      },
+      "holt_d": {
+        "n": 7360,
+        "mae": 12.5392,
+        "wape": 0.1479,
+        "bias": -1.7033,
+        "bias_pct": -0.0201,
+        "series_better_than_avg13": 222,
+        "series_tied": 0,
+        "series": 320
+      },
+      "croston": {
+        "n": 7360,
+        "mae": 18.1375,
+        "wape": 0.2139,
+        "bias": -7.2633,
+        "bias_pct": -0.0857,
+        "series_better_than_avg13": 159,
+        "series_tied": 0,
+        "series": 320
+      },
+      "sba": {
+        "n": 7360,
+        "mae": 19.3255,
+        "wape": 0.2279,
+        "bias": -11.1398,
+        "bias_pct": -0.1314,
+        "series_better_than_avg13": 139,
+        "series_tied": 0,
+        "series": 320
+      },
+      "selector": {
+        "n": 7360,
+        "mae": 12.609,
+        "wape": 0.1487,
+        "bias": -3.3371,
+        "bias_pct": -0.0394,
+        "series_better_than_avg13": 240,
+        "series_tied": 0,
+        "series": 320
+      }
+    },
+    "reorder_4wk": {
+      "avg13": {
+        "demand": 160775,
+        "stockout": 22650.769230769216,
+        "closing_stock": 10378.538461538463,
+        "ordered": 139061.46153846153,
+        "reviews": 1920,
+        "stockout_pct_of_demand": 0.1409,
+        "closing_stock_pct_of_demand": 0.0646
+      },
+      "ma4": {
+        "demand": 160775,
+        "stockout": 18286,
+        "closing_stock": 13328,
+        "ordered": 143456,
+        "reviews": 1920,
+        "stockout_pct_of_demand": 0.1137,
+        "closing_stock_pct_of_demand": 0.0829
+      },
+      "ma8": {
+        "demand": 160775,
+        "stockout": 17423,
+        "closing_stock": 9196,
+        "ordered": 144212,
+        "reviews": 1920,
+        "stockout_pct_of_demand": 0.1084,
+        "closing_stock_pct_of_demand": 0.0572
+      },
+      "wma8": {
+        "demand": 160775,
+        "stockout": 17773.666666666675,
+        "closing_stock": 10406,
+        "ordered": 143879.44444444453,
+        "reviews": 1920,
+        "stockout_pct_of_demand": 0.1105,
+        "closing_stock_pct_of_demand": 0.0647
+      },
+      "ses": {
+        "demand": 160775,
+        "stockout": 14979.142259689106,
+        "closing_stock": 8256.517640156348,
+        "ordered": 146745.3221816384,
+        "reviews": 1920,
+        "stockout_pct_of_demand": 0.0932,
+        "closing_stock_pct_of_demand": 0.0514
+      },
+      "holt": {
+        "demand": 160775,
+        "stockout": 13521.246764316116,
+        "closing_stock": 14309.609366201947,
+        "ordered": 148930.75036069227,
+        "reviews": 1920,
+        "stockout_pct_of_demand": 0.0841,
+        "closing_stock_pct_of_demand": 0.089
+      },
+      "holt_d": {
+        "demand": 160775,
+        "stockout": 13963.361529494721,
+        "closing_stock": 10704.345954701079,
+        "ordered": 148019.17383333755,
+        "reviews": 1920,
+        "stockout_pct_of_demand": 0.0869,
+        "closing_stock_pct_of_demand": 0.0666
+      },
+      "croston": {
+        "demand": 160775,
+        "stockout": 23886.50724154778,
+        "closing_stock": 10495.318441866157,
+        "ordered": 137842.33078502893,
+        "reviews": 1920,
+        "stockout_pct_of_demand": 0.1486,
+        "closing_stock_pct_of_demand": 0.0653
+      },
+      "sba": {
+        "demand": 160775,
+        "stockout": 28596.72593893266,
+        "closing_stock": 7836.346579235117,
+        "ordered": 132845.79226357266,
+        "reviews": 1920,
+        "stockout_pct_of_demand": 0.1779,
+        "closing_stock_pct_of_demand": 0.0487
+      },
+      "selector": {
+        "demand": 160775,
+        "stockout": 15121.158730789797,
+        "closing_stock": 9123.50151661495,
+        "ordered": 146787.1920345057,
+        "reviews": 1920,
+        "stockout_pct_of_demand": 0.0941,
+        "closing_stock_pct_of_demand": 0.0567
+      }
+    },
+    "clearly_beats_avg13": [
+      "ma8",
+      "wma8",
+      "ses",
+      "holt_d",
+      "selector"
+    ],
+    "lowest_wape_h1": "ses",
+    "lowest_wape_h4": "ses"
+  }
+}

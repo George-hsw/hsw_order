@@ -1,4 +1,5 @@
 import type { Fulfilment } from './customerOrders'
+import type { ItemOffer } from './offers'
 import { createClient } from '@supabase/supabase-js'
 
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined
@@ -16,7 +17,7 @@ export const MAX_STORES = 25
 
 /** admin: every store, and people. manager and staff (shown as "Store"): the same access inside their own store, for quotes, invoices and orders. */
 export type Role = 'admin' | 'manager' | 'staff'
-export const ROLE_LABEL: Record<Role, string> = { admin: 'Admin', manager: 'Manager', staff: 'Store' }
+export const ROLE_LABEL: Record<Role, string> = { admin: 'Admin', manager: 'Store manager', staff: 'Store staff' }
 
 /** One person, one login. Which stores they are in, and as what, is in store_members. */
 export interface AppUser {
@@ -72,7 +73,8 @@ export interface DocRow {
   id: string
   store_id: string
   doc_type: 'Quote' | 'Tax Invoice' | 'Customer Order' | 'Measurements'
-  fulfilment?: Fulfilment | null // customer orders only: where the order is up to
+  fulfilment?: Fulfilment | null // customer orders (and invoices marked ordered): where the order is up to
+  archived_at?: string | null // an unpaid invoice put away; hidden from the list and reports
   doc_number: string
   customer_name: string
   total_cents: number
@@ -101,6 +103,7 @@ export interface ItemRow {
   blocked: boolean
   exclude_from_replen: boolean
   promotion?: string | null // NAV's Shelf No.: when there is a value, the supplier has the item on promotion
+  offers?: ItemOffer[] // NAV Discount Offers it is in (not a column: added by findItems)
 }
 
 /** What one store holds of one item, as at the last sync. Synced from NAV (Replen. Qty.). */
@@ -113,7 +116,9 @@ export interface StockRow {
   unavailable: number // Unavailable Qty
   qty_sold_not_posted?: number // Qty. Sold not Posted: sold but not yet posted in NAV
   moq: number
-  store_cost: number
+  store_cost: number // what this store pays its vendor, ex GST: from NAV purchase prices for that vendor (0 = no cost)
+  cost_promo_until?: string | null // when store_cost is a promotional cost, the day it ends (migration 106)
+  normal_cost?: number | null // and then the vendor's cost without the promotion (migration 106)
   sales_qty: number // units sold last week (information only)
   vendor_no: string | null // Replen. Qty. Vendor No. (33): the vendor this store orders the item from
   po_blocked: boolean // Replen. Qty. PO Blocked (41)
@@ -121,7 +126,7 @@ export interface StockRow {
 }
 
 export type OrderStatus = 'open' | 'copied' | 'ordered'
-export const ORDER_STATUS_LABEL: Record<OrderStatus, string> = { open: 'Open', copied: 'Copied', ordered: 'Ordered in NAV' }
+export const ORDER_STATUS_LABEL: Record<OrderStatus, string> = { open: 'Open', copied: 'Copied', ordered: 'Ordered in LS' }
 
 export interface OrderRow {
   id: string

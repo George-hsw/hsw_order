@@ -4,6 +4,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { cors, json } from '../_shared/cors.ts'
 import { accessOf, canTakePayment, managerEmails, aalOf } from '../_shared/access.ts'
+import { staffCheck } from '../_shared/staff.ts'
 
 const aud = (cents: number) =>
   '$' + (cents / 100).toLocaleString('en-AU', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
@@ -34,6 +35,9 @@ Deno.serve(async (req) => {
     const store = doc.stores
     if (!canTakePayment(await accessOf(admin, u.user?.id, callerEmail, aalOf(token)), doc))
       return json({ error: 'Not allowed for this document' }, 403)
+    // On a store device: the staff member who has unlocked it takes the payment, and is recorded on it.
+    const st = await staffCheck(admin, u.user!.id, req, doc.store_id)
+    if (!st.ok) return json({ error: st.error, code: st.code }, st.status)
     if (doc.status === 'void') return json({ error: 'This document is void' }, 400)
     const what = doc.doc_type === 'Quote' ? 'Quote' : doc.doc_type === 'Customer Order' ? 'Customer order' : 'Invoice'
 
@@ -45,7 +49,7 @@ Deno.serve(async (req) => {
 
     const { data: pay, error: pe } = await admin.from('payments').insert({
       document_id: doc.id, store_id: doc.store_id, kind, amount_cents: amountCents,
-      paid_on: paidOn, reference: b.reference?.toString().slice(0, 200) || null, recorded_by: callerEmail,
+      paid_on: paidOn, reference: b.reference?.toString().slice(0, 200) || null, recorded_by: callerEmail, staff_id: st.staff?.id ?? null,
     }).select('id').single()
     if (pe && /more than the balance due/i.test(pe.message)) return json({ error: 'That is more than the balance due. Refresh and check what has already been recorded.' }, 400)
     if (pe) throw pe
@@ -81,7 +85,7 @@ Deno.serve(async (req) => {
     ${row('Balance due', balance > 0 ? aud(balance) : 'Nil – paid in full', true)}
     ${balance > 0 && doc.due_date ? row('Due date', dateAU(doc.due_date), true) : ''}
   </table>
-  <p style="color:#6D6E71;font-size:12px">Recorded by ${esc(callerEmail)}. Automatic message from the HSW Quote &amp; Invoice Builder.</p></div>`
+  <p style="color:#6D6E71;font-size:12px">Recorded by ${esc(callerEmail)}${st.staff ? ` (${esc(st.staff.name)})` : ''}. Automatic message from the HSW Quote &amp; Invoice Builder.</p></div>`
       const text =
         `${label} on ${doc.doc_number}\nCustomer: ${doc.customer_name}\nReceived: ${aud(amountCents)} on ${dateAU(paidOn)}\n` +
         `${what} total: ${aud(doc.total_cents)}\nPaid so far: ${aud(paid)}\nBalance due: ${balance > 0 ? aud(balance) : 'Nil'}` +

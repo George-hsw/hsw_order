@@ -1,5 +1,6 @@
 import { type LabelJob, type LabelJobInput, type QueueItem, type Category } from './labels'
-import type { Counted, OverdueInvoice } from './notifications'
+import type { LabelPush, PushItem, PushResult } from './labelPush'
+import type { Counted, PromoCounted, OverdueInvoice, PriceLabelRef } from './notifications'
 import type { OrderNeed } from './suggest'
 import type { CustomerOrderNeed, Fulfilment } from './customerOrders'
 import { applyLine, type LineInput, type Product, type VendorOption } from './order'
@@ -35,6 +36,8 @@ export interface OrdersApi {
   orderVendors(storeId: string): Promise<VendorList>
   /** One vendor's whole range at one store, with the store's stock: loaded when the vendor is chosen. */
   range(storeId: string, vendor: string): Promise<Product[]>
+  /** Every item at the store whose purchase cost is a promotion still running today (the Promo tab). */
+  promoItems(storeId: string): Promise<Product[]>
   /** The store's current order for one vendor if one has been started (open or copied, not yet ordered in NAV). Reading it never creates one. */
   findOrder(storeId: string, vendor: string): Promise<OrderData | null>
   /** Starts the store's order for one vendor, or returns the one already there. Called when the first line is saved, not when a vendor is opened. */
@@ -54,10 +57,14 @@ export interface OrdersApi {
   orderLines(orderId: string): Promise<OrderLine[]>
   /** Latest sync result per store (admin). */
   syncRuns(): Promise<SyncRun[]>
-  /** Items matching a scanned barcode, an item number, or words from the name, with this store's stock. At most 30. */
-  findItems(storeId: string, query: string): Promise<Product[]>
+  /** Items matching a scanned barcode, an item number, or words from the name, with this store's stock. At most 30. everyItem (Labels, Price check): when no ranged item matches, EX-APL items no store ranges are looked in too. */
+  findItems(storeId: string, query: string, everyItem?: boolean): Promise<Product[]>
+  /** The item's photo, read from NAV when asked (the item-image function). null when NAV has none or cannot be reached. */
+  itemImage(code: string): Promise<Blob | null>
   /** Customer orders still to be ordered from the vendor, for these stores, with each item's vendor at its store. */
   customerOrders(storeIds: string[]): Promise<CustomerOrderNeed[]>
+  /** The suppliers each customer order's items come from (the vendor at its store, else the item's own), by document id. For finding customer orders by supplier. */
+  orderSuppliers(docs: { id: string; store_id: string; payload: unknown }[]): Promise<Map<string, string[]>>
   /** Move a customer order on (ordered, arrived, collected). */
   setFulfilment(docId: string, to: Fulfilment): Promise<void>
   /** Items running low, counted for each store and vendor (needs 4 weeks of item sales loaded). */
@@ -66,6 +73,8 @@ export interface OrdersApi {
   orderNeeds(storeIds: string[]): Promise<OrderNeed[]>
   /** Items NAV marks as new, counted for each store and vendor. */
   newItems(storeIds: string[]): Promise<Counted[]>
+  /** Purchasing promotions that began in the last 7 days, by store and vendor (the bell). */
+  newPromos(storeIds: string[]): Promise<PromoCounted[]>
   /** Tax invoices past their due date with a balance. */
   overdueInvoices(storeIds: string[]): Promise<OverdueInvoice[]>
   /** What this person has hidden in the notification bell: notice key to when it comes back (ISO). */
@@ -104,8 +113,8 @@ export interface OrdersApi {
   subscribeLabelQueue(storeId: string, onQueue: (queue: QueueItem[]) => void): () => void
   /** Adds labels of an item to the store's queue (more of one already waiting). Returns how many labels are then waiting. */
   queueLabel(storeId: string, item: Omit<QueueItem, 'discount'>): Promise<number>
-  /** Changes a waiting line's number of labels or discount, in the normal list or in a Multi category. */
-  setQueuedLabel(storeId: string, code: string, change: { qty?: number; discount?: string }, category?: Category): Promise<void>
+  /** Changes a waiting line's number of labels or discount, in the normal list or in a Multi category. An item staff typed in themselves can also have its number, description and price changed. */
+  setQueuedLabel(storeId: string, code: string, change: { qty?: number; discount?: string; code?: string; description?: string; price?: number }, category?: Category): Promise<void>
   /** Takes printed or cleared quantities off the queue; a line with none left goes. */
   takeLabels(storeId: string, taken: { code: string; qty: number; category?: Category }[]): Promise<void>
   /** Moves a waiting line to another category, joining a line already there. */
@@ -120,6 +129,14 @@ export interface OrdersApi {
   /** Keeps a print: a new one, or (with an id) changes one already kept. */
   saveLabelJob(job: LabelJobInput): Promise<LabelJob>
   deleteLabelJob(id: string): Promise<void>
+  /** Operations: sends price update labels to these stores. A store gets only the items it has stock of, under Price updates in Labels. Returns the stores that got some. */
+  pushPriceLabels(name: string, storeIds: string[], items: PushItem[]): Promise<PushResult[]>
+  /** Operations: the price update lists sent before, newest first. */
+  labelPushes(): Promise<LabelPush[]>
+  /** Price update labels still waiting at these stores, for the bell. A store with none is left out. */
+  priceLabelsWaiting(storeIds: string[]): Promise<PriceLabelRef[]>
+  /** Called whenever price update labels arrive at, or leave, a store this person can use. Returns an unsubscribe. */
+  subscribePriceLabels(onChange: () => void): () => void
   /** Full count: items with stock on the system nobody has scanned, biggest value first (at most `limit`), and how many there are. */
   uncounted(countId: string, limit: number): Promise<{ items: UncountedItem[]; total: number }>
   /** Full count, managers only: counts every unscanned item as zero. Returns how many lines were added. */
@@ -132,12 +149,13 @@ export interface OrdersApi {
 
 const notConnected = (): never => { throw new Error('The back end is not connected yet.') }
 const offline: OrdersApi = {
-  vendors: async () => notConnected(), orderVendors: async () => notConnected(), range: async () => notConnected(), findOrder: async () => notConnected(), openOrder: async () => notConnected(), drafts: async () => notConnected(), saveLine: async () => notConnected(),
+  vendors: async () => notConnected(), orderVendors: async () => notConnected(), range: async () => notConnected(), promoItems: async () => notConnected(), findOrder: async () => notConnected(), openOrder: async () => notConnected(), drafts: async () => notConnected(), saveLine: async () => notConnected(),
   subscribe: () => notConnected(), setStatus: async () => notConnected(), deleteOrder: async () => notConnected(), listOrders: async () => notConnected(), receiveOrder: async () => notConnected(),
-  orderLines: async () => notConnected(), syncRuns: async () => notConnected(), coverTarget: async () => notConnected(), vendorCover: async () => notConnected(), safetyZ: async () => 0, orderNeeds: async () => notConnected(), findItems: async () => notConnected(), customerOrders: async () => notConnected(), lowStock: async () => notConnected(), newItems: async () => notConnected(), overdueInvoices: async () => notConnected(), dismissals: async () => notConnected(), dismiss: async () => notConnected(), setFulfilment: async () => notConnected(), setCoverTarget: async () => notConnected(), blockedItems: async () => notConnected(), setBlocked: async () => notConnected(),
+  orderLines: async () => notConnected(), syncRuns: async () => notConnected(), coverTarget: async () => notConnected(), vendorCover: async () => notConnected(), safetyZ: async () => 0, orderNeeds: async () => notConnected(), findItems: async () => notConnected(), customerOrders: async () => notConnected(), orderSuppliers: async () => notConnected(), lowStock: async () => notConnected(), newItems: async () => notConnected(), newPromos: async () => notConnected(), overdueInvoices: async () => notConnected(), dismissals: async () => notConnected(), dismiss: async () => notConnected(), setFulfilment: async () => notConnected(), setCoverTarget: async () => notConnected(), blockedItems: async () => notConnected(), setBlocked: async () => notConnected(),
   listCounts: async () => notConnected(), openCount: async () => notConnected(), countLines: async () => notConnected(), saveCountLine: async () => notConnected(), subscribeCount: () => notConnected(),
-  setCountStatus: async () => notConnected(), postCountSide: async () => notConnected(), deleteCount: async () => notConnected(), labelQueue: async () => notConnected(), subscribeLabelQueue: () => notConnected(), queueLabel: async () => notConnected(), setQueuedLabel: async () => notConnected(), takeLabels: async () => notConnected(), moveLabels: async () => notConnected(), labelSeparate: async () => notConnected(), subscribeLabelSeparate: () => notConnected(), setLabelSeparate: async () => notConnected(), listLabelJobs: async () => notConnected(), saveLabelJob: async () => notConnected(), deleteLabelJob: async () => notConnected(), uncounted: async () => notConnected(), zeroUncounted: async () => notConnected(),
+  setCountStatus: async () => notConnected(), postCountSide: async () => notConnected(), deleteCount: async () => notConnected(), labelQueue: async () => notConnected(), subscribeLabelQueue: () => notConnected(), queueLabel: async () => notConnected(), setQueuedLabel: async () => notConnected(), takeLabels: async () => notConnected(), moveLabels: async () => notConnected(), labelSeparate: async () => notConnected(), subscribeLabelSeparate: () => notConnected(), setLabelSeparate: async () => notConnected(), listLabelJobs: async () => notConnected(), saveLabelJob: async () => notConnected(), deleteLabelJob: async () => notConnected(), pushPriceLabels: async () => notConnected(), labelPushes: async () => notConnected(), priceLabelsWaiting: async () => notConnected(), subscribePriceLabels: () => notConnected(), uncounted: async () => notConnected(), zeroUncounted: async () => notConnected(),
   categories: async () => notConnected(), categoryRange: async () => notConnected(),
+  itemImage: async () => null,
 }
 
 export const api: OrdersApi = DEMO ? demoApi : supabase ? supabaseApi : offline

@@ -12,6 +12,9 @@ const aud = (cents: number) => `${money(cents)} AUD`
 
 type TextOpts = { bold?: boolean; size?: number; color?: [number, number, number]; align?: 'left' | 'right' | 'center'; maxWidth?: number }
 
+/** Head office accounts receivable: every invoice asks for the remittance advice to go here as well as to the store. */
+export const REMITTANCE_EMAIL = 'accountsreceivable@hsw.com.au'
+
 /** Builds the customer-facing Quote / Tax Invoice as an A4 PDF. */
 export function buildPdf(q: QuoteInput, c: Computed, s: Settings, logo?: Logo | null): jsPDF {
   const doc = new jsPDF({ unit: 'mm', format: 'a4' })
@@ -87,7 +90,16 @@ export function buildPdf(q: QuoteInput, c: Computed, s: Settings, logo?: Logo | 
     text(l1, colB, fy, { bold: true, size: 8.5 }); text(v1, colB + 30, fy, { size: 8.5 })
     text(l2, colS, fy, { bold: true, size: 8.5 }); text(v2, colS + 30, fy, { size: 8.5 })
   })
-  y += facts.length * 5.2 + 1
+  y += facts.length * 5.2
+  // The customer's own reference, on an invoice, only when one was typed.
+  const ref = isInvoice ? (q.customerRef ?? '').trim() : ''
+  if (ref) {
+    text('Customer reference:', colB, y, { bold: true, size: 8.5 })
+    const refLines: string[] = doc.setFont('helvetica', 'normal').setFontSize(8.5).splitTextToSize(ref, R - colB - 36)
+    refLines.forEach((t, i) => text(t, colB + 36, y + i * 4.2, { size: 8.5 }))
+    y += 5.2 + (refLines.length - 1) * 4.2
+  }
+  y += 1
   doc.setDrawColor(...RULE).setLineWidth(0.3).line(M, y, R, y)
   y += 6
 
@@ -186,6 +198,7 @@ export function buildPdf(q: QuoteInput, c: Computed, s: Settings, logo?: Logo | 
   else block(isInvoice ? 'How to pay' : 'How to accept this quote', [
     isInvoice ? s.howToPay : s.howToAccept,
     isInvoice ? `Account name: ${s.bankName}    BSB: ${s.bsb}    Account: ${s.account}    Reference: ${c.docNumber}` : `Quote number: ${c.docNumber}`,
+    ...(isInvoice ? [`Please send your remittance to ${[store?.email?.trim(), REMITTANCE_EMAIL].filter(Boolean).join(' and ')}.`] : []),
   ])
 
   // Terms and footer at the foot of the last page

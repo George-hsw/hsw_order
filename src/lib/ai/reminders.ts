@@ -45,6 +45,35 @@ export async function saveReminder(sb: Sb | null, text: string, due: Date): Prom
   } catch { return { ok: false, message: 'Could not save the reminder. Try again.' } }
 }
 
+/** The recorded proposal a reminder card was made from (see supabase/functions/_shared/ai/actions.ts). */
+export interface ActionRef { id: string; hash: string; version: number; expires_at: string }
+interface Rpc { rpc(fn: string, args: Record<string, unknown>): PromiseLike<{ data: unknown; error: { message: string } | null }> }
+/** What a failed confirmation means, in words a person can act on. */
+export function actionMessage(raw: string): string {
+  if (/stale/i.test(raw)) return 'This reminder changed since it was shown, so I have not saved it. Ask George again.'
+  if (/expired|declined/i.test(raw)) return 'This reminder is no longer waiting for you. Ask George again.'
+  if (/no such proposal/i.test(raw)) return 'I could not find that reminder to save. Ask George again.'
+  return 'Could not save the reminder. Try again.'
+}
+/**
+ * Saves the reminder by confirming the exact proposal that was shown (its hash and version), with the person's edits if they made any. Asking twice (a double tap, a reconnect) saves it once.
+ * Returns the state the database says the proposal reached: saved, or expired (nothing saved).
+ */
+export async function confirmReminder(sb: Rpc | null, action: ActionRef, shown: { text: string; due_at: string; label: string }, text: string, due: Date): Promise<{ ok: true } | { ok: false; message: string }> {
+  if (!sb) return { ok: false, message: 'Reminders are not available here.' }
+  const why = checkReminder(text, due)
+  if (why) return { ok: false, message: why }
+  const edit = text.trim().replace(/\s+/g, ' ') !== shown.text || due.toISOString() !== new Date(shown.due_at).toISOString() ? { text: text.trim().replace(/\s+/g, ' '), due_at: due.toISOString(), label: shown.label } : null
+  try {
+    const { data, error } = await sb.rpc('ai_action_confirm', { p_id: action.id, p_hash: action.hash, p_version: action.version, p_edit: edit })
+    if (error) return { ok: false, message: actionMessage(error.message) }
+    const row = (Array.isArray(data) ? data[0] : data) as { state?: string } | null
+    return row?.state === 'saved' ? { ok: true } : { ok: false, message: actionMessage(String(row?.state ?? '')) }
+  } catch { return { ok: false, message: 'Could not save the reminder. Try again.' } }
+}
+/** Discard: tell the database so the proposal is closed (best effort: nothing was saved either way). */
+export async function declineReminder(sb: Rpc | null, action: ActionRef): Promise<void> { try { await sb?.rpc('ai_action_decline', { p_id: action.id }) } catch { /* nothing was saved */ } }
+
 export interface DueReminder { id: string; text: string; due_at: string }
 /** The person's open reminders that are due now or earlier, earliest first. Empty (not an error) when they cannot be read. */
 export async function dueReminders(sb: Sb | null, now = new Date()): Promise<DueReminder[]> {

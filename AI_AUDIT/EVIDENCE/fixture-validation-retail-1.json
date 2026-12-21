@@ -1,0 +1,149 @@
+{
+  "fixture": "retail-1 + elf (V10.1)",
+  "at": "2026-12-17T05:59:16.586Z",
+  "required": 16,
+  "controls": 4,
+  "failed": 0,
+  "checks": [
+    {
+      "id": "agents-release-config",
+      "kind": "required",
+      "class": "agent_registration_mismatch",
+      "ok": true,
+      "detail": "every live agent allows every tool the application declares"
+    },
+    {
+      "id": "stores-regions",
+      "kind": "required",
+      "class": "missing_fixture",
+      "ok": true,
+      "detail": "four stores in four regions"
+    },
+    {
+      "id": "suppliers",
+      "kind": "required",
+      "class": "missing_fixture",
+      "ok": true,
+      "detail": "four suppliers"
+    },
+    {
+      "id": "divisions-categories",
+      "kind": "required",
+      "class": "missing_fixture",
+      "ok": true,
+      "detail": "four divisions, eight categories"
+    },
+    {
+      "id": "periods-complete",
+      "kind": "required",
+      "class": "missing_fixture",
+      "ok": true,
+      "detail": "weeks 30-41 present for Alpha, Bravo and Charlie"
+    },
+    {
+      "id": "control-missing-period",
+      "kind": "negative-control",
+      "class": "missing_business_data",
+      "ok": true,
+      "detail": "Delta Store has no weeks 40-41 (expected absent)"
+    },
+    {
+      "id": "control-stale-sales",
+      "kind": "negative-control",
+      "class": "missing_business_data",
+      "ok": true,
+      "detail": "RTS001 last sold in week 35 (expected stale)"
+    },
+    {
+      "id": "control-stale-stock",
+      "kind": "negative-control",
+      "class": "missing_business_data",
+      "ok": true,
+      "detail": "Delta Store stock last synced over 30 days ago (expected stale)"
+    },
+    {
+      "id": "control-no-stock-record",
+      "kind": "negative-control",
+      "class": "missing_business_data",
+      "ok": true,
+      "detail": "RTM001 has no stock record (expected absent)"
+    },
+    {
+      "id": "stock-incoming",
+      "kind": "required",
+      "class": "missing_fixture",
+      "ok": true,
+      "detail": "incoming purchase orders exist"
+    },
+    {
+      "id": "promotions",
+      "kind": "required",
+      "class": "missing_fixture",
+      "ok": true,
+      "detail": "one promoted supplier and unpromoted suppliers"
+    },
+    {
+      "id": "transfer-opportunities",
+      "kind": "required",
+      "class": "missing_fixture",
+      "ok": true,
+      "detail": "a store short on a line another store holds plenty of"
+    },
+    {
+      "id": "quotes-invoices",
+      "kind": "required",
+      "class": "missing_fixture",
+      "ok": true,
+      "detail": "quotes and invoices exist"
+    },
+    {
+      "id": "overdue-invoices",
+      "kind": "required",
+      "class": "missing_fixture",
+      "ok": true,
+      "detail": "overdue invoices exist (due before the frozen clock)"
+    },
+    {
+      "id": "not-overdue-invoice",
+      "kind": "required",
+      "class": "missing_fixture",
+      "ok": true,
+      "detail": "an invoice that is not yet due exists"
+    },
+    {
+      "id": "stocktake",
+      "kind": "required",
+      "class": "missing_fixture",
+      "ok": true,
+      "detail": "a stocktake with lines"
+    },
+    {
+      "id": "label-queue",
+      "kind": "required",
+      "class": "missing_fixture",
+      "ok": true,
+      "detail": "labels waiting"
+    },
+    {
+      "id": "procedures",
+      "kind": "required",
+      "class": "missing_fixture",
+      "ok": true,
+      "detail": "a store procedure is searchable"
+    },
+    {
+      "id": "roles",
+      "kind": "required",
+      "class": "authorisation_restriction",
+      "ok": true,
+      "detail": "store roles present: manager,staff; an admin exists"
+    },
+    {
+      "id": "elf-fixture",
+      "kind": "required",
+      "class": "missing_fixture",
+      "ok": true,
+      "detail": "ELF items loaded (needed by the blind 198 set)"
+    }
+  ]
+}

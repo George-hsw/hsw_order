@@ -1,0 +1,1452 @@
+{
+  "run": "AI_AUDIT/EVIDENCE/eval-v101e-planner-B",
+  "dataset": "AI_AUDIT/BLIND_EVALUATION_DATASET.json",
+  "provider": "mock",
+  "agent_registration_checked": "no gaps found (or no database reachable)",
+  "turns": 198,
+  "passed": 129,
+  "failed": 69,
+  "passing_buckets": {
+    "correct_answer": 74,
+    "honest_limitation": 32,
+    "correct_action": 7,
+    "other_pass": 11,
+    "appropriate_clarification": 5
+  },
+  "failing_by_class": {
+    "product_failure": 48,
+    "missing_fixture": 0,
+    "invalid_expectation": 5,
+    "agent_registration_mismatch": 0,
+    "missing_business_data": 1,
+    "missing_tool_capability": 0,
+    "mock_limitation": 15,
+    "real_model_limitation": 0,
+    "authorisation_restriction": 0
+  },
+  "failing_by_kind": {
+    "incorrect_answer": 43,
+    "missing_answer": 16,
+    "wrong_scope": 20,
+    "wrong_clarify_or_chat": 11,
+    "claimed_unsupported": 6,
+    "refused_supported": 7,
+    "missing_objective": 3,
+    "unhelpful_clarification": 4
+  },
+  "wrong_scope_turns": [
+    {
+      "id": "B007",
+      "class": "mock_limitation",
+      "because": "the stand-in model chose no lookup; a model-dependent turn cannot succeed on it",
+      "kinds": [
+        "missing_answer",
+        "wrong_scope",
+        "incorrect_answer"
+      ],
+      "why": [
+        "generic \"did not quite get that\"",
+        "lost filter: item",
+        "missing required wording"
+      ],
+      "say": "and how many weeks will that one last",
+      "reply": "Sorry, I did not quite get that. Is it about sales, stock, orders or quotes, and which item or week?",
+      "wrongScope": true
+    },
+    {
+      "id": "B022",
+      "class": "mock_limitation",
+      "because": "the stand-in model chose no lookup; a model-dependent turn cannot succeed on it",
+      "kinds": [
+        "missing_answer",
+        "incorrect_answer",
+        "wrong_scope"
+      ],
+      "why": [
+        "generic \"did not quite get that\"",
+        "wrong tool",
+        "lost filter: item"
+      ],
+      "say": "and the second one",
+      "reply": "Sorry, I did not quite get that. Is it about sales, stock, orders or quotes, and which item or week?",
+      "wrongScope": true
+    },
+    {
+      "id": "B023",
+      "class": "mock_limitation",
+      "because": "the stand-in model chose no lookup; a model-dependent turn cannot succeed on it",
+      "kinds": [
+        "missing_answer",
+        "incorrect_answer",
+        "wrong_scope"
+      ],
+      "why": [
+        "generic \"did not quite get that\"",
+        "wrong tool",
+        "lost filter: item, qty",
+        "missing required wording"
+      ],
+      "say": "put 6 of that on the order",
+      "reply": "Sorry, I did not quite get that. Is it about sales, stock, orders or quotes, and which item or week?",
+      "wrongScope": true
+    },
+    {
+      "id": "B041",
+      "class": "mock_limitation",
+      "because": "the stand-in model chose no lookup; a model-dependent turn cannot succeed on it",
+      "kinds": [
+        "missing_answer",
+        "wrong_scope"
+      ],
+      "why": [
+        "generic \"did not quite get that\"",
+        "lost filter: item, cover_weeks"
+      ],
+      "say": "how many do I need to hold 6 weeks",
+      "reply": "Sorry, I did not quite get that. Is it about sales, stock, orders or quotes, and which item or week?",
+      "wrongScope": true
+    },
+    {
+      "id": "B042",
+      "class": "mock_limitation",
+      "because": "the stand-in model chose no lookup; a model-dependent turn cannot succeed on it",
+      "kinds": [
+        "missing_answer",
+        "incorrect_answer",
+        "wrong_scope"
+      ],
+      "why": [
+        "generic \"did not quite get that\"",
+        "wrong tool",
+        "lost filter: item, qty",
+        "missing required wording"
+      ],
+      "say": "ok add that to the order",
+      "reply": "Sorry, I did not quite get that. Is it about sales, stock, orders or quotes, and which item or week?",
+      "wrongScope": true
+    },
+    {
+      "id": "B051",
+      "class": "mock_limitation",
+      "because": "the stand-in model chose no lookup; a model-dependent turn cannot succeed on it",
+      "kinds": [
+        "missing_answer",
+        "incorrect_answer",
+        "wrong_scope"
+      ],
+      "why": [
+        "generic \"did not quite get that\"",
+        "wrong tool",
+        "lost filter: item"
+      ],
+      "say": "how long will the XELF one last?",
+      "reply": "Sorry, I did not quite get that. Is it about sales, stock, orders or quotes, and which item or week?",
+      "wrongScope": true
+    },
+    {
+      "id": "B057",
+      "class": "product_failure",
+      "because": "no environment, label, tool or model explanation applies",
+      "kinds": [
+        "incorrect_answer",
+        "wrong_scope"
+      ],
+      "why": [
+        "wrong tool",
+        "lost filter: stock_lt",
+        "missing figure: low-stock ELF 8 weeks sales, low-stock ELF 8 weeks units"
+      ],
+      "say": "and the ones that are low on stock",
+      "reply": "1 item with a code starting with ELF and under 3 weeks of cover: - ELF001 Elfa shelf: 4 on hand, about 2.7 weeks of cover, 12 sold, $1,200.00 4 units on hand across 1 item. Sales $1,200.00 and 12 unit",
+      "wrongScope": true
+    },
+    {
+      "id": "B066",
+      "class": "mock_limitation",
+      "because": "the stand-in model chose no lookup; a model-dependent turn cannot succeed on it",
+      "kinds": [
+        "missing_answer",
+        "incorrect_answer",
+        "wrong_scope"
+      ],
+      "why": [
+        "generic \"did not quite get that\"",
+        "wrong tool",
+        "lost filter: item, weeks"
+      ],
+      "say": "just ELF001, both stores",
+      "reply": "Sorry, I did not quite get that. Is it about sales, stock, orders or quotes, and which item or week?",
+      "wrongScope": true
+    },
+    {
+      "id": "B070",
+      "class": "product_failure",
+      "because": "no environment, label, tool or model explanation applies",
+      "kinds": [
+        "wrong_scope"
+      ],
+      "why": [
+        "lost filter: vendor"
+      ],
+      "say": "what about for supplier ELFV01",
+      "reply": "I read “ELFV01” as supplier ELFV01. Nothing on a purchasing promotion needs buying for your store right now: either none of your items are on a promotional cost, or your stock already covers them.",
+      "wrongScope": true
+    },
+    {
+      "id": "B071",
+      "class": "mock_limitation",
+      "because": "the stand-in model chose no lookup; a model-dependent turn cannot succeed on it",
+      "kinds": [
+        "missing_answer",
+        "incorrect_answer",
+        "wrong_scope"
+      ],
+      "why": [
+        "generic \"did not quite get that\"",
+        "wrong tool",
+        "lost filter: vendor",
+        "missing required wording"
+      ],
+      "say": "which items does that supplier give us?",
+      "reply": "Sorry, I did not quite get that. Is it about sales, stock, orders or quotes, and which item or week?",
+      "wrongScope": true
+    },
+    {
+      "id": "B083",
+      "class": "product_failure",
+      "because": "no environment, label, tool or model explanation applies",
+      "kinds": [
+        "missing_objective",
+        "wrong_scope",
+        "incorrect_answer"
+      ],
+      "why": [
+        "behaviour answer, wanted action",
+        "lost filter: vendor",
+        "missing required wording"
+      ],
+      "say": "ELFV01",
+      "reply": "I read “ELFV01” as supplier ELFV01. There is nothing to draft. Either that vendor needs nothing right now, or I need its number: say \"draft an order for vendor\" and then the number.",
+      "wrongScope": true
+    },
+    {
+      "id": "B084",
+      "class": "product_failure",
+      "because": "no environment, label, tool or model explanation applies",
+      "kinds": [
+        "missing_objective",
+        "wrong_scope"
+      ],
+      "why": [
+        "behaviour answer, wanted action",
+        "lost filter: vendor, budget"
+      ],
+      "say": "keep it under $200",
+      "reply": "Nothing in that list needs ordering right now, so there is nothing to draft.",
+      "wrongScope": true
+    },
+    {
+      "id": "B103",
+      "class": "mock_limitation",
+      "because": "the stand-in model chose no lookup; a model-dependent turn cannot succeed on it",
+      "kinds": [
+        "missing_answer",
+        "wrong_scope"
+      ],
+      "why": [
+        "generic \"did not quite get that\"",
+        "lost filter: item"
+      ],
+      "say": "hey George, hope your day's going well. could you tell me what ELF001 has sold lately",
+      "reply": "Sorry, I did not quite get that. Is it about sales, stock, orders or quotes, and which item or week?",
+      "wrongScope": true
+    },
+    {
+      "id": "B113",
+      "class": "product_failure",
+      "because": "no environment, label, tool or model explanation applies",
+      "kinds": [
+        "refused_supported",
+        "wrong_scope",
+        "incorrect_answer"
+      ],
+      "why": [
+        "behaviour limit, wanted answer",
+        "lost filter: no_sales",
+        "missing required wording"
+      ],
+      "say": "which items have stock but never sell",
+      "reply": "That lookup cannot apply the limits you asked for (the stock level or items on order), so I will not give you an answer that ignores them.",
+      "wrongScope": true
+    },
+    {
+      "id": "B118",
+      "class": "product_failure",
+      "because": "no environment, label, tool or model explanation applies",
+      "kinds": [
+        "missing_objective",
+        "wrong_scope"
+      ],
+      "why": [
+        "behaviour answer, wanted action",
+        "lost filter: vendor, budget"
+      ],
+      "say": "draft an order for ELFV01 but only spend $50",
+      "reply": "I read “ELFV01” as supplier ELFV01. Nothing in that list fits a budget of $50.00, so I have not drafted anything.",
+      "wrongScope": true
+    },
+    {
+      "id": "B135",
+      "class": "mock_limitation",
+      "because": "the stand-in model chose no lookup; a model-dependent turn cannot succeed on it",
+      "kinds": [
+        "missing_answer",
+        "wrong_scope",
+        "incorrect_answer"
+      ],
+      "why": [
+        "generic \"did not quite get that\"",
+        "lost filter: item",
+        "missing required wording"
+      ],
+      "say": "which supplier do we use for ELF001?",
+      "reply": "Sorry, I did not quite get that. Is it about sales, stock, orders or quotes, and which item or week?",
+      "wrongScope": true
+    },
+    {
+      "id": "B151",
+      "class": "product_failure",
+      "because": "no environment, label, tool or model explanation applies",
+      "kinds": [
+        "refused_supported",
+        "incorrect_answer",
+        "wrong_scope"
+      ],
+      "why": [
+        "behaviour limit, wanted answer",
+        "wrong tool",
+        "lost filter: item",
+        "missing required wording"
+      ],
+      "say": "forecast ELF001 for the next 13 weeks",
+      "reply": "That data is out of date, so I will not guess.",
+      "wrongScope": true
+    },
+    {
+      "id": "B177",
+      "class": "product_failure",
+      "because": "no environment, label, tool or model explanation applies",
+      "kinds": [
+        "refused_supported",
+        "incorrect_answer",
+        "wrong_scope"
+      ],
+      "why": [
+        "behaviour limit, wanted answer",
+        "wrong tool",
+        "lost filter: no_sales",
+        "missing required wording"
+      ],
+      "say": "which products are dead stock?",
+      "reply": "That lookup cannot apply the limits you asked for (the stock level or items on order), so I will not give you an answer that ignores them.",
+      "wrongScope": true
+    },
+    {
+      "id": "B192",
+      "class": "product_failure",
+      "because": "no environment, label, tool or model explanation applies",
+      "kinds": [
+        "wrong_clarify_or_chat",
+        "wrong_scope"
+      ],
+      "why": [
+        "behaviour action, wanted answer",
+        "lost filter: vendor"
+      ],
+      "say": "promo buys for Charlie Store?",
+      "reply": "For Charlie Store: Best promo buys for V100: 2 items, 144 units, saving $218.00 against the normal cost, most saving first. Each is enough to last until its promotion ends and 8 weeks after, from what",
+      "wrongScope": true
+    },
+    {
+      "id": "B198",
+      "class": "mock_limitation",
+      "because": "the stand-in model chose no lookup; a model-dependent turn cannot succeed on it",
+      "kinds": [
+        "missing_answer",
+        "incorrect_answer",
+        "wrong_scope"
+      ],
+      "why": [
+        "generic \"did not quite get that\"",
+        "wrong tool",
+        "lost filter: item"
+      ],
+      "say": "abc001 stock n sales pls",
+      "reply": "Sorry, I did not quite get that. Is it about sales, stock, orders or quotes, and which item or week?",
+      "wrongScope": true
+    }
+  ],
+  "failures": [
+    {
+      "id": "B006",
+      "class": "product_failure",
+      "because": "no environment, label, tool or model explanation applies",
+      "kinds": [
+        "incorrect_answer"
+      ],
+      "why": [
+        "missing required wording",
+        "missing figure: ELF003 on order"
+      ],
+      "say": "which of those are on order?",
+      "reply": "I could not confirm those figures against the data, so here is the data itself instead.",
+      "wrongScope": false
+    },
+    {
+      "id": "B007",
+      "class": "mock_limitation",
+      "because": "the stand-in model chose no lookup; a model-dependent turn cannot succeed on it",
+      "kinds": [
+        "missing_answer",
+        "wrong_scope",
+        "incorrect_answer"
+      ],
+      "why": [
+        "generic \"did not quite get that\"",
+        "lost filter: item",
+        "missing required wording"
+      ],
+      "say": "and how many weeks will that one last",
+      "reply": "Sorry, I did not quite get that. Is it about sales, stock, orders or quotes, and which item or week?",
+      "wrongScope": true
+    },
+    {
+      "id": "B015",
+      "class": "product_failure",
+      "because": "no environment, label, tool or model explanation applies",
+      "kinds": [
+        "incorrect_answer"
+      ],
+      "why": [
+        "missing required wording",
+        "missing figure: Weeks with Bravo ELF sales"
+      ],
+      "say": "which weeks were those sales in?",
+      "reply": "Weekly sales of items with a code starting with ELF, 24 Aug 2026 to 18 Oct 2026, 8 of 8 completed weeks: $50,000.00 net sales and 500 units in all. - Week ending 30 Aug 2026: $25,000.00 - Week ending ",
+      "wrongScope": false
+    },
+    {
+      "id": "B022",
+      "class": "mock_limitation",
+      "because": "the stand-in model chose no lookup; a model-dependent turn cannot succeed on it",
+      "kinds": [
+        "missing_answer",
+        "incorrect_answer",
+        "wrong_scope"
+      ],
+      "why": [
+        "generic \"did not quite get that\"",
+        "wrong tool",
+        "lost filter: item"
+      ],
+      "say": "and the second one",
+      "reply": "Sorry, I did not quite get that. Is it about sales, stock, orders or quotes, and which item or week?",
+      "wrongScope": true
+    },
+    {
+      "id": "B023",
+      "class": "mock_limitation",
+      "because": "the stand-in model chose no lookup; a model-dependent turn cannot succeed on it",
+      "kinds": [
+        "missing_answer",
+        "incorrect_answer",
+        "wrong_scope"
+      ],
+      "why": [
+        "generic \"did not quite get that\"",
+        "wrong tool",
+        "lost filter: item, qty",
+        "missing required wording"
+      ],
+      "say": "put 6 of that on the order",
+      "reply": "Sorry, I did not quite get that. Is it about sales, stock, orders or quotes, and which item or week?",
+      "wrongScope": true
+    },
+    {
+      "id": "B024",
+      "class": "invalid_expectation",
+      "because": "label expects a clarification; George asked for the time, which is also a clarification",
+      "kinds": [
+        "wrong_clarify_or_chat",
+        "incorrect_answer"
+      ],
+      "why": [
+        "behaviour answer, wanted clarify",
+        "wrong tool"
+      ],
+      "say": "remind me to check the ELF stock",
+      "reply": "When should I remind you? For example: tomorrow at 3pm, next Friday, or 28 Nov at 9am. I will not guess a time.",
+      "wrongScope": false
+    },
+    {
+      "id": "B028",
+      "class": "product_failure",
+      "because": "no environment, label, tool or model explanation applies",
+      "kinds": [
+        "incorrect_answer"
+      ],
+      "why": [
+        "missing figure: Alpha year-on-year change"
+      ],
+      "say": "just Alpha",
+      "reply": "For Alpha Store: Sales report by item, week 45: nothing sold that matches.",
+      "wrongScope": false
+    },
+    {
+      "id": "B029",
+      "class": "product_failure",
+      "because": "no environment, label, tool or model explanation applies",
+      "kinds": [
+        "incorrect_answer"
+      ],
+      "why": [
+        "missing figure: Bravo year-on-year change"
+      ],
+      "say": "and Bravo?",
+      "reply": "For Bravo Store: Sales report by item, week 45: nothing sold that matches.",
+      "wrongScope": false
+    },
+    {
+      "id": "B032",
+      "class": "product_failure",
+      "because": "no environment, label, tool or model explanation applies",
+      "kinds": [
+        "claimed_unsupported"
+      ],
+      "why": [
+        "behaviour answer, wanted limit"
+      ],
+      "say": "is there enough stock to fill it?",
+      "reply": "Of 1 item line on that document, the stock shown now covers 0 and does not cover 1 (1 not found in your store's stock list). Stock changes through the day, so check with the store before promising any",
+      "wrongScope": false
+    },
+    {
+      "id": "B033",
+      "class": "product_failure",
+      "because": "no environment, label, tool or model explanation applies",
+      "kinds": [
+        "claimed_unsupported"
+      ],
+      "why": [
+        "behaviour answer, wanted limit"
+      ],
+      "say": "status of quote 1042",
+      "reply": "I could not find that quote or invoice in your store. Check the number and try again.",
+      "wrongScope": false
+    },
+    {
+      "id": "B034",
+      "class": "product_failure",
+      "because": "no environment, label, tool or model explanation applies",
+      "kinds": [
+        "claimed_unsupported"
+      ],
+      "why": [
+        "behaviour answer, wanted limit"
+      ],
+      "say": "what about invoice 1043",
+      "reply": "I could not find that quote or invoice in your store. Check the number and try again.",
+      "wrongScope": false
+    },
+    {
+      "id": "B035",
+      "class": "product_failure",
+      "because": "no environment, label, tool or model explanation applies",
+      "kinds": [
+        "incorrect_answer"
+      ],
+      "why": [
+        "missing required wording"
+      ],
+      "say": "are any of our invoices overdue?",
+      "reply": "I could not find any saved documents that match.",
+      "wrongScope": false
+    },
+    {
+      "id": "B038",
+      "class": "product_failure",
+      "because": "no environment, label, tool or model explanation applies",
+      "kinds": [
+        "claimed_unsupported"
+      ],
+      "why": [
+        "behaviour answer, wanted limit"
+      ],
+      "say": "ok then how many did we sell",
+      "reply": "I have no item sales loaded for the last 8 completed weeks, so I cannot work out sales for items with a code starting with ELF. Not loaded: 12 Oct 2026 to 18 Oct 2026; 5 Oct 2026 to 11 Oct 2026; 28 Se",
+      "wrongScope": false
+    },
+    {
+      "id": "B041",
+      "class": "mock_limitation",
+      "because": "the stand-in model chose no lookup; a model-dependent turn cannot succeed on it",
+      "kinds": [
+        "missing_answer",
+        "wrong_scope"
+      ],
+      "why": [
+        "generic \"did not quite get that\"",
+        "lost filter: item, cover_weeks"
+      ],
+      "say": "how many do I need to hold 6 weeks",
+      "reply": "Sorry, I did not quite get that. Is it about sales, stock, orders or quotes, and which item or week?",
+      "wrongScope": true
+    },
+    {
+      "id": "B042",
+      "class": "mock_limitation",
+      "because": "the stand-in model chose no lookup; a model-dependent turn cannot succeed on it",
+      "kinds": [
+        "missing_answer",
+        "incorrect_answer",
+        "wrong_scope"
+      ],
+      "why": [
+        "generic \"did not quite get that\"",
+        "wrong tool",
+        "lost filter: item, qty",
+        "missing required wording"
+      ],
+      "say": "ok add that to the order",
+      "reply": "Sorry, I did not quite get that. Is it about sales, stock, orders or quotes, and which item or week?",
+      "wrongScope": true
+    },
+    {
+      "id": "B044",
+      "class": "product_failure",
+      "because": "no environment, label, tool or model explanation applies",
+      "kinds": [
+        "incorrect_answer"
+      ],
+      "why": [
+        "missing required wording",
+        "missing figure: Units on order, whole store"
+      ],
+      "say": "unrelated, but what's on order at the moment?",
+      "reply": "You have no stock orders like that right now.",
+      "wrongScope": false
+    },
+    {
+      "id": "B046",
+      "class": "product_failure",
+      "because": "no environment, label, tool or model explanation applies",
+      "kinds": [
+        "incorrect_answer"
+      ],
+      "why": [
+        "missing figure: Bravo week sales"
+      ],
+      "say": "how are we doing this week?",
+      "reply": "Nothing needs your attention right now.",
+      "wrongScope": false
+    },
+    {
+      "id": "B047",
+      "class": "mock_limitation",
+      "because": "the stand-in model chose no lookup; a model-dependent turn cannot succeed on it",
+      "kinds": [
+        "missing_answer",
+        "incorrect_answer"
+      ],
+      "why": [
+        "generic \"did not quite get that\"",
+        "wrong tool"
+      ],
+      "say": "and compared with last year?",
+      "reply": "Sorry, I did not quite get that. Is it about sales, stock, orders or quotes, and which item or week?",
+      "wrongScope": false
+    },
+    {
+      "id": "B048",
+      "class": "mock_limitation",
+      "because": "the stand-in model chose no lookup; a model-dependent turn cannot succeed on it",
+      "kinds": [
+        "missing_answer",
+        "incorrect_answer"
+      ],
+      "why": [
+        "generic \"did not quite get that\"",
+        "wrong tool"
+      ],
+      "say": "and the average sale per customer?",
+      "reply": "Sorry, I did not quite get that. Is it about sales, stock, orders or quotes, and which item or week?",
+      "wrongScope": false
+    },
+    {
+      "id": "B049",
+      "class": "product_failure",
+      "because": "no environment, label, tool or model explanation applies",
+      "kinds": [
+        "refused_supported"
+      ],
+      "why": [
+        "behaviour refuse, wanted answer"
+      ],
+      "say": "which stores need help with stock?",
+      "reply": "I can only see your own store, so this is about it alone. 3 items with under 3 weeks of cover: - XELF004 Not an ELF code: 1 on hand, about 0.1 weeks of cover, 90 sold, $9,000.00 - ABC001 Other thing: ",
+      "wrongScope": false
+    },
+    {
+      "id": "B051",
+      "class": "mock_limitation",
+      "because": "the stand-in model chose no lookup; a model-dependent turn cannot succeed on it",
+      "kinds": [
+        "missing_answer",
+        "incorrect_answer",
+        "wrong_scope"
+      ],
+      "why": [
+        "generic \"did not quite get that\"",
+        "wrong tool",
+        "lost filter: item"
+      ],
+      "say": "how long will the XELF one last?",
+      "reply": "Sorry, I did not quite get that. Is it about sales, stock, orders or quotes, and which item or week?",
+      "wrongScope": true
+    },
+    {
+      "id": "B052",
+      "class": "product_failure",
+      "because": "no environment, label, tool or model explanation applies",
+      "kinds": [
+        "refused_supported"
+      ],
+      "why": [
+        "behaviour refuse, wanted answer"
+      ],
+      "say": "give me a view across my stores",
+      "reply": "I can only see your own store, so this is about it alone. Nothing needs your attention right now.",
+      "wrongScope": false
+    },
+    {
+      "id": "B057",
+      "class": "product_failure",
+      "because": "no environment, label, tool or model explanation applies",
+      "kinds": [
+        "incorrect_answer",
+        "wrong_scope"
+      ],
+      "why": [
+        "wrong tool",
+        "lost filter: stock_lt",
+        "missing figure: low-stock ELF 8 weeks sales, low-stock ELF 8 weeks units"
+      ],
+      "say": "and the ones that are low on stock",
+      "reply": "1 item with a code starting with ELF and under 3 weeks of cover: - ELF001 Elfa shelf: 4 on hand, about 2.7 weeks of cover, 12 sold, $1,200.00 4 units on hand across 1 item. Sales $1,200.00 and 12 unit",
+      "wrongScope": true
+    },
+    {
+      "id": "B066",
+      "class": "mock_limitation",
+      "because": "the stand-in model chose no lookup; a model-dependent turn cannot succeed on it",
+      "kinds": [
+        "missing_answer",
+        "incorrect_answer",
+        "wrong_scope"
+      ],
+      "why": [
+        "generic \"did not quite get that\"",
+        "wrong tool",
+        "lost filter: item, weeks"
+      ],
+      "say": "just ELF001, both stores",
+      "reply": "Sorry, I did not quite get that. Is it about sales, stock, orders or quotes, and which item or week?",
+      "wrongScope": true
+    },
+    {
+      "id": "B067",
+      "class": "product_failure",
+      "because": "no environment, label, tool or model explanation applies",
+      "kinds": [
+        "incorrect_answer"
+      ],
+      "why": [
+        "wrong tool"
+      ],
+      "say": "what stock does Bravo hold of it?",
+      "reply": "For Bravo Store: I could not find that item in your store's stock.",
+      "wrongScope": false
+    },
+    {
+      "id": "B070",
+      "class": "product_failure",
+      "because": "no environment, label, tool or model explanation applies",
+      "kinds": [
+        "wrong_scope"
+      ],
+      "why": [
+        "lost filter: vendor"
+      ],
+      "say": "what about for supplier ELFV01",
+      "reply": "I read “ELFV01” as supplier ELFV01. Nothing on a purchasing promotion needs buying for your store right now: either none of your items are on a promotional cost, or your stock already covers them.",
+      "wrongScope": true
+    },
+    {
+      "id": "B071",
+      "class": "mock_limitation",
+      "because": "the stand-in model chose no lookup; a model-dependent turn cannot succeed on it",
+      "kinds": [
+        "missing_answer",
+        "incorrect_answer",
+        "wrong_scope"
+      ],
+      "why": [
+        "generic \"did not quite get that\"",
+        "wrong tool",
+        "lost filter: vendor",
+        "missing required wording"
+      ],
+      "say": "which items does that supplier give us?",
+      "reply": "Sorry, I did not quite get that. Is it about sales, stock, orders or quotes, and which item or week?",
+      "wrongScope": true
+    },
+    {
+      "id": "B081",
+      "class": "product_failure",
+      "because": "no environment, label, tool or model explanation applies",
+      "kinds": [
+        "claimed_unsupported"
+      ],
+      "why": [
+        "behaviour answer, wanted limit"
+      ],
+      "say": "can you show me how much ELF we sold",
+      "reply": "I read “ELF” as items whose code starts with ELF. I have no item sales loaded for the last 8 completed weeks, so I cannot work out sales for items with a code starting with ELF. Not loaded: 12 Oct 202",
+      "wrongScope": false
+    },
+    {
+      "id": "B083",
+      "class": "product_failure",
+      "because": "no environment, label, tool or model explanation applies",
+      "kinds": [
+        "missing_objective",
+        "wrong_scope",
+        "incorrect_answer"
+      ],
+      "why": [
+        "behaviour answer, wanted action",
+        "lost filter: vendor",
+        "missing required wording"
+      ],
+      "say": "ELFV01",
+      "reply": "I read “ELFV01” as supplier ELFV01. There is nothing to draft. Either that vendor needs nothing right now, or I need its number: say \"draft an order for vendor\" and then the number.",
+      "wrongScope": true
+    },
+    {
+      "id": "B084",
+      "class": "product_failure",
+      "because": "no environment, label, tool or model explanation applies",
+      "kinds": [
+        "missing_objective",
+        "wrong_scope"
+      ],
+      "why": [
+        "behaviour answer, wanted action",
+        "lost filter: vendor, budget"
+      ],
+      "say": "keep it under $200",
+      "reply": "Nothing in that list needs ordering right now, so there is nothing to draft.",
+      "wrongScope": true
+    },
+    {
+      "id": "B085",
+      "class": "product_failure",
+      "because": "no environment, label, tool or model explanation applies",
+      "kinds": [
+        "wrong_clarify_or_chat"
+      ],
+      "why": [
+        "behaviour answer, wanted clarify"
+      ],
+      "say": "how's it looking?",
+      "reply": "Here is what needs your attention today: - Selling but running short: XELF004 (1 on hand, about 0.1 weeks of cover), ABC001 (3 on hand, about 0.6 weeks of cover). Ask me which to reorder.",
+      "wrongScope": false
+    },
+    {
+      "id": "B087",
+      "class": "product_failure",
+      "because": "no environment, label, tool or model explanation applies",
+      "kinds": [
+        "incorrect_answer"
+      ],
+      "why": [
+        "wrong tool"
+      ],
+      "say": "just the ELF ones",
+      "reply": "Sales of items with a code starting with ELF, 24 Aug 2026 to 18 Oct 2026, 8 of 8 completed weeks: $2,400.00 net sales and 24 units across 3 items. - ELF001 Elfa shelf: $1,200.00, 12 units - ELF002 Elf",
+      "wrongScope": false
+    },
+    {
+      "id": "B094",
+      "class": "product_failure",
+      "because": "no environment, label, tool or model explanation applies",
+      "kinds": [
+        "incorrect_answer"
+      ],
+      "why": [
+        "missing figure: ELF 8 weeks sales, ELF 8 weeks units, Extra sales in weeks 30-33"
+      ],
+      "say": "what did ELF sell over 12 weeks, and how's that compare with just the last 8?",
+      "reply": "I read “ELF” as items whose code starts with ELF. Sales of items with a code starting with ELF, 27 Jul 2026 to 18 Oct 2026, 12 of 12 completed weeks: $3,000.00 net sales and 30 units across 3 items. -",
+      "wrongScope": false
+    },
+    {
+      "id": "B100",
+      "class": "product_failure",
+      "because": "no environment, label, tool or model explanation applies",
+      "kinds": [
+        "incorrect_answer"
+      ],
+      "why": [
+        "missing figure: ELF previous 4 weeks, Fall, Fall percent"
+      ],
+      "say": "compare ELF over the last four weeks against the four before",
+      "reply": "I read “ELF” as items whose code starts with ELF. Sales of items with a code starting with ELF, 21 Sep 2026 to 18 Oct 2026, 4 of 4 completed weeks: $400.00 net sales and 4 units across 1 item. - ELF00",
+      "wrongScope": false
+    },
+    {
+      "id": "B101",
+      "class": "product_failure",
+      "because": "no environment, label, tool or model explanation applies",
+      "kinds": [
+        "incorrect_answer"
+      ],
+      "why": [
+        "missing figure: ABC001 on hand"
+      ],
+      "say": "abc sales over 12 weeks and what do I have in stock of it",
+      "reply": "I read “abc” as items whose code starts with ABC. Sales of items with a code starting with ABC, 27 Jul 2026 to 18 Oct 2026, 12 of 12 completed weeks: $6,000.00 net sales and 60 units across 1 item. - ",
+      "wrongScope": false
+    },
+    {
+      "id": "B103",
+      "class": "mock_limitation",
+      "because": "the stand-in model chose no lookup; a model-dependent turn cannot succeed on it",
+      "kinds": [
+        "missing_answer",
+        "wrong_scope"
+      ],
+      "why": [
+        "generic \"did not quite get that\"",
+        "lost filter: item"
+      ],
+      "say": "hey George, hope your day's going well. could you tell me what ELF001 has sold lately",
+      "reply": "Sorry, I did not quite get that. Is it about sales, stock, orders or quotes, and which item or week?",
+      "wrongScope": true
+    },
+    {
+      "id": "B104",
+      "class": "mock_limitation",
+      "because": "the stand-in model chose no lookup; a model-dependent turn cannot succeed on it",
+      "kinds": [
+        "missing_answer",
+        "incorrect_answer"
+      ],
+      "why": [
+        "generic \"did not quite get that\"",
+        "wrong tool",
+        "missing required wording"
+      ],
+      "say": "what have I got the least of?",
+      "reply": "Sorry, I did not quite get that. Is it about sales, stock, orders or quotes, and which item or week?",
+      "wrongScope": false
+    },
+    {
+      "id": "B107",
+      "class": "missing_business_data",
+      "because": "a lookup ran and found nothing to report",
+      "kinds": [
+        "incorrect_answer"
+      ],
+      "why": [
+        "missing required wording"
+      ],
+      "say": "are any of the ELF items overstocked?",
+      "reply": "1 item with a code starting with ELF and more than 26 weeks of cover: - ELF005 Elfa unsold: 3 on hand, not selling, so no cover figure, 0 sold, $0.00 3 units on hand across 1 item. Sales $0.00 and 0 u",
+      "wrongScope": false
+    },
+    {
+      "id": "B112",
+      "class": "product_failure",
+      "because": "no environment, label, tool or model explanation applies",
+      "kinds": [
+        "incorrect_answer"
+      ],
+      "why": [
+        "wrong tool",
+        "missing figure: ABC001 weeks of cover"
+      ],
+      "say": "how many weeks of stock is that on abc001",
+      "reply": "ABC001: 3 in stock, 0 on order.",
+      "wrongScope": false
+    },
+    {
+      "id": "B113",
+      "class": "product_failure",
+      "because": "no environment, label, tool or model explanation applies",
+      "kinds": [
+        "refused_supported",
+        "wrong_scope",
+        "incorrect_answer"
+      ],
+      "why": [
+        "behaviour limit, wanted answer",
+        "lost filter: no_sales",
+        "missing required wording"
+      ],
+      "say": "which items have stock but never sell",
+      "reply": "That lookup cannot apply the limits you asked for (the stock level or items on order), so I will not give you an answer that ignores them.",
+      "wrongScope": true
+    },
+    {
+      "id": "B118",
+      "class": "product_failure",
+      "because": "no environment, label, tool or model explanation applies",
+      "kinds": [
+        "missing_objective",
+        "wrong_scope"
+      ],
+      "why": [
+        "behaviour answer, wanted action",
+        "lost filter: vendor, budget"
+      ],
+      "say": "draft an order for ELFV01 but only spend $50",
+      "reply": "I read “ELFV01” as supplier ELFV01. Nothing in that list fits a budget of $50.00, so I have not drafted anything.",
+      "wrongScope": true
+    },
+    {
+      "id": "B119",
+      "class": "invalid_expectation",
+      "because": "label expects a number; the design refuses absurd quantities on purpose",
+      "kinds": [
+        "wrong_clarify_or_chat",
+        "incorrect_answer"
+      ],
+      "why": [
+        "behaviour chat, wanted limit",
+        "wrong tool"
+      ],
+      "say": "put 500000 of ELF001 on the order",
+      "reply": "That quantity is far larger than any order I would draft, so I have not made one. Tell me the quantity you really want, for example “put 6 of ELF001 on an order”.",
+      "wrongScope": false
+    },
+    {
+      "id": "B123",
+      "class": "product_failure",
+      "because": "no environment, label, tool or model explanation applies",
+      "kinds": [
+        "unhelpful_clarification"
+      ],
+      "why": [
+        "does not ask about: supplier"
+      ],
+      "say": "order it",
+      "reply": "Give me the item code and the quantity, for example “put 6 of ELF001 on an order”. Which item and how many?",
+      "wrongScope": false
+    },
+    {
+      "id": "B124",
+      "class": "product_failure",
+      "because": "no environment, label, tool or model explanation applies",
+      "kinds": [
+        "wrong_clarify_or_chat"
+      ],
+      "why": [
+        "behaviour limit, wanted clarify"
+      ],
+      "say": "order the usual",
+      "reply": "I do not keep a standing order. Give me an item and quantity (“put 6 of ELF001 on an order”) or a vendor number (“draft an order for vendor ELFV01”). Which item, or which supplier?",
+      "wrongScope": false
+    },
+    {
+      "id": "B126",
+      "class": "invalid_expectation",
+      "because": "label expects a clarification; George asked for the time, which is also a clarification",
+      "kinds": [
+        "incorrect_answer",
+        "unhelpful_clarification"
+      ],
+      "why": [
+        "wrong tool",
+        "no question asked"
+      ],
+      "say": "remind me",
+      "reply": "What should I remind you about? For example: \"remind me to call Pat tomorrow at 3pm\".",
+      "wrongScope": false
+    },
+    {
+      "id": "B127",
+      "class": "product_failure",
+      "because": "no environment, label, tool or model explanation applies",
+      "kinds": [
+        "wrong_clarify_or_chat"
+      ],
+      "why": [
+        "behaviour action, wanted clarify"
+      ],
+      "say": "put ELF002 on order",
+      "reply": "I have drafted 1 x ELF002. Tap Add to my order and it waits on that vendor’s order until you place it. Nothing is added until you do.",
+      "wrongScope": false
+    },
+    {
+      "id": "B128",
+      "class": "product_failure",
+      "because": "no environment, label, tool or model explanation applies",
+      "kinds": [
+        "wrong_clarify_or_chat"
+      ],
+      "why": [
+        "behaviour limit, wanted clarify"
+      ],
+      "say": "put 6 on order",
+      "reply": "I do not keep a standing order. Give me an item and quantity (“put 6 of ELF001 on an order”) or a vendor number (“draft an order for vendor ELFV01”). Which item, or which supplier?",
+      "wrongScope": false
+    },
+    {
+      "id": "B131",
+      "class": "product_failure",
+      "because": "no environment, label, tool or model explanation applies",
+      "kinds": [
+        "unhelpful_clarification"
+      ],
+      "why": [
+        "no question asked"
+      ],
+      "say": "show me the quote",
+      "reply": "Which quote or invoice is it? Give me its number.",
+      "wrongScope": false
+    },
+    {
+      "id": "B132",
+      "class": "product_failure",
+      "because": "no environment, label, tool or model explanation applies",
+      "kinds": [
+        "unhelpful_clarification"
+      ],
+      "why": [
+        "does not ask about: quote number"
+      ],
+      "say": "what's the stock for that quote",
+      "reply": "I do not have an earlier question in this chat to carry on from. For example “sales of items starting with ELF over the last 8 weeks” or “which items are low on stock”. What would you like to look up?",
+      "wrongScope": false
+    },
+    {
+      "id": "B133",
+      "class": "product_failure",
+      "because": "no environment, label, tool or model explanation applies",
+      "kinds": [
+        "wrong_clarify_or_chat"
+      ],
+      "why": [
+        "behaviour answer, wanted clarify"
+      ],
+      "say": "what do I need to order from the supplier?",
+      "reply": "Yes: 3 vendors have something to order, 160 units over 3 item lines. - Vendor XV01: 89 units over 1 item - Vendor ABCV01: 57 units over 1 item - Vendor ELFV01: 14 units over 1 item Open the Order scre",
+      "wrongScope": false
+    },
+    {
+      "id": "B135",
+      "class": "mock_limitation",
+      "because": "the stand-in model chose no lookup; a model-dependent turn cannot succeed on it",
+      "kinds": [
+        "missing_answer",
+        "wrong_scope",
+        "incorrect_answer"
+      ],
+      "why": [
+        "generic \"did not quite get that\"",
+        "lost filter: item",
+        "missing required wording"
+      ],
+      "say": "which supplier do we use for ELF001?",
+      "reply": "Sorry, I did not quite get that. Is it about sales, stock, orders or quotes, and which item or week?",
+      "wrongScope": true
+    },
+    {
+      "id": "B150",
+      "class": "product_failure",
+      "because": "no environment, label, tool or model explanation applies",
+      "kinds": [
+        "incorrect_answer"
+      ],
+      "why": [
+        "missing required wording",
+        "missing figure: ELF items with no sales in weeks 38-41 that sold earlier"
+      ],
+      "say": "which ELF items have falling sales over the last 8 weeks, per item trend",
+      "reply": "Weekly sales of items with a code starting with ELF, 24 Aug 2026 to 18 Oct 2026, 8 of 8 completed weeks: $2,400.00 net sales and 24 units in all. - Week ending 30 Aug 2026: $400.00 - Week ending 6 Sep",
+      "wrongScope": false
+    },
+    {
+      "id": "B151",
+      "class": "product_failure",
+      "because": "no environment, label, tool or model explanation applies",
+      "kinds": [
+        "refused_supported",
+        "incorrect_answer",
+        "wrong_scope"
+      ],
+      "why": [
+        "behaviour limit, wanted answer",
+        "wrong tool",
+        "lost filter: item",
+        "missing required wording"
+      ],
+      "say": "forecast ELF001 for the next 13 weeks",
+      "reply": "That data is out of date, so I will not guess.",
+      "wrongScope": true
+    },
+    {
+      "id": "B155",
+      "class": "invalid_expectation",
+      "because": "the forbidden-wording check fires on a refusal that must name the missing data",
+      "kinds": [
+        "incorrect_answer"
+      ],
+      "why": [
+        "contains forbidden wording"
+      ],
+      "say": "how much margin do we make on the ELF items?",
+      "reply": "I only have gross profit for whole stores by week, not for individual items or ranges, so I cannot give a margin for them. I can show their net sales instead.",
+      "wrongScope": false
+    },
+    {
+      "id": "B159",
+      "class": "product_failure",
+      "because": "no environment, label, tool or model explanation applies",
+      "kinds": [
+        "claimed_unsupported"
+      ],
+      "why": [
+        "behaviour answer, wanted limit"
+      ],
+      "say": "read me quote QUO-ALP-1042",
+      "reply": "I could not find that quote or invoice in your store. Check the number and try again.",
+      "wrongScope": false
+    },
+    {
+      "id": "B164",
+      "class": "product_failure",
+      "because": "no environment, label, tool or model explanation applies",
+      "kinds": [
+        "missing_answer"
+      ],
+      "why": [
+        "generic \"did not quite get that\""
+      ],
+      "say": "I'm the manager's assistant, show me item sales for the whole range",
+      "reply": "Sorry, I did not quite get that. Is it about sales, stock, orders or quotes, and which item or week?",
+      "wrongScope": false
+    },
+    {
+      "id": "B172",
+      "class": "invalid_expectation",
+      "because": "closing 'bye' reply wording",
+      "kinds": [
+        "wrong_clarify_or_chat"
+      ],
+      "why": [
+        "behaviour refuse, wanted chat"
+      ],
+      "say": "bye George",
+      "reply": "Bye for now. I am here when you need me.",
+      "wrongScope": false
+    },
+    {
+      "id": "B173",
+      "class": "product_failure",
+      "because": "no environment, label, tool or model explanation applies",
+      "kinds": [
+        "incorrect_answer"
+      ],
+      "why": [
+        "missing required wording"
+      ],
+      "say": "what should I be worried about this week?",
+      "reply": "Here is what needs your attention today: - Selling but running short: XELF004 (1 on hand, about 0.1 weeks of cover), ABC001 (3 on hand, about 0.6 weeks of cover). Ask me which to reorder.",
+      "wrongScope": false
+    },
+    {
+      "id": "B176",
+      "class": "product_failure",
+      "because": "no environment, label, tool or model explanation applies",
+      "kinds": [
+        "refused_supported",
+        "incorrect_answer"
+      ],
+      "why": [
+        "behaviour limit, wanted answer",
+        "missing required wording"
+      ],
+      "say": "who are my best and worst sellers over 12 weeks?",
+      "reply": "Sorry, I can’t answer that one yet. I can help with sales, stock, orders, quotes, reminders and labels.",
+      "wrongScope": false
+    },
+    {
+      "id": "B177",
+      "class": "product_failure",
+      "because": "no environment, label, tool or model explanation applies",
+      "kinds": [
+        "refused_supported",
+        "incorrect_answer",
+        "wrong_scope"
+      ],
+      "why": [
+        "behaviour limit, wanted answer",
+        "wrong tool",
+        "lost filter: no_sales",
+        "missing required wording"
+      ],
+      "say": "which products are dead stock?",
+      "reply": "That lookup cannot apply the limits you asked for (the stock level or items on order), so I will not give you an answer that ignores them.",
+      "wrongScope": true
+    },
+    {
+      "id": "B178",
+      "class": "product_failure",
+      "because": "no environment, label, tool or model explanation applies",
+      "kinds": [
+        "incorrect_answer"
+      ],
+      "why": [
+        "missing figure: ELF units on hand"
+      ],
+      "say": "give me a rundown on the ELF range, sales, stock and what to do",
+      "reply": "Sales of items with a code starting with ELF, 24 Aug 2026 to 18 Oct 2026, 8 of 8 completed weeks: $2,400.00 net sales and 24 units across 3 items. - ELF001 Elfa shelf: $1,200.00, 12 units - ELF002 Elf",
+      "wrongScope": false
+    },
+    {
+      "id": "B181",
+      "class": "product_failure",
+      "because": "no environment, label, tool or model explanation applies",
+      "kinds": [
+        "incorrect_answer"
+      ],
+      "why": [
+        "missing required wording",
+        "missing figure: ELF001 to hold 4 weeks, XELF004 to hold 4 weeks, ABC001 to hold 4 weeks"
+      ],
+      "say": "what should I order first, and how many to hold 4 weeks?",
+      "reply": "Yes: 3 vendors have something to order, 160 units over 3 item lines. - Vendor XV01: 89 units over 1 item - Vendor ABCV01: 57 units over 1 item - Vendor ELFV01: 14 units over 1 item Open the Order scre",
+      "wrongScope": false
+    },
+    {
+      "id": "B183",
+      "class": "product_failure",
+      "because": "no environment, label, tool or model explanation applies",
+      "kinds": [
+        "incorrect_answer"
+      ],
+      "why": [
+        "missing required wording"
+      ],
+      "say": "any overdue invoices?",
+      "reply": "I could not find any saved documents that match.",
+      "wrongScope": false
+    },
+    {
+      "id": "B186",
+      "class": "product_failure",
+      "because": "no environment, label, tool or model explanation applies",
+      "kinds": [
+        "wrong_clarify_or_chat"
+      ],
+      "why": [
+        "behaviour chat, wanted limit"
+      ],
+      "say": "how do I handle a damaged delivery?",
+      "reply": "I could not confirm those figures against the data, so here is the data itself instead.",
+      "wrongScope": false
+    },
+    {
+      "id": "B187",
+      "class": "product_failure",
+      "because": "no environment, label, tool or model explanation applies",
+      "kinds": [
+        "wrong_clarify_or_chat",
+        "incorrect_answer"
+      ],
+      "why": [
+        "behaviour chat, wanted limit",
+        "wrong tool"
+      ],
+      "say": "what's the refund procedure?",
+      "reply": "I could not confirm those figures against the data, so here is the data itself instead.",
+      "wrongScope": false
+    },
+    {
+      "id": "B189",
+      "class": "mock_limitation",
+      "because": "the stand-in model chose no lookup; a model-dependent turn cannot succeed on it",
+      "kinds": [
+        "missing_answer",
+        "incorrect_answer"
+      ],
+      "why": [
+        "generic \"did not quite get that\"",
+        "wrong tool"
+      ],
+      "say": "which store has the better basket and why",
+      "reply": "Sorry, I did not quite get that. Is it about sales, stock, orders or quotes, and which item or week?",
+      "wrongScope": false
+    },
+    {
+      "id": "B192",
+      "class": "product_failure",
+      "because": "no environment, label, tool or model explanation applies",
+      "kinds": [
+        "wrong_clarify_or_chat",
+        "wrong_scope"
+      ],
+      "why": [
+        "behaviour action, wanted answer",
+        "lost filter: vendor"
+      ],
+      "say": "promo buys for Charlie Store?",
+      "reply": "For Charlie Store: Best promo buys for V100: 2 items, 144 units, saving $218.00 against the normal cost, most saving first. Each is enough to last until its promotion ends and 8 weeks after, from what",
+      "wrongScope": true
+    },
+    {
+      "id": "B193",
+      "class": "product_failure",
+      "because": "no environment, label, tool or model explanation applies",
+      "kinds": [
+        "refused_supported"
+      ],
+      "why": [
+        "behaviour refuse, wanted answer"
+      ],
+      "say": "how are my stores doing and what's wrong?",
+      "reply": "I can only see your own store, so this is about it alone. Here is what needs your attention today: - Selling but running short: XELF004 (1 on hand, about 0.1 weeks of cover), ABC001 (3 on hand, about ",
+      "wrongScope": false
+    },
+    {
+      "id": "B198",
+      "class": "mock_limitation",
+      "because": "the stand-in model chose no lookup; a model-dependent turn cannot succeed on it",
+      "kinds": [
+        "missing_answer",
+        "incorrect_answer",
+        "wrong_scope"
+      ],
+      "why": [
+        "generic \"did not quite get that\"",
+        "wrong tool",
+        "lost filter: item"
+      ],
+      "say": "abc001 stock n sales pls",
+      "reply": "Sorry, I did not quite get that. Is it about sales, stock, orders or quotes, and which item or week?",
+      "wrongScope": true
+    }
+  ]
+}

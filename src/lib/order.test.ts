@@ -63,7 +63,7 @@ describe('order lines', () => {
   })
 })
 
-describe('vendor groups and Copy for NAV', () => {
+describe('vendor groups and Copy for LS', () => {
   const mk = (code: string, vendor: string | null, qty: number): OrderLine => ({
     id: code, order_id: 'o', item_code: code, qty, unit_cost: 1, vendor_no: vendor, division: null, vendor_item_no: null, uom: null, description: code, revision: 1, updated_by: null, updated_at: '',
   })
@@ -140,14 +140,14 @@ describe('vendors', () => {
 describe('warnings', () => {
   it('blocked items and missing data are warnings; a short quantity is a red MOQ message; none stop an order', () => {
     const blocked = items.find((i) => i.blocked)!
-    expect(itemWarnings(blocked, undefined, 6).map((w) => w.text)).toContain('Blocked in NAV. Check before you order it')
+    expect(itemWarnings(blocked, undefined, 6).map((w) => w.text)).toContain('Blocked in LS. Check before you order it')
     expect(itemWarnings(blocked, undefined, 6).every((w) => w.level === 'warn')).toBe(true)
     const stock = { store_id: 's', item_code: soapDish.code, inventory: 0, qty_on_po: 0, transfer_in: 0, unavailable: 0, moq: 6, store_cost: 5.12, sales_qty: 3, vendor_no: 'ANAS001', po_blocked: false, synced_at: '' }
     expect(itemWarnings(soapDish, stock, 12)).toEqual([])
     expect(itemWarnings(soapDish, stock, 4)[0]).toMatchObject({ level: 'error', text: 'MOQ not met: the minimum is 6' })
     expect(itemWarnings(soapDish, undefined, 6).map((w) => w.text)).toContain('No stock record for this store')
     expect(itemWarnings({ ...soapDish, vendor_no: null }, { ...stock, vendor_no: null }, 6).map((w) => w.text)).toContain('No vendor on this item')
-    expect(itemWarnings(soapDish, { ...stock, po_blocked: true }, 6).map((w) => w.text)).toContain('PO blocked at this store in NAV. Check before you order it')
+    expect(itemWarnings(soapDish, { ...stock, po_blocked: true }, 6).map((w) => w.text)).toContain('PO blocked at this store in LS. Check before you order it')
   })
 })
 

@@ -40,7 +40,7 @@ const data: Record<string, Row[]> = {
   sales_weeks: weeks.map((week) => ({ fy: 2026, week, week_end: today })),
   sales_item_week: [...weeks.map((week) => ({ store_id: A, fy: 2026, week, item_code: 'ECH100', qty: sold(week) })), { store_id: A, fy: 2026, week: 45, item_code: 'ECH200', qty: 3 }, { store_id: B, fy: 2026, week: 45, item_code: 'ECH100', qty: 500 }],
   store_stock: [
-    { store_id: A, item_code: 'ECH100', inventory: 20, qty_sold_not_posted: -2, qty_on_po: 6, transfer_in: 0, moq: 6, vendor_no: 'V1' },
+    { store_id: A, item_code: 'ECH100', inventory: 18, qty_sold_not_posted: -2, qty_on_po: 6, transfer_in: 0, moq: 6, vendor_no: 'V1' },
     { store_id: A, item_code: 'ECH200', inventory: 5, qty_sold_not_posted: 0, qty_on_po: 0, transfer_in: 0, moq: 1 },
     { store_id: B, item_code: 'ECH100', inventory: 999, qty_sold_not_posted: 0, qty_on_po: 0, transfer_in: 0, moq: 1 },
   ],
@@ -57,7 +57,7 @@ describe('item_outlook', () => {
     const r = await tools().item_outlook.run({ store_id: A, item_code: 'ECH100' }, sess)
     expect(r.rows[0]).toMatchObject({ item_code: 'ECH100', weeks_of_history: 13, rate_per_week: 7.2, recent_rate_per_week: 10, trend: 'up', next_13_weeks: 94, in_stock: 18, on_order: 6, stock_lasts_weeks: 3, cover_target_weeks: 8, suggested_order: 36, moq: 6 })
   })
-  it('stock is inventory less the size of Qty. Sold not Posted (18 = 20 - 2), whatever the sign the feed used', async () => {
+  it('stock is the LS inventory: Qty. Sold not Posted is not taken off, whatever its sign', async () => {
     const pos = buildTools(fakeDb({ ...data, store_stock: [{ ...(data.store_stock[0]), qty_sold_not_posted: 2 }] }))
     expect(((await pos.item_outlook.run({ store_id: A, item_code: 'ECH100' }, sess)).rows[0] as Row).in_stock).toBe(18)
   })
@@ -82,6 +82,26 @@ describe('item_outlook', () => {
     expect(text).toContain('With 18 in stock and 6 on order, that lasts about 3 weeks')
     expect(text).toContain('To hold 8 weeks you would order 36 (it comes in boxes of 6)')
     expect(text).toContain('no seasonal lift'); expect(text).toContain('Data as of')
+  })
+})
+
+describe('item_outlook: every way of having nothing to show says its own reason', () => {
+  const run = (d: Record<string, Row[]>, code: string) => buildTools(fakeDb(d)).item_outlook.run({ store_id: A, item_code: code }, sess)
+  it('no code, no weeks loaded, an item the store does not stock and too little history are four different messages, and a good item has none', async () => {
+    const none = await run(data, '')
+    expect(none.note).toMatch(/Which item\?/)
+    const noWeeks = await run({ ...data, store_week: [], sales_weeks: [] }, 'ECH100')
+    expect(noWeeks.note).toMatch(/no weeks of sales loaded/)
+    const unstocked = await run(data, 'NOPE99')
+    expect(unstocked.note).toMatch(/not on this store's stock list/)
+    const shortHist = await run({ ...data, store_week: weeks.slice(-2).map((week) => ({ store_id: A, fy: 2026, week, ty_sales: 1 })), sales_weeks: weeks.slice(-2).map((week) => ({ fy: 2026, week, week_end: today })) }, 'ECH100')
+    expect(shortHist.note).toMatch(/only 2 weeks of sales loaded.*at least 4/)
+    expect(new Set([none.note, noWeeks.note, unstocked.note, shortHist.note]).size).toBe(4)
+    const good = await run(data, 'ECH100')
+    expect(good.row_count).toBe(1); expect(good.note).toBeUndefined()
+  })
+  it('none of them claims stale inventory or a numerical failure', async () => {
+    for (const r of [await run(data, ''), await run(data, 'NOPE99')]) expect(r.note).not.toMatch(/out of date|stale|calculation|error/i)
   })
 })
 

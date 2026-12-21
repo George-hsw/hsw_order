@@ -6,6 +6,7 @@ import { supabase } from './lib/supabase'
 import type { ItemRow } from './lib/supabase'
 import { applyDraft, chosen, summary, wholeQty } from './lib/ai/draft'
 import type { Choice, DraftLine, DraftMeta } from './lib/ai/draft'
+import { confirmDraft, declineDraft, reportDraft } from './lib/ai/draftAction'
 
 /**
  * A draft order George prepared. Nothing is ordered until the person taps Add: then each ticked line goes into the store's order for this vendor through
@@ -26,6 +27,10 @@ export default function GeorgeDraft({ meta, lines }: { meta: DraftMeta; lines: D
     if (!picked.length || state !== 'open') return
     if (!(await ask({ title: `Add ${picked.length} line${picked.length === 1 ? '' : 's'} to your order?`, body: `${units} units for vendor ${meta.vendor_no}. You can still change the order afterwards on the Order screen.`, confirmLabel: 'Add to my order' }))) return
     setState('busy')
+    // The tap confirms the exact proposal that was shown, with the edits the person made: a stale or lapsed one is refused here, before anything is added.
+    const sb = supabase as unknown as Parameters<typeof confirmDraft>[0]
+    const ok = await confirmDraft(sb, meta, rows)
+    if (!ok.ok) { toast.error(ok.message); setState('open'); return }
     try {
       const r = await applyDraft(meta.store_id, meta.vendor_no, rows, {
         openOrder: (s, v) => api.openOrder(s, v, ''),
@@ -35,9 +40,9 @@ export default function GeorgeDraft({ meta, lines }: { meta: DraftMeta; lines: D
         isConflict: (e) => e instanceof ConflictError,
       })
       const n = r.added.length + r.changed.length
-      if (n === 0) { toast.error(summary(r)); setState('open'); return }
-      toast.success(summary(r)); void mark('applied'); setState('applied')
-    } catch (e) { toast.error(`Could not add to your order: ${e instanceof Error ? e.message : 'try again'}`); setState('open') }
+      if (n === 0) { void reportDraft(sb, meta, false, { added: 0 }); toast.error(summary(r)); setState('open'); return }
+      void reportDraft(sb, meta, true, { added: r.added.length, changed: r.changed.length }); toast.success(summary(r)); void mark('applied'); setState('applied')
+    } catch (e) { void reportDraft(sb, meta, false, { error: 'could not add' }); toast.error(`Could not add to your order: ${e instanceof Error ? e.message : 'try again'}`); setState('open') }
   }
 
   if (state === 'applied') return <p className="george-draft-done" role="status">Added to your order for vendor {meta.vendor_no}.</p>
@@ -56,7 +61,7 @@ export default function GeorgeDraft({ meta, lines }: { meta: DraftMeta; lines: D
       </ul>
       {meta.skipped > 0 && <p className="muted">{meta.skipped === 1 ? '1 smaller line was' : `${meta.skipped} smaller lines were`} left out to keep this short.</p>}
       <div className="actions">
-        <button type="button" className="btn" disabled={state === 'busy'} onClick={() => { void mark('discarded'); setState('discarded') }}>Discard</button>
+        <button type="button" className="btn" disabled={state === 'busy'} onClick={() => { void mark('discarded'); void declineDraft(supabase as unknown as Parameters<typeof declineDraft>[0], meta); setState('discarded') }}>Discard</button>
         <button type="button" className="btn primary" disabled={!picked.length || state === 'busy'} onClick={() => void add()}>{state === 'busy' ? 'Adding' : `Add ${picked.length} to my order`}</button>
       </div>
       {dialog}

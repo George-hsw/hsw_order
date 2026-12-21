@@ -1,4 +1,7 @@
 import type { Item } from './quote'
+import { OFFER_SELECT, groupOffers, type ItemOffer, type OfferLineRow } from './offers'
+import { countOpt, readAll } from './readAll'
+import { supabase } from './supabase'
 
 export interface PriceList {
   generatedAt: string | null
@@ -8,16 +11,31 @@ export interface PriceList {
 
 type Row = [string, string, number | null, string, string?]
 
-/** Loads the price snapshot published next to the app (public/items.json). */
+/**
+ * The NAV Discount Offers, read live (never from the snapshot, which on Android is as old as the app), so an offer that has ended
+ * or been switched off is gone at once. If they cannot be read, every item shows its regular price rather than a stale offer.
+ */
+async function liveOffers(): Promise<Map<string, ItemOffer[]>> {
+  if (!supabase) return new Map()
+  const db = supabase
+  try {
+    return groupOffers(await readAll<OfferLineRow>((from, to, count) =>
+      db.from('offer_lines').select(OFFER_SELECT, countOpt(count)).order('offer_no').order('line_no').range(from, to)))
+  } catch {
+    return new Map()
+  }
+}
+
+/** Loads the price snapshot published next to the app (public/items.json), with today's offers. */
 export async function loadPriceList(): Promise<PriceList> {
-  const res = await fetch(`${import.meta.env.BASE_URL}items.json`, { cache: 'no-cache' })
+  const [res, offers] = await Promise.all([fetch(`${import.meta.env.BASE_URL}items.json`, { cache: 'no-cache' }), liveOffers()])
   if (!res.ok) throw new Error(`Could not load price list (${res.status})`)
   const data = (await res.json()) as { generatedAt: string | null; source: string; items: Row[] }
   return {
     generatedAt: data.generatedAt,
     source: data.source,
     items: data.items.map(([code, description, price, status, barcode]) => ({
-      code, description, price, status, barcode: barcode || undefined,
+      code, description, price, status, barcode: barcode || undefined, ...(offers.has(code) ? { offers: offers.get(code) } : {}),
     })),
   }
 }

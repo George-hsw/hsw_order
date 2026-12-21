@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { chartFor, dollars } from './chartFor'
+import { asksLine, chartAsk, chartFor, dollars, reshape, shaped, type ChartSpec } from './chartFor'
 
 describe('chartFor: every bar is a number from the rows', () => {
   const trend = [{ fy: 2026, week: 45, ty_sales: 33440, ly_sales: 31100 }, { fy: 2026, week: 44, ty_sales: 39900, ly_sales: 35000 }, { fy: 2026, week: 43, ty_sales: 38000, ly_sales: 0 }]
@@ -58,4 +58,55 @@ describe('chartFor: every bar is a number from the rows', () => {
     expect(c.kind === 'columns' && [c.cats, c.series[0].values]).toEqual([['W43', 'W44', 'W45'], [1, 2, 3]])
   })
   it('dollars are whole dollars with separators', () => { expect(dollars(1234567.6)).toBe('$1,234,568'); expect(dollars(-500)).toBe('−$500') })
+  it('draws the weekly series from its own rows, labelled with its scope, and not without evidence or for a store-wide shape', () => {
+    const rows = [{ week_key: 202634, week_to: '2026-08-30', net_sales: 400, units: 4 }, { week_key: 202635, week_to: '2026-09-06', net_sales: 800, units: 8 }, { week_key: 202636, week_to: '2026-09-13', net_sales: 0, units: 0 }]
+    const ev = { filters: [{ field: 'item_code', op: 'starts_with', value: 'ELF' }], weeks: { asked: 3, covered: 3, missing: [] }, matched: 2, totals: { net_sales: 1200, units: 12 } }
+    const c = chartFor('sales_series', { rows, evidence: ev })!
+    expect(c.kind).toBe('columns')
+    if (c.kind === 'columns') { expect(c.series[0].values).toEqual([400, 800, 0]); expect(c.cats).toEqual(['30 Aug', '6 Sep', '13 Sep']); expect(c.sub).toContain('items starting with ELF'); expect(c.sub).toContain('3 of 3 weeks') }
+    expect(chartFor('sales_series', { rows })).toBeNull() // no evidence of what it is: no chart
+    expect(chartFor('sales_series', { rows, evidence: { ...ev, matched: 0, totals: { net_sales: 0, units: 0 } } })).toBeNull()
+    const gap = chartFor('sales_series', { rows, evidence: { ...ev, weeks: { asked: 4, covered: 3, missing: [{}] } } })!
+    expect(gap.sub).toContain('1 not loaded and left out')
+  })
+  it('draws a grouped series as bars per group with the week-by-group table', () => {
+    const rows = [{ week_key: 1, week_to: '2026-10-04', group: 'Shelving', net_sales: 300, units: 3 }, { week_key: 1, week_to: '2026-10-04', group: 'Boxes', net_sales: 100, units: 1 }, { week_key: 2, week_to: '2026-10-11', group: 'Shelving', net_sales: 200, units: 2 }, { week_key: 2, week_to: '2026-10-11', group: 'Boxes', net_sales: 0, units: 0 }]
+    const c = chartFor('sales_series', { rows, evidence: { filters: [{ field: 'group_by', op: 'eq', value: 'category' }], weeks: { asked: 2, covered: 2, missing: [] }, matched: 3, totals: { net_sales: 600, units: 6 } } })!
+    expect(c.kind).toBe('bars')
+    if (c.kind === 'bars') { expect(c.rows.map((r) => [r.label, r.value])).toEqual([['Shelving', 500], ['Boxes', 100]]); expect(c.table.head).toEqual(['Week ending', 'Shelving', 'Boxes']); expect(c.table.rows[1]).toEqual(['11 Oct', '$200', '$0']) }
+  })
+})
+
+describe('asking for the chart just shown in another shape', () => {
+  it.each([
+    ['Line chart?', 'line'], ['line chart', 'line'], ['show that as a line', 'line'], ['Can you show it as a line graph please?', 'line'], ['make it a line chart', 'line'], ['can yoiu create a line cahrt?', 'line'], ['could you plot it as a line', 'line'],
+    ['bar chart', 'columns'], ['show it as bars', 'columns'], ['column chart please', 'columns'], ['switch to columns', 'columns'],
+  ])('reads "%s" as %s', (q, want) => expect(chartAsk(q)).toBe(want))
+  it.each(['line', 'bars', 'what were my sales last week', 'how many lines are on the order', 'show me the line items', 'which bar stools sold best'])('leaves "%s" alone', (q) => expect(chartAsk(q)).toBeNull())
+  const weekly: ChartSpec = { kind: 'columns', title: 'Weekly sales', cats: ['W1', 'W2'], series: [{ name: 'Sales', tone: 'ty', values: [1, 2] }], money: true, label: 'Weekly sales', table: { head: [], rows: [] } }
+  it('redraws a weekly chart as a line, with the same figures, and back again', () => {
+    const r = reshape(weekly, 'line')
+    expect(r.say).toBe('Here it is as a line.'); expect(r.chart).toEqual({ ...weekly, shape: 'line' })
+    expect(reshape(r.chart, 'columns').chart).toEqual({ ...weekly, shape: 'columns' })
+  })
+  it('never offers a line it cannot draw: a ranked list stays bars and says why; no chart says so', () => {
+    const ranked: ChartSpec = { kind: 'bars', title: 'Sales', rows: [], table: { head: [], rows: [] } }
+    expect(reshape(ranked, 'line')).toEqual({ say: expect.stringContaining('can only be shown as bars') })
+    expect(reshape(undefined, 'line').chart).toBeUndefined()
+  })
+})
+
+describe('a question that asks for a line gets its weekly chart as a line', () => {
+  const weekly: ChartSpec = { kind: 'columns', title: 'Weekly sales', cats: ['W1'], series: [{ name: 'Sales', tone: 'ty', values: [1] }], money: true, label: 'Weekly sales', table: { head: [], rows: [] } }
+  it('reads it', () => {
+    expect(asksLine('can yoiu create a line cahrt? with sales over 1 month for items starting with HSW')).toBe(true)
+    expect(asksLine('show weekly sales as a line')).toBe(true)
+    expect(asksLine('how many lines are on the order')).toBe(false)
+  })
+  it('draws only a weekly chart as a line; anything else is as it was', () => {
+    expect(shaped(weekly, 'a line chart of weekly sales')).toEqual({ ...weekly, shape: 'line' })
+    expect(shaped(weekly, 'weekly sales')).toBe(weekly)
+    const ranked: ChartSpec = { kind: 'bars', title: 'Top', rows: [], table: { head: [], rows: [] } }
+    expect(shaped(ranked, 'a line chart of the top items')).toBe(ranked)
+  })
 })

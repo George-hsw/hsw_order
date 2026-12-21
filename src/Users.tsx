@@ -6,9 +6,10 @@ import TwoStep from './TwoStep'
 import { useToast } from './Toast'
 import { ADMIN_EMAIL, DEMO, ROLE_LABEL, supabase, type AppUser, type Member, type StoreRow } from './lib/supabase'
 
-type Level = 'admin' | 'area' | 'store'
+type Level = 'admin' | 'store'
 type Filter = 'all' | Level
 type Pick = 'manager' | 'staff'
+type Role = Pick | 'ops' | 'admin' // what a person is added as. More stores, or operations on top, are given afterwards
 
 interface Props {
   stores: StoreRow[] // every store, including inactive
@@ -18,14 +19,19 @@ interface Props {
   onChanged: () => void
 }
 
-const LEVEL_LABEL: Record<Level, string> = { admin: 'Admin', area: 'Manager', store: 'Store user' }
+const LEVEL_LABEL: Record<Level, string> = { admin: 'Admin', store: 'Store user' }
 const LEVEL_HELP: Record<Level, string> = {
   admin: 'Sees and changes everything in every store: stores, people, sales and analytics.',
-  area: 'Reads every store’s sales and nothing else. Cannot order, quote, count stock or change anything.',
-  store: 'Works in the stores they are added to, as a manager or as store staff.',
+  store: 'Works in the stores they are added to, as store manager or store staff.',
 }
-const FILTER_LABEL: Record<Filter, string> = { all: 'Everyone', admin: 'Admins', area: 'Managers', store: 'Store users' }
-const levelOf = (p: AppUser): Level => (p.is_admin ? 'admin' : p.sees_all_sales ? 'area' : 'store')
+const ROLE_HELP: Record<Role, string> = {
+  staff: 'Quotes, payments, stock take, price check and labels for the store.',
+  manager: 'Everything for the store: also orders, sales and stock transfers sent to it.',
+  ops: 'Sends stock transfers to stores. No store of their own.',
+  admin: LEVEL_HELP.admin,
+}
+const FILTER_LABEL: Record<Filter, string> = { all: 'Everyone', admin: 'Admins', store: 'Store users' }
+const levelOf = (p: AppUser): Level => (p.is_admin ? 'admin' : 'store')
 
 /** Calls the manage-user function, which is the only thing that writes people. Shows its own message on failure. */
 function useManageUser() {
@@ -66,7 +72,7 @@ export default function Users({ stores, people, members, isOwner, onChanged }: P
       <div className="pagehead">
         <div>
           <h1>Users</h1>
-          <p className="muted">Everyone who can sign in. Admins change everything. Managers read every store’s sales and nothing else. Store users work in their own stores.</p>
+          <p className="muted">Everyone who can sign in. Admins change everything. Store users work in their own stores, as store manager or store staff.</p>
         </div>
         <div className="actions">
           <button type="button" className="btn primary" onClick={() => setOpenId('new')}>Add user</button>
@@ -78,7 +84,7 @@ export default function Users({ stores, people, members, isOwner, onChanged }: P
       <div className="filters">
         <input type="search" name="userSearch" aria-label="Search people" placeholder="Search by name or email" value={q} onChange={(e) => setQ(e.target.value)} />
         <div className="segmented" role="group" aria-label="Who to show">
-          {(['all', 'admin', 'area', 'store'] as const).map((f) => (
+          {(['all', 'admin', 'store'] as const).map((f) => (
             <button key={f} type="button" aria-pressed={filter === f} onClick={() => setFilter(f)}>{FILTER_LABEL[f]} ({count(f)})</button>
           ))}
         </div>
@@ -101,7 +107,7 @@ export default function Users({ stores, people, members, isOwner, onChanged }: P
               return (
                 <tr key={p.user_id} className={p.active ? '' : 'inactive'}>
                   <td data-label="Person"><b>{p.full_name}</b><small className="sub">{p.email}</small></td>
-                  <td data-label="Access"><span className={'chip' + (level === 'admin' ? ' quote' : level === 'area' ? ' warn' : '')}>{LEVEL_LABEL[level]}</span>{p.is_operations && <> <span className="chip">Operations</span></>}{(p.ai_enabled || level === 'admin') && <> <span className="chip">George</span></>}</td>
+                  <td data-label="Access">{(level === 'admin' || mine.length > 0 || !p.is_operations) && <><span className={'chip' + (level === 'admin' ? ' quote' : '')}>{LEVEL_LABEL[level]}</span> </>}{p.is_operations && <span className="chip">Operations</span>}{(p.ai_enabled || level === 'admin') && <> <span className="chip">George</span></>}</td>
                   <td data-label="Stores">
                     {level !== 'store' && mine.length === 0 ? 'All stores'
                       : mine.length === 0 ? (p.is_operations ? <span className="muted">No store of their own</span> : <span className="chip warn">No store yet</span>)
@@ -136,7 +142,7 @@ function LevelPick({ value, onPick, canAdmin, disabled }: { value: Level; onPick
   return (
     <>
       <div className="segmented" role="group" aria-label="What this person can do">
-        {(['store', 'area', 'admin'] as const).map((l) => (
+        {(['store', 'admin'] as const).map((l) => (
           <button key={l} type="button" aria-pressed={value === l} disabled={disabled || (l === 'admin' && !canAdmin)} onClick={() => onPick(l)}>{LEVEL_LABEL[l]}</button>
         ))}
       </div>
@@ -151,30 +157,30 @@ function AddUser({ stores, people, isOwner, onClose, onChanged }: { stores: Stor
   const [ask, confirmDialog] = useConfirm()
   const [email, setEmail] = useState('')
   const [name, setName] = useState('')
-  const [level, setLevel] = useState<Level>('store')
+  const [role, setRole] = useState<Role>('staff')
   const [storeId, setStoreId] = useState(stores[0]?.id ?? '')
-  const [role, setRole] = useState<Pick>('staff')
   const [busy, setBusy] = useState(false)
   const [creating, setCreating] = useState<Record<string, unknown> | null>(null) // a new person: the password dialog makes their login
   const clean = email.trim().toLowerCase()
   const known = people.find((p) => p.email.toLowerCase() === clean)
   const isMain = clean === ADMIN_EMAIL
-  const same = !!known && levelOf(known) === level && level !== 'store'
+  const inStore = role === 'staff' || role === 'manager'
+  const same = !!known && ((role === 'admin' && known.is_admin) || (role === 'ops' && !!known.is_operations))
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!clean || isMain || same || busy) return
     const body: Record<string, unknown> =
-      level === 'store' ? { action: 'add', store_id: storeId, email: clean, role }
-      : level === 'area' ? { action: 'set_area', email: clean, enabled: true }
-      : { action: 'set_admin', email: clean, admin: true }
+      role === 'admin' ? { action: 'set_admin', email: clean, admin: true }
+      : role === 'ops' ? { action: 'set_operations', email: clean, enabled: true }
+      : { action: 'add', store_id: storeId, email: clean, role }
     if (!known) return setCreating({ ...body, full_name: name.trim() })
-    if (level === 'admin' && !(await ask({ title: `Make ${known.full_name} an admin?`, body: <p>They will see and change everything in every store. They keep their password.</p>, confirmLabel: 'Make admin' }))) return
+    if (role === 'admin' && !(await ask({ title: `Make ${known.full_name} an admin?`, body: <p>They will see and change everything in every store. They keep their password.</p>, confirmLabel: 'Make admin' }))) return
     setBusy(true)
-    const ok = await call(body)
+    const ok = await call(role === 'ops' ? { action: 'set_operations', user_id: known.user_id, enabled: true } : body)
     setBusy(false)
     if (!ok) return
-    toast.success(`${known.full_name} is now ${level === 'admin' ? 'an admin' : level === 'area' ? 'a manager' : 'in this store'}.`)
+    toast.success(`${known.full_name} is now ${role === 'admin' ? 'an admin' : role === 'ops' ? 'in operations' : 'in this store'}.`)
     onChanged(); onClose()
   }
 
@@ -193,28 +199,30 @@ function AddUser({ stores, people, isOwner, onClose, onChanged }: { stores: Stor
               <input name="userName" autoComplete="off" required={!known} disabled={!!known} value={known ? known.full_name : name} onChange={(e) => setName(e.target.value)} />
             </label>
           </div>
-          <LevelPick value={level} onPick={setLevel} canAdmin={isOwner} />
-          {level === 'store' && (
-            <div className="grid">
+          <div className="grid">
+            <label>Role
+              <select name="userRole" value={role} onChange={(e) => setRole(e.target.value as Role)}>
+                <option value="staff">{ROLE_LABEL.staff}</option>
+                <option value="manager">{ROLE_LABEL.manager}</option>
+                <option value="ops">Operations</option>
+                <option value="admin" disabled={!isOwner}>Admin</option>
+              </select>
+            </label>
+            {inStore && (
               <label>Store
                 <select name="userStore" value={storeId} onChange={(e) => setStoreId(e.target.value)} required>
                   {stores.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
                 </select>
               </label>
-              <label>Permission
-                <select name="userRole" value={role} onChange={(e) => setRole(e.target.value as Pick)}>
-                  <option value="staff">{ROLE_LABEL.staff}</option>
-                  <option value="manager">{ROLE_LABEL.manager}</option>
-                </select>
-              </label>
-            </div>
-          )}
+            )}
+          </div>
+          <p className="muted">{ROLE_HELP[role]}{!isOwner ? ' Only the main admin can make someone an admin.' : ''}</p>
           {isMain && <p className="bad">That is the main admin address.</p>}
-          {same && <p className="bad">{known?.full_name} is already {level === 'admin' ? 'an admin' : 'a manager'}.</p>}
+          {same && <p className="bad">{known?.full_name} is already {role === 'admin' ? 'an admin' : 'in operations'}.</p>}
           {known && !same && !isMain && <p className="muted">{known.full_name} already has a login, so no new password is needed.</p>}
           <div className="actions">
             <button type="button" className="btn" onClick={onClose} disabled={busy}>Cancel</button>
-            <button type="submit" className="btn primary" disabled={busy || isMain || same || (level === 'store' && !storeId)}>{known ? 'Add' : 'Next: set a password'}</button>
+            <button type="submit" className="btn primary" disabled={busy || isMain || same || (inStore && !storeId)}>{known ? 'Add' : 'Next: set a password'}</button>
           </div>
         </form>
       </div>
@@ -251,11 +259,9 @@ function Person({ p, stores, members, isOwner, onClose, onChanged }: { p: AppUse
   const pickLevel = async (next: Level) => {
     if (next === level || !canChange) return
     if (next === 'admin' && !(await ask({ title: `Make ${p.full_name} an admin?`, body: <p>They will see and change everything in every store, including people, stores, sales and analytics.</p>, confirmLabel: 'Make admin' }))) return
-    if (level === 'admin' && !(await ask({ title: `Remove ${p.full_name} as an admin?`, body: <p>They keep their login. They go back to {next === 'area' ? 'reading every store’s sales' : 'only the stores they belong to'}.</p>, confirmLabel: 'Remove admin' }))) return
+    if (level === 'admin' && !(await ask({ title: `Remove ${p.full_name} as an admin?`, body: <p>They keep their login. They go back to only the stores they belong to.</p>, confirmLabel: 'Remove admin' }))) return
     if (level === 'admin' && !(await call({ action: 'set_admin', user_id: p.user_id, admin: false }))) return
-    if (level === 'area' && !(await call({ action: 'set_area', user_id: p.user_id, enabled: false }))) return
     if (next === 'admin') await run({ action: 'set_admin', email: p.email, admin: true }, `${p.full_name} is now an admin.`)
-    else if (next === 'area') await run({ action: 'set_area', email: p.email, enabled: true }, `${p.full_name} is now a manager.`)
     else { toast.success(`${p.full_name} is now a store user.`); onChanged() }
   }
 
@@ -299,7 +305,6 @@ function Person({ p, stores, members, isOwner, onClose, onChanged }: { p: AppUse
         {level !== 'admin' && (
           <section aria-labelledby="where-title">
             <h3 id="where-title">Stores</h3>
-            {level === 'area' && <p className="muted">A manager reads every store’s sales. A store added here also lets them work in it.</p>}
             {mine.length === 0 ? (
               <p className="muted">{level === 'store' && !p.is_operations ? 'Not in any store yet, so they cannot use the app until you add one.' : 'Not in a store of their own.'}</p>
             ) : (

@@ -1,24 +1,50 @@
 // Minimum order value (MOV): the least a supplier accepts on one order, in dollars excluding GST.
-// The table is keyed by the 3-letter HSW supplier code. A vendor number in the app (NAV style, e.g. ANAS001) belongs to the code it starts with.
+// From "AU Supplier Terms And Conditions 2026". The table is keyed by the LS vendor number; the HSW supplier code is in the comment.
 // Under the MOV the app warns and still lets the person go ahead (the same as MOQ), and holds the suggestion back from the bell.
-/** HSW supplier code → MOV in dollars ex GST, and what happens if it is not met (a fee or a levy), when the supplier says so. */
+// The order's vendor number decides the MOV, not the item code: JOS20099 is Joseph Joseph but comes from My Home Storage, so MYHO001's MOV applies.
+// Key Sun Laboratories takes over SpaceVac items from McGloins-Supertex (MCGL001) in February 2027, at a $200 MOV: add its vendor number then.
+/** LS vendor number → MOV in dollars ex GST, and what happens if it is not met (a fee or a levy), when the supplier says so. */
 export const MOV: Record<string, { mov: number; note?: string }> = {
-  EVR: { mov: 300 }, ARC: { mov: 200 }, ANA: { mov: 750 }, BET: { mov: 250 }, BUD: { mov: 324 }, ZLS: { mov: 750 },
-  DNE: { mov: 400 }, FIS: { mov: 275 }, CRS: { mov: 350 }, EVO: { mov: 300 }, EFP: { mov: 400 }, CPS: { mov: 250 },
-  FTG: { mov: 300 }, DRF: { mov: 500 }, ISA: { mov: 500, note: '2.75% fuel levy applies' }, JOS: { mov: 500 }, JTY: { mov: 500 },
-  KEN: { mov: 300 }, KES: { mov: 300 }, LSC: { mov: 550 }, LTW: { mov: 700, note: '$50 charge if under' }, MMA: { mov: 300 },
-  TRA: { mov: 250 }, SHL: { mov: 150 }, BRB: { mov: 400 }, STE: { mov: 400 }, TAN: { mov: 750, note: '$24.95 shipping fee if under' },
-  THR: { mov: 300 }, THU: { mov: 400 }, TOL: { mov: 250 },
-  VER: { mov: 500 }, // The Verge Collective (trading as Stackers Australia), VERG001
-  MYH: { mov: 2000 }, // My Home Storage, MYHO001
+  '3P001': { mov: 300 }, // EVR 3P Pty Ltd
+  AROY001: { mov: 200 }, // ARC A. Royale & Co
+  ANAS001: { mov: 750 }, // ANA Anasazi Trading
+  BETT002: { mov: 250 }, // BET Better Living Products
+  BUDE001: { mov: 324 }, // BUD Buderim Bucket Company
+  COMB001: { mov: 350 }, // CRS EVO Lifestyle Products, the Scrub Daddy range and others
+  DKSH001: { mov: 750 }, // ZLS DKSH Australia
+  DONA002: { mov: 400 }, // DNE Donaldson Enterprises
+  EHIA001: { mov: 275 }, // FIS EHI Australia
+  EVOL001: { mov: 300 }, // EVO Evolve Lifewares (Everloc), the EvoVac range
+  EZIF001: { mov: 400 }, // EFP Ezi Floor Products
+  FACK001: { mov: 250 }, // CPS Fackelmann Housewares
+  FRID002: { mov: 350 }, // FTG Fridge-To-Go Australasia
+  GOUR001: { mov: 500 }, // DRF Gourmet Brands Two
+  ISAL001: { mov: 500, note: '2.75% fuel levy applies' }, // ISA Isalbi
+  JOSE001: { mov: 500 }, // JOS Joseph Joseph Australia
+  JTYI001: { mov: 500 }, // JTY JTY Imports / Exports
+  KEND001: { mov: 300 }, // KEN Kendler Corporation
+  KEST001: { mov: 300 }, // KES Keston Australia
+  LITT001: { mov: 550 }, // LSC Little Storage Co
+  LTWI001: { mov: 700, note: '$50 charge if under' }, // LTW LT Williams
+  MARK001: { mov: 300 }, // MMA Marketmakers Accessories
+  VERG001: { mov: 500 }, // MMA (Stackers) The Verge Collective trading as Stackers Australia
+  MCGL001: { mov: 250 }, // TRA McGloins-Supertex
+  MYHO001: { mov: 2000 }, // My Home Storage
+  PHIL001: { mov: 150 }, // SHL Phillips and House (Shelta)
+  SHEL001: { mov: 400 }, // BRB Sheldon & Hammond
+  SMCI001: { mov: 400 }, // STE Seymours (SMC International, Seymours Marketing Company): Sterilite (STE…) and Elfa (E and 6 or 7 digits)
+  TANS001: { mov: 750, note: '$24.95 shipping fee if under' }, // TAN Tansel
+  THER001: { mov: 300 }, // THR Thermos
+  THUR001: { mov: 400 }, // THU Thurlby Herb Farm
+  TOOL001: { mov: 250 }, // TOL Tooletries
 }
 
 export interface MovCheck { mov: number; short: number; met: boolean; note?: string }
 
 /** The MOV for a vendor number, or null when the vendor has none on the list. */
 export function movFor(vendorNo: string | null | undefined): { mov: number; note?: string } | null {
-  const code = (vendorNo ?? '').trim().slice(0, 3).toUpperCase()
-  return Object.hasOwn(MOV, code) ? MOV[code] : null
+  const no = (vendorNo ?? '').trim().toUpperCase()
+  return Object.hasOwn(MOV, no) ? MOV[no] : null
 }
 
 /** Whether an order of this cost (ex GST) reaches the vendor's MOV. Null when the vendor has no MOV. Worked in cents. */

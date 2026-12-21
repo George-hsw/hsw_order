@@ -1,0 +1,27 @@
+name: George checks (database, planner, actions, voice session)
+
+on:
+  pull_request:
+    paths: ['supabase/**', 'src/lib/ai/**', 'src/George*.tsx', 'ai/**', '.github/workflows/george-rebuild.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  george:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx tsc --noEmit
+      # The unit suites (planner, tools, capability drift checks, action records, speech queue, talk session, draft and reminder confirmation).
+      - run: npm test
+      # The database suites, then the end-to-end suite through PostgREST with real tokens and row-level security. Disposable containers, synthetic data, no secrets.
+      # The script fails if the end-to-end suite was skipped, shrank below its floor, or had any failure.
+      - run: bash ai/tests/run-rebuild.sh
+      - run: bash scripts/ai-deno-check.sh

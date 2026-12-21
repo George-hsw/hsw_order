@@ -2,9 +2,28 @@
 // from the data. The model writes no number and draws nothing. A tool with nothing worth drawing returns null and the answer stays text.
 import type { TableData } from '../../Charts'
 
-export interface ChartColumns { kind: 'columns'; title: string; sub?: string; cats: string[]; series: { name: string; tone: 'ty' | 'ly'; values: number[] }[]; money: boolean; label: string; table: TableData }
+export interface ChartColumns { kind: 'columns'; title: string; sub?: string; cats: string[]; series: { name: string; tone: 'ty' | 'ly'; values: number[] }[]; money: boolean; label: string; table: TableData; shape?: 'columns' | 'line' }
 export interface ChartBars { kind: 'bars'; title: string; sub?: string; rows: { key: string; label: string; sub?: string; value: number; text: string; tone?: 'ty' | 'ly' }[]; table: TableData }
 export type ChartSpec = ChartColumns | ChartBars
+
+/** A request to redraw the chart just shown ("Line chart?", "show that as a line", "as bars please"): the shape asked for, or null for anything else. */
+export function chartAsk(text: string): 'line' | 'columns' | null {
+  const q = text.trim()
+  const m = q.match(/^(?:(?:can|could|would|will)\s+(?:you|u|yo\w{0,2})\s+)?(?:please\s+)?(?:(show|draw|make|give|turn|put|change|switch|create|do|plot)\s+(?:me\s+)?(?:that|it|this|the chart|the graph)?\s*(?:as|into|in|to)?\s*(?:an?\s+)?)?(line|bar|column)s?(?:\s+(chart|graph|cahrt|chrat|grpah|graf))?(?:\s+(?:please|instead))?\s*[?.!]*$/i)
+  if (!m || (!m[1] && !m[3])) return null // a bare "line" or "bars" is not a chart request
+  return m[2].toLowerCase() === 'line' ? 'line' : 'columns'
+}
+
+/** A question that itself asks for a line ("a line chart of sales for items starting with HSW"), so its chart is drawn as a line from the start. */
+export const asksLine = (q: string): boolean => /\bline\s+(?:chart|graph|cahrt|chrat|grpah|graf)\b|\bas\s+an?\s+line\b/i.test(q)
+export const shaped = (c: ChartSpec | null, q: string): ChartSpec | null => (c && c.kind === 'columns' && asksLine(q) ? { ...c, shape: 'line' } : c)
+
+/** The chart just shown, drawn the way asked, with what George says. Only weekly (column) charts can be a line; anything else is said plainly. */
+export function reshape(spec: ChartSpec | undefined, want: 'line' | 'columns'): { say: string; chart?: ChartSpec } {
+  if (!spec) return { say: 'There is no chart here to redraw yet. Ask me about sales and I will chart the figures.' }
+  if (spec.kind !== 'columns') return { say: want === 'line' ? 'That one is a ranked list, so it can only be shown as bars. A line works for figures week by week, such as weekly sales.' : 'Here it is as bars.', ...(want === 'line' ? {} : { chart: spec }) }
+  return { say: want === 'line' ? 'Here it is as a line.' : 'Here it is as columns.', chart: { ...spec, shape: want } }
+}
 
 type Row = Record<string, unknown>
 const num = (v: unknown): number => { const n = Number(v); return Number.isFinite(n) ? n : 0 }
@@ -27,9 +46,39 @@ export function reportCsv(rows: Record<string, unknown>[], comparable: boolean):
   return [head, ...rows.map((r) => keys.map((k) => r[k]))].map((line) => line.map(cell).join(',')).join('\r\n')
 }
 
-export function chartFor(tool: string, result: { rows?: unknown[]; summary?: Record<string, number>; report?: { title: string; comparable: boolean } }): ChartSpec | null {
+type Evidence = { filters?: { field: string; op: string; value: string }[]; weeks?: { asked: number; covered: number; missing: unknown[] }; matched?: number; totals?: Record<string, number> }
+
+/** "18 Oct" from an ISO date, without a time zone shift. */
+const dayLabel = (iso: unknown): string => { const m = String(iso ?? '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? `${Number(m[3])} ${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][Number(m[2]) - 1]}` : '' }
+const scopeOf = (ev: Evidence): string => {
+  const f = (field: string, op?: string) => ev.filters?.find((x) => x.field === field && (!op || x.op === op))
+  const bits = [f('item_code', 'starts_with') ? `items starting with ${f('item_code', 'starts_with')!.value}` : '', f('description') ? `“${f('description')!.value}” in the description` : '', f('stock', 'lt') ? `fewer than ${f('stock', 'lt')!.value} on hand` : '', f('stock', 'lte') ? `${f('stock', 'lte')!.value} or fewer on hand` : '', f('on_order', 'eq') ? 'nothing on order' : ''].filter(Boolean)
+  return bits.length ? bits.join(', ') : 'all items'
+}
+
+/** The weekly series, drawn only from its own rows and only when its evidence says what it is: the same numbers as the table and the text. */
+function seriesChart(rows: Row[], ev: Evidence | undefined): ChartSpec | null {
+  if (!ev || !ev.weeks || !ev.totals || !(num(ev.matched) > 0 || num(ev.totals.net_sales) > 0)) return null
+  const group = ev.filters?.find((x) => x.field === 'group_by')?.value
+  const gaps = ev.weeks.missing.length ? `, ${ev.weeks.missing.length} not loaded and left out` : ''
+  const sub = `${scopeOf(ev)}, ${ev.weeks.covered} of ${ev.weeks.asked} weeks${gaps}`
+  if (group) {
+    const names = [...new Set(rows.map((r) => String(r.group ?? '')))]
+    const totals = names.map((n) => ({ n, v: rows.filter((r) => String(r.group ?? '') === n).reduce((t, r) => t + num(r.net_sales), 0) })).sort((a, b) => b.v - a.v)
+    const weeks = [...new Set(rows.map((r) => num(r.week_key)))].sort((a, b) => a - b)
+    const bars = totals.filter((t) => t.v > 0).map((t, i) => ({ key: `${t.n}${i}`, label: t.n, value: t.v, text: dollars(t.v) }))
+    if (!bars.length) return null
+    return { kind: 'bars', title: `Sales by ${group}`, sub, rows: bars, table: { head: ['Week ending', ...names], rows: weeks.map((k) => [dayLabel(rows.find((r) => num(r.week_key) === k)?.week_to), ...names.map((n) => dollars(num(rows.find((r) => num(r.week_key) === k && String(r.group ?? '') === n)?.net_sales)))]) } }
+  }
+  const weeks = [...rows].sort((a, b) => num(a.week_key) - num(b.week_key))
+  if (weeks.length < 2) return null
+  return { kind: 'columns', title: 'Weekly sales', sub, money: true, label: 'Weekly sales', cats: weeks.map((w) => dayLabel(w.week_to)), series: [{ name: 'Sales', tone: 'ty', values: weeks.map((w) => num(w.net_sales)) }], table: { head: ['Week ending', 'Sales', 'Units'], rows: weeks.map((w) => [dayLabel(w.week_to), dollars(num(w.net_sales)), num(w.units).toLocaleString('en-AU')]) } }
+}
+
+export function chartFor(tool: string, result: { rows?: unknown[]; summary?: Record<string, number>; report?: { title: string; comparable: boolean }; evidence?: Evidence }): ChartSpec | null {
   const rows = rowsOf(result)
   if (!rows.length) return null
+  if (tool === 'sales_series') return seriesChart(rows, result.evidence)
 
   if (result.report) {
     const t = reportTable(rows, result.report.comparable)

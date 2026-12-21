@@ -8,6 +8,8 @@ export const NEXT_STEP: Partial<Record<Fulfilment, { to: Fulfilment; label: stri
   ordered: { to: 'arrived', label: 'Mark arrived' },
   arrived: { to: 'collected', label: 'Mark collected' },
 }
+/** An invoice has no fulfilment until it is marked ordered; undoing that clears it. A customer order goes back to to_order. */
+export const UNDO_ORDERED = (docType: string): Fulfilment | null => (docType === 'Customer Order' ? 'to_order' : null)
 export const FULFILMENT_CHIP: Record<Fulfilment, string> = { to_order: 'warn', ordered: 'quote', arrived: 'paid', collected: '' }
 
 export interface NeedLine { code: string; qty: number; description: string; vendor: string | null }
@@ -27,6 +29,17 @@ export function codeLines(payload: unknown): { code: string; qty: number }[] {
     out.set(code, (out.get(code) ?? 0) + qty)
   }
   return [...out].map(([code, qty]) => ({ code, qty }))
+}
+
+/** The suppliers a customer order's items come from, each once, in order. `vendorOf` gives an item's vendor at the order's store. */
+export function suppliersOf(payload: unknown, vendorOf: (code: string) => string | null | undefined): string[] {
+  return [...new Set(codeLines(payload).map((l) => vendorOf(l.code)).filter((v): v is string => !!v))].sort()
+}
+
+/** Whether a customer order has an item from the supplier searched for (part of the supplier number, any case). Blank finds every order. */
+export const fromSupplier = (suppliers: string[] | undefined, search: string): boolean => {
+  const t = search.trim().toUpperCase()
+  return !t || (suppliers ?? []).some((v) => v.toUpperCase().includes(t))
 }
 
 /** For one store: every item a customer is waiting on, with who and how many. */

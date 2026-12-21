@@ -3,23 +3,34 @@
 // Two published web services, both read-only:
 //   DYN_ITEMS_URL   Retail Items   (one row per item)
 //   DYN_STOCK_URL   Replen. Qty.   (one row per item and location; Location Code is the store)
+// And, when set, the LS Retail Discount Offers (left out of the run until both are set):
+//   DYN_OFFERS_URL       Discount Offer List   (one row per offer: status, priority, starting and ending date)
+//   DYN_OFFER_LINES_URL  Discount Offer Lines  (page 99001595: the items in each offer and their offer price)
+//   DYN_VALIDATION_URL   Validation Periods    (optional: only if the offer list's own dates come back blank)
+// And, when set, what each store pays (left out until set; the cost then comes from Retail Items as before):
+//   DYN_PRICES_URL       Purchase Prices (HSWorderApp_PurchasePrice): the cost per vendor and item, with start and end dates.
+//                        Only the one cost for the vendor each store orders from is written to Supabase; the list never is.
+// NAV is only ever read: every request to it is a GET.
 // Sign-in, either:
 //   DYN_USER + DYN_ACCESS_KEY                          NAV "Web Service Access Key" (HTTP Basic)
 //   DYN_TENANT_ID + DYN_CLIENT_ID + DYN_CLIENT_SECRET  Business Central online (Entra app)
 // Always: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY
 // Optional:
 //   DYN_ITEMS_FIELD_MAP / DYN_STOCK_FIELD_MAP   JSON: our field -> the service's field name (see sync-lib.mjs and --discover)
+//   DYN_PRICES_FIELD_MAP                        JSON field map for the purchase prices
 //   DYN_ITEMS_FILTER / DYN_STOCK_FILTER         extra OData $filter
+//   DYN_OFFERS_FIELD_MAP / DYN_OFFER_LINES_FIELD_MAP / DYN_VALIDATION_FIELD_MAP   JSON field maps for the offer services
 //   FORCE_REMOVE=1                              accept a mass removal of items
 //
 // What it protects: each store is published on its own. A store whose feed is empty, much smaller than yesterday, or has
 // duplicate rows keeps its previous data, shows as Failed on the Stores tab, and the run ends in an error so GitHub emails the owner.
 // The other stores are still updated.
 //
+//   --offers-only    only the offers (run hourly by .github/workflows/sync-offers.yml)
 // First run on a new setup:  node scripts/sync-dynamics.mjs --discover   prints the real field names for both services.
 import { createClient } from '@supabase/supabase-js'
 import { readFileSync } from 'node:fs'
-import { ITEM_FIELDS, STOCK_FIELDS, groupStock, itemFingerprint, locationFilter, planChanges, removalLooksWrong, stockFingerprint, storeProblem, toItem, toStock } from './sync-lib.mjs'
+import { ITEM_FIELDS, OFFER_FIELDS, OFFER_LINE_FIELDS, PERIOD_FIELDS, PRICE_FIELDS, STOCK_FIELDS, priceLines, toPeriods, groupStock, liveOffers, offerFilter, toOffer, toOfferLine, itemFingerprint, locationFilter, navItemFingerprint, planChanges, removalLooksWrong, stockFingerprint, storeProblem, toItem, toStock, unrangedItems } from './sync-lib.mjs'
 
 const env = (k, req = true) => {
   const v = process.env[k]
@@ -28,6 +39,11 @@ const env = (k, req = true) => {
 }
 const ITEMS = { ...ITEM_FIELDS, ...JSON.parse(process.env.DYN_ITEMS_FIELD_MAP || '{}') }
 const STOCK = { ...STOCK_FIELDS, ...JSON.parse(process.env.DYN_STOCK_FIELD_MAP || '{}') }
+const OFFERS = { ...OFFER_FIELDS, ...JSON.parse(process.env.DYN_OFFERS_FIELD_MAP || '{}') }
+const OFFER_LINES = { ...OFFER_LINE_FIELDS, ...JSON.parse(process.env.DYN_OFFER_LINES_FIELD_MAP || '{}') }
+const PERIODS = { ...PERIOD_FIELDS, ...JSON.parse(process.env.DYN_VALIDATION_FIELD_MAP || '{}') }
+const PRICES = { ...PRICE_FIELDS, ...JSON.parse(process.env.DYN_PRICES_FIELD_MAP || '{}') }
+const offersOn = () => !!(process.env.DYN_OFFERS_URL && process.env.DYN_OFFER_LINES_URL)
 const selectOf = (F) => Object.values(F).filter(Boolean).join(',')
 
 async function authHeader() {
@@ -74,7 +90,11 @@ async function fetchAll(baseUrl, F, filter, auth) {
 /** Prints the real field names so the field maps can be set without guessing. */
 async function discover() {
   const auth = await authHeader()
-  for (const [name, urlKey, F] of [['Retail Items', 'DYN_ITEMS_URL', ITEMS], ['Replen. Qty.', 'DYN_STOCK_URL', STOCK]]) {
+  const services = [['Retail Items', 'DYN_ITEMS_URL', ITEMS], ['Replen. Qty.', 'DYN_STOCK_URL', STOCK]]
+  if (offersOn()) services.push(['Discount Offer List', 'DYN_OFFERS_URL', OFFERS], ['Discount Offer Lines', 'DYN_OFFER_LINES_URL', OFFER_LINES])
+  if (process.env.DYN_VALIDATION_URL) services.push(['Validation Periods', 'DYN_VALIDATION_URL', PERIODS])
+  if (process.env.DYN_PRICES_URL) services.push(['Purchase Prices', 'DYN_PRICES_URL', PRICES])
+  for (const [name, urlKey, F] of services) {
     const url = new URL(env(urlKey))
     url.searchParams.set('$top', '3')
     const rows = (await get(url.toString(), auth)).value ?? []
@@ -112,13 +132,25 @@ async function fetchItems(auth) {
 }
 
 /** Reads every store's stock from NAV and groups it by store. Only our stores' locations are requested. */
+/** The purchase price lines, or null when DYN_PRICES_URL is not set (the cost then comes from Retail Items). */
+async function fetchPrices(auth) {
+  if (!process.env.DYN_PRICES_URL) return null
+  console.log('Costs (Purchase Prices)')
+  const raw = await fetchAll(env('DYN_PRICES_URL'), PRICES, null, auth)
+  if (raw.length < 1000) throw new Error(`Only ${raw.length} purchase price lines returned, refusing to set costs from them`)
+  const lines = priceLines(raw, PRICES)
+  console.log(`  ${raw.length} lines, ${lines.size} vendor and item pairs, costs as at ${melbourneToday()}`)
+  return { lines, today: melbourneToday() }
+}
+
 async function fetchStock(sb, auth, itemsByCode) {
   console.log('Stock (Replen. Qty.)')
   const { data: stores, error } = await sb.from('stores').select('id,name,code').eq('active', true)
   if (error) throw error
   const filter = process.env.DYN_STOCK_FILTER ?? locationFilter(STOCK.location, stores.map((s) => s.code))
   const raw = await fetchAll(env('DYN_STOCK_URL'), STOCK, filter, auth)
-  const { byStore, skipped } = groupStock(raw.map((r) => toStock(r, STOCK, itemsByCode)), stores, new Set(itemsByCode.keys()))
+  const prices = await fetchPrices(auth)
+  const { byStore, skipped } = groupStock(raw.map((r) => toStock(r, STOCK, itemsByCode, prices)), stores, new Set(itemsByCode.keys()))
   console.log(`  ${raw.length} rows. Left out: ${skipped.unknownLocation} for other locations, ${skipped.variant} variant rows, ${skipped.unknownItem} items not in the item list`)
   return { stores, byStore }
 }
@@ -142,6 +174,21 @@ async function writeItems(sb, items) {
     if (error) throw error
   }
   console.log(`  ${items.length} ranged items: ${plan.toUpsert.length} written, ${plan.unchanged} unchanged, ${plan.toRemove.length} removed`)
+}
+
+/** Writes NAV's EX-APL items that no store ranges to nav_items, for Labels and Price check. An item now ranged leaves it. */
+async function writeNavItems(sb, rows) {
+  const plan = planChanges(rows, await loadExisting(sb, 'nav_items', 'code'), 'code', navItemFingerprint)
+  const at = new Date().toISOString()
+  for (const batch of chunks(plan.toUpsert, 1000)) {
+    const { error } = await sb.from('nav_items').upsert(batch.map((r) => ({ ...r, synced_at: at })), { onConflict: 'code' })
+    if (error) throw error
+  }
+  for (const codes of chunks(plan.toRemove, 500)) {
+    const { error } = await sb.from('nav_items').delete().in('code', codes)
+    if (error) throw error
+  }
+  console.log(`  ${rows.length} EX-APL items not ranged in a store (for Labels and Price check): ${plan.toUpsert.length} written, ${plan.unchanged} unchanged, ${plan.toRemove.length} removed`)
 }
 
 /** Publishes each store on its own. Returns how many stores failed and kept their previous data. */
@@ -180,6 +227,39 @@ async function writeStock(sb, stores, byStore) {
   return failed
 }
 
+/** Today in Melbourne, YYYY-MM-DD: the day the stores are trading. */
+const melbourneToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Australia/Melbourne' }).format(new Date())
+
+/** Reads the offers that are on or still to come, and their item lines. */
+async function fetchOffers(auth) {
+  console.log('Offers (Discount Offer List)')
+  const periods = process.env.DYN_VALIDATION_URL ? toPeriods(await fetchAll(env('DYN_VALIDATION_URL'), PERIODS, null, auth), PERIODS) : new Map()
+  if (!process.env.DYN_VALIDATION_URL) console.log('  Dates are the Starting and Ending Date on the offer list (DYN_VALIDATION_URL is only needed if those come back blank)')
+  const offers = liveOffers((await fetchAll(env('DYN_OFFERS_URL'), OFFERS, null, auth)).map((r) => toOffer(r, OFFERS, periods)), melbourneToday())
+  console.log(`  ${offers.length} enabled offers on now or to come`)
+  const lines = []
+  for (const part of chunks(offers.map((o) => o.no), 20)) { // a few offers per request keeps the URL short
+    const raw = await fetchAll(env('DYN_OFFER_LINES_URL'), OFFER_LINES, offerFilter(OFFER_LINES.offer_no, part), auth)
+    lines.push(...raw.map((r) => toOfferLine(r, OFFER_LINES)).filter(Boolean))
+  }
+  console.log(`  ${lines.length} item lines`)
+  return { offers: offers.map(({ enabled, price_group, discount, ...o }) => o), lines }
+}
+
+/** Replaces the offers in Supabase. If NAV cannot be read, the offers from the last good run stay. */
+async function syncOffers(sb, auth) {
+  if (!offersOn()) { console.log('Offers: DYN_OFFERS_URL and DYN_OFFER_LINES_URL are not both set, so offers are left as they are'); return true }
+  try {
+    const { offers, lines } = await fetchOffers(auth)
+    const { error } = await sb.rpc('replace_offers', { p_offers: offers, p_lines: lines })
+    if (error) throw new Error(error.message)
+    return true
+  } catch (e) {
+    console.error(`  Offers: FAILED, the previous offers were kept. ${e.message ?? e}`)
+    return false
+  }
+}
+
 /**
  * Reads everything from NAV and works out what each store would get, using the store list in src/data/stores.json.
  * Needs only the DYN_* settings (no Supabase) and writes nothing anywhere.
@@ -197,7 +277,8 @@ async function dryRun() {
   console.log('Stock (Replen. Qty.)')
   const filter = process.env.DYN_STOCK_FILTER ?? locationFilter(STOCK.location, stores.map((s) => s.code))
   const raw = await fetchAll(env('DYN_STOCK_URL'), STOCK, filter, auth)
-  const { byStore, skipped } = groupStock(raw.map((r) => toStock(r, STOCK, byCode)), stores, new Set(byCode.keys()))
+  const prices = await fetchPrices(auth)
+  const { byStore, skipped } = groupStock(raw.map((r) => toStock(r, STOCK, byCode, prices)), stores, new Set(byCode.keys()))
   console.log(`  ${raw.length} rows. Left out: ${skipped.unknownLocation} other locations, ${skipped.variant} variant rows, ${skipped.unknownItem} items not in the item list`)
   for (const s of stores) {
     const e = byStore.get(s.id)
@@ -207,6 +288,20 @@ async function dryRun() {
     const problem = storeProblem(rows.length, 0, e.duplicates)
     console.log(`  ${s.name.padEnd(18)} ${s.code}  ${String(rows.length).padStart(5)} items, ${vendors.size} vendors, ${rows.filter((r) => r.inventory > 0).length} in stock, ${rows.filter((r) => !r.vendor_no).length} without a vendor${problem ? '  PROBLEM: ' + problem : ''}`)
   }
+  if (offersOn()) {
+    const { offers, lines } = await fetchOffers(auth)
+    for (const o of offers) console.log(`  ${o.no.padEnd(12)} ${o.description.slice(0, 30).padEnd(30)} priority ${o.priority}, ${o.starts ?? 'no start'} to ${o.ends ?? 'no end'}${o.member ? ', members only' : ''}, ${lines.filter((l) => l.offer_no === o.no).length} items`)
+  }
+}
+
+/**
+ * Tells each store's managers about purchasing promotions that have just begun (push_new_promos, migration 108): once per store, vendor and
+ * start day. Push may be switched off, or the function not there yet: either way the stock is already written, so this never fails the sync.
+ */
+async function announcePromos(sb) {
+  const { data, error } = await sb.rpc('push_new_promos')
+  if (error) console.log(`New promotions: not announced (${error.message})`)
+  else console.log(`New promotions: ${data ?? 0} push${data === 1 ? '' : 'es'} sent (none while push is switched off)`)
 }
 
 async function main() {
@@ -214,6 +309,11 @@ async function main() {
   if (process.argv.includes('--dry-run')) return dryRun()
   const sb = createClient(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KEY'), { auth: { persistSession: false } })
   const auth = await authHeader()
+  // Hourly (sync-offers.yml): only the offers, so one switched off in NAV is gone from the app within the hour.
+  if (process.argv.includes('--offers-only')) {
+    if (!(await syncOffers(sb, auth))) throw new Error('The offers could not be synced. See the log above.')
+    return
+  }
 
   const { data: run } = await sb.from('sync_runs').insert({ store_id: null }).select('id').single() // the item list itself
   const finishItems = (patch) => sb.from('sync_runs').update({ finished_at: new Date().toISOString(), ...patch }).eq('id', run?.id)
@@ -226,6 +326,8 @@ async function main() {
     if (items.length < 100) throw new Error(`Only ${items.length} ranged items found, refusing to sync`)
     await writeItems(sb, items)
     await finishItems({ ok: true, rows: items.length, message: 'Item list synced' })
+    // Labels and Price check only: a failure here is logged and never holds up the stock.
+    try { await writeNavItems(sb, unrangedItems(all, ranged)) } catch (e) { console.error(`  EX-APL items not ranged in a store were not written: ${e.message ?? e}`) }
   } catch (e) {
     await finishItems({ ok: false, message: String(e.message ?? e).slice(0, 500) })
     if (String(e.message).includes('Dynamics rejected')) await discover().catch(() => {})
@@ -233,6 +335,8 @@ async function main() {
   }
 
   const failed = await writeStock(sb, stores, byStore)
+  if (process.env.DYN_PRICES_URL) await announcePromos(sb)
+  if (!(await syncOffers(sb, auth))) throw new Error('The offers could not be synced. See the log above.')
   if (failed) throw new Error(`${failed} store(s) kept their previous data. See the Stores tab.`)
 }
 

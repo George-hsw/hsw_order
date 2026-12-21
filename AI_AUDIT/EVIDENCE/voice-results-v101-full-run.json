@@ -1,0 +1,279 @@
+{
+  "at": "2026-12-18T06:08:09.191Z",
+  "total": 34,
+  "passed": 33,
+  "results": [
+    {
+      "id": 1,
+      "name": "Interrupt George mid-speech with a corrected question; interrupted speech never resumes",
+      "pass": true,
+      "status": "BROWSER VERIFIED",
+      "notes": "answer12=true resumedAfterInterrupt=0 questions=2 plays=3",
+      "ms": 18394
+    },
+    {
+      "id": 2,
+      "name": "Change the question while speaking: a different filter replaces the answer being spoken",
+      "pass": true,
+      "status": "BROWSER VERIFIED",
+      "notes": "questions=[\"Show me the sales of items starting with ELF over the last eight weeks.\",\"Only show products with fewer than five on hand\"] transcribes=2 hist=(closed)@0>Listening@3974>Hang on a tick…@6645>George is speaking@6857>Listening@8580>Hang on a tick…@12239>George is speaking@12446 plays=[3839,6828,12420]",
+      "ms": 9695
+    },
+    {
+      "id": 3,
+      "name": "Cancel an answer mid-speech with \"stop\": audio stops, nothing is sent to George",
+      "pass": true,
+      "status": "BROWSER VERIFIED",
+      "notes": "state=Paused audioPlaying=false questions 1->1",
+      "ms": 11346
+    },
+    {
+      "id": 4,
+      "name": "The exact six-turn hands-free conversation (context, numbers, audio)",
+      "pass": true,
+      "status": "BROWSER VERIFIED",
+      "notes": "$2,400 / 24 units: ok | $3,000 / 12 weeks: ok | $2,200 / <5 on hand: ok | excludes on order: ok | reorder: ok | draft card: Draft order, vendor ELFV01. Untick a line or change a quantity before you add it. / ELF001 / Elfa shelf / Why / Discard  | draft reply: ok | questions=6 speakRequests=8",
+      "ms": 24934
+    },
+    {
+      "id": 5,
+      "name": "Hold to talk: press, speak, release sends once; a cancelled press sends nothing",
+      "pass": true,
+      "status": "BROWSER VERIFIED",
+      "notes": "answered=true questionsAfterRelease=1 afterCancel=1 state=Paused",
+      "ms": 7419
+    },
+    {
+      "id": 6,
+      "name": "Dictation: the words land in the box to be checked, nothing is sent until the person sends",
+      "pass": true,
+      "status": "BROWSER VERIFIED",
+      "notes": "box=\"Show me the sales of items starting with ELF over \" sentBeforeSend=0 liveTracksAfter=0 answer ok=true",
+      "ms": 6244
+    },
+    {
+      "id": 7,
+      "name": "Read aloud (chat): spoken only when switched on, by the device voice",
+      "pass": true,
+      "status": "BROWSER VERIFIED",
+      "notes": "before=0 afterOn=1 afterOff=1 said=\"Sales of items with a code starting with ELF, 27 Jul 2026 to 18 Oct 2026, 12 of \"",
+      "ms": 10225
+    },
+    {
+      "id": 8,
+      "name": "Microphone mute and unmute",
+      "pass": true,
+      "status": "BROWSER VERIFIED",
+      "notes": "muted=\"Paused / The microphone is muted. Unmute it to talk, or type your question. / Hold the sta\" sent=0 liveTracksWhileMuted=0 afterUnmute=true",
+      "ms": 11714
+    },
+    {
+      "id": 9,
+      "name": "Speaker mute: captions stay, nothing is made or played; unmute speaks again",
+      "pass": true,
+      "status": "BROWSER VERIFIED",
+      "notes": "captionShown=true while muted: clips played=0, voice requests=0; after unmute: played=1, requests=1",
+      "ms": 9841
+    },
+    {
+      "id": 10,
+      "name": "Voice command: repeat (local, speaks the same words again)",
+      "pass": true,
+      "status": "BROWSER VERIFIED",
+      "notes": "questionsToGeorge=0 speakRequests=1",
+      "ms": 10573
+    },
+    {
+      "id": 11,
+      "name": "Voice command: slower (local; honest that speed cannot change)",
+      "pass": true,
+      "status": "BROWSER VERIFIED",
+      "notes": "questionsToGeorge=0 speakRequests=1 state=Listening / You said: slower / Righto. Sales of items with a code starting with ELF, 24 Aug 2026 to 18 Oct 2026, 8 of 8 ",
+      "ms": 10550
+    },
+    {
+      "id": 12,
+      "name": "Voice command: read the rest (local)",
+      "pass": true,
+      "status": "BROWSER VERIFIED",
+      "notes": "questionsToGeorge=0 speakRequests=1",
+      "ms": 11430
+    },
+    {
+      "id": 13,
+      "name": "Voice command: show it instead (closes Talk to the chat)",
+      "pass": true,
+      "status": "BROWSER VERIFIED",
+      "notes": "questionsToGeorge=0 hist=Listening>Hang on a tick…>(closed)",
+      "ms": 10613
+    },
+    {
+      "id": 14,
+      "name": "Switch between voice and text with context kept",
+      "pass": true,
+      "status": "BROWSER VERIFIED",
+      "notes": "text follow-up=Sales of items with a code starting with ELF, 27 Jul 2026 to 18 Oct 2026, 12 of 12 complet | voice follow-up ok=true",
+      "ms": 11984
+    },
+    {
+      "id": 15,
+      "name": "Microphone permission denied: clear message, no crash, typing still works",
+      "pass": true,
+      "status": "BROWSER VERIFIED",
+      "notes": "Paused / The microphone is not available. Allow it for this site (or the app), or type your question. / Hold the star to talk / Mute my microphone / Mute George",
+      "ms": 5658
+    },
+    {
+      "id": 16,
+      "name": "Microphone revoked while listening: the session stops and says so",
+      "pass": true,
+      "status": "BROWSER VERIFIED",
+      "notes": "Listening / Hold the star to talk / Mute my microphone / Mute George’s voice (captions stay) / Let me talk over George (trial) / End and show chat",
+      "ms": 5628
+    },
+    {
+      "id": 17,
+      "name": "Network lost during a turn, then restored (18)",
+      "pass": true,
+      "status": "BROWSER VERIFIED",
+      "notes": "offline: Paused / Voice needs a connection. Check it, or type your question. / Hold the star to talk / Mute my microphone / Mute George’s voice (captions stay) | after reconnect ok=true",
+      "ms": 11675
+    },
+    {
+      "id": 19,
+      "name": "Delayed audio clips: the answer still arrives, no double playback",
+      "pass": true,
+      "status": "BROWSER VERIFIED",
+      "notes": "answerShown=true clipsPlayed=1 state=Paused speakRequests=2",
+      "ms": 36220
+    },
+    {
+      "id": 20,
+      "name": "Duplicate speech events on the wire do not double-play",
+      "pass": true,
+      "status": "BROWSER VERIFIED",
+      "notes": "clips normal=1 (requests 1) vs duplicated events=1 (requests 1)",
+      "ms": 8705
+    },
+    {
+      "id": 21,
+      "name": "Stream cut into tiny chunks (events split across reads)",
+      "pass": true,
+      "status": "BROWSER VERIFIED",
+      "notes": "of items starting with ELF over the last eight weeks. / Righto. Sales of items with a code starting ",
+      "ms": 17631
+    },
+    {
+      "id": 22,
+      "name": "Audio playback failure: words stay on screen, no loop, session recovers",
+      "pass": true,
+      "status": "BROWSER VERIFIED",
+      "notes": "answerShown=true speakRequests=2 state=Listening / You said: Show me the sales of items starting with ELF over the last eight weeks. / Righto. Sales of items with a code starting with ELF, 24 Aug 2026 to 18 Oct 2026, 8 of 8 completed weeks",
+      "ms": 10072
+    },
+    {
+      "id": 23,
+      "name": "Empty transcription: asks again, sends nothing to George",
+      "pass": true,
+      "status": "BROWSER VERIFIED",
+      "notes": "Paused / I did not catch that. Try again, a little closer to the microphone. / Hold the star to talk / Mute my microphone / Mute George’s voice (captions stay) ",
+      "ms": 5907
+    },
+    {
+      "id": 24,
+      "name": "Wrongly transcribed question: what was heard is shown; George answers or asks, never invents",
+      "pass": true,
+      "status": "BROWSER VERIFIED",
+      "notes": "Listening / You said: Show me the sails of items starting with E L F for the last 8 weeks / Righto. Sales of items with a code starting with ELF, 24 Aug 2026 to 18 Oct 2026, 8 of 8 completed weeks: $2,400.00 net sales an",
+      "ms": 4818
+    },
+    {
+      "id": 25,
+      "name": "Steady background noise does not start a question",
+      "pass": true,
+      "status": "BROWSER VERIFIED",
+      "notes": "transcriptions=0 state=Listening",
+      "ms": 12229
+    },
+    {
+      "id": 26,
+      "name": "George's own voice picked up by the microphone does not interrupt him",
+      "pass": true,
+      "status": "BROWSER VERIFIED",
+      "notes": "questions=1 clipsEnded=1 state=Listening",
+      "ms": 9146
+    },
+    {
+      "id": 27,
+      "name": "A pause inside a sentence (under 1.5 s) stays one question",
+      "pass": true,
+      "status": "BROWSER VERIFIED",
+      "notes": "transcriptions=1 questions=1",
+      "ms": 5978
+    },
+    {
+      "id": 28,
+      "name": "User correction replaces the prefix: \"No, I meant ABC\"",
+      "pass": true,
+      "status": "BROWSER VERIFIED",
+      "notes": "starting with ABC / No worries. Sales of items with a code starting with ABC, 24 Aug 2026 to 18 Oct 2026, 8 of 8 completed weeks: $6,000.00 net sales and 60 uni",
+      "ms": 8530
+    },
+    {
+      "id": 29,
+      "name": "Closing the conversation: audio stops, microphone released, nothing more is sent",
+      "pass": true,
+      "status": "BROWSER VERIFIED",
+      "notes": "audioPlaying=false liveTracks=0",
+      "ms": 9437
+    },
+    {
+      "id": 30,
+      "name": "New conversation while speaking: old audio stops, old context is gone",
+      "pass": true,
+      "status": "BROWSER VERIFIED",
+      "notes": "audioPlaying=false follow-up in new chat -> Sorry, I did not quite get that. Is it about sales, stock, orders or quotes, and which item or week?",
+      "ms": 8609
+    },
+    {
+      "id": 31,
+      "name": "Two interruptions in a row: only the last question is answered, and neither earlier answer ever resumes",
+      "pass": true,
+      "status": "BROWSER VERIFIED",
+      "notes": "(the panel keeps earlier turns, so a stale-answer check on its text is not meaningful) lastAnswerShown=true resumedAfterInterrupt=0 showsStaleTwelve=true questions=3",
+      "ms": 22139
+    },
+    {
+      "id": 32,
+      "name": "\"stop\" then a fresh question: the stop sends nothing, and the new question is answered on its own",
+      "pass": true,
+      "status": "BROWSER VERIFIED",
+      "notes": "questionsBeforeStop=1 afterStop=1 audioPlayingAfterStop=false freshAnswered=true",
+      "ms": 15853
+    },
+    {
+      "id": 33,
+      "name": "A correction while George is thinking replaces the request: \"$5,000\" then \"actually make that $2,000\" gives a $2,000 draft, and the first answer is never shown or spoken",
+      "pass": true,
+      "status": "BROWSER VERIFIED",
+      "notes": "questionsSent=2 second=\"Prepare a draft order for vendor ELFV01 within a budget of $5,000. Actually make that $2,000\" shownReply=\" Righto. I read “ELFV01” as supplier ELFV01. I have prepared a draft order of 2 lines (17 units) for vendor ELFV01, costing $1,580.00 of your $2,000.00 budget. Nothing is ordered until you tap Add to my order. Data as of 18 Dec 2026. Hold the star to talk Mute\" clipsPlayed=1 serverSpeechRequests=4 proposalsPending=5 (the superseded request may still have run on the server: its words are made into speech there but never reach the screen or speaker, and any proposal it saved is never confirmed)",
+      "ms": 16999
+    },
+    {
+      "id": 34,
+      "name": "\"Never mind\" while George is thinking cancels: nothing is spoken, the session pauses, and the person is told anything prepared waits in the chat",
+      "pass": true,
+      "status": "BROWSER VERIFIED",
+      "notes": "paused=true clipsPlayed=0 told=true",
+      "ms": 17163
+    },
+    {
+      "id": 35,
+      "name": "A different question said while George is thinking is kept, and asked once the first answer is done",
+      "pass": false,
+      "status": "FAILED",
+      "notes": "questions=[\"Sales of items starting with ELF over the last eight weeks\"] answeredSecond=false",
+      "ms": 68177
+    }
+  ]
+}

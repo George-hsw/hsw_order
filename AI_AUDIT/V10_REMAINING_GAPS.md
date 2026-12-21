@@ -1,0 +1,20 @@
+# V10 remaining gaps (open, honestly)
+
+| # | Gap | Why it is open | Next step |
+|---|---|---|---|
+| R-01 | **No live model was ever called.** Modes B and C, the quality of understanding, tool choice, clarification, latency, tokens and cost are unmeasured. The mock gives A = B = C by construction | Rule: no paid calls, no credentials | Run `V10_LIVE_MODEL_RUNBOOK.md` section 2 (local model, no spend), then one capped hosted cell |
+| R-02 | **No independent, unseen evaluation set exists.** The 151-turn sealed set was observed in V9 and is now regression data; the blind 198 was iterated on. I did not author a new set to grade my own work against | An honest held-out set must be written by someone who has not seen the system's failures | Someone else authors a new set from the sealed generator's schema (`ai/eval/sealed/generate.cjs`), seals it (hash manifest), and runs it once |
+| R-03 | **71 of 198 blind turns still fail on the mock** (see `V10_FAILURE_ANALYSIS.md`). About 18 need a real model to choose a tool; some rows of the classification are provisional | Mixed: mock limits, scratch-DB agent release state, fixture data, possible label defects | Re-run with a real model; trace the provisional rows one by one; have the label defects reviewed by the dataset's author |
+| R-04 | A multi-part question answered for one part (B094, B100, B101, B150, B178): objectives do not yet carry a metric per part | needs the contract's `metrics` per objective consumed by the splitter | Make `splitObjectives` consume the request's objectives in modes A/B too |
+| R-05 | A bare vendor reply after a clarification ("ELFV01") does not carry the budget stated one turn earlier (B083, B084, B118) | pending-clarification state keeps a range word, not a budget | Extend `pend` to hold the budget and kind of draft |
+| R-06 | Several typed operations the contract can express are not built: per-category/division aggregates, last-year comparison for items, rank/sort/forecast on arbitrary metrics | each needs a governed database function and tests | Add per need; until then the request is told "not available", never approximated |
+| R-07 | A superseded or cancelled request keeps running on the server to completion (it may already have saved a draft proposal and generated speech) | no server-side cancel by request id | Add a cancel token the handler checks between tool steps; mark proposals saved by a superseded request `withdrawn` |
+| R-08 | Voice verified only with a scripted microphone and audio, in desktop Chrome; echo protection is text-based | no device / headset / room acoustics available | Test on the Android app with a real microphone and a speaker; Bluetooth headset |
+| R-09 | `limitsFor()` (data catalogue) is not yet wired into the specific "why I cannot" sentences (`limits.ts`) | scope | Replace hand-written limit sentences with catalogue-driven ones |
+| R-10 | Multi-supplier drafts spend the budget greedily (promo first, then urgency), not optimally; and require a recommendation in the same chat or a typed range | deliberate: predictable | Offer "spread evenly" and "most urgent first" as spoken options |
+| R-11 | Migration 131 (`ai_resolve_term`) and the new edge-function code are **not deployed**; the web change (`talkSession.ts`, `George.tsx`) is not in any Android build | rule: no deploy | Deploy via the Supabase Action, then `npm run cap:sync` and an Android build |
+| R-12 | The V9 sealed set's fixture and 5 environment-limited labels/quotes questions (B184-B189) fail only because the scratch database's agents are not released with `quote_help`/`labels_waiting` | scratch seed predates those tools | Seed the scratch agents with the production tool lists |
+
+## V10.1 update (2026-12-18)
+
+R-12, R-05, R-07, R-06, R-10 closed locally; R-04 closed for read-only multi-part requests (customer-reminder-from-invoices objective not built); R-09 rewritten for two limits. Still open: real-model quality, live configuration, B083/B084 order paths, B113/B177 unsold stock. See V10_1_FINAL_REPORT.md.

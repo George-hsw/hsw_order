@@ -43,17 +43,43 @@ jobs:
       - env:
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
           MAIL_FROM: ${{ secrets.MAIL_FROM }}
+          CLICKSEND_USERNAME: ${{ secrets.CLICKSEND_USERNAME }}
+          CLICKSEND_API_KEY: ${{ secrets.CLICKSEND_API_KEY }}
+          CLICKSEND_FROM: ${{ secrets.CLICKSEND_FROM }}
+          CLICKSEND_LIVE: ${{ secrets.CLICKSEND_LIVE }}
+          DYN_IMAGES_URL: ${{ secrets.DYN_IMAGES_URL }}
+          DYN_USER: ${{ secrets.DYN_USER }}
+          DYN_ACCESS_KEY: ${{ secrets.DYN_ACCESS_KEY }}
         run: |
           # Email secrets are optional until the Resend sender is ready; skip them when empty.
           if [ -n "$RESEND_API_KEY" ] && [ -n "$MAIL_FROM" ]; then
-            supabase secrets set RESEND_API_KEY="$RESEND_API_KEY" MAIL_FROM="$MAIL_FROM"
+            supabase secrets set RESEND_API_KEY="$RESEND_API_KEY" MAIL_FROM="$MAIL_FROM" --yes
           else
             echo "RESEND_API_KEY / MAIL_FROM not set: skipping email secrets"
           fi
           supabase functions deploy record-payment --no-verify-jwt --yes
           supabase functions deploy send-document --no-verify-jwt --yes
+          # Text messages (ClickSend). Optional until the ClickSend account is ready; the app hides texting while they are not set.
+          if [ -n "$CLICKSEND_USERNAME" ] && [ -n "$CLICKSEND_API_KEY" ]; then
+            supabase secrets set CLICKSEND_USERNAME="$CLICKSEND_USERNAME" CLICKSEND_API_KEY="$CLICKSEND_API_KEY" --yes
+            if [ -n "$CLICKSEND_FROM" ]; then supabase secrets set CLICKSEND_FROM="$CLICKSEND_FROM" --yes; fi
+            # Pilot: only admins can text until CLICKSEND_LIVE is "on".
+            supabase secrets set CLICKSEND_LIVE="${CLICKSEND_LIVE:-off}" --yes
+          else
+            echo "CLICKSEND_USERNAME / CLICKSEND_API_KEY not set: skipping text message secrets"
+          fi
+          supabase functions deploy send-sms --no-verify-jwt --yes
+          # Item photos, read from NAV when asked. Optional: until DYN_IMAGES_URL is set the app shows no photos.
+          if [ -n "$DYN_IMAGES_URL" ] && [ -n "$DYN_USER" ] && [ -n "$DYN_ACCESS_KEY" ]; then
+            supabase secrets set DYN_IMAGES_URL="$DYN_IMAGES_URL" DYN_USER="$DYN_USER" DYN_ACCESS_KEY="$DYN_ACCESS_KEY" --yes
+          else
+            echo "DYN_IMAGES_URL / DYN_USER / DYN_ACCESS_KEY not set: skipping item photo secrets"
+          fi
+          supabase functions deploy item-image --no-verify-jwt --yes
           supabase functions deploy manage-user --no-verify-jwt --yes
           # George. Each checks the caller itself; its secrets are set by hand in the Supabase dashboard.
           supabase functions deploy ai-chat --no-verify-jwt --yes
           supabase functions deploy ai-ingest --no-verify-jwt --yes
           supabase functions deploy ai-worker --no-verify-jwt --yes
+          # Push notifications. Checks the shared secret itself; FCM_SERVICE_ACCOUNT and PUSH_SECRET are set by hand (docs/push.md).
+          supabase functions deploy send-push --no-verify-jwt --yes

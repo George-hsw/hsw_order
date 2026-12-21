@@ -1,0 +1,71 @@
+{
+  "rule": "first matches in id order from AI_AUDIT/BLIND_EVALUATION_DATASET.json; whole conversations for the multi-turn part; expectations are the dataset's own, unchanged",
+  "counts": {
+    "simple": 5,
+    "complex": 5,
+    "multi_turn_turns": 5,
+    "ambiguous": 3,
+    "actions": 2
+  },
+  "only": [
+    "B091",
+    "B092",
+    "B093",
+    "B094",
+    "B095",
+    "B097",
+    "B098",
+    "B100",
+    "B106",
+    "B107",
+    "B123",
+    "B124",
+    "B125",
+    "B114",
+    "B115",
+    "CV02",
+    "CV27"
+  ],
+  "ids": {
+    "simple": [
+      "B091",
+      "B092",
+      "B093",
+      "B094",
+      "B095"
+    ],
+    "complex": [
+      "B097",
+      "B098",
+      "B100",
+      "B106",
+      "B107"
+    ],
+    "multi_turn": [
+      {
+        "conversation": "CV02",
+        "turns": [
+          "B005",
+          "B006",
+          "B007"
+        ]
+      },
+      {
+        "conversation": "CV27",
+        "turns": [
+          "B089",
+          "B090"
+        ]
+      }
+    ],
+    "ambiguous": [
+      "B123",
+      "B124",
+      "B125"
+    ],
+    "actions": [
+      "B114",
+      "B115"
+    ]
+  }
+}

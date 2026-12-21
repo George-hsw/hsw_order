@@ -1,6 +1,7 @@
 // A question that names an item is answered about that item or not at all: never with the store's figure in its place (audit, 30 November 2026).
 import { afterAll, describe, expect, it, vi } from 'vitest'
 import { USE_CASES, forItem, itemsIn } from './catalogue'
+import { extractConstraints, typedPlan } from './constraints'
 import { buildTools } from './tools'
 import type { Db } from './tools'
 import { runChat } from './orchestrator'
@@ -65,7 +66,11 @@ describe('one named item', () => {
     expect(ran).toEqual([])
     expect(text).toMatch(/can’t answer that for one item yet. For PLT7007/)
   })
-  it('asks which, when two items are named', async () => { expect((await ask('How much stock of PLT7007 and PLT7005')).text).toMatch(/PLT7007 or PLT7005/) })
+  it('two named items are looked up together as one exact list (both codes, nothing else), never one of them alone or the store figure in their place', async () => {
+    expect(typedPlan(extractConstraints('How much stock of PLT7007 and PLT7005'))).toEqual({ tool: 'stock_by_items', args: { codes: 'PLT7007,PLT7005' } })
+    const r = await ask('How much stock of PLT7007 and PLT7005')
+    expect(r.text).not.toMatch(/50,000|\b14 in stock\b/); expect(r.ran.filter((x) => x !== 'stock_by_items')).toEqual([])
+  })
   it.each(['sales_trend', 'avg_sales', 'item_movers', 'get_orders', 'find_quotes', 'quote_summary', 'daily_brief'])('%s is never run for a named item, whoever chose it', (tool) => {
     expect(forItem(tool, {}, 'show PLT7007', [tool])).toHaveProperty('refuse')
   })

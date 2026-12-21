@@ -8,8 +8,8 @@ const cents = (n: number) => Math.round(n * 100)
 export type Side = 'positive' | 'negative'
 export const SIDE_LABEL: Record<Side, string> = { positive: 'Positive adjustment', negative: 'Negative adjustment' }
 export const SIDE_HELP: Record<Side, string> = {
-  positive: 'Stock the shelf holds that the system does not. NAV adds it to the stock.',
-  negative: 'Stock the system has that the shelf does not. NAV takes it off the stock.',
+  positive: 'Stock the shelf holds that the system does not. LS adds it to the stock.',
+  negative: 'Stock the system has that the shelf does not. LS takes it off the stock.',
 }
 
 type Counted = Pick<CountLine, 'counted' | 'system_qty'>

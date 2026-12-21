@@ -1,0 +1,372 @@
+{
+  "authorisedUsd": 5,
+  "approvals": [
+    {
+      "at": "2026-12-20T22:35:09.201Z",
+      "addedUsd": 5,
+      "note": ""
+    }
+  ],
+  "entries": [
+    {
+      "at": "2026-10-21T01:00:07.272Z",
+      "run": "try-george #1792544407269-1 chat mistralai/mistral-5-nano",
+      "reservedUsd": 0.000033,
+      "spentUsd": 0
+    },
+    {
+      "at": "2026-10-21T01:00:07.360Z",
+      "run": "try-george #1792544407358-2 chat nvidia/nemotron-3.5-lightning",
+      "reservedUsd": 0.000021,
+      "spentUsd": 0.000005
+    },
+    {
+      "at": "2026-10-21T01:00:08.290Z",
+      "run": "try-george #1792544408289-3 chat mistralai/mistral-5-nano",
+      "reservedUsd": 0.000033,
+      "spentUsd": 0
+    },
+    {
+      "at": "2026-10-21T01:00:08.392Z",
+      "run": "try-george #1792544408391-4 chat nvidia/nemotron-3.5-lightning",
+      "reservedUsd": 0.000021,
+      "spentUsd": 0.000005
+    },
+    {
+      "at": "2026-10-21T01:00:08.775Z",
+      "run": "try-george #1792544408773-5 chat mistralai/mistral-5-nano",
+      "reservedUsd": 0.000022,
+      "spentUsd": 0
+    },
+    {
+      "at": "2026-10-21T01:00:08.814Z",
+      "run": "try-george #1792544408812-6 chat nvidia/nemotron-3.5-lightning",
+      "reservedUsd": 0.000012,
+      "spentUsd": 0.000009
+    },
+    {
+      "at": "2026-10-21T01:00:09.816Z",
+      "run": "try-george #1792544409814-7 chat mistralai/mistral-5-nano",
+      "reservedUsd": 0.000097,
+      "spentUsd": 0
+    },
+    {
+      "at": "2026-10-21T01:00:09.881Z",
+      "run": "try-george #1792544409880-8 chat nvidia/nemotron-3.5-lightning",
+      "reservedUsd": 0.00005,
+      "spentUsd": 0.000018
+    },
+    {
+      "at": "2026-10-21T01:00:10.313Z",
+      "run": "try-george #1792544410311-9 chat anthropic/claude-haiku-5.5",
+      "reservedUsd": 0.000827,
+      "spentUsd": 0.000117
+    },
+    {
+      "at": "2026-10-21T01:00:11.578Z",
+      "run": "try-george #1792544411576-10 chat mistralai/mistral-5-nano",
+      "reservedUsd": 0.000041,
+      "spentUsd": 0
+    },
+    {
+      "at": "2026-10-21T01:00:11.608Z",
+      "run": "try-george #1792544411607-11 chat nvidia/nemotron-3.5-lightning",
+      "reservedUsd": 0.000025,
+      "spentUsd": 0.000012
+    },
+    {
+      "at": "2026-10-21T01:00:11.979Z",
+      "run": "try-george #1792544411978-12 chat mistralai/mistral-5-nano",
+      "reservedUsd": 0.000097,
+      "spentUsd": 0
+    },
+    {
+      "at": "2026-10-21T01:00:12.014Z",
+      "run": "try-george #1792544412012-13 chat nvidia/nemotron-3.5-lightning",
+      "reservedUsd": 0.00005,
+      "spentUsd": 0.000018
+    },
+    {
+      "at": "2026-10-21T01:00:12.494Z",
+      "run": "try-george #1792544412491-14 chat anthropic/claude-haiku-5.5",
+      "reservedUsd": 0.000843,
+      "spentUsd": 0.000119
+    },
+    {
+      "at": "2026-10-21T01:00:13.706Z",
+      "run": "try-george #1792544413704-15 chat mistralai/mistral-5-nano",
+      "reservedUsd": 0.000033,
+      "spentUsd": 0
+    },
+    {
+      "at": "2026-10-21T01:00:13.743Z",
+      "run": "try-george #1792544413741-16 chat nvidia/nemotron-3.5-lightning",
+      "reservedUsd": 0.00002,
+      "spentUsd": 0.000004
+    },
+    {
+      "at": "2026-10-21T01:00:14.580Z",
+      "run": "try-george #1792544414578-17 chat mistralai/mistral-5-nano",
+      "reservedUsd": 0.000034,
+      "spentUsd": 0
+    },
+    {
+      "at": "2026-10-21T01:00:14.621Z",
+      "run": "try-george #1792544414620-18 chat nvidia/nemotron-3.5-lightning",
+      "reservedUsd": 0.000021,
+      "spentUsd": 0.00001
+    },
+    {
+      "at": "2026-10-21T01:00:01.819Z",
+      "run": "try-george #1792544401815-1 chat mistralai/mistral-5-nano",
+      "reservedUsd": 0.000033,
+      "spentUsd": 0
+    },
+    {
+      "at": "2026-10-21T01:00:01.864Z",
+      "run": "try-george #1792544401862-2 chat nvidia/nemotron-3.5-lightning",
+      "reservedUsd": 0.000021,
+      "spentUsd": 0.000009
+    },
+    {
+      "at": "2026-10-21T01:00:03.843Z",
+      "run": "try-george #1792544403841-1 chat nvidia/nemotron-3.5-lightning",
+      "reservedUsd": 0.000021,
+      "spentUsd": 0.00001
+    },
+    {
+      "at": "2026-10-21T01:00:04.857Z",
+      "run": "try-george #1792544404855-2 chat nvidia/nemotron-3.5-lightning",
+      "reservedUsd": 0.000021,
+      "spentUsd": 0.00001
+    },
+    {
+      "at": "2026-10-21T01:00:05.301Z",
+      "run": "try-george #1792544405299-3 chat nvidia/nemotron-3.5-lightning",
+      "reservedUsd": 0.000012,
+      "spentUsd": 0.000004
+    },
+    {
+      "at": "2026-10-21T01:00:05.729Z",
+      "run": "try-george #1792544405727-4 chat nvidia/nemotron-3.5-lightning",
+      "reservedUsd": 0.00005,
+      "spentUsd": 0.000005
+    },
+    {
+      "at": "2026-10-21T01:00:06.106Z",
+      "run": "try-george #1792544406100-5 chat anthropic/claude-haiku-5.5",
+      "reservedUsd": 0.000837,
+      "spentUsd": 0.000129
+    },
+    {
+      "at": "2026-10-21T01:00:07.364Z",
+      "run": "try-george #1792544407362-6 chat nvidia/nemotron-3.5-lightning",
+      "reservedUsd": 0.000027,
+      "spentUsd": 0.000017
+    },
+    {
+      "at": "2026-10-21T01:00:08.000Z",
+      "run": "try-george #1792544407998-7 chat nvidia/nemotron-3.5-lightning",
+      "reservedUsd": 0.000026,
+      "spentUsd": 0.000007
+    },
+    {
+      "at": "2026-10-21T01:00:08.381Z",
+      "run": "try-george #1792544408375-8 chat nvidia/nemotron-3.5-lightning",
+      "reservedUsd": 0.00005,
+      "spentUsd": 0.000019
+    },
+    {
+      "at": "2026-10-21T01:00:09.008Z",
+      "run": "try-george #1792544409006-9 chat nvidia/nemotron-3.5-lightning",
+      "reservedUsd": 0.000026,
+      "spentUsd": 0.000007
+    },
+    {
+      "at": "2026-10-21T01:00:09.370Z",
+      "run": "try-george #1792544409369-10 chat nvidia/nemotron-3.5-lightning",
+      "reservedUsd": 0.00005,
+      "spentUsd": 0.000019
+    },
+    {
+      "at": "2026-10-21T01:00:09.824Z",
+      "run": "try-george #1792544409818-11 chat anthropic/claude-haiku-5.5",
+      "reservedUsd": 0.000879,
+      "spentUsd": 0.000146
+    },
+    {
+      "at": "2026-10-21T01:00:11.095Z",
+      "run": "try-george #1792544411093-12 chat nvidia/nemotron-3.5-lightning",
+      "reservedUsd": 0.000026,
+      "spentUsd": 0.000012
+    },
+    {
+      "at": "2026-10-21T01:00:03.206Z",
+      "run": "try-george #1792544403203-1 chat nvidia/nemotron-3.5-lightning",
+      "reservedUsd": 0.000021,
+      "spentUsd": 0.000002
+    },
+    {
+      "at": "2026-10-21T01:00:04.276Z",
+      "run": "try-george #1792544404271-2 chat nvidia/nemotron-3.5-lightning",
+      "reservedUsd": 0.000021,
+      "spentUsd": 0.000005
+    },
+    {
+      "at": "2026-10-21T01:00:05.052Z",
+      "run": "try-george #1792544405050-3 chat nvidia/nemotron-3.5-lightning",
+      "reservedUsd": 0.000025,
+      "spentUsd": 0.000008
+    },
+    {
+      "at": "2026-10-21T01:00:05.574Z",
+      "run": "try-george #1792544405573-4 chat nvidia/nemotron-3.5-lightning",
+      "reservedUsd": 0.000021,
+      "spentUsd": 0.000005
+    },
+    {
+      "at": "2026-10-21T01:00:06.282Z",
+      "run": "try-george #1792544406279-5 chat nvidia/nemotron-3.5-lightning",
+      "reservedUsd": 0.000021,
+      "spentUsd": 0.000005
+    },
+    {
+      "at": "2026-10-21T01:00:06.657Z",
+      "run": "try-george #1792544406652-6 chat nvidia/nemotron-3.5-lightning",
+      "reservedUsd": 0.00005,
+      "spentUsd": 0.000018
+    },
+    {
+      "at": "2026-10-21T01:00:29.637Z",
+      "run": "try-george #1792544429634-7 speech elevenlabs/eleven-flash-v2.5",
+      "reservedUsd": 0.00216,
+      "spentUsd": 0.00144
+    },
+    {
+      "at": "2026-10-21T01:00:30.777Z",
+      "run": "try-george #1792544430775-8 transcription openai/whisper-large-v3-turbo",
+      "reservedUsd": 0.000249,
+      "spentUsd": 0.000112
+    },
+    {
+      "at": "2026-10-21T01:00:31.340Z",
+      "run": "try-george #1792544431338-9 speech microsoft/mai-voice-2.1-flash",
+      "reservedUsd": 0.00081,
+      "spentUsd": 0.00054
+    },
+    {
+      "at": "2026-10-21T01:00:32.267Z",
+      "run": "try-george #1792544432264-10 transcription openai/whisper-large-v3-turbo",
+      "reservedUsd": 0.000305,
+      "spentUsd": 0.000112
+    },
+    {
+      "at": "2026-10-21T01:00:37.861Z",
+      "run": "try-george #1792544437859-11 chat nvidia/nemotron-3.5-lightning",
+      "reservedUsd": 0.000021,
+      "spentUsd": 0.000006
+    },
+    {
+      "at": "2026-10-21T01:00:38.710Z",
+      "run": "try-george #1792544438708-12 chat nvidia/nemotron-3.5-lightning",
+      "reservedUsd": 0.000027,
+      "spentUsd": 0.000008
+    },
+    {
+      "at": "2026-10-21T01:00:39.278Z",
+      "run": "try-george #1792544439275-13 chat nvidia/nemotron-3.5-lightning",
+      "reservedUsd": 0.000031,
+      "spentUsd": 0.00001
+    },
+    {
+      "at": "2026-10-21T01:00:02.106Z",
+      "run": "try-george #1792544402104-1 speech elevenlabs/eleven-flash-v2.5",
+      "reservedUsd": 0.00216,
+      "spentUsd": 0.00144
+    },
+    {
+      "at": "2026-10-21T01:00:02.938Z",
+      "run": "try-george #1792544402934-2 transcription openai/whisper-large-v3-turbo",
+      "reservedUsd": 0.000212,
+      "spentUsd": 0.000112
+    },
+    {
+      "at": "2026-10-21T01:00:03.526Z",
+      "run": "try-george #1792544403522-3 speech microsoft/mai-voice-2.1-flash",
+      "reservedUsd": 0.00081,
+      "spentUsd": 0.00054
+    },
+    {
+      "at": "2026-10-21T01:00:04.498Z",
+      "run": "try-george #1792544404496-4 transcription openai/whisper-large-v3-turbo",
+      "reservedUsd": 0.000336,
+      "spentUsd": 0.000112
+    },
+    {
+      "at": "2026-10-21T01:00:05.769Z",
+      "run": "try-george #1792544405759-5 chat nvidia/nemotron-3.5-lightning",
+      "reservedUsd": 0.000021,
+      "spentUsd": 0.000005
+    },
+    {
+      "at": "2026-10-21T01:00:06.466Z",
+      "run": "try-george #1792544406463-6 chat nvidia/nemotron-3.5-lightning",
+      "reservedUsd": 0.000021,
+      "spentUsd": 0.000005
+    },
+    {
+      "at": "2026-10-21T01:00:06.832Z",
+      "run": "try-george #1792544406830-7 chat nvidia/nemotron-3.5-lightning",
+      "reservedUsd": 0.000012,
+      "spentUsd": 0.000004
+    },
+    {
+      "at": "2026-10-21T01:00:07.191Z",
+      "run": "try-george #1792544407189-8 chat anthropic/claude-haiku-5.5",
+      "reservedUsd": 0.000814,
+      "spentUsd": 0.000131
+    },
+    {
+      "at": "2026-10-21T01:00:09.103Z",
+      "run": "try-george #1792544409100-9 chat nvidia/nemotron-3.5-lightning",
+      "reservedUsd": 0.000021,
+      "spentUsd": 0.000006
+    },
+    {
+      "at": "2026-10-21T01:00:02.444Z",
+      "run": "try-george #1792544402439-1 chat nvidia/nemotron-3.5-lightning",
+      "reservedUsd": 0.000021,
+      "spentUsd": 0.000005
+    },
+    {
+      "at": "2026-10-21T01:00:03.428Z",
+      "run": "try-george #1792544403423-2 chat nvidia/nemotron-3.5-lightning",
+      "reservedUsd": 0.000021,
+      "spentUsd": 0.000005
+    },
+    {
+      "at": "2026-10-21T01:01:56.963Z",
+      "run": "try-george #1792544516962-3 chat nvidia/nemotron-3.5-lightning",
+      "reservedUsd": 0.000022,
+      "spentUsd": 0.000007
+    },
+    {
+      "at": "2026-10-21T01:02:13.697Z",
+      "run": "try-george #1792544533695-4 chat nvidia/nemotron-3.5-lightning",
+      "reservedUsd": 0.000029,
+      "spentUsd": 0.00001
+    },
+    {
+      "at": "2026-10-21T01:02:36.301Z",
+      "run": "try-george #1792544556299-5 chat nvidia/nemotron-3.5-lightning",
+      "reservedUsd": 0.000021,
+      "spentUsd": 0.000005
+    },
+    {
+      "at": "2026-10-21T01:02:44.920Z",
+      "run": "try-george #1792544564918-6 chat nvidia/nemotron-3.5-lightning",
+      "reservedUsd": 0.000023,
+      "spentUsd": 0.00001
+    }
+  ]
+}

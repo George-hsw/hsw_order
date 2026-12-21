@@ -193,11 +193,11 @@ export interface Warning { text: string; level: 'warn' | 'error' }
 /** Why a line (or an item about to be added) needs a look. They only say so; nothing stops an order. */
 export function itemWarnings(item: ItemRow, stock: StockRow | undefined, qty: number): Warning[] {
   const out: Warning[] = []
-  if (item.blocked) out.push({ text: 'Blocked in NAV. Check before you order it', level: 'warn' })
+  if (item.blocked) out.push({ text: 'Blocked in LS. Check before you order it', level: 'warn' })
   const moq = moqNote(qty, stock?.moq ?? 1)
   if (moq) out.push({ text: moq, level: 'error' }) // shown in red; it still saves, so a store can order a short quantity on purpose
   if (!vendorOf(item, stock)) out.push({ text: 'No vendor on this item', level: 'warn' })
-  if (stock?.po_blocked) out.push({ text: 'PO blocked at this store in NAV. Check before you order it', level: 'warn' })
+  if (stock?.po_blocked) out.push({ text: 'PO blocked at this store in LS. Check before you order it', level: 'warn' })
   if (!stock) out.push({ text: 'No stock record for this store', level: 'warn' })
   if (item.exclude_from_replen) out.push({ text: 'Excluded from replenishment', level: 'warn' })
   return out

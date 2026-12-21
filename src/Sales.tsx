@@ -16,7 +16,7 @@ import type { StoreRow } from './lib/supabase'
 import { reveal } from './lib/motion'
 import { useShareScreen } from './lib/ai/screen'
 
-export interface OrderJump { storeId: string; vendor: string; item: string; show?: 'low' | 'new' }
+export interface OrderJump { storeId: string; vendor: string; item: string; show?: 'low' | 'new' | 'promo' }
 interface Props { email: string; isAdmin: boolean; seesAll: boolean; stores: StoreRow[]; allStores: StoreRow[]; onOrder?: (j: OrderJump) => void; start?: { storeId: string; code: string } | null }
 type Sub = 'store' | 'items' | 'item' | 'all' | 'upload'
 

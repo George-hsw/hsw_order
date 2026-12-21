@@ -1,0 +1,37 @@
+{
+  "fixture": "retail-1 + elf (V10.1)",
+  "at": "2026-12-18T06:24:51.817Z",
+  "required": 4,
+  "controls": 0,
+  "failed": 0,
+  "checks": [
+    {
+      "id": "agents-release-config",
+      "kind": "required",
+      "class": "agent_registration_mismatch",
+      "ok": true,
+      "detail": "every live agent allows every tool the application declares"
+    },
+    {
+      "id": "isolation-retail-absent",
+      "kind": "required",
+      "class": "missing_fixture",
+      "ok": true,
+      "detail": "the retail fixture is NOT loaded (the ELF sets expect Bravo to have no invoices and Alpha one quote)"
+    },
+    {
+      "id": "elf-documents",
+      "kind": "required",
+      "class": "missing_fixture",
+      "ok": true,
+      "detail": "the one Alpha quote the ELF sets expect"
+    },
+    {
+      "id": "elf-fixture",
+      "kind": "required",
+      "class": "missing_fixture",
+      "ok": true,
+      "detail": "ELF items loaded (needed by the blind 198 set)"
+    }
+  ]
+}

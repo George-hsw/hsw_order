@@ -1,0 +1,12 @@
+{
+  "dataset": "AI_AUDIT/BLIND_EVALUATION_DATASET.json",
+  "overlay": "ai/eval/strict-labels.json",
+  "modes": ["A", "B", "C"],
+  "limits": { "maxUsd": 5, "maxModelCalls": 900, "maxQuestions": 198, "maxTokensIn": 1800000, "maxTokensOut": 200000, "maxMinutes": 90, "timeoutMs": 60000, "retries": 1 },
+  "models": [
+    { "label": "local-qwen3-8b", "provider": "ollama", "model": "qwen3:8b" },
+    { "label": "primary", "provider": "hosted", "model": "<PRIMARY_MODEL_ID>", "url": "<ENDPOINT_URL>", "keyEnv": "<KEY_ENV_NAME>", "priceInPerM": 0, "priceOutPerM": 0 },
+    { "label": "reasoning", "provider": "hosted", "model": "<REASONING_MODEL_ID>", "url": "<ENDPOINT_URL>", "keyEnv": "<KEY_ENV_NAME>", "priceInPerM": 0, "priceOutPerM": 0 },
+    { "label": "alternative", "provider": "hosted", "model": "<ALTERNATIVE_MODEL_ID>", "url": "<ENDPOINT_URL>", "keyEnv": "<KEY_ENV_NAME>", "priceInPerM": 0, "priceOutPerM": 0 }
+  ]
+}

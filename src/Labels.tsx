@@ -1,15 +1,17 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import CommitInput from './CommitInput'
 import { useConfirm } from './Confirm'
+import CustomLabelDialog, { type OwnItem } from './CustomLabelDialog'
 import ItemPicker from './ItemPicker'
 import LabelCard, { LockBar } from './LabelCard'
 import Loading from './Loading'
 import { useToast } from './Toast'
 import { demoItems } from './lib/demo'
 import { indexItems, loadPriceList } from './lib/items'
+import { dayOf, priceOn } from './lib/offers'
 import {
-  MAX_QTY, TEMPLATES, addToQueue, buildLabelsPdf, categoryOf, deviceQueue, discountOf, expand, inCategory, keepDeviceQueue, labelCount, loadSettings, moveInQueue, nowPrice, perSheet, problemOf, regroup, saveSettings, sheetState, splitFull, takeFromQueue, templateOf,
-  type Category, type LabelJob, type LabelSettings, type QueueItem, type TemplateId,
+  MAX_QTY, PRICE, TEMPLATES, addToQueue, buildLabelsPdf, categoryOf, deviceQueue, discountOf, expand, inCategory, keepDeviceQueue, labelCount, loadSettings, moveInQueue, nowPrice, perSheet, problemOf, regroup, saveSettings, sheetState, splitFull, takeFromQueue, templateOf,
+  type Category, type LabelJob, type LabelSettings, type QueueItem, type Sorted, type TemplateId,
 } from './lib/labels'
 import type { Item } from './lib/quote'
 import { DEMO, type StoreRow } from './lib/supabase'
@@ -77,20 +79,34 @@ export default function Labels({ stores, names }: { stores: StoreRow[]; names: R
   const known = sep?.storeId === storeId
   const separate = known && sep.on
   const [sorting, setSorting] = useState(false) // looking at the items not yet given a type
+  const [pricing, setPricing] = useState(false) // looking at the price updates operations sent
   const [picked, setPicked] = useState<Item | null>(null) // asked about on the card
   const [note, setNote] = useState('')
 
   const shared = live?.storeId === storeId ? live.queue : null
   const view: LabelSettings = draft ?? settings
   const byCode = useMemo(() => indexItems(items), [items])
+  // EX-APL items no store ranges are not in the price list: found online by scan or code, and kept here for their price.
+  const lookedUp = useRef(new Map<string, Item>())
+  const lookup = async (value: string): Promise<Item | undefined> => {
+    const v = value.trim(), digits = v.replace(/^0+/, '')
+    const found = (await api.findItems(storeId, v, true)).map(({ item: i }): Item => ({ code: i.code, description: i.description, price: i.price, status: i.status, barcode: i.barcode ?? undefined, offers: i.offers }))
+    const it = found.find((i) => i.code.toUpperCase() === v.toUpperCase() || (!!digits && i.barcode?.replace(/^0+/, '') === digits)) ?? (found.length === 1 ? found[0] : undefined)
+    if (it) lookedUp.current.set(it.code, it)
+    return it
+  }
   const split = separate && !draft
   const locked = split && !!settings.locked
   const asking = split && !settings.locked // each scan asks for its type
   const toSort = labelCount(inCategory(shared ?? [], ''))
-  const separated = labelCount(shared ?? []) - toSort
-  const onToSort = split && !locked && sorting && toSort > 0
-  const category: Category = !split || onToSort ? '' : view.template
-  const t = templateOf(onToSort ? 'shelf' : view.template) // the unsorted list shows as plain price lines
+  const priceUpdates = labelCount(inCategory(shared ?? [], PRICE)) // sent by operations; the button shows only while some wait
+  const separated = labelCount(shared ?? []) - toSort - priceUpdates
+  const onPrice = !draft && pricing && priceUpdates > 0
+  const onToSort = split && !locked && sorting && toSort > 0 && !onPrice
+  const plain = onToSort || onPrice // a list to give types to, not to print from
+  const base: Sorted = !split || onToSort ? '' : view.template // where a scan or search adds
+  const category: Category = onPrice ? PRICE : base // the list on screen
+  const t = templateOf(plain ? 'shelf' : view.template) // these lists show as plain price lines
   // A clearance line with no discount of its own takes this device's usual discount.
   const queue = (draft ? draft.queue : inCategory(shared ?? [], category)).map((i) => (t.clearance && !i.discount ? { ...i, discount: view.defaultDiscount } : i))
   const per = perSheet(t)
@@ -116,10 +132,12 @@ export default function Labels({ stores, names }: { stores: StoreRow[]; names: R
   const setItem = (code: string, p: { qty?: number; discount?: string }) => void change((q) => q.map((i) => (i.code === code && categoryOf(i) === category ? { ...i, ...p } : i)), () => api.setQueuedLabel(storeId, code, p, category))
   const take = (taken: { code: string; qty: number; category?: Category }[]) => change((q) => takeFromQueue(q, taken), () => api.takeLabels(storeId, taken))
   const move = (code: string, to: Category) => void change((q) => moveInQueue(q, code, category, to), () => api.moveLabels(storeId, code, category, to))
+  // Price updates, in a store with one list: everything joins that list, where the type is chosen as usual.
+  const addAllToList = () => void change((q) => queue.reduce((all, i) => moveInQueue(all, i.code, PRICE, ''), q), async () => { for (const i of queue) await api.moveLabels(storeId, i.code, PRICE, '') })
 
   const add = async (picked: { code: string; description: string }, qty: number) => {
-    const it = byCode.get(picked.code)
-    const line = { code: picked.code, description: picked.description, price: it?.price ?? null, barcode: it?.barcode, category }
+    const it = byCode.get(picked.code) ?? lookedUp.current.get(picked.code)
+    const line = { code: picked.code, description: picked.description, price: it ? priceOn(it, dayOf()) : null, barcode: it?.barcode, category: base } // today's price: the offer price when on offer
     if (draft) return setDraft((d) => d && { ...d, queue: addToQueue(d.queue, line, qty) })
     try {
       await api.queueLabel(storeId, { ...line, qty: Math.min(MAX_QTY, qty) })
@@ -127,10 +145,10 @@ export default function Labels({ stores, names }: { stores: StoreRow[]; names: R
     } catch (e) { trackError('label queue', e); toast.error('Could not add it. Check your connection and try again.'); return false }
   }
   // The card's answer. Locking keeps that type for the scans that follow.
-  const addPicked = async (qty: number, to: Category, lock: boolean) => {
+  const addPicked = async (qty: number, to: Sorted, lock: boolean) => {
     if (!picked) return false
     try {
-      await api.queueLabel(storeId, { code: picked.code, description: picked.description, price: picked.price ?? null, barcode: picked.barcode, qty, category: to })
+      await api.queueLabel(storeId, { code: picked.code, description: picked.description, price: priceOn(byCode.get(picked.code) ?? picked, dayOf()), barcode: picked.barcode, qty, category: to })
     } catch (e) { trackError('label queue', e); return false }
     if (lock && to !== '') { setSorting(false); setSettings((s) => ({ ...s, template: to, locked: true })) }
     setNote(`Added ${qty} to ${to === '' ? 'Sort later' : templateOf(to).name}: ${picked.description}`)
@@ -138,12 +156,36 @@ export default function Labels({ stores, names }: { stores: StoreRow[]; names: R
     waiting.retry()
     return true
   }
-  const changeTemplate = (id: TemplateId) => { setSorting(false); patch(split ? { template: id } : { template: id, startAt: 1 }) }
+  // An item staff type in themselves, for anything not on the system. Its number cannot be one the system has: that item is found by search.
+  const [own, setOwn] = useState<{ line?: QueueItem } | null>(null)
+  const saveOwn = async (v: OwnItem): Promise<string | void> => {
+    const line = own?.line
+    if (line?.code !== v.code) {
+      try {
+        const known = byCode.has(v.code) || (!DEMO && (await api.findItems(storeId, v.code, true)).some(({ item }) => item.code.toUpperCase() === v.code))
+        if (known) return `${v.code} is on the system. Find it in the search instead.`
+      } catch (e) { trackError('label queue', e); return 'Could not check that item number. Check your connection and try again.' }
+      if (line && queue.some((i) => i.code === v.code)) return `${v.code} is already waiting in this list.`
+    }
+    if (line) {
+      const p = { code: v.code, description: v.description, price: v.price }
+      void change((q) => q.map((i) => (i.code === line.code && categoryOf(i) === category ? { ...i, ...p } : i)), () => api.setQueuedLabel(storeId, line.code, p, category))
+    } else {
+      const added = { code: v.code, description: v.description, price: v.price, category: base, custom: true }
+      if (draft) setDraft((d) => d && { ...d, queue: addToQueue(d.queue, added, v.qty) })
+      else {
+        try { await api.queueLabel(storeId, { ...added, qty: v.qty }); waiting.retry() }
+        catch (e) { trackError('label queue', e); return 'Could not add it. Check your connection and try again.' }
+      }
+    }
+    setOwn(null)
+  }
+  const changeTemplate = (id: TemplateId) => { setSorting(false); setPricing(false); patch(split ? { template: id } : { template: id, startAt: 1 }) }
   const setLocked = (on: boolean) => { setNote(''); setSettings((s) => ({ ...s, locked: on })) }
   const clearAll = async () => {
-    if (!(await ask({ title: 'Clear the queue?', body: <p>The {total} {split ? `${onToSort ? 'unsorted' : t.name} ` : ''}{total === 1 ? 'label' : 'labels'} waiting will be removed{draft ? '' : ' on every device in this store'}.</p>, confirmLabel: 'Clear queue', danger: true }))) return
+    if (!(await ask({ title: 'Clear the queue?', body: <p>The {total} {onPrice ? 'price update ' : split ? `${onToSort ? 'unsorted' : t.name} ` : ''}{total === 1 ? 'label' : 'labels'} waiting will be removed{draft ? '' : ' on every device in this store'}.</p>, confirmLabel: 'Clear queue', danger: true }))) return
     void take(queue)
-    if (!onToSort) setStartAt(1)
+    if (!plain) setStartAt(1)
   }
 
   // Every print is kept so it can be seen, changed, printed again or deleted. Printing never waits on this: if it fails, the labels are already out.
@@ -218,7 +260,7 @@ export default function Labels({ stores, names }: { stores: StoreRow[]; names: R
       <div className="filters labelbar">
         {stores.length > 1 && (
           <label className="inline">Store
-            <select name="labelstore" value={storeId} onChange={(e) => { setStoreId(e.target.value); setDraft(null); setPicked(null); setNote(''); setSorting(false); try { localStorage.setItem(STORE_KEY, e.target.value) } catch { /* ignore */ } }}>
+            <select name="labelstore" value={storeId} onChange={(e) => { setStoreId(e.target.value); setDraft(null); setPicked(null); setNote(''); setSorting(false); setPricing(false); try { localStorage.setItem(STORE_KEY, e.target.value) } catch { /* ignore */ } }}>
               {stores.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
             </select>
           </label>
@@ -226,9 +268,10 @@ export default function Labels({ stores, names }: { stores: StoreRow[]; names: R
         <div className="segmented" role="group" aria-label="Label type">
           {TEMPLATES.map((x) => {
             const n = split ? labelCount(inCategory(shared ?? [], x.id)) : 0
-            return <button key={x.id} type="button" aria-pressed={!onToSort && view.template === x.id} onClick={() => changeTemplate(x.id)}>{x.name}{n > 0 && ` · ${n}`} <small>{x.hint}</small></button>
+            return <button key={x.id} type="button" aria-pressed={!plain && view.template === x.id} onClick={() => changeTemplate(x.id)}>{x.name}{n > 0 && ` · ${n}`} <small>{x.hint}</small></button>
           })}
-          {split && toSort > 0 && <button type="button" aria-pressed={onToSort} onClick={() => { setSorting(true); setLocked(false) }}>To sort · {toSort}</button>}
+          {split && toSort > 0 && <button type="button" aria-pressed={onToSort} onClick={() => { setSorting(true); setPricing(false); setLocked(false) }}>To sort · {toSort}</button>}
+          {!draft && priceUpdates > 0 && <button type="button" aria-pressed={onPrice} onClick={() => { setPricing(true); setSorting(false) }}>Price updates · {priceUpdates}</button>}
         </div>
         {t.clearance ? (
           <label className="inline">Usual discount %
@@ -244,18 +287,22 @@ export default function Labels({ stores, names }: { stores: StoreRow[]; names: R
       </div>
 
       {locked ? (
-        <p className="note" role="status">Scans go to <b>{t.name}</b>. Choose another type to swap. <button type="button" className="quiet" onClick={() => setLocked(false)}>Unlock</button></p>
-      ) : asking && !onToSort ? (
+        <p className="note" role="status">Scans go to <b>{templateOf(view.template).name}</b>. Choose another type to swap. <button type="button" className="quiet" onClick={() => setLocked(false)}>Unlock</button></p>
+      ) : asking && !plain ? (
         <p className="note">Each scan asks which label type. <button type="button" className="quiet" onClick={() => setLocked(true)}>Lock scans to {t.name}</button></p>
       ) : !separate && !draft && separated > 0 ? (
         <p className="note" role="status">{separated} {separated === 1 ? 'label is' : 'labels are'} waiting under a label type. Switch on Separate by label type to see {separated === 1 ? 'it' : 'them'}.</p>
       ) : null}
 
-      <ItemPicker scan onAdd={add} note={split ? note : undefined}
+      <ItemPicker scan onAdd={add} lookup={DEMO ? undefined : lookup} note={split ? note : undefined}
         onPick={asking ? (it) => { setPicked(it); setNote('') } : undefined}
         card={asking && picked ? <LabelCard key={picked.code} item={picked} onAdd={addPicked} onSkip={() => setPicked(null)} /> : undefined}
         bar={locked ? <LockBar locked={view.template} onSwap={changeTemplate} onUnlock={() => setLocked(false)} /> : undefined} />
       {asking && note && <p className="note" role="status">{note}</p>}
+      <div className="filters">
+        <button type="button" className="btn" disabled={!storeId} onClick={() => setOwn({})}>Add your own item</button>
+        <span className="muted">For anything that is not on the system.</span>
+      </div>
 
       {!draft && (shared === null || (!known && !prefs.failed)) ? (
         waiting.failed ? (
@@ -265,7 +312,8 @@ export default function Labels({ stores, names }: { stores: StoreRow[]; names: R
         <div className="state"><p>No {split ? `${t.name} ` : ''}labels waiting</p><p className="muted">Scan an item or search for it, give the number of labels, and add it.</p></div>
       ) : (
         <>
-          {onToSort ? <p className="note">Choose a type for each item under Move to.</p> : <div className="note" role="status">
+          {onPrice ? <p className="note">Sent by operations for a price change: the items your store has stock of. {split ? 'Choose a type for each item under Move to.' : 'Add them to your labels to print them.'}</p>
+            : onToSort ? <p className="note">Choose a type for each item under Move to.</p> : <div className="note" role="status">
             <p><b>{sheet.sheets === 1 ? 'Sheet 1' : `${sheet.sheets} sheets`}: {sheet.onLast} of {per} used on the last</b>
               {sheet.spaceLeft > 0 ? `. ${sheet.spaceLeft} ${sheet.spaceLeft === 1 ? 'space' : 'spaces'} left. Add ${sheet.spaceLeft === 1 ? 'one more' : `${sheet.spaceLeft} more`} to fill it.` : '. The sheet is full.'}</p>
             <div className="sheetmap" style={{ gridTemplateColumns: `repeat(${t.cols}, 1fr)` }} aria-hidden="true">
@@ -283,7 +331,7 @@ export default function Labels({ stores, names }: { stores: StoreRow[]; names: R
                   return (
                     <tr key={`${category}-${i.code}`}>
                       <td data-label="Item" className="num">{i.code}</td>
-                      <td data-label="Description">{i.description}{bad && <small className="bad"> {bad}</small>}</td>
+                      <td data-label="Description">{i.description}{i.custom && <small className="muted"> Own item</small>}{bad && <small className="bad"> {bad}</small>}</td>
                       <td data-label={t.clearance ? 'Was' : 'Price'} className="r num">{i.price !== null ? money(i.price) : '–'}</td>
                       {t.clearance && (
                         <>
@@ -295,12 +343,17 @@ export default function Labels({ stores, names }: { stores: StoreRow[]; names: R
                       {split && (
                         <td data-label="Move to">
                           <select name={`move-${i.code}`} aria-label={`Move ${i.code} to`} value={category} onChange={(e) => move(i.code, e.target.value as Category)}>
+                            {onPrice && <option value={PRICE}>Price updates</option>}
                             <option value="">To sort</option>
                             {TEMPLATES.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
                           </select>
                         </td>
                       )}
-                      <td className="rowactions"><button type="button" className="btn" onClick={() => void take([{ code: i.code, qty: MAX_QTY, category }])}>Remove</button></td>
+                      <td className="rowactions">
+                        {i.custom && <button type="button" className="btn" onClick={() => setOwn({ line: i })}>Edit</button>}
+                        {onPrice && !split && <button type="button" className="btn" onClick={() => move(i.code, '')}>Add to labels</button>}
+                        <button type="button" className="btn" onClick={() => void take([{ code: i.code, qty: MAX_QTY, category }])}>Remove</button>
+                      </td>
                     </tr>
                   )
                 })}
@@ -308,15 +361,16 @@ export default function Labels({ stores, names }: { stores: StoreRow[]; names: R
             </table>
           </div>
 
-          {!onToSort && <div className="filters">
+          {!plain && <div className="filters">
             <label className="inline">First label goes in position
               <input className="qty" name="startAt" inputMode="numeric" autoComplete="off" value={String(startAt)} onChange={(e) => setStartAt(Math.min(per, Math.max(1, Math.floor(Number(e.target.value.replace(/[^\d]/g, ''))) || 1)))} />
             </label>
             <span className="muted">of {per}. Use this to carry on with a sheet that is already part used.</span>
           </div>}
           <div className="actions">
-            {!onToSort && <button type="button" className="btn primary" onClick={printAll} disabled={total === 0}>Print {total} {total === 1 ? 'label' : 'labels'}</button>}
-            {!onToSort && sheet.spaceLeft > 0 && full.print.length > 0 && <button type="button" className="btn" onClick={printFull}>Print full sheets only ({full.print.length})</button>}
+            {onPrice && !split && <button type="button" className="btn primary" onClick={addAllToList}>Add all to labels</button>}
+            {!plain && <button type="button" className="btn primary" onClick={printAll} disabled={total === 0}>Print {total} {total === 1 ? 'label' : 'labels'}</button>}
+            {!plain && sheet.spaceLeft > 0 && full.print.length > 0 && <button type="button" className="btn" onClick={printFull}>Print full sheets only ({full.print.length})</button>}
             <button type="button" className="btn danger" onClick={clearAll}>Clear queue</button>
           </div>
         </>
@@ -351,6 +405,7 @@ export default function Labels({ stores, names }: { stores: StoreRow[]; names: R
           </div>
         )}
       </section>
+      {own && <CustomLabelDialog key={own.line?.code ?? ''} line={own.line} onSave={saveOwn} onClose={() => setOwn(null)} />}
       {confirmDialog}
     </>
   )

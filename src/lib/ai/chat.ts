@@ -11,13 +11,15 @@ export type GeorgeEvent =
   | { type: 'token'; text: string }
   | { type: 'tool_start'; tool: string }
   | { type: 'no_answer' }
-  | { type: 'tool_end'; tool: string; result: { row_count: number; as_of: string | null; rows?: unknown[]; draft?: DraftMeta; reminder?: { text: string; due_at: string; label: string }; report?: { title: string; comparable: boolean; follow: { label: string; question: string }[] } } }
+  | { type: 'tool_end'; tool: string; result: { evidence?: import('./scope').EvidenceIn; row_count: number; as_of: string | null; rows?: unknown[]; draft?: DraftMeta; drafts?: DraftMeta[]; reminder?: { text: string; due_at: string; label: string; action?: { id: string; hash: string; version: number; expires_at: string } }; report?: { title: string; comparable: boolean; follow: { label: string; question: string }[] } } }
   | { type: 'guardrail_block'; layer: string; reason: string }
   | { type: 'breakpoint'; reason: string }
   | { type: 'sources'; items: Source[] }
   | { type: 'confidence'; value: number; level: 'high' | 'medium' | 'low'; reasons: string[] }
   | { type: 'end'; degraded: boolean; model: string }
   | { type: 'chat'; chatId: string }
+  | { type: 'cancelled'; state: string } // the server stopped this request (cancelled or replaced): nothing of it was saved, shown or spoken after this
+  | { type: 'speech'; index: number; of: number; line: string; piece: string; check: boolean; audio?: string } // the answer's voice, made with the answer (only when asked for with `speak`)
   | { type: 'error'; message: string; category?: 'input' | 'permission' | 'tool' | 'provider' | 'config' | 'timeout' | 'internal'; code?: string; retryable?: boolean }
 
 /** Splits a text buffer into whole events plus whatever is left of a half-received one. */
@@ -54,12 +56,30 @@ export async function loadChips(api: GeorgeApi, f: typeof fetch = fetch, page?: 
   } catch { return null }
 }
 
+/**
+ * Tells the server to stop a request it may still be working on (its draft, its proposal, its voice). Fire and forget: the screen has already stopped waiting, and the server decides what is
+ * still possible and says what really happened (a request that had already finished is not pretended to be cancelled). Never throws.
+ */
+export async function cancelRequest(api: GeorgeApi, requestId: string, f: typeof fetch = fetch): Promise<{ state: string; withdrawn: number; acted: number } | null> {
+  try {
+    const h = await headers(api)
+    if (!h) return null
+    const r = await f(api.url, { method: 'POST', headers: h, body: JSON.stringify({ cancel_request: requestId }), keepalive: true })
+    return r.ok ? ((await r.json()) as { state: string; withdrawn: number; acted: number }) : null
+  } catch { return null }
+}
+
 /** Streams one answer. Throws only for a failed request; guardrail and error events arrive as events. */
-export async function ask(api: GeorgeApi, message: string, onEvent: (e: GeorgeEvent) => void, signal?: AbortSignal, f: typeof fetch = fetch, image?: string, chatId?: string, page?: string, screen?: { storeId?: string; vendor?: string; changed?: boolean }): Promise<void> {
+export async function ask(api: GeorgeApi, message: string, onEvent: (e: GeorgeEvent) => void, signal?: AbortSignal, f: typeof fetch = fetch, image?: string, chatId?: string, page?: string, screen?: { storeId?: string; vendor?: string; changed?: boolean }, speak?: { voice: string; turn: number }): Promise<void> {
   const h = await headers(api)
   if (!h) throw new Error('Please sign in again.')
+  // Every request has its own id. When the screen stops waiting for it (a correction, a cancel, closing), the server is told to stop it too, so it cannot save a draft or speak an answer nobody wants.
+  const requestId = typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : ''
+  const onAbort = () => { if (requestId) void cancelRequest(api, requestId, f) }
+  if (requestId && signal) { if (signal.aborted) onAbort(); else signal.addEventListener('abort', onAbort, { once: true }) }
+  try {
   // Only the chat's id travels: the server reads the earlier questions itself, from the person's own stored chat.
-  const r = await f(api.url, { method: 'POST', headers: h, body: JSON.stringify({ message, ...(image ? { image } : {}), ...(chatId ? { chat_id: chatId } : {}), ...(page ? { page } : {}), ...(screen?.storeId ? { store_id: screen.storeId, ...(screen.changed ? { screen_changed: true } : {}) } : {}), ...(screen?.vendor ? { vendor_no: screen.vendor } : {}) }), signal })
+  const r = await f(api.url, { method: 'POST', headers: h, body: JSON.stringify({ message, ...(requestId ? { request_id: requestId } : {}), ...(image ? { image } : {}), ...(chatId ? { chat_id: chatId } : {}), ...(page ? { page } : {}), ...(screen?.storeId ? { store_id: screen.storeId, ...(screen.changed ? { screen_changed: true } : {}) } : {}), ...(screen?.vendor ? { vendor_no: screen.vendor } : {}), ...(speak ? { speak } : {}) }), signal })
   if (!r.ok || !r.body) throw new Error(r.status === 429 ? 'Too many questions. Wait a moment.' : r.status === 503 ? await photoMessage(r) : r.status === 403 ? 'George is not switched on for you.' : 'George could not answer. Please try again.')
   const reader = r.body.getReader(); const dec = new TextDecoder(); let buf = ''
   for (;;) {
@@ -69,6 +89,10 @@ export async function ask(api: GeorgeApi, message: string, onEvent: (e: GeorgeEv
     const { events, rest } = parseSse(buf); buf = rest
     events.forEach(onEvent)
   }
+  // The connection closed: an event that was whole but not followed by its blank line (or half a character still held by the decoder) is still an event.
+  buf += dec.decode()
+  if (buf.trim()) parseSse(`${buf}\n\n`).events.forEach(onEvent)
+  } finally { signal?.removeEventListener('abort', onAbort) }
 }
 
 /** Saves a thumbs rating as the signed-in person (Row Level Security ties the row to them). Returns false when it could not be saved. */

@@ -52,6 +52,7 @@ const data: Record<string, Row[]> = {
     { id: 'q1', store_id: A, doc_type: 'Quote', doc_number: 'QUO-ALP-1042', status: 'open', total_cents: 125050, due_date: null, created_at: `${daysAgo(10)}T01:00:00Z`, fulfilment: null, customer_name: 'Pat Smith', customer_email: 'pat@example.com', valid_until: daysAgo(-5), lines: [{ code: 'TAN040', qty: '2' }, { code: 'ANA0001', qty: '' }] },
     { id: 'q2', store_id: A, doc_type: 'Quote', doc_number: 'QUO-ALP-1040', status: 'open', total_cents: 50000, due_date: null, created_at: `${daysAgo(40)}T01:00:00Z`, fulfilment: null, customer_name: 'Lee Jones', valid_until: daysAgo(5), lines: [] },
     { id: 'i1', store_id: A, doc_type: 'Tax Invoice', doc_number: 'INV-ALP-1043', status: 'part_paid', total_cents: 80000, due_date: daysAgo(3), created_at: `${daysAgo(20)}T01:00:00Z`, fulfilment: null, customer_name: 'Sam Wu', valid_until: '', lines: [] },
+    { id: 'i2', store_id: A, doc_type: 'Tax Invoice', doc_number: 'INV-ALP-1046', status: 'open', total_cents: 64000, due_date: daysAgo(9), created_at: `${daysAgo(30)}T01:00:00Z`, fulfilment: null, archived_at: `${daysAgo(1)}T01:00:00Z`, customer_name: 'Archie Vee', valid_until: '', lines: [] }, // archived (123): in no list or total
     { id: 'c1', store_id: A, doc_type: 'Customer Order', doc_number: 'ORD-ALP-1044', status: 'open', total_cents: 30000, due_date: null, created_at: `${daysAgo(2)}T01:00:00Z`, fulfilment: 'to_order', customer_name: 'Kim Ho', valid_until: '', lines: [] },
     { id: 'm1', store_id: A, doc_type: 'Measurements', doc_number: 'MEA-ALP-1045', status: 'open', total_cents: 0, due_date: null, created_at: iso, fulfilment: null, customer_name: 'Zed', valid_until: '', lines: [] },
     { id: 'b1', store_id: B, doc_type: 'Quote', doc_number: 'QUO-BRV-1042', status: 'open', total_cents: 99999900, due_date: null, created_at: iso, fulfilment: null, customer_name: 'Other Store Customer', valid_until: '', lines: [{ code: 'SECRETB', qty: '9' }] },
@@ -153,13 +154,18 @@ describe('Quote supporter tools', () => {
     expect((byName.r.rows as Row[]).map((x) => x.doc_number)).toEqual(['QUO-ALP-1042'])
     expect(JSON.stringify(byName.shown)).not.toMatch(/Smith|Pat/)
   })
+  it('an archived invoice is in no search, count or total', async () => {
+    expect(JSON.stringify((await run('find_quotes')).r)).not.toContain('INV-ALP-1046')
+    expect(JSON.stringify((await run('find_quotes', { doc_type: 'Tax Invoice', status: 'open' })).r)).not.toContain('INV-ALP-1046')
+    expect((await run('quote_summary')).r.summary).toMatchObject({ invoices_unpaid: 1, invoices_overdue: 1 })
+  })
   it('quote_summary: counts and values worked out by code', async () => {
     const { r } = await run('quote_summary')
     expect(r.summary).toEqual({ quotes_open: 2, quotes_open_value: 1750.5, quotes_expired: 1, invoices_unpaid: 1, invoices_unpaid_balance: 500, invoices_overdue: 1, invoices_overdue_balance: 500, customer_orders_to_order: 1 })
   })
   it('check_quote_stock: each line against the store stock now, as a snapshot', async () => {
     const { r, t, shown } = await run('check_quote_stock', { doc_number: '1042' })
-    expect((r.rows as Row[]).map((x) => `${x.item_code}:${x.needed}/${x.actual_stock}:${x.enough}`)).toEqual(['TAN040:2/3:true', 'ANA0001:1/0:false'])
+    expect((r.rows as Row[]).map((x) => `${x.item_code}:${x.needed}/${x.actual_stock}:${x.enough}`)).toEqual(['TAN040:2/5:true', 'ANA0001:1/0:false'])
     expect(r.summary).toEqual({ lines: 2, short_lines: 1, unknown_lines: 0 })
     expect(JSON.stringify(r)).not.toContain('999') // the other store's stock
     expect(checkOutput(t.template!(shown), { results: [shown], question: 'x', otherStores: [], session: sess, relevance: false, caution: true }).ok).toBe(true)

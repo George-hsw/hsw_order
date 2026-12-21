@@ -44,7 +44,7 @@ describe('what is left of the sheet', () => {
   })
 })
 
-describe('Copy for NAV (transfer)', () => {
+describe('Copy for LS (transfer)', () => {
   it('writes the item number and accepted quantity, in item order, leaving out zeros', () => {
     expect(transferNavText([line('a', 'B2', 5, 3), line('a', 'A1', 4, 4), line('a', 'C3', 6, 0)])).toBe('A1\t4\nB2\t3')
   })
@@ -54,7 +54,7 @@ describe('Copy for NAV (transfer)', () => {
   })
 })
 
-describe('the stock adjustment a store pastes into NAV', () => {
+describe('the stock adjustment a store pastes into LS', () => {
   const date = new Date(2026, 10, 17)
   const ln = (code: string, qty_requested: number, qty_accepted: number | null = null, description = 'Box') => ({ item_code: code, description, qty_requested, qty_accepted })
   it('uses the stock take journal columns, with a positive quantity and no reason code', () => {
@@ -69,7 +69,7 @@ describe('the stock adjustment a store pastes into NAV', () => {
 
 describe('what a store sees for a request', () => {
   it('to copy, then copied, then done', () => {
-    expect(storeStatus({ status: 'sent', copied_at: null }).label).toBe('To copy into NAV')
+    expect(storeStatus({ status: 'sent', copied_at: null }).label).toBe('To copy into LS')
     expect(storeStatus({ status: 'accepted', copied_at: '2026-11-17' }).label).toBe('Copied, to mark done')
     expect(storeStatus({ status: 'received', copied_at: '2026-11-17' }).label).toBe('Done')
   })

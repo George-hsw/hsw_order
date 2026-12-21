@@ -4,7 +4,7 @@ import type { ItemRow, OrderLine } from './../supabase'
 import { noOrderReason } from '../vendorRules'
 
 export interface DraftLine { item_code: string; description: string; vendor_no: string; division: string; qty: number; unit_cost?: number; why: string; rules: string[] }
-export interface DraftMeta { id: string; kind: 'order'; store_id: string; vendor_no: string; skipped: number; tags: string[] }
+export interface DraftMeta { id: string; kind: 'order'; store_id: string; vendor_no: string; skipped: number; tags: string[]; /** the recorded proposal behind this draft (migration 128); absent on an older server */ action?: { id: string; hash: string; version: number; expires_at: string } }
 /** What the person chose on the card: a line is added only if it is ticked and has a whole quantity above 0. */
 export interface Choice { line: DraftLine; keep: boolean; qty: number }
 

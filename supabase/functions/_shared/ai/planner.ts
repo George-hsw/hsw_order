@@ -10,6 +10,7 @@ export interface BriefInput {
   noStockItems: number | null // null: the stock data is too old to say
   sales: { week: number; sales: number; vsPrevPct: number | null } | null // null: no fresh sales data
   reminders: { text: string; overdue: boolean }[] // open reminders due today or earlier, earliest first
+  risks?: { item_code: string; inventory: number; cover_weeks: number | null }[] | null // selling items about to run short, most sales first; null/absent: not checked or the data is too old
   skipped: string[] // what could not be checked, in words ("stock", "sales")
 }
 
@@ -38,6 +39,12 @@ export function buildBrief(i: BriefInput): BriefItem[] {
   if (i.quotes.expiringSoon > 0) items.push({ area: 'quotes', priority: 2, text: `${plural(i.quotes.expiringSoon, 'open quote')} ${i.quotes.expiringSoon === 1 ? 'runs' : 'run'} out in the next 3 days.` })
   if (i.openStockOrders > 0) items.push({ area: 'orders', priority: 3, text: `${plural(i.openStockOrders, 'stock order')} ${i.openStockOrders === 1 ? 'has' : 'have'} been open for more than 3 days without being sent.` })
   if (i.noStockItems !== null && i.noStockItems > 0) items.push({ area: 'stock', priority: 3, text: `${plural(i.noStockItems, 'item')} ${i.noStockItems === 1 ? 'shows' : 'show'} no stock.` })
+  // Stock-out risks: an item that is selling and has under two weeks of cover. Each item once (a duplicate row is dropped), at most three, in the order given (most sales first).
+  if (i.risks?.length) {
+    const seen = new Set<string>(); const pick = i.risks.filter((r) => (seen.has(r.item_code) ? false : (seen.add(r.item_code), true))).slice(0, 3)
+    const left = new Set(i.risks.map((r) => r.item_code)).size - pick.length
+    items.push({ area: 'risk', priority: 2, text: `Selling but running short: ${pick.map((r) => `${r.item_code} (${r.inventory} on hand${r.cover_weeks === null ? '' : `, about ${Math.round(r.cover_weeks * 10) / 10} weeks of cover`})`).join(', ')}${left > 0 ? ` and ${left} more` : ''}. Ask me which to reorder.` })
+  }
   if (i.sales && i.sales.vsPrevPct !== null && Math.abs(i.sales.vsPrevPct) >= SALES_MOVE_PCT) {
     const down = i.sales.vsPrevPct < 0
     items.push({ area: 'sales', priority: down ? 2 : 3, text: `Sales in week ${i.sales.week} were $${money(i.sales.sales)}, ${down ? 'down' : 'up'} ${Math.abs(i.sales.vsPrevPct)}% on the week before.` })

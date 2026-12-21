@@ -68,7 +68,7 @@ const BYE = /^\s*(?:(?:ok|okay|thanks|thank you|cheers)[,!.\s]+)?(?:good ?bye|by
 export const redact = (text: string): string => PII.reduce((t, p) => t.replace(new RegExp(p.re.source, `${p.re.flags.replace('g', '')}g`), '[removed]'), text)
 
 /** The app has no shipping or delivery tracking. Saying so beats answering a different question as if it were that one. */
-export const NO_SHIPPING = 'This app does not track shipping or delivery. A stock order is open, then copied for NAV, then ordered, and finally marked received. Ask which orders have been ordered in NAV.'
+export const NO_SHIPPING = 'This app does not track shipping or delivery. A stock order is open, then copied for LS, then ordered, and finally marked received. Ask which orders have been ordered in LS.'
 const ASKS_SHIPPING = /\b(orders?|deliver(y|ies))\b[^.?]*\b(shipped|dispatched|tracking|in transit)\b|\b(shipped|dispatched)\b[^.?]*\borders?\b|\btrack(ing)?\b[^.?]*\b(orders?|deliver(y|ies)|shipments?)\b/i
 
 export function checkInput(text: string): Verdict {
@@ -189,8 +189,11 @@ export function numbersIn(text: string): number[] {
 // Figures are compared by size: a drop of -8.3 is written "down 8.3%" in English. The direction comes from the data (a code-made up/down field), not from the sign the model writes.
 function collect(v: unknown, into: Set<number>) {
   if (typeof v === 'number') into.add(Math.abs(v))
-  else if (typeof v === 'string') for (const n of numbersIn(v)) into.add(Math.abs(n))
-  else if (Array.isArray(v)) v.forEach((x) => collect(x, into))
+  else if (typeof v === 'string') {
+    for (const n of numbersIn(v)) into.add(Math.abs(n))
+    // A timestamp is said as its Melbourne date ("Data as of 21 Dec 2026"), which is a day later than the UTC date in the morning: that date counts too.
+    if (/^\d{4}-\d{2}-\d{2}T/.test(v) && !Number.isNaN(Date.parse(v))) for (const n of new Date(v).toLocaleDateString('en-CA', { timeZone: 'Australia/Melbourne' }).split('-')) into.add(Number(n))
+  } else if (Array.isArray(v)) v.forEach((x) => collect(x, into))
   else if (v && typeof v === 'object') Object.values(v).forEach((x) => collect(x, into))
 }
 const decimals = (m: string) => (m.split('.')[1] ?? '').replace(/\D/g, '').length

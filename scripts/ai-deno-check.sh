@@ -8,7 +8,7 @@ export MSYS_NO_PATHCONV=1
 ROOT="$(pwd -W 2>/dev/null || pwd)"
 docker run --rm -v "$ROOT:/app" -w /app -e DENO_DIR=/tmp/deno -e NO_COLOR=1 denoland/deno:alpine sh -c '
   set -e
-  deno check supabase/functions/ai-chat/index.ts supabase/functions/ai-ingest/index.ts supabase/functions/ai-worker/index.ts
+  deno check supabase/functions/ai-chat/index.ts supabase/functions/ai-ingest/index.ts supabase/functions/ai-worker/index.ts supabase/functions/send-push/index.ts
   echo "type-check ok"
   export SUPABASE_URL=http://127.0.0.1:9 SUPABASE_ANON_KEY=anon SUPABASE_SERVICE_ROLE_KEY=svc AI_WORKER_SECRET=right-secret
   cat > /tmp/probe.ts <<"PROBE"

@@ -52,7 +52,7 @@ export function planOrder(items: Candidate[], o: { weeks: number; storeTags: str
   for (const c of items) {
     const soldWeeks = c.series.filter((x) => x > 0).length
     const adj = adjustWeeks(o.weeks, { storeTags: o.storeTags, themes: c.themes, month: o.month, soldWeeks }, rules)
-    const s: Suggestion = suggestLine({ series: c.series, storeUnits: c.storeUnits, inventory: c.inventory, onOrder: c.onOrder, transferIn: c.transferIn, inOrder: c.inOrder, waiting: c.waiting, moq: c.moq, weeks: adj.weeks, safetyZ: o.safetyZ })
+    const s: Suggestion = suggestLine({ series: c.series, inventory: c.inventory, onOrder: c.onOrder, transferIn: c.transferIn, inOrder: c.inOrder, waiting: c.waiting, moq: c.moq, weeks: adj.weeks, safetyZ: o.safetyZ })
     if (!s.fill || s.qty <= 0) continue // nothing needed, or left for the person to decide (the same line the Order screen draws)
     const rulesText = adj.applied.map((a) => a.because)
     out.push({ item_code: c.item_code, description: c.description, vendor_no: c.vendor_no, division: c.division, qty: s.qty, unit_cost: c.unitCost, why: [s.why, ...rulesText].join(' '), rules: rulesText, adjusted: adj.pct !== 0 })

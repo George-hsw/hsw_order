@@ -3,6 +3,7 @@
 // from the price list, and nothing is saved until the person taps Save on the review card.
 import { findByScan, indexBarcodes, indexItems, searchItems } from '../items'
 import { MAX_LINES, compute, emptyLine, emptyQuote, money, type DocType, type Item, type QuoteInput, type Settings, type Store } from '../quote'
+import { dayOf, offerOn, priceOn } from '../offers'
 
 export type Step = 'type' | 'store' | 'name' | 'phone' | 'email' | 'address' | 'item' | 'pick' | 'qty' | 'delivery' | 'install' | 'review' | 'cancelled'
 
@@ -99,7 +100,10 @@ function addLine(q: QuoteInput, item: Item, qty: number): QuoteInput | null {
   return { ...q, lines: q.lines.map((l, i) => (i === free ? { ...emptyLine(), code: item.code, qty: String(qty) } : l)) }
 }
 
-const itemLabel = (i: Item) => `${i.code} ${i.description}${i.price ? `, $${i.price.toFixed(2)}` : ''}`
+const itemLabel = (i: Item) => {
+  const p = priceOn(i, dayOf())
+  return `${i.code} ${i.description}${p ? `, $${p.toFixed(2)}` : ''}${offerOn(i.offers, dayOf()) ? ' on offer' : ''}`
+}
 
 /** One thing the person typed or tapped. */
 export function answerFlow(flow: Flow, input: string, ctx: QuoteContext): Reply {

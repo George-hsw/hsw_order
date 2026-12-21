@@ -1,5 +1,5 @@
 // Which items a store may order, by the item's NAV status code. A supplier with its own list is keyed by the 3-letter HSW supplier code
-// a vendor number starts with (the same key as mov.ts), so MYHO001 belongs to MYH.
+// a vendor number starts with, so MYHO001 belongs to MYH.
 // The database applies the same rule to Needs ordering, the bell and Alex's draft orders (migration 082): change both together.
 
 export const ORDER_STATUSES = ['ACTIVE', 'NEW', 'TOS']

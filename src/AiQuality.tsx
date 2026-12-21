@@ -4,6 +4,7 @@ import OrderRules from './OrderRules'
 import SafetyStock from './SafetyStock'
 import Procedures from './Procedures'
 import AiTone from './AiTone'
+import AiUnderstand from './AiUnderstand'
 import Loading from './Loading'
 import LoadError from './LoadError'
 import { ChartCard, ColumnChart, Legend, StatTile } from './Charts'
@@ -219,7 +220,7 @@ export default function AiQuality({ onBack }: { onBack: () => void }) {
       )}
       </div>
       <div role="tabpanel" id="aipane-settings" aria-labelledby="aitab-settings" hidden={pane !== 'settings'}>
-        <div className="viz-stack"><Procedures /><AiTone /><OrderRules /><SafetyStock /><ProductSizes /></div>
+        <div className="viz-stack"><Procedures /><AiTone /><AiUnderstand /><OrderRules /><SafetyStock /><ProductSizes /></div>
       </div>
     </section>
   )

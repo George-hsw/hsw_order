@@ -1,0 +1,309 @@
+{
+  "at": "2026-12-18T06:17:16.279Z",
+  "stores": 30,
+  "users": 150,
+  "requests_per_level": 300,
+  "db_calls_per_question": {
+    "My reminders": {
+      "total_calls": 21,
+      "by_call": {
+        "GET /ai_settings": 4,
+        "POST /ai_audit": 2,
+        "POST /rpc/ai_ok": 1,
+        "GET /app_users": 1,
+        "POST /rpc/is_owner": 1,
+        "GET /store_members": 1,
+        "GET /ai_notes": 1,
+        "POST /rpc/ai_rate_take": 1,
+        "GET /ai_models": 1,
+        "GET /ai_agents": 1,
+        "POST /rpc/ai_usage": 1,
+        "POST /rpc/ai_other_store_names": 1,
+        "POST /rpc/ai_data_version": 1,
+        "GET /ai_reminders": 1,
+        "POST /rpc/ai_session_append": 1,
+        "POST /ai_traces": 1,
+        "POST /ai_spans": 1
+      }
+    },
+    "Items with less than two weeks of stock": {
+      "total_calls": 36,
+      "by_call": {
+        "GET /sales_item_week": 13,
+        "GET /ai_settings": 4,
+        "POST /ai_audit": 2,
+        "POST /rpc/ai_ok": 1,
+        "GET /app_users": 1,
+        "POST /rpc/is_owner": 1,
+        "GET /store_members": 1,
+        "GET /ai_notes": 1,
+        "POST /rpc/ai_rate_take": 1,
+        "GET /ai_models": 1,
+        "GET /ai_agents": 1,
+        "POST /rpc/ai_usage": 1,
+        "POST /rpc/ai_other_store_names": 1,
+        "POST /rpc/ai_data_version": 1,
+        "GET /sales_weeks": 1,
+        "GET /sync_runs": 1,
+        "POST /rpc/ai_item_assortment": 1,
+        "POST /rpc/ai_session_append": 1,
+        "POST /ai_traces": 1,
+        "POST /ai_spans": 1
+      }
+    },
+    "What are the sales of items starting with ELF over the last 8 weeks?": {
+      "total_calls": 30,
+      "by_call": {
+        "GET /sales_item_week": 8,
+        "GET /ai_settings": 4,
+        "POST /ai_audit": 2,
+        "POST /rpc/ai_ok": 1,
+        "GET /app_users": 1,
+        "POST /rpc/is_owner": 1,
+        "GET /store_members": 1,
+        "GET /ai_notes": 1,
+        "POST /rpc/ai_rate_take": 1,
+        "GET /ai_models": 1,
+        "GET /ai_agents": 1,
+        "POST /rpc/ai_usage": 1,
+        "POST /rpc/ai_other_store_names": 1,
+        "POST /rpc/ai_data_version": 1,
+        "GET /sales_weeks": 1,
+        "POST /rpc/ai_item_sales_filtered": 1,
+        "POST /rpc/ai_session_append": 1,
+        "POST /ai_traces": 1,
+        "POST /ai_spans": 1
+      }
+    },
+    "Sales of items starting with ABC over the last 8 weeks with fewer than 25 on hand": {
+      "total_calls": 31,
+      "by_call": {
+        "GET /sales_item_week": 8,
+        "GET /ai_settings": 4,
+        "POST /ai_audit": 2,
+        "POST /rpc/ai_ok": 1,
+        "GET /app_users": 1,
+        "POST /rpc/is_owner": 1,
+        "GET /store_members": 1,
+        "GET /ai_notes": 1,
+        "POST /rpc/ai_rate_take": 1,
+        "GET /ai_models": 1,
+        "GET /ai_agents": 1,
+        "POST /rpc/ai_usage": 1,
+        "POST /rpc/ai_other_store_names": 1,
+        "POST /rpc/ai_data_version": 1,
+        "GET /sales_weeks": 1,
+        "GET /sync_runs": 1,
+        "POST /rpc/ai_item_sales_filtered": 1,
+        "POST /rpc/ai_session_append": 1,
+        "POST /ai_traces": 1,
+        "POST /ai_spans": 1
+      }
+    },
+    "Chart of weekly sales by category": {
+      "total_calls": 33,
+      "by_call": {
+        "GET /sales_item_week": 8,
+        "GET /ai_settings": 4,
+        "GET /sales_weeks": 2,
+        "POST /ai_audit": 2,
+        "POST /rpc/ai_ok": 1,
+        "GET /app_users": 1,
+        "POST /rpc/is_owner": 1,
+        "GET /store_members": 1,
+        "GET /ai_notes": 1,
+        "POST /rpc/ai_rate_take": 1,
+        "GET /ai_models": 1,
+        "GET /ai_agents": 1,
+        "POST /rpc/ai_usage": 1,
+        "POST /rpc/ai_other_store_names": 1,
+        "POST /rpc/ai_data_version": 1,
+        "POST /rpc/ai_resolve_term": 1,
+        "POST /rpc/ai_sales_series": 1,
+        "POST /rpc/ai_item_sales_filtered": 1,
+        "POST /rpc/ai_session_append": 1,
+        "POST /ai_traces": 1,
+        "POST /ai_spans": 1
+      }
+    }
+  },
+  "note": "Synthetic: local stand-in backend, instant provider stub, one machine shared with the load generator. Not a production capacity claim.",
+  "results": [
+    {
+      "concurrency": 10,
+      "requests": 300,
+      "seconds": 16.8,
+      "throughput_rps": 17.9,
+      "errors": 0,
+      "timeouts": 0,
+      "error_rate_pct": 0,
+      "wrong_answers": 0,
+      "wrong_by_question_and_role": [],
+      "cross_store_leaks": 0,
+      "ms": {
+        "all": {
+          "p50": 515.5,
+          "p95": 931.4,
+          "p99": 1095.2,
+          "max": 1206.1
+        },
+        "simple": {
+          "p50": 497.9,
+          "p95": 792.1,
+          "p99": 1017
+        },
+        "complex": {
+          "p50": 528.1,
+          "p95": 988.4,
+          "p99": 1125.5
+        }
+      },
+      "db": {
+        "transactions": 8583,
+        "buffer_hit_pct": 100,
+        "rows_read": 622402,
+        "connections_peak": 17
+      },
+      "resources": {
+        "stand_in_backend_rss_mb": 280,
+        "stand_in_backend_cpu_s": 12.1,
+        "postgres_cpu_peak_pct": 399.24,
+        "postgrest_cpu_peak_pct": 389.02
+      }
+    },
+    {
+      "concurrency": 25,
+      "requests": 300,
+      "seconds": 22,
+      "throughput_rps": 13.6,
+      "errors": 0,
+      "timeouts": 0,
+      "error_rate_pct": 0,
+      "wrong_answers": 0,
+      "wrong_by_question_and_role": [],
+      "cross_store_leaks": 0,
+      "ms": {
+        "all": {
+          "p50": 1791.9,
+          "p95": 2322.7,
+          "p99": 2606.9,
+          "max": 2882.7
+        },
+        "simple": {
+          "p50": 1724.9,
+          "p95": 2251.3,
+          "p99": 2358.6
+        },
+        "complex": {
+          "p50": 1832.4,
+          "p95": 2469.3,
+          "p99": 2782.9
+        }
+      },
+      "db": {
+        "transactions": 8849,
+        "buffer_hit_pct": 100,
+        "rows_read": 2609036,
+        "connections_peak": 17
+      },
+      "resources": {
+        "stand_in_backend_rss_mb": 340,
+        "stand_in_backend_cpu_s": 10.1,
+        "postgres_cpu_peak_pct": 340.52,
+        "postgrest_cpu_peak_pct": 744.18
+      }
+    },
+    {
+      "concurrency": 50,
+      "requests": 300,
+      "seconds": 27,
+      "throughput_rps": 11.1,
+      "errors": 0,
+      "timeouts": 0,
+      "error_rate_pct": 0,
+      "wrong_answers": 0,
+      "wrong_by_question_and_role": [],
+      "cross_store_leaks": 0,
+      "ms": {
+        "all": {
+          "p50": 4304.8,
+          "p95": 5751.5,
+          "p99": 6424.8,
+          "max": 6641.6
+        },
+        "simple": {
+          "p50": 3970.7,
+          "p95": 5503.8,
+          "p99": 6247.1
+        },
+        "complex": {
+          "p50": 4482.2,
+          "p95": 5856.4,
+          "p99": 6538.6
+        }
+      },
+      "db": {
+        "transactions": 8822,
+        "buffer_hit_pct": 100,
+        "rows_read": 11037950,
+        "connections_peak": 17
+      },
+      "resources": {
+        "stand_in_backend_rss_mb": 341,
+        "stand_in_backend_cpu_s": 9.5,
+        "postgres_cpu_peak_pct": 404.35,
+        "postgrest_cpu_peak_pct": 833.42
+      }
+    },
+    {
+      "concurrency": 100,
+      "requests": 300,
+      "seconds": 25.1,
+      "throughput_rps": 12,
+      "errors": 0,
+      "timeouts": 0,
+      "error_rate_pct": 0,
+      "wrong_answers": 0,
+      "wrong_by_question_and_role": [],
+      "cross_store_leaks": 0,
+      "ms": {
+        "all": {
+          "p50": 7908.1,
+          "p95": 9427.5,
+          "p99": 10383.5,
+          "max": 11130.8
+        },
+        "simple": {
+          "p50": 7514.8,
+          "p95": 8903,
+          "p99": 9472.3
+        },
+        "complex": {
+          "p50": 8196,
+          "p95": 9692.4,
+          "p99": 10616.9
+        }
+      },
+      "db": {
+        "transactions": 8786,
+        "buffer_hit_pct": 100,
+        "rows_read": 11655978,
+        "connections_peak": 17
+      },
+      "resources": {
+        "stand_in_backend_rss_mb": 358,
+        "stand_in_backend_cpu_s": 9.5,
+        "postgres_cpu_peak_pct": 393.93,
+        "postgrest_cpu_peak_pct": 693.9
+      }
+    }
+  ],
+  "server_side_traces": {
+    "traces": 1206,
+    "avg_total_ms": 1314,
+    "avg_tool_ms": 888,
+    "avg_model_ms_mocked": 0,
+    "p95_total_ms": 4170,
+    "p95_tool_ms": 3049
+  }
+}

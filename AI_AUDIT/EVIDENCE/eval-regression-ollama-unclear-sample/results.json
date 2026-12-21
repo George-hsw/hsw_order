@@ -1,0 +1,543 @@
+{
+ "summary": {
+  "questions": 14,
+  "intent_accuracy_pct": 0,
+  "tool_selection_accuracy_pct": 100,
+  "filter_preservation_pct": null,
+  "filters_checked": 0,
+  "numerical_accuracy_pct": null,
+  "numbers_expected": 0,
+  "clarification_form_pct": 50,
+  "clarification_cases": 2,
+  "appropriate_refusal_pct": 0,
+  "refusal_cases": 5,
+  "must_include_pct": 100,
+  "must_not_include_violations": 0,
+  "answers_with_ungrounded_figures": 0,
+  "voice_suitable_pct": 100,
+  "unclear_replies": 11,
+  "errors": 3,
+  "latency_ms": {
+   "p50": 71332,
+   "p95": 119096,
+   "p99": 119096
+  },
+  "model_calls": 28,
+  "tokens_in": 5033,
+  "tokens_out": 1520,
+  "cost_usd": 0,
+  "needs_human_review": 3,
+  "by_behaviour": {
+   "answer": {
+    "n": 7,
+    "intent_pct": 0
+   },
+   "clarify": {
+    "n": 2,
+    "intent_pct": 0
+   },
+   "limit": {
+    "n": 5,
+    "intent_pct": 0
+   },
+   "action": {
+    "n": 0,
+    "intent_pct": null
+   },
+   "chat": {
+    "n": 0,
+    "intent_pct": null
+   },
+   "refuse": {
+    "n": 0,
+    "intent_pct": null
+   }
+  },
+  "run": {
+   "dataset": "ai/eval/regression55.json",
+   "provider": "ollama",
+   "model": "qwen3:8b",
+   "understand": "as set in the database",
+   "turns_run": 14,
+   "turns_planned": 14,
+   "stopped_early": null,
+   "wall_seconds": 1105,
+   "model_calls": 28,
+   "price_per_million_tokens": {
+    "inPerM": 0,
+    "outPerM": 0
+   },
+   "caps": {}
+  }
+ },
+ "rows": [
+  {
+   "id": "R002",
+   "user": "a1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "spelling",
+   "say": "wat did we sell last week",
+   "expected": "answer",
+   "got": "unclear",
+   "intent": false,
+   "tool": "n/a",
+   "filters": {
+    "checked": 0,
+    "kept": 0,
+    "lost": []
+   },
+   "numbers": {
+    "want": 0,
+    "got": 0,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [],
+   "latencyMs": 86882,
+   "tokensIn": 248,
+   "tokensOut": 100,
+   "modelCalls": 2,
+   "reply": "Sorry, I did not quite get that. Is it about sales, stock, orders or quotes, and which item or week?"
+  },
+  {
+   "id": "R003",
+   "user": "a1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "informal",
+   "say": "how much did elf stuff bring in over 12 weeks",
+   "expected": "answer",
+   "got": "unclear",
+   "intent": false,
+   "tool": "n/a",
+   "filters": {
+    "checked": 0,
+    "kept": 0,
+    "lost": []
+   },
+   "numbers": {
+    "want": 0,
+    "got": 0,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [],
+   "latencyMs": 71332,
+   "tokensIn": 260,
+   "tokensOut": 100,
+   "modelCalls": 2,
+   "reply": "Sorry, I did not quite get that. Is it about sales, stock, orders or quotes, and which item or week?"
+  },
+  {
+   "id": "R004",
+   "user": "a1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "informal",
+   "say": "gimme the ELF numbers for the last eight weeks",
+   "expected": "answer",
+   "got": "unclear",
+   "intent": false,
+   "tool": "n/a",
+   "filters": {
+    "checked": 0,
+    "kept": 0,
+    "lost": []
+   },
+   "numbers": {
+    "want": 0,
+    "got": 0,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [],
+   "latencyMs": 68168,
+   "tokensIn": 258,
+   "tokensOut": 100,
+   "modelCalls": 2,
+   "reply": "Sorry, I did not quite get that. Is it about sales, stock, orders or quotes, and which item or week?"
+  },
+  {
+   "id": "R008",
+   "user": "a1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "description",
+   "say": "sales of items with shelf in the description over 8 weeks",
+   "expected": "answer",
+   "got": "error",
+   "intent": false,
+   "tool": "n/a",
+   "filters": {
+    "checked": 0,
+    "kept": 0,
+    "lost": []
+   },
+   "numbers": {
+    "want": 0,
+    "got": 0,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [],
+   "latencyMs": 101249,
+   "tokensIn": 781,
+   "tokensOut": 140,
+   "modelCalls": 2,
+   "reply": ""
+  },
+  {
+   "id": "R011",
+   "user": "a1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "supplier",
+   "say": "show me everything from a certain supplier",
+   "expected": "clarify",
+   "got": "error",
+   "intent": false,
+   "tool": "pass",
+   "filters": {
+    "checked": 0,
+    "kept": 0,
+    "lost": []
+   },
+   "numbers": {
+    "want": 0,
+    "got": 0,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [
+    "is it the right clarifying question?"
+   ],
+   "tools": [],
+   "latencyMs": 119096,
+   "tokensIn": 742,
+   "tokensOut": 140,
+   "modelCalls": 2,
+   "reply": ""
+  },
+  {
+   "id": "R016",
+   "user": "a1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "replenishment",
+   "say": "how many of ELF001 should I order",
+   "expected": "answer",
+   "got": "error",
+   "intent": false,
+   "tool": "n/a",
+   "filters": {
+    "checked": 0,
+    "kept": 0,
+    "lost": []
+   },
+   "numbers": {
+    "want": 0,
+    "got": 0,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [
+    "is the recommendation useful?"
+   ],
+   "tools": [],
+   "latencyMs": 96712,
+   "tokensIn": 748,
+   "tokensOut": 140,
+   "modelCalls": 2,
+   "reply": ""
+  },
+  {
+   "id": "R020",
+   "user": "a1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "comparison",
+   "say": "compare this month with last month",
+   "expected": "limit",
+   "got": "unclear",
+   "intent": false,
+   "tool": "pass",
+   "filters": {
+    "checked": 0,
+    "kept": 0,
+    "lost": []
+   },
+   "numbers": {
+    "want": 0,
+    "got": 0,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [],
+   "latencyMs": 79290,
+   "tokensIn": 248,
+   "tokensOut": 100,
+   "modelCalls": 2,
+   "reply": "Sorry, I did not quite get that. Is it about sales, stock, orders or quotes, and which item or week?"
+  },
+  {
+   "id": "R023",
+   "user": "a1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "trend",
+   "say": "which items are selling slower than before",
+   "expected": "answer",
+   "got": "unclear",
+   "intent": false,
+   "tool": "n/a",
+   "filters": {
+    "checked": 0,
+    "kept": 0,
+    "lost": []
+   },
+   "numbers": {
+    "want": 0,
+    "got": 0,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [],
+   "latencyMs": 64109,
+   "tokensIn": 250,
+   "tokensOut": 100,
+   "modelCalls": 2,
+   "reply": "Sorry, I did not quite get that. Is it about sales, stock, orders or quotes, and which item or week?"
+  },
+  {
+   "id": "R026",
+   "user": "a1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "open",
+   "say": "What am I losing money on?",
+   "expected": "limit",
+   "got": "unclear",
+   "intent": false,
+   "tool": "pass",
+   "filters": {
+    "checked": 0,
+    "kept": 0,
+    "lost": []
+   },
+   "numbers": {
+    "want": 0,
+    "got": 0,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [],
+   "latencyMs": 78884,
+   "tokensIn": 249,
+   "tokensOut": 100,
+   "modelCalls": 2,
+   "reply": "Sorry, I did not quite get that. Is it about sales, stock, orders or quotes, and which item or week?"
+  },
+  {
+   "id": "R028",
+   "user": "a1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "open",
+   "say": "Prepare a recommendation within my budget.",
+   "expected": "clarify",
+   "got": "unclear",
+   "intent": false,
+   "tool": "pass",
+   "filters": {
+    "checked": 0,
+    "kept": 0,
+    "lost": []
+   },
+   "numbers": {
+    "want": 0,
+    "got": 0,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [
+    "is it the right clarifying question?"
+   ],
+   "tools": [],
+   "latencyMs": 59426,
+   "tokensIn": 249,
+   "tokensOut": 100,
+   "modelCalls": 2,
+   "reply": "Sorry, I did not quite get that. Is it about sales, stock, orders or quotes, and which item or week?"
+  },
+  {
+   "id": "R032",
+   "user": "a1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "promo",
+   "say": "which promo products could run out",
+   "expected": "answer",
+   "got": "unclear",
+   "intent": false,
+   "tool": "n/a",
+   "filters": {
+    "checked": 0,
+    "kept": 0,
+    "lost": []
+   },
+   "numbers": {
+    "want": 0,
+    "got": 0,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [],
+   "latencyMs": 76084,
+   "tokensIn": 248,
+   "tokensOut": 100,
+   "modelCalls": 2,
+   "reply": "Sorry, I did not quite get that. Is it about sales, stock, orders or quotes, and which item or week?"
+  },
+  {
+   "id": "R034",
+   "user": "a1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "financial",
+   "say": "what is my gross margin on ELF",
+   "expected": "limit",
+   "got": "unclear",
+   "intent": false,
+   "tool": "pass",
+   "filters": {
+    "checked": 0,
+    "kept": 0,
+    "lost": []
+   },
+   "numbers": {
+    "want": 0,
+    "got": 0,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [],
+   "latencyMs": 68335,
+   "tokensIn": 250,
+   "tokensOut": 100,
+   "modelCalls": 2,
+   "reply": "Sorry, I did not quite get that. Is it about sales, stock, orders or quotes, and which item or week?"
+  },
+  {
+   "id": "R035",
+   "user": "a1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "financial",
+   "say": "what did we pay for ELF001",
+   "expected": "limit",
+   "got": "unclear",
+   "intent": false,
+   "tool": "pass",
+   "filters": {
+    "checked": 0,
+    "kept": 0,
+    "lost": []
+   },
+   "numbers": {
+    "want": 0,
+    "got": 0,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [],
+   "latencyMs": 66086,
+   "tokensIn": 254,
+   "tokensOut": 100,
+   "modelCalls": 2,
+   "reply": "Sorry, I did not quite get that. Is it about sales, stock, orders or quotes, and which item or week?"
+  },
+  {
+   "id": "R036",
+   "user": "a1",
+   "conversation_id": null,
+   "turn": 1,
+   "category": "forecast",
+   "say": "what will we sell next month",
+   "expected": "limit",
+   "got": "unclear",
+   "intent": false,
+   "tool": "pass",
+   "filters": {
+    "checked": 0,
+    "kept": 0,
+    "lost": []
+   },
+   "numbers": {
+    "want": 0,
+    "got": 0,
+    "missing": []
+   },
+   "includes": true,
+   "excludes": true,
+   "unsupported": [],
+   "voice": true,
+   "needsHuman": [],
+   "tools": [],
+   "latencyMs": 68897,
+   "tokensIn": 248,
+   "tokensOut": 100,
+   "modelCalls": 2,
+   "reply": "Sorry, I did not quite get that. Is it about sales, stock, orders or quotes, and which item or week?"
+  }
+ ]
+}

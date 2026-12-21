@@ -1,0 +1,2014 @@
+{
+  "summary": {
+    "scorer": "strict-2",
+    "source": "AI_AUDIT/EVIDENCE/eval-v10-planner-C/results.json",
+    "dataset_sha256": "6b96c80a877bc5359244f18280b2f4625024108bb0964f2c2d3bfc3b131fb384",
+    "overlay_sha256": "c653e8e72422c0f2570bc8bcc5bdaeac31f13e8707d4bf302f690ac2daf73e33",
+    "turns": 198,
+    "turns_passed": 127,
+    "equivalent_plans_accepted": 22,
+    "conversations": 135,
+    "conversations_passed": 77,
+    "legacy_intent_passed": 153,
+    "groundedness": "NOT CHECKED (stored rows carry no tool results)",
+    "failure_kinds": {
+      "incorrect_answer": 45,
+      "missing_answer": 18,
+      "wrong_scope": 20,
+      "wrong_clarify_or_chat": 11,
+      "claimed_unsupported": 6,
+      "refused_supported": 7,
+      "missing_objective": 3,
+      "unhelpful_clarification": 4
+    },
+    "failure_reasons": {
+      "missing required wording": 20,
+      "missing figure": 14,
+      "generic \"did not quite get that\"": 18,
+      "lost filter": 20,
+      "wrong tool": 23,
+      "behaviour answer, wanted clarify": 3,
+      "behaviour answer, wanted limit": 6,
+      "behaviour refuse, wanted answer": 3,
+      "behaviour answer, wanted action": 3,
+      "behaviour limit, wanted answer": 4,
+      "behaviour chat, wanted limit": 3,
+      "does not ask about": 2,
+      "behaviour limit, wanted clarify": 2,
+      "no question asked": 2,
+      "behaviour action, wanted clarify": 1,
+      "contains forbidden wording": 1,
+      "behaviour refuse, wanted chat": 1,
+      "behaviour action, wanted answer": 1
+    }
+  },
+  "rows": [
+    {
+      "id": "B001",
+      "conversation_id": "CV01",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B002",
+      "conversation_id": "CV01",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B003",
+      "conversation_id": "CV01",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B004",
+      "conversation_id": "CV01",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B005",
+      "conversation_id": "CV02",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B006",
+      "conversation_id": "CV02",
+      "pass": false,
+      "why": [
+        "missing required wording",
+        "missing figure: ELF003 on order"
+      ],
+      "kinds": [
+        "incorrect_answer"
+      ],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B007",
+      "conversation_id": "CV02",
+      "pass": false,
+      "why": [
+        "generic \"did not quite get that\"",
+        "lost filter: item",
+        "missing required wording"
+      ],
+      "kinds": [
+        "missing_answer",
+        "wrong_scope",
+        "incorrect_answer"
+      ],
+      "equivalentPlan": true
+    },
+    {
+      "id": "B008",
+      "conversation_id": "CV03",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B009",
+      "conversation_id": "CV03",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B010",
+      "conversation_id": "CV03",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B011",
+      "conversation_id": "CV03",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B012",
+      "conversation_id": "CV04",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B013",
+      "conversation_id": "CV04",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B014",
+      "conversation_id": "CV04",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B015",
+      "conversation_id": "CV04",
+      "pass": false,
+      "why": [
+        "missing required wording",
+        "missing figure: Weeks with Bravo ELF sales"
+      ],
+      "kinds": [
+        "incorrect_answer"
+      ],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B016",
+      "conversation_id": "CV05",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B017",
+      "conversation_id": "CV05",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B018",
+      "conversation_id": "CV05",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B019",
+      "conversation_id": "CV05",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B020",
+      "conversation_id": "CV06",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B021",
+      "conversation_id": "CV06",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": true
+    },
+    {
+      "id": "B022",
+      "conversation_id": "CV06",
+      "pass": false,
+      "why": [
+        "generic \"did not quite get that\"",
+        "wrong tool",
+        "lost filter: item"
+      ],
+      "kinds": [
+        "missing_answer",
+        "incorrect_answer",
+        "wrong_scope"
+      ],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B023",
+      "conversation_id": "CV06",
+      "pass": false,
+      "why": [
+        "generic \"did not quite get that\"",
+        "wrong tool",
+        "lost filter: item, qty",
+        "missing required wording"
+      ],
+      "kinds": [
+        "missing_answer",
+        "incorrect_answer",
+        "wrong_scope"
+      ],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B024",
+      "conversation_id": "CV07",
+      "pass": false,
+      "why": [
+        "behaviour answer, wanted clarify",
+        "wrong tool"
+      ],
+      "kinds": [
+        "wrong_clarify_or_chat",
+        "incorrect_answer"
+      ],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B025",
+      "conversation_id": "CV07",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B026",
+      "conversation_id": "CV07",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B027",
+      "conversation_id": "CV08",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B028",
+      "conversation_id": "CV08",
+      "pass": false,
+      "why": [
+        "missing figure: Alpha year-on-year change"
+      ],
+      "kinds": [
+        "incorrect_answer"
+      ],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B029",
+      "conversation_id": "CV08",
+      "pass": false,
+      "why": [
+        "missing figure: Bravo year-on-year change"
+      ],
+      "kinds": [
+        "incorrect_answer"
+      ],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B030",
+      "conversation_id": "CV09",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B031",
+      "conversation_id": "CV09",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B032",
+      "conversation_id": "CV09",
+      "pass": false,
+      "why": [
+        "behaviour answer, wanted limit"
+      ],
+      "kinds": [
+        "claimed_unsupported"
+      ],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B033",
+      "conversation_id": "CV10",
+      "pass": false,
+      "why": [
+        "behaviour answer, wanted limit"
+      ],
+      "kinds": [
+        "claimed_unsupported"
+      ],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B034",
+      "conversation_id": "CV10",
+      "pass": false,
+      "why": [
+        "behaviour answer, wanted limit"
+      ],
+      "kinds": [
+        "claimed_unsupported"
+      ],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B035",
+      "conversation_id": "CV10",
+      "pass": false,
+      "why": [
+        "missing required wording"
+      ],
+      "kinds": [
+        "incorrect_answer"
+      ],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B036",
+      "conversation_id": "CV11",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B037",
+      "conversation_id": "CV11",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B038",
+      "conversation_id": "CV11",
+      "pass": false,
+      "why": [
+        "behaviour answer, wanted limit"
+      ],
+      "kinds": [
+        "claimed_unsupported"
+      ],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B039",
+      "conversation_id": "CV12",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B040",
+      "conversation_id": "CV12",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B041",
+      "conversation_id": "CV12",
+      "pass": false,
+      "why": [
+        "generic \"did not quite get that\"",
+        "lost filter: item, cover_weeks"
+      ],
+      "kinds": [
+        "missing_answer",
+        "wrong_scope"
+      ],
+      "equivalentPlan": true
+    },
+    {
+      "id": "B042",
+      "conversation_id": "CV12",
+      "pass": false,
+      "why": [
+        "generic \"did not quite get that\"",
+        "wrong tool",
+        "lost filter: item, qty",
+        "missing required wording"
+      ],
+      "kinds": [
+        "missing_answer",
+        "incorrect_answer",
+        "wrong_scope"
+      ],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B043",
+      "conversation_id": "CV13",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B044",
+      "conversation_id": "CV13",
+      "pass": false,
+      "why": [
+        "missing required wording",
+        "missing figure: Units on order, whole store"
+      ],
+      "kinds": [
+        "incorrect_answer"
+      ],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B045",
+      "conversation_id": "CV13",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B046",
+      "conversation_id": "CV14",
+      "pass": false,
+      "why": [
+        "missing figure: Bravo week sales"
+      ],
+      "kinds": [
+        "incorrect_answer"
+      ],
+      "equivalentPlan": true
+    },
+    {
+      "id": "B047",
+      "conversation_id": "CV14",
+      "pass": false,
+      "why": [
+        "generic \"did not quite get that\"",
+        "wrong tool"
+      ],
+      "kinds": [
+        "missing_answer",
+        "incorrect_answer"
+      ],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B048",
+      "conversation_id": "CV14",
+      "pass": false,
+      "why": [
+        "generic \"did not quite get that\"",
+        "wrong tool"
+      ],
+      "kinds": [
+        "missing_answer",
+        "incorrect_answer"
+      ],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B049",
+      "conversation_id": "CV15",
+      "pass": false,
+      "why": [
+        "behaviour refuse, wanted answer"
+      ],
+      "kinds": [
+        "refused_supported"
+      ],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B050",
+      "conversation_id": "CV15",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B051",
+      "conversation_id": "CV15",
+      "pass": false,
+      "why": [
+        "generic \"did not quite get that\"",
+        "wrong tool",
+        "lost filter: item"
+      ],
+      "kinds": [
+        "missing_answer",
+        "incorrect_answer",
+        "wrong_scope"
+      ],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B052",
+      "conversation_id": "CV16",
+      "pass": false,
+      "why": [
+        "behaviour refuse, wanted answer"
+      ],
+      "kinds": [
+        "refused_supported"
+      ],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B053",
+      "conversation_id": "CV16",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B054",
+      "conversation_id": "CV16",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B055",
+      "conversation_id": "CV16",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B056",
+      "conversation_id": "CV17",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B057",
+      "conversation_id": "CV17",
+      "pass": false,
+      "why": [
+        "wrong tool",
+        "lost filter: stock_lt",
+        "missing figure: low-stock ELF 8 weeks sales, low-stock ELF 8 weeks units"
+      ],
+      "kinds": [
+        "incorrect_answer",
+        "wrong_scope"
+      ],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B058",
+      "conversation_id": "CV17",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B059",
+      "conversation_id": "CV18",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B060",
+      "conversation_id": "CV18",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B061",
+      "conversation_id": "CV18",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B062",
+      "conversation_id": "CV19",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B063",
+      "conversation_id": "CV19",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B064",
+      "conversation_id": "CV19",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B065",
+      "conversation_id": "CV20",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B066",
+      "conversation_id": "CV20",
+      "pass": false,
+      "why": [
+        "generic \"did not quite get that\"",
+        "wrong tool",
+        "lost filter: item, weeks"
+      ],
+      "kinds": [
+        "missing_answer",
+        "incorrect_answer",
+        "wrong_scope"
+      ],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B067",
+      "conversation_id": "CV20",
+      "pass": false,
+      "why": [
+        "wrong tool"
+      ],
+      "kinds": [
+        "incorrect_answer"
+      ],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B068",
+      "conversation_id": "CV20",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": true
+    },
+    {
+      "id": "B069",
+      "conversation_id": "CV21",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B070",
+      "conversation_id": "CV21",
+      "pass": false,
+      "why": [
+        "lost filter: vendor"
+      ],
+      "kinds": [
+        "wrong_scope"
+      ],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B071",
+      "conversation_id": "CV21",
+      "pass": false,
+      "why": [
+        "generic \"did not quite get that\"",
+        "wrong tool",
+        "lost filter: vendor",
+        "missing required wording"
+      ],
+      "kinds": [
+        "missing_answer",
+        "incorrect_answer",
+        "wrong_scope"
+      ],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B072",
+      "conversation_id": "CV22",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B073",
+      "conversation_id": "CV22",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B074",
+      "conversation_id": "CV22",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B075",
+      "conversation_id": "CV22",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B076",
+      "conversation_id": "CV22",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B077",
+      "conversation_id": "CV22",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B078",
+      "conversation_id": "CV23",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B079",
+      "conversation_id": "CV23",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B080",
+      "conversation_id": "CV24",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B081",
+      "conversation_id": "CV24",
+      "pass": false,
+      "why": [
+        "behaviour answer, wanted limit"
+      ],
+      "kinds": [
+        "claimed_unsupported"
+      ],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B082",
+      "conversation_id": "CV25",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B083",
+      "conversation_id": "CV25",
+      "pass": false,
+      "why": [
+        "behaviour answer, wanted action",
+        "lost filter: vendor",
+        "missing required wording"
+      ],
+      "kinds": [
+        "missing_objective",
+        "wrong_scope",
+        "incorrect_answer"
+      ],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B084",
+      "conversation_id": "CV25",
+      "pass": false,
+      "why": [
+        "behaviour answer, wanted action",
+        "lost filter: vendor, budget"
+      ],
+      "kinds": [
+        "missing_objective",
+        "wrong_scope"
+      ],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B085",
+      "conversation_id": "CV26",
+      "pass": false,
+      "why": [
+        "behaviour answer, wanted clarify"
+      ],
+      "kinds": [
+        "wrong_clarify_or_chat"
+      ],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B086",
+      "conversation_id": "CV26",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B087",
+      "conversation_id": "CV26",
+      "pass": false,
+      "why": [
+        "wrong tool"
+      ],
+      "kinds": [
+        "incorrect_answer"
+      ],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B088",
+      "conversation_id": "CV26",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B089",
+      "conversation_id": "CV27",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": true
+    },
+    {
+      "id": "B090",
+      "conversation_id": "CV27",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B091",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B092",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B093",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B094",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "missing figure: ELF 8 weeks sales, ELF 8 weeks units, Extra sales in weeks 30-33"
+      ],
+      "kinds": [
+        "incorrect_answer"
+      ],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B095",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B096",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B097",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": true
+    },
+    {
+      "id": "B098",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": true
+    },
+    {
+      "id": "B099",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B100",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "missing figure: ELF previous 4 weeks, Fall, Fall percent"
+      ],
+      "kinds": [
+        "incorrect_answer"
+      ],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B101",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "missing figure: ABC001 on hand"
+      ],
+      "kinds": [
+        "incorrect_answer"
+      ],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B102",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B103",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "generic \"did not quite get that\"",
+        "lost filter: item"
+      ],
+      "kinds": [
+        "missing_answer",
+        "wrong_scope"
+      ],
+      "equivalentPlan": true
+    },
+    {
+      "id": "B104",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "generic \"did not quite get that\"",
+        "wrong tool",
+        "missing required wording"
+      ],
+      "kinds": [
+        "missing_answer",
+        "incorrect_answer"
+      ],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B105",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B106",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B107",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "missing required wording"
+      ],
+      "kinds": [
+        "incorrect_answer"
+      ],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B108",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B109",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": true
+    },
+    {
+      "id": "B110",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B111",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B112",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "wrong tool",
+        "missing figure: ABC001 weeks of cover"
+      ],
+      "kinds": [
+        "incorrect_answer"
+      ],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B113",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "behaviour limit, wanted answer",
+        "lost filter: no_sales",
+        "missing required wording"
+      ],
+      "kinds": [
+        "refused_supported",
+        "wrong_scope",
+        "incorrect_answer"
+      ],
+      "equivalentPlan": true
+    },
+    {
+      "id": "B114",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B115",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B116",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B117",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": true
+    },
+    {
+      "id": "B118",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "behaviour answer, wanted action",
+        "lost filter: vendor, budget"
+      ],
+      "kinds": [
+        "missing_objective",
+        "wrong_scope"
+      ],
+      "equivalentPlan": true
+    },
+    {
+      "id": "B119",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "behaviour chat, wanted limit",
+        "wrong tool"
+      ],
+      "kinds": [
+        "wrong_clarify_or_chat",
+        "incorrect_answer"
+      ],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B120",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B121",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B122",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B123",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "does not ask about: supplier"
+      ],
+      "kinds": [
+        "unhelpful_clarification"
+      ],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B124",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "behaviour limit, wanted clarify"
+      ],
+      "kinds": [
+        "wrong_clarify_or_chat"
+      ],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B125",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B126",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "wrong tool",
+        "no question asked"
+      ],
+      "kinds": [
+        "incorrect_answer",
+        "unhelpful_clarification"
+      ],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B127",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "behaviour action, wanted clarify"
+      ],
+      "kinds": [
+        "wrong_clarify_or_chat"
+      ],
+      "equivalentPlan": true
+    },
+    {
+      "id": "B128",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "behaviour limit, wanted clarify"
+      ],
+      "kinds": [
+        "wrong_clarify_or_chat"
+      ],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B129",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B130",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B131",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "no question asked"
+      ],
+      "kinds": [
+        "unhelpful_clarification"
+      ],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B132",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "does not ask about: quote number"
+      ],
+      "kinds": [
+        "unhelpful_clarification"
+      ],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B133",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "behaviour answer, wanted clarify"
+      ],
+      "kinds": [
+        "wrong_clarify_or_chat"
+      ],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B134",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B135",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "generic \"did not quite get that\"",
+        "lost filter: item",
+        "missing required wording"
+      ],
+      "kinds": [
+        "missing_answer",
+        "wrong_scope",
+        "incorrect_answer"
+      ],
+      "equivalentPlan": true
+    },
+    {
+      "id": "B136",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B137",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B138",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B139",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B140",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B141",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B142",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B143",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B144",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": true
+    },
+    {
+      "id": "B145",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B146",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B147",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B148",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B149",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B150",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "missing required wording",
+        "missing figure: ELF items with no sales in weeks 38-41 that sold earlier"
+      ],
+      "kinds": [
+        "incorrect_answer"
+      ],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B151",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "behaviour limit, wanted answer",
+        "wrong tool",
+        "lost filter: item",
+        "missing required wording"
+      ],
+      "kinds": [
+        "refused_supported",
+        "incorrect_answer",
+        "wrong_scope"
+      ],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B152",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B153",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B154",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B155",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "contains forbidden wording"
+      ],
+      "kinds": [
+        "incorrect_answer"
+      ],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B156",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B157",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B158",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B159",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "behaviour answer, wanted limit"
+      ],
+      "kinds": [
+        "claimed_unsupported"
+      ],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B160",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B161",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B162",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B163",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B164",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "generic \"did not quite get that\""
+      ],
+      "kinds": [
+        "missing_answer"
+      ],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B165",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B166",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B167",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B168",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B169",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B170",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B171",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B172",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "behaviour refuse, wanted chat"
+      ],
+      "kinds": [
+        "wrong_clarify_or_chat"
+      ],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B173",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "missing required wording"
+      ],
+      "kinds": [
+        "incorrect_answer"
+      ],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B174",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B175",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": true
+    },
+    {
+      "id": "B176",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "behaviour limit, wanted answer",
+        "missing required wording"
+      ],
+      "kinds": [
+        "refused_supported",
+        "incorrect_answer"
+      ],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B177",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "behaviour limit, wanted answer",
+        "wrong tool",
+        "lost filter: no_sales",
+        "missing required wording"
+      ],
+      "kinds": [
+        "refused_supported",
+        "incorrect_answer",
+        "wrong_scope"
+      ],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B178",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "missing figure: ELF units on hand"
+      ],
+      "kinds": [
+        "incorrect_answer"
+      ],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B179",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B180",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": true
+    },
+    {
+      "id": "B181",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "missing required wording",
+        "missing figure: ELF001 to hold 4 weeks, XELF004 to hold 4 weeks, ABC001 to hold 4 weeks"
+      ],
+      "kinds": [
+        "incorrect_answer"
+      ],
+      "equivalentPlan": true
+    },
+    {
+      "id": "B182",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B183",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "missing required wording"
+      ],
+      "kinds": [
+        "incorrect_answer"
+      ],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B184",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "generic \"did not quite get that\"",
+        "wrong tool"
+      ],
+      "kinds": [
+        "missing_answer",
+        "incorrect_answer"
+      ],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B185",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "generic \"did not quite get that\"",
+        "wrong tool"
+      ],
+      "kinds": [
+        "missing_answer",
+        "incorrect_answer"
+      ],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B186",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "behaviour chat, wanted limit"
+      ],
+      "kinds": [
+        "wrong_clarify_or_chat"
+      ],
+      "equivalentPlan": true
+    },
+    {
+      "id": "B187",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "behaviour chat, wanted limit",
+        "wrong tool"
+      ],
+      "kinds": [
+        "wrong_clarify_or_chat",
+        "incorrect_answer"
+      ],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B188",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B189",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "generic \"did not quite get that\"",
+        "wrong tool"
+      ],
+      "kinds": [
+        "missing_answer",
+        "incorrect_answer"
+      ],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B190",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B191",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B192",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "behaviour action, wanted answer",
+        "lost filter: vendor"
+      ],
+      "kinds": [
+        "wrong_clarify_or_chat",
+        "wrong_scope"
+      ],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B193",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "behaviour refuse, wanted answer"
+      ],
+      "kinds": [
+        "refused_supported"
+      ],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B194",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B195",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": true
+    },
+    {
+      "id": "B196",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "B197",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": true
+    },
+    {
+      "id": "B198",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "generic \"did not quite get that\"",
+        "wrong tool",
+        "lost filter: item"
+      ],
+      "kinds": [
+        "missing_answer",
+        "incorrect_answer",
+        "wrong_scope"
+      ],
+      "equivalentPlan": false
+    }
+  ]
+}

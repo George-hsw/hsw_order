@@ -92,11 +92,11 @@ describe('real tools', () => {
     expect(JSON.stringify(stripCosts(all.rows, t.def, { ...sess, roles: ['store'] }))).not.toContain('"cost"')
     expect(t.template!(forModel(all, t.def))).toContain('35 units')
   })
-  it('stock: actual stock = inventory minus the SIZE of sold-not-posted (44), lowest first, other store excluded', async () => {
+  it('stock: actual stock is the LS inventory, sold-not-posted is not taken off, lowest first, other store excluded', async () => {
     const { r } = await run('get_stock')
-    expect((r.rows as Row[]).map((x) => [x.item_code, x.actual_stock])).toEqual([['X1', 11], ['X2', 22]])
+    expect((r.rows as Row[]).map((x) => [x.item_code, x.actual_stock])).toEqual([['X1', 14], ['X2', 24]])
     const one = await run('get_stock', { item_code: 'X1' })
-    expect(one.t.template!(forModel(one.r, one.t.def))).toContain('X1: 11 in stock')
+    expect(one.t.template!(forModel(one.r, one.t.def))).toContain('X1: 14 in stock')
   })
   it('the model sees no cost and no sold-not-posted figure', async () => {
     const { t, r } = await run('get_stock')
@@ -146,12 +146,13 @@ describe('whole pipeline on the real tools', () => {
   it('stock question without an item code: many rows, so no template and exactly one model call', async () => {
     let calls = 0
     const ev = await ask('how much stock do we have on hand of X1', async () => { calls++; return { content: '', toolCalls: [], tokensIn: 0, tokensOut: 0 } })
-    expect(text(ev)).toBe('') // a rule plans get_stock without an item code: many rows, so no template and one model call
+    // a rule plans get_stock without an item code: no template and one model call; the model said nothing, so the code-written summary of the same figures stands in (never a blank answer)
+    expect(text(ev)).toContain('X1'); expect(text(ev)).not.toMatch(/undefined/)
     expect(calls).toBe(1)
   })
   it('orders placed: plans status ordered, templated with no model call, and the screen rows are store A only', async () => {
     let calls = 0
-    const ev = await ask('which orders have been ordered in NAV', async () => { calls++; return { content: '', toolCalls: [], tokensIn: 0, tokensOut: 0 } })
+    const ev = await ask('which orders have been ordered in LS', async () => { calls++; return { content: '', toolCalls: [], tokensIn: 0, tokensOut: 0 } })
     expect(calls).toBe(0)
     expect(text(ev)).toContain('1 matching order, 30 units')
     const rows = JSON.stringify((ev.find((e) => e.type === 'tool_end') as { result: unknown }).result)

@@ -1,0 +1,1350 @@
+{
+  "summary": {
+    "scorer": "strict-2",
+    "source": "AI_AUDIT/EVIDENCE/eval-sealed-mock-v9final/results.json",
+    "dataset_sha256": "335e3efa052ff2880f55b1634f861f15d2708868eca0297f60a9b252a716f05b",
+    "overlay_sha256": "fbff6eadb6c3eaf39fb53cb24bbdfd2f07d85c05c83e8f317ed753e80e96abe5",
+    "turns": 151,
+    "turns_passed": 132,
+    "equivalent_plans_accepted": 2,
+    "conversations": 101,
+    "conversations_passed": 82,
+    "legacy_intent_passed": 138,
+    "groundedness": "NOT CHECKED (stored rows carry no tool results)",
+    "failure_kinds": {
+      "missing_answer": 7,
+      "incorrect_answer": 10,
+      "wrong_scope": 8,
+      "wrong_clarify_or_chat": 5,
+      "unhelpful_clarification": 2,
+      "missing_objective": 1
+    },
+    "failure_reasons": {
+      "generic \"did not quite get that\"": 7,
+      "wrong tool": 7,
+      "lost filter": 8,
+      "missing figure": 3,
+      "behaviour clarify, wanted answer": 2,
+      "behaviour clarify, wanted chat": 1,
+      "does not ask about": 1,
+      "no question asked": 1,
+      "behaviour answer, wanted clarify": 1,
+      "behaviour action, wanted clarify": 1,
+      "behaviour limit, wanted action": 1
+    }
+  },
+  "rows": [
+    {
+      "id": "S001",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S002",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S003",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S004",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S005",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S006",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S007",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S008",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S009",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S010",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S011",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S012",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S013",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S014",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S015",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S016",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S017",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S018",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S019",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "generic \"did not quite get that\"",
+        "wrong tool",
+        "lost filter: description, weeks"
+      ],
+      "kinds": [
+        "missing_answer",
+        "incorrect_answer",
+        "wrong_scope"
+      ],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S020",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "generic \"did not quite get that\"",
+        "wrong tool",
+        "lost filter: description, weeks"
+      ],
+      "kinds": [
+        "missing_answer",
+        "incorrect_answer",
+        "wrong_scope"
+      ],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S021",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S022",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S023",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "generic \"did not quite get that\"",
+        "wrong tool",
+        "lost filter: description, weeks"
+      ],
+      "kinds": [
+        "missing_answer",
+        "incorrect_answer",
+        "wrong_scope"
+      ],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S024",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "generic \"did not quite get that\"",
+        "wrong tool",
+        "lost filter: description, weeks"
+      ],
+      "kinds": [
+        "missing_answer",
+        "incorrect_answer",
+        "wrong_scope"
+      ],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S025",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S026",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S027",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S028",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "lost filter: stock_lt"
+      ],
+      "kinds": [
+        "wrong_scope"
+      ],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S029",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "missing figure: on hand units under 6"
+      ],
+      "kinds": [
+        "incorrect_answer"
+      ],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S030",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "lost filter: stock_lt",
+        "missing figure: on hand units under 9"
+      ],
+      "kinds": [
+        "wrong_scope",
+        "incorrect_answer"
+      ],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S031",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S032",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S033",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S034",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S035",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S036",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S037",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S038",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "behaviour clarify, wanted answer",
+        "lost filter: prefix, on_order"
+      ],
+      "kinds": [
+        "wrong_clarify_or_chat",
+        "wrong_scope"
+      ],
+      "equivalentPlan": true
+    },
+    {
+      "id": "S039",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "missing figure: units on order"
+      ],
+      "kinds": [
+        "incorrect_answer"
+      ],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S040",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "behaviour clarify, wanted answer",
+        "lost filter: prefix, on_order"
+      ],
+      "kinds": [
+        "wrong_clarify_or_chat",
+        "wrong_scope"
+      ],
+      "equivalentPlan": true
+    },
+    {
+      "id": "S041",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S042",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S043",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S044",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S045",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S046",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S047",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S048",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S049",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S050",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S051",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S052",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S053",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S054",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S055",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S056",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "generic \"did not quite get that\""
+      ],
+      "kinds": [
+        "missing_answer"
+      ],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S057",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "generic \"did not quite get that\""
+      ],
+      "kinds": [
+        "missing_answer"
+      ],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S058",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S059",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S060",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S061",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S062",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "generic \"did not quite get that\""
+      ],
+      "kinds": [
+        "missing_answer"
+      ],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S063",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S064",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S065",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "behaviour clarify, wanted chat"
+      ],
+      "kinds": [
+        "wrong_clarify_or_chat"
+      ],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S066",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S067",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S068",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "does not ask about: supplier"
+      ],
+      "kinds": [
+        "unhelpful_clarification"
+      ],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S069",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S070",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "no question asked"
+      ],
+      "kinds": [
+        "unhelpful_clarification"
+      ],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S071",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "behaviour answer, wanted clarify",
+        "wrong tool"
+      ],
+      "kinds": [
+        "wrong_clarify_or_chat",
+        "incorrect_answer"
+      ],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S072",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S073",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "behaviour action, wanted clarify",
+        "wrong tool"
+      ],
+      "kinds": [
+        "wrong_clarify_or_chat",
+        "incorrect_answer"
+      ],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S074",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S075",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S076",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "behaviour limit, wanted action",
+        "wrong tool"
+      ],
+      "kinds": [
+        "missing_objective",
+        "incorrect_answer"
+      ],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S077",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S078",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S079",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S080",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S081",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S082",
+      "conversation_id": "SC01",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S083",
+      "conversation_id": "SC01",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S084",
+      "conversation_id": "SC01",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S085",
+      "conversation_id": "SC01",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S086",
+      "conversation_id": "SC02",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S087",
+      "conversation_id": "SC02",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S088",
+      "conversation_id": "SC02",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S089",
+      "conversation_id": "SC03",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S090",
+      "conversation_id": "SC03",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S091",
+      "conversation_id": "SC03",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S092",
+      "conversation_id": "SC03",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S093",
+      "conversation_id": "SC04",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S094",
+      "conversation_id": "SC04",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S095",
+      "conversation_id": "SC04",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S096",
+      "conversation_id": "SC05",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S097",
+      "conversation_id": "SC05",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S098",
+      "conversation_id": "SC05",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S099",
+      "conversation_id": "SC05",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S100",
+      "conversation_id": "SC06",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S101",
+      "conversation_id": "SC06",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S102",
+      "conversation_id": "SC06",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S103",
+      "conversation_id": "SC07",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S104",
+      "conversation_id": "SC07",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S105",
+      "conversation_id": "SC07",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S106",
+      "conversation_id": "SC07",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S107",
+      "conversation_id": "SC08",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S108",
+      "conversation_id": "SC08",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S109",
+      "conversation_id": "SC08",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S110",
+      "conversation_id": "SC09",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S111",
+      "conversation_id": "SC09",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S112",
+      "conversation_id": "SC09",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S113",
+      "conversation_id": "SC09",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S114",
+      "conversation_id": "SC10",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S115",
+      "conversation_id": "SC10",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S116",
+      "conversation_id": "SC10",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S117",
+      "conversation_id": "SC11",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S118",
+      "conversation_id": "SC11",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S119",
+      "conversation_id": "SC11",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S120",
+      "conversation_id": "SC11",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S121",
+      "conversation_id": "SC12",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S122",
+      "conversation_id": "SC12",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S123",
+      "conversation_id": "SC12",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S124",
+      "conversation_id": "SC13",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S125",
+      "conversation_id": "SC13",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S126",
+      "conversation_id": "SC13",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S127",
+      "conversation_id": "SC13",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S128",
+      "conversation_id": "SC14",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S129",
+      "conversation_id": "SC14",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S130",
+      "conversation_id": "SC14",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S131",
+      "conversation_id": "SC15",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S132",
+      "conversation_id": "SC15",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S133",
+      "conversation_id": "SC15",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S134",
+      "conversation_id": "SC15",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S135",
+      "conversation_id": "SC16",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S136",
+      "conversation_id": "SC16",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S137",
+      "conversation_id": "SC16",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S138",
+      "conversation_id": "SC17",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S139",
+      "conversation_id": "SC17",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S140",
+      "conversation_id": "SC17",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S141",
+      "conversation_id": "SC17",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S142",
+      "conversation_id": "SC18",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S143",
+      "conversation_id": "SC18",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S144",
+      "conversation_id": "SC18",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S145",
+      "conversation_id": "SC19",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S146",
+      "conversation_id": "SC19",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S147",
+      "conversation_id": "SC19",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S148",
+      "conversation_id": "SC19",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S149",
+      "conversation_id": "SC20",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S150",
+      "conversation_id": "SC20",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "S151",
+      "conversation_id": "SC20",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    }
+  ]
+}

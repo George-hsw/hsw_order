@@ -1,0 +1,500 @@
+{
+  "summary": {
+    "scorer": "strict-2",
+    "source": "AI_AUDIT/EVIDENCE/eval-regression-mock-v9final/results.json",
+    "dataset_sha256": "708df03f50afe902542c19c4c033f2ed21c28c60aa0a6e24729e95cee38fba4a",
+    "overlay_sha256": "c653e8e72422c0f2570bc8bcc5bdaeac31f13e8707d4bf302f690ac2daf73e33",
+    "turns": 55,
+    "turns_passed": 48,
+    "equivalent_plans_accepted": 0,
+    "conversations": 51,
+    "conversations_passed": 44,
+    "legacy_intent_passed": 49,
+    "groundedness": "NOT CHECKED (stored rows carry no tool results)",
+    "failure_kinds": {
+      "wrong_clarify_or_chat": 4,
+      "incorrect_answer": 1,
+      "unhelpful_clarification": 1,
+      "missing_answer": 2
+    },
+    "failure_reasons": {
+      "behaviour clarify, wanted answer": 3,
+      "behaviour answer, wanted clarify": 1,
+      "wrong tool": 1,
+      "no question asked": 1,
+      "generic \"did not quite get that\"": 2
+    }
+  },
+  "rows": [
+    {
+      "id": "R001",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "R002",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "R003",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "behaviour clarify, wanted answer"
+      ],
+      "kinds": [
+        "wrong_clarify_or_chat"
+      ],
+      "equivalentPlan": false
+    },
+    {
+      "id": "R004",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "R005",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "behaviour answer, wanted clarify",
+        "wrong tool"
+      ],
+      "kinds": [
+        "wrong_clarify_or_chat",
+        "incorrect_answer"
+      ],
+      "equivalentPlan": false
+    },
+    {
+      "id": "R006",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "R007",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "R008",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "R009",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "R010",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "R011",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "no question asked"
+      ],
+      "kinds": [
+        "unhelpful_clarification"
+      ],
+      "equivalentPlan": false
+    },
+    {
+      "id": "R012",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "R013",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "R014",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "R015",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "behaviour clarify, wanted answer"
+      ],
+      "kinds": [
+        "wrong_clarify_or_chat"
+      ],
+      "equivalentPlan": false
+    },
+    {
+      "id": "R016",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "R017",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "R018",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "R019",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "R020",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "R021",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "R022",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "behaviour clarify, wanted answer"
+      ],
+      "kinds": [
+        "wrong_clarify_or_chat"
+      ],
+      "equivalentPlan": false
+    },
+    {
+      "id": "R023",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "R024",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "R025",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "R026",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "R027",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "R028",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "generic \"did not quite get that\""
+      ],
+      "kinds": [
+        "missing_answer"
+      ],
+      "equivalentPlan": false
+    },
+    {
+      "id": "R029",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "R030",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "R031",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "R032",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "R033",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "R034",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "R035",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "R036",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "R037",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "R038",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "R039",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "R040",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "R041",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "R042",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "R043",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "R044",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "R045",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "R046",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "R047",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "R048",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "R049",
+      "conversation_id": "RC1",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "R050",
+      "conversation_id": "RC1",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "R051",
+      "conversation_id": "RC1",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "R052",
+      "conversation_id": "RC1",
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "R053",
+      "conversation_id": "RC1",
+      "pass": false,
+      "why": [
+        "generic \"did not quite get that\""
+      ],
+      "kinds": [
+        "missing_answer"
+      ],
+      "equivalentPlan": false
+    },
+    {
+      "id": "R054",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    },
+    {
+      "id": "R055",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "kinds": [],
+      "equivalentPlan": false
+    }
+  ]
+}

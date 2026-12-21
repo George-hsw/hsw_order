@@ -9,6 +9,7 @@ import { PaymentDialog, paidOf } from './PaymentDialog'
 import Scanner from './Scanner'
 import { useToast } from './Toast'
 import { findByScan, indexBarcodes, indexItems, loadPriceList, searchItems, type PriceList } from './lib/items'
+import { dayOf, offerOn, priceOn } from './lib/offers'
 import { buildPdf } from './lib/pdf'
 import {
   MAX_LINES, MAX_PHOTOS, compute, dateAU, emptyLine, emptyMeasurement, emptyQuote, firstNameOf, hasMeasurement, money, parseDate,
@@ -62,11 +63,13 @@ export default function Builder({ email, isAdmin, stores: storeRows, openDoc, ca
   const [savedType, setSavedType] = useState(openDoc?.doc_type ?? null)
   // Money recorded on this document. A quote that holds a deposit, or an invoice with payments, is frozen; making the
   // quote into an invoice unfreezes the form (the deposit moves across to the new invoice when it is saved).
+  // A customer order is never frozen: after a deposit, or even paid in full, it can still change and be ticked Ordered and Arrived.
   const [payments, setPayments] = useState<PaymentRow[]>(openDoc?.payments ?? [])
   const [paying, setPaying] = useState(false)
   const numberRef = useRef('') // the number the system assigned on first save
   const convertFrom = useRef<string | null>(null) // the quote being turned into this invoice
-  const locked = payments.length > 0 && quote.docType === savedType
+  const hasPayments = payments.length > 0 && quote.docType === savedType
+  const locked = hasPayments && savedType !== 'Customer Order'
   const [priceList, setPriceList] = useState<PriceList | null>(null)
   const [find, setFind] = useState('')
   const [scanning, setScanning] = useState(false)
@@ -121,6 +124,7 @@ export default function Builder({ email, isAdmin, stores: storeRows, openDoc, ca
   const isOrder = quote.docType === 'Customer Order'
   const isMeasure = quote.docType === 'Measurements' // measurements and photos only: no items, fees or payments
   // the valid-until and due dates show their real default, so there is nothing to guess at
+  const quoteDay = dayOf(parseDate(quote.date) ?? new Date()) // offers are priced on the quote's date
   const addIso = (n: number) => { const d = parseDate(quote.date) ?? new Date(); d.setDate(d.getDate() + n); return d.toLocaleDateString('en-CA') }
   const validDefault = addIso(settings.validDays)
   const dueDefault = addIso(settings.dueDays)
@@ -222,6 +226,8 @@ export default function Builder({ email, isAdmin, stores: storeRows, openDoc, ca
     if (!quote.customer.name.trim()) {
       toast.error('Enter the customer name before saving.'); return false
     }
+    if (isOrder && !quote.servedBy.trim()) { toast.error('Enter who served the customer (Served by) before saving a customer order.'); return false }
+    if (hasPayments && c.totalCents < paidCents) { toast.error(`The total cannot be less than the ${money(paidCents)} already paid.`); return false }
     // A new document gets the store's next number now, so abandoned drafts never use one up.
     if (!docId && !quote.number.trim() && !numberRef.current) {
       const { data: n, error: nErr } = await supabase.rpc('next_doc_number', { p_store: selRow.id })
@@ -348,10 +354,12 @@ export default function Builder({ email, isAdmin, stores: storeRows, openDoc, ca
         <div className="actions"><button type="button" className="btn" onClick={newQuote}>Clear form</button></div>
       </div>
 
-      {locked && (
+      {hasPayments && (
         <div className="note">
-          {savedType !== 'Tax Invoice'
-            ? <p>A deposit of {money(paidCents)} is recorded on this {savedType === 'Customer Order' ? 'customer order' : 'quote'}, so it can no longer be edited. You can still download the PDF.</p>
+          {savedType === 'Customer Order'
+            ? <p>{c.balanceCents > 0 ? `A deposit of ${money(paidCents)} is recorded` : 'This customer order is paid in full'}. It stays open: you can still change it and tick it Ordered and Arrived in Documents. The total cannot go below what has been paid.</p>
+            : savedType !== 'Tax Invoice'
+            ? <p>A deposit of {money(paidCents)} is recorded on this quote, so it can no longer be edited. You can still download the PDF.</p>
             : <p>This invoice has payments recorded, so it can no longer be edited. You can still download the PDF.</p>}
           {savedType !== 'Tax Invoice' && <div className="actions"><button type="button" className="btn" onClick={() => changeType('Tax Invoice')}>Make this a tax invoice</button></div>}
         </div>
@@ -385,9 +393,14 @@ export default function Builder({ email, isAdmin, stores: storeRows, openDoc, ca
                     <input name="validUntil" type="date" value={quote.validUntil || validDefault} onChange={(e) => set('validUntil', e.target.value)} />
                   </label>
                 )}
-                <label>Served by <small>first name</small>
-                  <input name="servedBy" autoComplete="given-name" value={quote.servedBy} onChange={(e) => set('servedBy', e.target.value)} />
+                <label>Served by <small>{isOrder ? 'first name, required' : 'first name'}</small>
+                  <input name="servedBy" autoComplete="given-name" aria-required={isOrder} value={quote.servedBy} onChange={(e) => set('servedBy', e.target.value)} />
                 </label>
+                {isInvoice && (
+                  <label>Customer reference <small>optional, prints on the invoice</small>
+                    <input name="customerRef" autoComplete="off" maxLength={80} value={quote.customerRef} onChange={(e) => set('customerRef', e.target.value)} />
+                  </label>
+                )}
               </div>
             </section>
 
@@ -425,7 +438,7 @@ export default function Builder({ email, isAdmin, stores: storeRows, openDoc, ca
                     {matches.map((m) => (
                       <li key={m.code} onClick={() => addFromSearch(m)}>
                         <b>{m.code}</b> {m.description}
-                        <span>{m.price ? money(Math.round(m.price * 100)) : 'no price'}{m.status && m.status !== 'ACTIVE' ? `, ${m.status}` : ''}</span>
+                        <span>{priceOn(m, quoteDay) ? money(Math.round(priceOn(m, quoteDay)! * 100)) : 'no price'}{offerOn(m.offers, quoteDay) ? ', on offer' : ''}{m.status && m.status !== 'ACTIVE' ? `, ${m.status}` : ''}</span>
                       </li>
                     ))}
                   </ul>
@@ -446,7 +459,7 @@ export default function Builder({ email, isAdmin, stores: storeRows, openDoc, ca
                           <td data-label="Item code"><input className="code" aria-label="Item code" autoComplete="off" value={l.code} onChange={(e) => setLine(i, { code: e.target.value })} /></td>
                           <td data-label="Qty"><input className="qty" aria-label="Quantity" inputMode="decimal" value={l.qty} onChange={(e) => setLine(i, { qty: e.target.value })} /></td>
                           <td data-label="Description" className="desc">{item?.description ?? ''}{r?.message ? <small className={'chk ' + r.state}>{r.message}</small> : null}</td>
-                          <td data-label="Unit price" className="r">{item?.price != null ? money(Math.round(item.price * 100)) : ''}</td>
+                          <td data-label="Unit price" className="r">{item && priceOn(item, quoteDay) != null ? money(Math.round(priceOn(item, quoteDay)! * 100)) : ''}{item && offerOn(item.offers, quoteDay) ? <small className="muted">{offerOn(item.offers, quoteDay)!.name}</small> : null}</td>
                           <td data-label="Own description"><input aria-label="Own description" autoComplete="off" value={l.ownDescription} onChange={(e) => setLine(i, { ownDescription: e.target.value })} /></td>
                           <td data-label="Own price"><input className="qty" aria-label="Own price" inputMode="decimal" value={l.ownPrice} onChange={(e) => setLine(i, { ownPrice: e.target.value })} /></td>
                           <td data-label="Disc %"><input className="qty" aria-label="Discount percent" inputMode="decimal" value={l.discPct} onChange={(e) => setLine(i, { discPct: e.target.value })} /></td>

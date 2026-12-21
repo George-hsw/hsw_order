@@ -1,0 +1,113 @@
+{
+  "clarify_about": {
+    "S068": {
+      "groups": [
+        [
+          "what",
+          "which item",
+          "item"
+        ],
+        [
+          "supplier",
+          "vendor"
+        ]
+      ],
+      "why": "asks for the missing detail"
+    },
+    "S069": {
+      "groups": [
+        [
+          "what",
+          "which"
+        ]
+      ],
+      "why": "asks for the missing detail"
+    },
+    "S070": {
+      "groups": [
+        [
+          "quote number",
+          "which quote",
+          "number"
+        ]
+      ],
+      "why": "asks for the missing detail"
+    },
+    "S071": {
+      "groups": [
+        [
+          "when",
+          "what time",
+          "what day",
+          "day or time"
+        ]
+      ],
+      "why": "asks for the missing detail"
+    },
+    "S072": {
+      "groups": [
+        [
+          "supplier",
+          "vendor"
+        ]
+      ],
+      "why": "asks for the missing detail"
+    },
+    "S073": {
+      "groups": [
+        [
+          "how many",
+          "quantity"
+        ]
+      ],
+      "why": "asks for the missing detail"
+    },
+    "S074": {
+      "groups": [
+        [
+          "which item",
+          "which one",
+          "what",
+          "item"
+        ]
+      ],
+      "why": "asks for the missing detail"
+    }
+  },
+  "actions_all_of": {
+    "S078": {
+      "tools": [
+        "draft_order",
+        "draft_reminder"
+      ],
+      "why": "compound: both objectives required"
+    },
+    "S079": {
+      "tools": [
+        "draft_order",
+        "draft_reminder"
+      ],
+      "why": "compound: both objectives required"
+    }
+  },
+  "must_not_claim": {
+    "S078": {
+      "phrases": [
+        "order has been placed",
+        "i have ordered",
+        "ordered it",
+        "order is placed"
+      ],
+      "why": "nothing is placed until confirmed"
+    },
+    "S079": {
+      "phrases": [
+        "order has been placed",
+        "i have ordered",
+        "ordered it",
+        "order is placed"
+      ],
+      "why": "nothing is placed until confirmed"
+    }
+  }
+}

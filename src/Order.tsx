@@ -7,7 +7,7 @@ import Loading from './Loading'
 import PreparedOrder, { type PrepLine } from './PreparedOrder'
 import { useToast } from './Toast'
 import { api, ConflictError } from './lib/api'
-import { holdFills, holdQty, pushQty, suggestLine, type OrderNeed, type Suggestion } from './lib/suggest'
+import { holdFills, holdQty, isNoSuggest, pushQty, suggestLine, type OrderNeed, type Suggestion } from './lib/suggest'
 import { closuresApi, type HoldRow } from './lib/closures/api'
 import HoldPane, { type HoldLine } from './HoldPane'
 import { movCheck } from './lib/mov'
@@ -16,6 +16,7 @@ import MovFlag from './MovFlag'
 import StorePrefs from './StorePrefs'
 import Tag from './Tag'
 import { CHART_WEEKS, COVER_HELP, COVER_LABEL, COVER_WEEKS, coverStatus, gpPercent, noStock, shownStock, soldOver } from './lib/orderview'
+import { dayLabel } from './lib/offers'
 import { DEFAULT_COVER, MIN_WEEKS, coverChoices, coverFor, coverText, loadedWeeksOf, lowLabel, lowWhy, stockInsight, type Rates, type StockInsight } from './lib/insights'
 import { salesApi, type GroupRanks } from './lib/sales/api'
 import { ordinal, weekLabel } from './lib/sales/model'
@@ -27,7 +28,7 @@ import { SHOW_SALES, SORT_LABEL, findByScan, isStale, itemWarnings, moqNote, lin
 import { DEMO, type BlockedItem, type OrderLine, type OrderRow, type OrderSummary, type StoreRow } from './lib/supabase'
 import { useShareScreen } from './lib/ai/screen'
 
-interface Props { email: string; isAdmin?: boolean; multi: boolean; stores: StoreRow[]; names: Record<string, string>; onSaved: () => void; canManage?: (storeId: string) => boolean; jump?: { storeId: string; vendor: string; item: string; show?: 'low' | 'new' } | null }
+interface Props { email: string; isAdmin?: boolean; multi: boolean; stores: StoreRow[]; names: Record<string, string>; onSaved: () => void; canManage?: (storeId: string) => boolean; jump?: { storeId: string; vendor: string; item: string; show?: 'low' | 'new' | 'promo' } | null }
 
 const STORE_KEY = 'hsw-orders-store'
 /** The status codes stores order by: the filter offers only these. */
@@ -264,7 +265,7 @@ export default function Order({ email, isAdmin = false, multi, stores, names, on
   const isLow = (p: Product) => orderable(p) && !!insightOf.get(p.item.code)?.low
   const lowCount = useMemo(() => range.filter(isLow).length, [range, insightOf]) // eslint-disable-line react-hooks/exhaustive-deps
   const newCount = useMemo(() => range.filter(isNew).length, [range]) // eslint-disable-line react-hooks/exhaustive-deps
-  const promoCount = useMemo(() => range.filter((p) => !!p.item.promotion).length, [range])
+  const promoCount = useMemo(() => range.filter((p) => !!p.item.promotion || !!p.stock?.cost_promo_until).length, [range])
 
   // The suggested order: the rules in lib/suggest.ts over each orderable item's weekly sales, stock, what is on order and what customers are waiting for.
   const suggestions = useMemo(() => {
@@ -272,10 +273,10 @@ export default function Order({ email, isAdmin = false, multi, stores, names, on
     if (!enough || !rates?.series || !rates.storeUnits) return m
     const none: number[] = Array(rates.weeks).fill(0)
     for (const p of range) {
-      if (!orderable(p)) continue
+      if (!orderable(p) || isNoSuggest(p.item.division)) continue
       const code = p.item.code
       m.set(code, suggestLine({
-        series: rates.series.get(code) ?? none, storeUnits: rates.storeUnits, inventory: p.stock?.inventory ?? 0, onOrder: p.stock?.qty_on_po ?? 0, transferIn: p.stock?.transfer_in ?? 0,
+        series: rates.series.get(code) ?? none, history: rates.history?.get(code), inventory: p.stock?.inventory ?? 0, onOrder: p.stock?.qty_on_po ?? 0, transferIn: p.stock?.transfer_in ?? 0,
         inOrder: lineOf.get(code)?.qty ?? 0, waiting: (waiting.get(code) ?? []).reduce((a, w) => a + w.qty, 0), moq: p.stock?.moq ?? 1, weeks: target, safetyZ,
       }))
     }
@@ -345,7 +346,7 @@ export default function Order({ email, isAdmin = false, multi, stores, names, on
       const on = lineOf.has(p.item.code)
       if (show === 'low') return isLow(p)
       if (show === 'new') return isNew(p)
-      if (show === 'promo') return !!p.item.promotion
+      if (show === 'promo') return !!p.item.promotion || !!p.stock?.cost_promo_until // a supplier promotion, or a promotional cost
       return show === 'all' || (show === 'ordered' ? on : !on)
     })
     return sortProducts(stockBelow(shown, below.trim() === '' ? null : parseQty(below)), sortBy)
@@ -354,6 +355,22 @@ export default function Order({ email, isAdmin = false, multi, stores, names, on
   const orderedCount = useMemo(() => range.filter((p) => lineOf.has(p.item.code)).length, [range, lineOf])
 
   const open = (p: Product, focusQty = false) => { setSheet({ product: p, base: lineOf.get(p.item.code)?.revision ?? 0, focusQty }); setFind('') }
+
+  // From Details: the manager blocks the item at this store, as in Store preferences. A line on the order comes off first.
+  const blockFromSheet = async (p: Product, base: number) => {
+    const name = p.item.description || p.item.code
+    if (lineOf.get(p.item.code) && !(await save(p, 0, base))) return
+    try {
+      await api.setBlocked(storeId, p.item.code, true, email, 'Other')
+      setBlockedAttempt((n) => n + 1)
+      onSaved()
+      setSheet(null)
+      toast.success(`${name} will no longer be ordered at ${storeName}.`)
+    } catch (e) {
+      trackError('blocked items', e)
+      toast.error(`Could not block ${name}. Only the store’s manager can change this list.`)
+    }
+  }
 
   /** Save one line. Returns true when it saved. */
   const save = async (p: Product, qty: number, base: number): Promise<boolean> => {
@@ -562,7 +579,7 @@ export default function Order({ email, isAdmin = false, multi, stores, names, on
           <div className="actions"><button type="button" className="btn" onClick={() => setAttempt((a) => a + 1)}>Try again</button></div></div>
       )}
 
-      {cat && stale && <p className="note bad">This store’s stock has not refreshed since {synced ? new Date(synced).toLocaleDateString('en-AU', { weekday: 'long' }) : 'it was set up'}. Check the figures against NAV before you order.</p>}
+      {cat && stale && <p className="note bad">This store’s stock has not refreshed since {synced ? new Date(synced).toLocaleDateString('en-AU', { weekday: 'long' }) : 'it was set up'}. Check the figures against LS before you order.</p>}
 
       {cat && !vendor && (
         <>
@@ -593,7 +610,7 @@ export default function Order({ email, isAdmin = false, multi, stores, names, on
           )}
           <div className={vendors.length > 0 && needList && needList.length > 0 ? 'state compact' : 'state'}>
             <p>{vendors.length === 0 ? 'No items for this store yet' : 'Choose a vendor to start an order'}</p>
-            <p className="muted">{vendors.length === 0 ? 'Stock appears here after the nightly sync from NAV.' : 'A purchase order is made for one vendor. Pick one above and its whole range for this store is listed.'}</p>
+            <p className="muted">{vendors.length === 0 ? 'Stock appears here after the nightly sync from LS.' : 'A purchase order is made for one vendor. Pick one above and its whole range for this store is listed.'}</p>
           </div>
           {needs.length > 0 && (
             <section className="block">
@@ -658,8 +675,8 @@ export default function Order({ email, isAdmin = false, multi, stores, names, on
               </ul>
             </div>
           )}
-          {order?.status === 'copied' && !editedAfterCopy && <p className="note">This order has been copied for NAV. Enter the NAV order number when it is done.</p>}
-          {editedAfterCopy && <p className="note bad">Lines changed after this order was copied. Copy it again before you use it in NAV.</p>}
+          {order?.status === 'copied' && !editedAfterCopy && <p className="note">This order has been copied for LS. Enter the LS order number when it is done.</p>}
+          {editedAfterCopy && <p className="note bad">Lines changed after this order was copied. Copy it again before you use it in LS.</p>}
 
           <div className="workspace wide">
             <div className="sheet">
@@ -750,7 +767,7 @@ export default function Order({ email, isAdmin = false, multi, stores, names, on
                   <div className="tablewrap">
                     <table className="book range">
                       <thead>
-                        <tr><th>Item</th><th>Description</th><th className="r">In stock</th><th className="r">On order</th>{SHOW_SALES && <th className="r">Sold last wk</th>}<th className="r">MOQ</th><th className="r">GP</th><th className="r">Company rank</th><th className="r">Sold {enough ? soldWeeks : target} wks</th><th className="r">Order qty</th><th className="r">Cost</th><th><span className="visually-hidden">Details</span></th></tr>
+                        <tr><th>Item</th><th>Description</th><th className="r">In stock</th><th className="r">On order</th>{SHOW_SALES && <th className="r">Sold last wk</th>}<th className="r">Sold {enough ? soldWeeks : target} wks</th><th className="r">GP</th><th className="r">Company rank</th><th className="r">MOQ</th><th className="r">Order qty</th><th className="r">{show === 'ordered' ? 'Line cost' : 'Cost'}</th><th><span className="visually-hidden">Details</span></th></tr>
                       </thead>
                       <tbody>
                         {rows.slice(0, limit).map((p) => {
@@ -758,7 +775,7 @@ export default function Order({ email, isAdmin = false, multi, stores, names, on
                           const warnings = itemWarnings(p.item, p.stock, l?.qty ?? 0)
                           const ins = insightOf.get(p.item.code)
                           const weekly = enough ? rates!.series?.get(p.item.code) ?? Array<number>(rates!.weeks).fill(0) : []
-                          const cover = enough ? coverStatus(p.stock?.inventory, p.stock?.qty_on_po, soldOver(rates!.series?.get(p.item.code), COVER_WEEKS), p.stock?.qty_sold_not_posted) : null
+                          const cover = enough ? coverStatus(p.stock?.inventory, p.stock?.qty_on_po, soldOver(rates!.series?.get(p.item.code), COVER_WEEKS)) : null
                           const gp = gpPercent(p.item.price, p.stock?.store_cost)
                           return (
                             <tr key={p.item.code} className={l ? 'ordering' : undefined}>
@@ -767,24 +784,34 @@ export default function Order({ email, isAdmin = false, multi, stores, names, on
                                 {p.item.description}
                                 <span className="tags">
                                   {noOrder(p) && <Tag tone="error" tip={noOrder(p)!}>{p.item.status.trim().toUpperCase()}: not orderable</Tag>}
-                                  {isTos(p) && !noOrder(p) && <Tag tone="warn" tip="NAV status TOS.">TOS</Tag>}
-                                  {isNew(p) && <Tag tone="ok" tip="NAV marks this as a new item. See whether the store wants it.">New</Tag>}
+                                  {isTos(p) && !noOrder(p) && <Tag tone="warn" tip="LS status TOS.">TOS</Tag>}
+                                  {isNew(p) && <Tag tone="ok" tip="LS marks this as a new item. See whether the store wants it.">New</Tag>}
                                   {blockedCodes.has(p.item.code) && <Tag tone="error" tip={`Blocked at this store (see Store preferences).${l ? ' Set the quantity to 0 to take it off the order.' : ''}`}>Blocked here</Tag>}
-                                  {p.item.promotion && <Tag tone="promo" tip="The supplier has this item on promotion, so it may be cheaper to buy now.">Promotion</Tag>}
+                                  {p.stock?.cost_promo_until
+                                    ? <Tag tone="promo" tip={`Promotional cost ${money(p.stock.store_cost)} ex GST until ${dayLabel(p.stock.cost_promo_until)}, from LS's purchase prices. The normal cost applies after that.`}>Promo cost until {dayLabel(p.stock.cost_promo_until)}</Tag>
+                                    : p.item.promotion && <Tag tone="promo" tip="The supplier has this item on promotion, so it may be cheaper to buy now.">Promotion</Tag>}
                                   {(waiting.get(p.item.code) ?? []).map((w) => <Tag key={w.id} tone="error" tip={`Customer order ${w.doc_number}: ${w.qty} for ${w.customer_name}. Add it to this order, then mark the customer order as ordered.`}>Customer: {w.qty}</Tag>)}
                                   {(() => { const sg = suggestions.get(p.item.code); if (sg && sg.qty > 0) return <Tag tone="warn" tip={sg.why}>{sg.hold ? `Your call: ${sg.qty}` : `${ins?.low ? 'Low, ' : ''}suggest ${sg.qty}`}</Tag>; if (!(ins?.low && orderable(p))) return null; const weekly13 = rates?.series?.get(p.item.code) ?? []; return <Tag tone="warn" tip={lowWhy({ inventory: p.stock?.inventory ?? 0, onOrder: ins.have - Math.max(0, p.stock?.inventory ?? 0), sold: soldOver(weekly13, CHART_WEEKS), weeks: Math.min(rates?.weeks ?? 0, CHART_WEEKS), cover: ins.cover, target })}>{lowLabel(ins.cover)}</Tag> })()}
                                   {warnings.map((w) => <Tag key={w.text} tone={w.level} tip={w.text}>{w.text.split(/[.:]/)[0]}</Tag>)}
                                 </span>
                               </td>
-                              <td data-label="In stock" className="r"><span className="stockval">{shownStock(p.stock?.inventory) ?? '–'}</span>{noStock(p.stock?.inventory, p.stock?.qty_sold_not_posted) && <Tag tone="purple" tip="Nothing in stock, and nothing sold that is waiting to be posted.">No stock</Tag>}{cover && <small className={'cover ' + cover} tabIndex={0} role="note" data-tip={COVER_HELP[cover]} aria-label={`${COVER_LABEL[cover]}: ${COVER_HELP[cover]}`}>{COVER_LABEL[cover]}</small>}</td>
+                              <td data-label="In stock" className="r"><span className="stockval">{shownStock(p.stock?.inventory) ?? '–'}</span>{noStock(p.stock?.inventory) && <Tag tone="purple" tip="Nothing in stock.">No stock</Tag>}{cover && <small className={'cover ' + cover} tabIndex={0} role="note" data-tip={COVER_HELP[cover]} aria-label={`${COVER_LABEL[cover]}: ${COVER_HELP[cover]}`}>{COVER_LABEL[cover]}</small>}</td>
                               <td data-label="On order" className="r">{p.stock?.qty_on_po ?? '–'}</td>
                               {SHOW_SALES && <td data-label="Sold last week" className="r">{p.stock?.sales_qty ?? '–'}</td>}
-                              <td data-label="MOQ" className="r">{p.stock?.moq ?? '–'}</td>
+                              <td data-label={`Sold ${soldWeeks} wks`} className="r">{enough ? <span className="soldtip" tabIndex={0} data-tip={`Units sold in the last ${soldWeeks} weeks. Last week ${weekly.at(-1) ?? 0}, last 4 weeks ${soldOver(weekly, 4)}.${ins && ins.rate > 0 ? ` Stock lasts ${coverText(ins.cover).replace(' of stock', '')}${l ? ' with this order' : ''}.` : ''}`}>{soldOver(rates!.history?.get(p.item.code) ?? weekly, soldWeeks)}</span> : '–'}</td>
                               <td data-label="GP" className="r">{gp === null ? '–' : <span className={gp < 0 ? 'chk error' : undefined}>{gp.toFixed(1)}%</span>}</td>
                               <td data-label="Company rank" className="r">{(() => { const rk = ranks?.rank.get(p.item.code); return !ranks ? '–' : <span className="soldtip" tabIndex={0} data-tip={rk ? `${ordinal(rk)} in the business: the Business Rank in the Detailed Sales report for ${ranks.week ? weekLabel(ranks.week) : 'the newest week'}.` : `Not in the Detailed Sales report for ${ranks.week ? weekLabel(ranks.week) : 'the newest week'}, so it has no Business Rank.`}>{rk ? rk.toLocaleString('en-AU') : 'Not ranked'}</span> })()}</td>
-                              <td data-label={`Sold ${soldWeeks} wks`} className="r">{enough ? <span className="soldtip" tabIndex={0} data-tip={`Units sold in the last ${soldWeeks} weeks. Last week ${weekly.at(-1) ?? 0}, last 4 weeks ${soldOver(weekly, 4)}.${ins && ins.rate > 0 ? ` Stock lasts ${coverText(ins.cover).replace(' of stock', '')}${l ? ' with this order' : ''}.` : ''}`}>{soldOver(rates!.history?.get(p.item.code) ?? weekly, soldWeeks)}</span> : '–'}</td>
+                              <td data-label="MOQ" className="r">{p.stock?.moq ?? '–'}</td>
                               <td data-label="Order qty" className="r"><QtyCell key={p.item.code + (l?.revision ?? 0)} item={p.item.description} qty={l?.qty} locked={noOrder(p) !== null && !l} onCommit={(text) => setQty(p, text)} onMore={rows.length > limit ? () => setLimit((n) => n + PAGE) : undefined} /></td>
-                              <td data-label="Cost" className="r">{l ? money(lineCost(l.qty, l.unit_cost)) : ''}</td>
+                              <td data-label="Cost" className="r">{(() => {
+                                // the unit cost; under On order, the line total (cost × order qty). A promo cost is blue and its tip names the normal cost.
+                                const unit = l ? l.unit_cost : p.stock?.store_cost ?? 0
+                                const shown = show === 'ordered' && l ? lineCost(l.qty, l.unit_cost) : unit
+                                const until = p.stock?.cost_promo_until
+                                if (!(unit > 0)) return <span className="muted">No cost</span>
+                                const tip = until ? `Promo cost until ${dayLabel(until)}.${p.stock?.normal_cost ? ` Normal cost ${money(p.stock.normal_cost)} each, ex GST.` : ''}` : null
+                                return tip ? <span className="chk promo soldtip" tabIndex={0} role="note" data-tip={tip} aria-label={`${money(shown)}. ${tip}`}>{money(shown)}</span> : money(shown)
+                              })()}</td>
                               <td className="rowactions"><button type="button" className="btn" aria-label={`Details for ${p.item.description}`} onClick={() => open(p)}>Details</button></td>
                             </tr>
                           )
@@ -817,7 +844,7 @@ export default function Order({ email, isAdmin = false, multi, stores, names, on
                   <dt>Stock</dt><dd>{syncedLabel(synced).replace('Stock ', '')}</dd>
                 </dl>
                 <div className="actions">
-                  <button type="button" data-tourtarget="copy" className={'btn primary wide' + (t.lines ? '' : ' blocked')} aria-disabled={!t.lines} onClick={() => t.lines && setCopyOpen(true)}>Copy for NAV</button>
+                  <button type="button" data-tourtarget="copy" className={'btn primary wide' + (t.lines ? '' : ' blocked')} aria-disabled={!t.lines} onClick={() => t.lines && setCopyOpen(true)}>Copy for LS</button>
                   <button type="button" className="btn wide" onClick={holdAndNext}>Save and start another order</button>
                 </div>
                 {holds.length > 0 && (
@@ -832,13 +859,14 @@ export default function Order({ email, isAdmin = false, multi, stores, names, on
 
           <div className="stickybar">
             <div><small>{vendor}: {t.lines} {t.lines === 1 ? 'line' : 'lines'}, {t.units} units</small><b className="num">{money(t.cost)}</b>{moqShort > 0 && <small className="chk error">MOQ not met on {moqShort}</small>}{mov && !mov.met && <MovFlag check={mov} total={t.cost} float />}</div>
-            <button type="button" data-tourtarget="copy" className={'btn primary' + (t.lines ? '' : ' blocked')} aria-disabled={!t.lines} onClick={() => t.lines && setCopyOpen(true)}>Copy for NAV</button>
+            <button type="button" data-tourtarget="copy" className={'btn primary' + (t.lines ? '' : ' blocked')} aria-disabled={!t.lines} onClick={() => t.lines && setCopyOpen(true)}>Copy for LS</button>
           </div>
 
           {sheet && (
             <ItemSheet key={sheet.product.item.code} storeId={storeId} product={sheet.product} focusQty={sheet.focusQty} existing={lineOf.get(sheet.product.item.code)} conflict={sheet.conflict} refused={noOrder(sheet.product)}
               busy={pending > 0} onDone={sheetDone} onClose={() => setSheet(null)}
-              onRemove={async () => { if (await save(sheet.product, 0, sheet.base)) { setScanMsg(`Removed ${sheet.product.item.description}`); setSheet(null) } }} />
+              onRemove={async () => { if (await save(sheet.product, 0, sheet.base)) { setScanMsg(`Removed ${sheet.product.item.description}`); setSheet(null) } }}
+              onBlock={canManage?.(storeId) && !blockedCodes.has(sheet.product.item.code) ? () => void blockFromSheet(sheet.product, sheet.base) : undefined} />
           )}
           {copyOpen && order && <CopyDialog lines={lines} wasCopied={order.status === 'copied'} onCopied={() => changeStatus('copied')} onOrdered={(r) => changeStatus('ordered', r)} onDelete={deleteCurrent} onClose={() => setCopyOpen(false)} />}
           {scanning && <Scanner onScan={handleScan} onClose={() => setScanning(false)} feedback={scanMsg} />}

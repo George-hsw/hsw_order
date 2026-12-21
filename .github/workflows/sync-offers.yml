@@ -1,0 +1,40 @@
+name: Sync offers (NAV → Supabase)
+
+# Every hour: only the LS Discount Offers, so an offer switched off in NAV is gone from Price check, quotes and labels within the hour.
+# A small read (about 360 rows). NAV is only read, never written to. The full sync (sync-dynamics.yml) also copies them.
+# Shares a queue with the full sync, so the two never run at the same time.
+on:
+  schedule:
+    - cron: '15 * * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: sync-dynamics
+  cancel-in-progress: false
+
+jobs:
+  offers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: node scripts/sync-dynamics.mjs --offers-only
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          DYN_OFFERS_URL: ${{ secrets.DYN_OFFERS_URL }}
+          DYN_OFFER_LINES_URL: ${{ secrets.DYN_OFFER_LINES_URL }}
+          DYN_VALIDATION_URL: ${{ secrets.DYN_VALIDATION_URL }}
+          DYN_USER: ${{ secrets.DYN_USER }}
+          DYN_ACCESS_KEY: ${{ secrets.DYN_ACCESS_KEY }}
+          DYN_TENANT_ID: ${{ secrets.DYN_TENANT_ID }}
+          DYN_CLIENT_ID: ${{ secrets.DYN_CLIENT_ID }}
+          DYN_CLIENT_SECRET: ${{ secrets.DYN_CLIENT_SECRET }}
+          DYN_OFFERS_FIELD_MAP: ${{ vars.DYN_OFFERS_FIELD_MAP }}
+          DYN_OFFER_LINES_FIELD_MAP: ${{ vars.DYN_OFFER_LINES_FIELD_MAP }}
+          DYN_VALIDATION_FIELD_MAP: ${{ vars.DYN_VALIDATION_FIELD_MAP }}

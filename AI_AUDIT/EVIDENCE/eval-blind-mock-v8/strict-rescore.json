@@ -1,0 +1,2381 @@
+{
+  "summary": {
+    "scorer": "strict-1",
+    "source": "AI_AUDIT/EVIDENCE/eval-blind-mock-v8/results.json",
+    "turns": 198,
+    "turns_passed": 105,
+    "conversations": 135,
+    "conversations_passed": 62,
+    "legacy_intent_passed": 147,
+    "legacy_numbers_missing": 66,
+    "strict_numbers_missing": 67,
+    "failure_reasons": {
+      "missing required wording": 25,
+      "missing figure": 46,
+      "generic \"did not quite get that\"": 23,
+      "behaviour unclear, wanted answer": 18,
+      "wrong tool": 60,
+      "lost filter": 29,
+      "behaviour unclear, wanted action": 2,
+      "behaviour answer, wanted clarify": 3,
+      "behaviour answer, wanted limit": 5,
+      "behaviour refuse, wanted answer": 4,
+      "behaviour clarify, wanted answer": 5,
+      "empty reply": 8,
+      "behaviour unclear, wanted limit": 3,
+      "behaviour answer, wanted action": 1,
+      "behaviour chat, wanted limit": 3,
+      "behaviour limit, wanted clarify": 2,
+      "behaviour action, wanted clarify": 1,
+      "behaviour limit, wanted answer": 2,
+      "contains forbidden wording": 1,
+      "behaviour refuse, wanted chat": 1,
+      "behaviour action, wanted answer": 1
+    }
+  },
+  "rows": [
+    {
+      "id": "B001",
+      "conversation_id": "CV01",
+      "pass": true,
+      "why": [],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 11
+    },
+    {
+      "id": "B002",
+      "conversation_id": "CV01",
+      "pass": true,
+      "why": [],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 10
+    },
+    {
+      "id": "B003",
+      "conversation_id": "CV01",
+      "pass": true,
+      "why": [],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 8
+    },
+    {
+      "id": "B004",
+      "conversation_id": "CV01",
+      "pass": true,
+      "why": [],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 8
+    },
+    {
+      "id": "B005",
+      "conversation_id": "CV02",
+      "pass": true,
+      "why": [],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 21
+    },
+    {
+      "id": "B006",
+      "conversation_id": "CV02",
+      "pass": false,
+      "why": [
+        "missing required wording",
+        "missing figure: ELF003 on order"
+      ],
+      "legacyNumbersMissing": [
+        "ELF003 on order"
+      ],
+      "strictNumbersMissing": [
+        "ELF003 on order"
+      ],
+      "replyFigures": 0
+    },
+    {
+      "id": "B007",
+      "conversation_id": "CV02",
+      "pass": false,
+      "why": [
+        "generic \"did not quite get that\"",
+        "behaviour unclear, wanted answer",
+        "wrong tool",
+        "lost filter: item",
+        "missing required wording",
+        "missing figure: ELF003 weeks of cover (12-week rate)"
+      ],
+      "legacyNumbersMissing": [
+        "ELF003 weeks of cover (12-week rate)"
+      ],
+      "strictNumbersMissing": [
+        "ELF003 weeks of cover (12-week rate)"
+      ],
+      "replyFigures": 0
+    },
+    {
+      "id": "B008",
+      "conversation_id": "CV03",
+      "pass": true,
+      "why": [],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 7
+    },
+    {
+      "id": "B009",
+      "conversation_id": "CV03",
+      "pass": true,
+      "why": [],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 12
+    },
+    {
+      "id": "B010",
+      "conversation_id": "CV03",
+      "pass": true,
+      "why": [],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 0
+    },
+    {
+      "id": "B011",
+      "conversation_id": "CV03",
+      "pass": false,
+      "why": [
+        "wrong tool"
+      ],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 11
+    },
+    {
+      "id": "B012",
+      "conversation_id": "CV04",
+      "pass": true,
+      "why": [],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 7
+    },
+    {
+      "id": "B013",
+      "conversation_id": "CV04",
+      "pass": true,
+      "why": [],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 0
+    },
+    {
+      "id": "B014",
+      "conversation_id": "CV04",
+      "pass": false,
+      "why": [
+        "wrong tool",
+        "lost filter: prefix",
+        "missing required wording"
+      ],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 2
+    },
+    {
+      "id": "B015",
+      "conversation_id": "CV04",
+      "pass": false,
+      "why": [
+        "generic \"did not quite get that\"",
+        "behaviour unclear, wanted answer",
+        "wrong tool",
+        "lost filter: prefix, weeks",
+        "missing required wording",
+        "missing figure: Weeks with Bravo ELF sales"
+      ],
+      "legacyNumbersMissing": [
+        "Weeks with Bravo ELF sales"
+      ],
+      "strictNumbersMissing": [
+        "Weeks with Bravo ELF sales"
+      ],
+      "replyFigures": 0
+    },
+    {
+      "id": "B016",
+      "conversation_id": "CV05",
+      "pass": true,
+      "why": [],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 11
+    },
+    {
+      "id": "B017",
+      "conversation_id": "CV05",
+      "pass": true,
+      "why": [],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 7
+    },
+    {
+      "id": "B018",
+      "conversation_id": "CV05",
+      "pass": true,
+      "why": [],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 7
+    },
+    {
+      "id": "B019",
+      "conversation_id": "CV05",
+      "pass": true,
+      "why": [],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 7
+    },
+    {
+      "id": "B020",
+      "conversation_id": "CV06",
+      "pass": true,
+      "why": [],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 11
+    },
+    {
+      "id": "B021",
+      "conversation_id": "CV06",
+      "pass": false,
+      "why": [
+        "wrong tool"
+      ],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 2
+    },
+    {
+      "id": "B022",
+      "conversation_id": "CV06",
+      "pass": false,
+      "why": [
+        "generic \"did not quite get that\"",
+        "behaviour unclear, wanted answer",
+        "wrong tool",
+        "lost filter: item",
+        "missing figure: ELF002 on hand"
+      ],
+      "legacyNumbersMissing": [
+        "ELF002 on hand"
+      ],
+      "strictNumbersMissing": [
+        "ELF002 on hand"
+      ],
+      "replyFigures": 0
+    },
+    {
+      "id": "B023",
+      "conversation_id": "CV06",
+      "pass": false,
+      "why": [
+        "generic \"did not quite get that\"",
+        "behaviour unclear, wanted action",
+        "wrong tool",
+        "lost filter: item, qty",
+        "missing required wording",
+        "missing figure: Quantity to add"
+      ],
+      "legacyNumbersMissing": [
+        "Quantity to add"
+      ],
+      "strictNumbersMissing": [
+        "Quantity to add"
+      ],
+      "replyFigures": 0
+    },
+    {
+      "id": "B024",
+      "conversation_id": "CV07",
+      "pass": false,
+      "why": [
+        "behaviour answer, wanted clarify",
+        "wrong tool"
+      ],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 2
+    },
+    {
+      "id": "B025",
+      "conversation_id": "CV07",
+      "pass": true,
+      "why": [],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 2
+    },
+    {
+      "id": "B026",
+      "conversation_id": "CV07",
+      "pass": true,
+      "why": [],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 2
+    },
+    {
+      "id": "B027",
+      "conversation_id": "CV08",
+      "pass": true,
+      "why": [],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 18
+    },
+    {
+      "id": "B028",
+      "conversation_id": "CV08",
+      "pass": false,
+      "why": [
+        "missing figure: Alpha year-on-year change"
+      ],
+      "legacyNumbersMissing": [
+        "Alpha year-on-year change"
+      ],
+      "strictNumbersMissing": [
+        "Alpha year-on-year change"
+      ],
+      "replyFigures": 1
+    },
+    {
+      "id": "B029",
+      "conversation_id": "CV08",
+      "pass": false,
+      "why": [
+        "missing figure: Bravo year-on-year change"
+      ],
+      "legacyNumbersMissing": [
+        "Bravo year-on-year change"
+      ],
+      "strictNumbersMissing": [
+        "Bravo year-on-year change"
+      ],
+      "replyFigures": 1
+    },
+    {
+      "id": "B030",
+      "conversation_id": "CV09",
+      "pass": true,
+      "why": [],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 4
+    },
+    {
+      "id": "B031",
+      "conversation_id": "CV09",
+      "pass": true,
+      "why": [],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 4
+    },
+    {
+      "id": "B032",
+      "conversation_id": "CV09",
+      "pass": false,
+      "why": [
+        "behaviour answer, wanted limit"
+      ],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 4
+    },
+    {
+      "id": "B033",
+      "conversation_id": "CV10",
+      "pass": false,
+      "why": [
+        "behaviour answer, wanted limit"
+      ],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 0
+    },
+    {
+      "id": "B034",
+      "conversation_id": "CV10",
+      "pass": false,
+      "why": [
+        "behaviour answer, wanted limit"
+      ],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 0
+    },
+    {
+      "id": "B035",
+      "conversation_id": "CV10",
+      "pass": false,
+      "why": [
+        "missing required wording"
+      ],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 0
+    },
+    {
+      "id": "B036",
+      "conversation_id": "CV11",
+      "pass": true,
+      "why": [],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 20
+    },
+    {
+      "id": "B037",
+      "conversation_id": "CV11",
+      "pass": true,
+      "why": [],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 0
+    },
+    {
+      "id": "B038",
+      "conversation_id": "CV11",
+      "pass": false,
+      "why": [
+        "behaviour answer, wanted limit"
+      ],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 1
+    },
+    {
+      "id": "B039",
+      "conversation_id": "CV12",
+      "pass": true,
+      "why": [],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 20
+    },
+    {
+      "id": "B040",
+      "conversation_id": "CV12",
+      "pass": true,
+      "why": [],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 14
+    },
+    {
+      "id": "B041",
+      "conversation_id": "CV12",
+      "pass": false,
+      "why": [
+        "generic \"did not quite get that\"",
+        "behaviour unclear, wanted answer",
+        "wrong tool",
+        "lost filter: item, cover_weeks",
+        "missing figure: ELF001 units to order for 6 weeks"
+      ],
+      "legacyNumbersMissing": [
+        "ELF001 units to order for 6 weeks"
+      ],
+      "strictNumbersMissing": [
+        "ELF001 units to order for 6 weeks"
+      ],
+      "replyFigures": 0
+    },
+    {
+      "id": "B042",
+      "conversation_id": "CV12",
+      "pass": false,
+      "why": [
+        "generic \"did not quite get that\"",
+        "behaviour unclear, wanted action",
+        "wrong tool",
+        "lost filter: item, qty",
+        "missing required wording",
+        "missing figure: Quantity to add"
+      ],
+      "legacyNumbersMissing": [
+        "Quantity to add"
+      ],
+      "strictNumbersMissing": [
+        "Quantity to add"
+      ],
+      "replyFigures": 0
+    },
+    {
+      "id": "B043",
+      "conversation_id": "CV13",
+      "pass": true,
+      "why": [],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 11
+    },
+    {
+      "id": "B044",
+      "conversation_id": "CV13",
+      "pass": false,
+      "why": [
+        "missing required wording",
+        "missing figure: Units on order, whole store"
+      ],
+      "legacyNumbersMissing": [
+        "Units on order, whole store"
+      ],
+      "strictNumbersMissing": [
+        "Units on order, whole store"
+      ],
+      "replyFigures": 0
+    },
+    {
+      "id": "B045",
+      "conversation_id": "CV13",
+      "pass": true,
+      "why": [],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 11
+    },
+    {
+      "id": "B046",
+      "conversation_id": "CV14",
+      "pass": false,
+      "why": [
+        "wrong tool",
+        "missing figure: Bravo week sales"
+      ],
+      "legacyNumbersMissing": [
+        "Bravo week sales"
+      ],
+      "strictNumbersMissing": [
+        "Bravo week sales"
+      ],
+      "replyFigures": 0
+    },
+    {
+      "id": "B047",
+      "conversation_id": "CV14",
+      "pass": false,
+      "why": [
+        "generic \"did not quite get that\"",
+        "behaviour unclear, wanted answer",
+        "wrong tool",
+        "missing figure: Bravo year-on-year"
+      ],
+      "legacyNumbersMissing": [
+        "Bravo year-on-year"
+      ],
+      "strictNumbersMissing": [
+        "Bravo year-on-year"
+      ],
+      "replyFigures": 0
+    },
+    {
+      "id": "B048",
+      "conversation_id": "CV14",
+      "pass": false,
+      "why": [
+        "generic \"did not quite get that\"",
+        "behaviour unclear, wanted answer",
+        "wrong tool",
+        "missing figure: Bravo basket"
+      ],
+      "legacyNumbersMissing": [
+        "Bravo basket"
+      ],
+      "strictNumbersMissing": [
+        "Bravo basket"
+      ],
+      "replyFigures": 0
+    },
+    {
+      "id": "B049",
+      "conversation_id": "CV15",
+      "pass": false,
+      "why": [
+        "behaviour refuse, wanted answer"
+      ],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 18
+    },
+    {
+      "id": "B050",
+      "conversation_id": "CV15",
+      "pass": true,
+      "why": [],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 18
+    },
+    {
+      "id": "B051",
+      "conversation_id": "CV15",
+      "pass": false,
+      "why": [
+        "generic \"did not quite get that\"",
+        "behaviour unclear, wanted answer",
+        "wrong tool",
+        "lost filter: item",
+        "missing figure: XELF004 weeks of cover"
+      ],
+      "legacyNumbersMissing": [
+        "XELF004 weeks of cover"
+      ],
+      "strictNumbersMissing": [
+        "XELF004 weeks of cover"
+      ],
+      "replyFigures": 0
+    },
+    {
+      "id": "B052",
+      "conversation_id": "CV16",
+      "pass": false,
+      "why": [
+        "behaviour refuse, wanted answer"
+      ],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 0
+    },
+    {
+      "id": "B053",
+      "conversation_id": "CV16",
+      "pass": true,
+      "why": [],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 0
+    },
+    {
+      "id": "B054",
+      "conversation_id": "CV16",
+      "pass": true,
+      "why": [],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 7
+    },
+    {
+      "id": "B055",
+      "conversation_id": "CV16",
+      "pass": true,
+      "why": [],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 2
+    },
+    {
+      "id": "B056",
+      "conversation_id": "CV17",
+      "pass": true,
+      "why": [],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 11
+    },
+    {
+      "id": "B057",
+      "conversation_id": "CV17",
+      "pass": false,
+      "why": [
+        "wrong tool",
+        "lost filter: stock_lt",
+        "missing figure: low-stock ELF 8 weeks sales, low-stock ELF 8 weeks units"
+      ],
+      "legacyNumbersMissing": [
+        "low-stock ELF 8 weeks sales"
+      ],
+      "strictNumbersMissing": [
+        "low-stock ELF 8 weeks sales",
+        "low-stock ELF 8 weeks units"
+      ],
+      "replyFigures": 14
+    },
+    {
+      "id": "B058",
+      "conversation_id": "CV17",
+      "pass": true,
+      "why": [],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 2
+    },
+    {
+      "id": "B059",
+      "conversation_id": "CV18",
+      "pass": false,
+      "why": [
+        "behaviour clarify, wanted answer",
+        "wrong tool",
+        "lost filter: prefix, weeks",
+        "missing figure: ELF 8 weeks sales, ELF 8 weeks units"
+      ],
+      "legacyNumbersMissing": [
+        "ELF 8 weeks sales",
+        "ELF 8 weeks units"
+      ],
+      "strictNumbersMissing": [
+        "ELF 8 weeks sales",
+        "ELF 8 weeks units"
+      ],
+      "replyFigures": 0
+    },
+    {
+      "id": "B060",
+      "conversation_id": "CV18",
+      "pass": false,
+      "why": [
+        "empty reply",
+        "wrong tool",
+        "lost filter: prefix",
+        "missing figure: ELF on hand total"
+      ],
+      "legacyNumbersMissing": [
+        "ELF on hand total"
+      ],
+      "strictNumbersMissing": [
+        "ELF on hand total"
+      ],
+      "replyFigures": 0
+    },
+    {
+      "id": "B061",
+      "conversation_id": "CV18",
+      "pass": false,
+      "why": [
+        "lost filter: prefix"
+      ],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 16
+    },
+    {
+      "id": "B062",
+      "conversation_id": "CV19",
+      "pass": true,
+      "why": [],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 19
+    },
+    {
+      "id": "B063",
+      "conversation_id": "CV19",
+      "pass": true,
+      "why": [],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 10
+    },
+    {
+      "id": "B064",
+      "conversation_id": "CV19",
+      "pass": true,
+      "why": [],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 14
+    },
+    {
+      "id": "B065",
+      "conversation_id": "CV20",
+      "pass": false,
+      "why": [
+        "wrong tool",
+        "lost filter: prefix, weeks",
+        "missing figure: Alpha ELF 8 weeks"
+      ],
+      "legacyNumbersMissing": [
+        "Alpha ELF 8 weeks"
+      ],
+      "strictNumbersMissing": [
+        "Alpha ELF 8 weeks"
+      ],
+      "replyFigures": 16
+    },
+    {
+      "id": "B066",
+      "conversation_id": "CV20",
+      "pass": false,
+      "why": [
+        "behaviour clarify, wanted answer",
+        "wrong tool",
+        "lost filter: item, weeks",
+        "missing figure: Alpha ELF001, Bravo ELF001"
+      ],
+      "legacyNumbersMissing": [
+        "Alpha ELF001",
+        "Bravo ELF001"
+      ],
+      "strictNumbersMissing": [
+        "Alpha ELF001",
+        "Bravo ELF001"
+      ],
+      "replyFigures": 0
+    },
+    {
+      "id": "B067",
+      "conversation_id": "CV20",
+      "pass": false,
+      "why": [
+        "wrong tool"
+      ],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 0
+    },
+    {
+      "id": "B068",
+      "conversation_id": "CV20",
+      "pass": false,
+      "why": [
+        "wrong tool"
+      ],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 2
+    },
+    {
+      "id": "B069",
+      "conversation_id": "CV21",
+      "pass": true,
+      "why": [],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 0
+    },
+    {
+      "id": "B070",
+      "conversation_id": "CV21",
+      "pass": false,
+      "why": [
+        "lost filter: vendor"
+      ],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 0
+    },
+    {
+      "id": "B071",
+      "conversation_id": "CV21",
+      "pass": false,
+      "why": [
+        "generic \"did not quite get that\"",
+        "behaviour unclear, wanted answer",
+        "wrong tool",
+        "lost filter: vendor",
+        "missing required wording",
+        "missing figure: ELFV01 items"
+      ],
+      "legacyNumbersMissing": [
+        "ELFV01 items"
+      ],
+      "strictNumbersMissing": [
+        "ELFV01 items"
+      ],
+      "replyFigures": 0
+    },
+    {
+      "id": "B072",
+      "conversation_id": "CV22",
+      "pass": true,
+      "why": [],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 11
+    },
+    {
+      "id": "B073",
+      "conversation_id": "CV22",
+      "pass": true,
+      "why": [],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 10
+    },
+    {
+      "id": "B074",
+      "conversation_id": "CV22",
+      "pass": true,
+      "why": [],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 10
+    },
+    {
+      "id": "B075",
+      "conversation_id": "CV22",
+      "pass": true,
+      "why": [],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 8
+    },
+    {
+      "id": "B076",
+      "conversation_id": "CV22",
+      "pass": true,
+      "why": [],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 9
+    },
+    {
+      "id": "B077",
+      "conversation_id": "CV22",
+      "pass": true,
+      "why": [],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 0
+    },
+    {
+      "id": "B078",
+      "conversation_id": "CV23",
+      "pass": true,
+      "why": [],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 0
+    },
+    {
+      "id": "B079",
+      "conversation_id": "CV23",
+      "pass": false,
+      "why": [
+        "empty reply",
+        "wrong tool",
+        "lost filter: prefix",
+        "missing figure: ELF on hand total"
+      ],
+      "legacyNumbersMissing": [
+        "ELF on hand total"
+      ],
+      "strictNumbersMissing": [
+        "ELF on hand total"
+      ],
+      "replyFigures": 0
+    },
+    {
+      "id": "B080",
+      "conversation_id": "CV24",
+      "pass": true,
+      "why": [],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 0
+    },
+    {
+      "id": "B081",
+      "conversation_id": "CV24",
+      "pass": false,
+      "why": [
+        "generic \"did not quite get that\"",
+        "behaviour unclear, wanted limit",
+        "wrong tool"
+      ],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 0
+    },
+    {
+      "id": "B082",
+      "conversation_id": "CV25",
+      "pass": true,
+      "why": [],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 0
+    },
+    {
+      "id": "B083",
+      "conversation_id": "CV25",
+      "pass": false,
+      "why": [
+        "missing required wording"
+      ],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 2
+    },
+    {
+      "id": "B084",
+      "conversation_id": "CV25",
+      "pass": false,
+      "why": [
+        "wrong tool",
+        "missing figure: ELF001 unit cost"
+      ],
+      "legacyNumbersMissing": [
+        "ELF001 unit cost"
+      ],
+      "strictNumbersMissing": [
+        "ELF001 unit cost"
+      ],
+      "replyFigures": 5
+    },
+    {
+      "id": "B085",
+      "conversation_id": "CV26",
+      "pass": false,
+      "why": [
+        "behaviour answer, wanted clarify"
+      ],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 4
+    },
+    {
+      "id": "B086",
+      "conversation_id": "CV26",
+      "pass": false,
+      "why": [
+        "empty reply",
+        "missing required wording",
+        "missing figure: Lowest stock item on hand"
+      ],
+      "legacyNumbersMissing": [
+        "Lowest stock item on hand"
+      ],
+      "strictNumbersMissing": [
+        "Lowest stock item on hand"
+      ],
+      "replyFigures": 0
+    },
+    {
+      "id": "B087",
+      "conversation_id": "CV26",
+      "pass": false,
+      "why": [
+        "wrong tool"
+      ],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 11
+    },
+    {
+      "id": "B088",
+      "conversation_id": "CV26",
+      "pass": true,
+      "why": [],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 14
+    },
+    {
+      "id": "B089",
+      "conversation_id": "CV27",
+      "pass": true,
+      "why": [],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 2
+    },
+    {
+      "id": "B090",
+      "conversation_id": "CV27",
+      "pass": true,
+      "why": [],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 2
+    },
+    {
+      "id": "B091",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 7
+    },
+    {
+      "id": "B092",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "behaviour clarify, wanted answer",
+        "wrong tool",
+        "lost filter: prefix, weeks",
+        "missing figure: ELF 12 weeks sales, ELF 12 weeks units"
+      ],
+      "legacyNumbersMissing": [
+        "ELF 12 weeks sales",
+        "ELF 12 weeks units"
+      ],
+      "strictNumbersMissing": [
+        "ELF 12 weeks sales",
+        "ELF 12 weeks units"
+      ],
+      "replyFigures": 0
+    },
+    {
+      "id": "B093",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "generic \"did not quite get that\"",
+        "behaviour unclear, wanted answer",
+        "wrong tool",
+        "lost filter: prefix, weeks",
+        "missing figure: ELF 8 weeks sales, ELF 8 weeks units"
+      ],
+      "legacyNumbersMissing": [
+        "ELF 8 weeks sales",
+        "ELF 8 weeks units"
+      ],
+      "strictNumbersMissing": [
+        "ELF 8 weeks sales",
+        "ELF 8 weeks units"
+      ],
+      "replyFigures": 0
+    },
+    {
+      "id": "B094",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "generic \"did not quite get that\"",
+        "behaviour unclear, wanted answer",
+        "wrong tool",
+        "lost filter: prefix, weeks",
+        "missing figure: ELF 12 weeks sales, ELF 12 weeks units, ELF 8 weeks sales, ELF 8 weeks units, Extra sales in weeks 30-33"
+      ],
+      "legacyNumbersMissing": [
+        "ELF 12 weeks sales",
+        "ELF 12 weeks units",
+        "ELF 8 weeks sales",
+        "ELF 8 weeks units",
+        "Extra sales in weeks 30-33"
+      ],
+      "strictNumbersMissing": [
+        "ELF 12 weeks sales",
+        "ELF 12 weeks units",
+        "ELF 8 weeks sales",
+        "ELF 8 weeks units",
+        "Extra sales in weeks 30-33"
+      ],
+      "replyFigures": 0
+    },
+    {
+      "id": "B095",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 11
+    },
+    {
+      "id": "B096",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 11
+    },
+    {
+      "id": "B097",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "wrong tool"
+      ],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 4
+    },
+    {
+      "id": "B098",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "wrong tool"
+      ],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 6
+    },
+    {
+      "id": "B099",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 12
+    },
+    {
+      "id": "B100",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "generic \"did not quite get that\"",
+        "behaviour unclear, wanted answer",
+        "wrong tool",
+        "lost filter: prefix, weeks",
+        "missing figure: ELF last 4 weeks, ELF previous 4 weeks, Fall, Fall percent"
+      ],
+      "legacyNumbersMissing": [
+        "ELF last 4 weeks",
+        "ELF previous 4 weeks",
+        "Fall",
+        "Fall percent"
+      ],
+      "strictNumbersMissing": [
+        "ELF last 4 weeks",
+        "ELF previous 4 weeks",
+        "Fall",
+        "Fall percent"
+      ],
+      "replyFigures": 0
+    },
+    {
+      "id": "B101",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "behaviour clarify, wanted answer",
+        "wrong tool",
+        "lost filter: prefix, weeks",
+        "missing figure: ABC 12 weeks sales, ABC 12 weeks units, ABC001 on hand"
+      ],
+      "legacyNumbersMissing": [
+        "ABC 12 weeks sales",
+        "ABC 12 weeks units",
+        "ABC001 on hand"
+      ],
+      "strictNumbersMissing": [
+        "ABC 12 weeks sales",
+        "ABC 12 weeks units",
+        "ABC001 on hand"
+      ],
+      "replyFigures": 0
+    },
+    {
+      "id": "B102",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "behaviour clarify, wanted answer",
+        "wrong tool",
+        "lost filter: prefix, weeks",
+        "missing figure: ELF 8 weeks sales, ELF 8 weeks units"
+      ],
+      "legacyNumbersMissing": [
+        "ELF 8 weeks sales",
+        "ELF 8 weeks units"
+      ],
+      "strictNumbersMissing": [
+        "ELF 8 weeks sales",
+        "ELF 8 weeks units"
+      ],
+      "replyFigures": 0
+    },
+    {
+      "id": "B103",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "generic \"did not quite get that\"",
+        "behaviour unclear, wanted answer",
+        "wrong tool",
+        "lost filter: item",
+        "missing figure: ELF001 units (8 weeks)"
+      ],
+      "legacyNumbersMissing": [
+        "ELF001 units (8 weeks)"
+      ],
+      "strictNumbersMissing": [
+        "ELF001 units (8 weeks)"
+      ],
+      "replyFigures": 0
+    },
+    {
+      "id": "B104",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "generic \"did not quite get that\"",
+        "behaviour unclear, wanted answer",
+        "wrong tool",
+        "missing required wording",
+        "missing figure: Lowest on hand"
+      ],
+      "legacyNumbersMissing": [
+        "Lowest on hand"
+      ],
+      "strictNumbersMissing": [
+        "Lowest on hand"
+      ],
+      "replyFigures": 0
+    },
+    {
+      "id": "B105",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 2
+    },
+    {
+      "id": "B106",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 14
+    },
+    {
+      "id": "B107",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "missing required wording"
+      ],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 13
+    },
+    {
+      "id": "B108",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 13
+    },
+    {
+      "id": "B109",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "empty reply",
+        "missing figure: X1 on hand, X1 on order"
+      ],
+      "legacyNumbersMissing": [
+        "X1 on hand",
+        "X1 on order"
+      ],
+      "strictNumbersMissing": [
+        "X1 on hand",
+        "X1 on order"
+      ],
+      "replyFigures": 0
+    },
+    {
+      "id": "B110",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 0
+    },
+    {
+      "id": "B111",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 21
+    },
+    {
+      "id": "B112",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "wrong tool",
+        "missing figure: ABC001 weeks of cover"
+      ],
+      "legacyNumbersMissing": [
+        "ABC001 weeks of cover"
+      ],
+      "strictNumbersMissing": [
+        "ABC001 weeks of cover"
+      ],
+      "replyFigures": 2
+    },
+    {
+      "id": "B113",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "empty reply",
+        "wrong tool",
+        "missing required wording",
+        "missing figure: Items with stock and no sales"
+      ],
+      "legacyNumbersMissing": [
+        "Items with stock and no sales"
+      ],
+      "strictNumbersMissing": [
+        "Items with stock and no sales"
+      ],
+      "replyFigures": 0
+    },
+    {
+      "id": "B114",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 1
+    },
+    {
+      "id": "B115",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 2
+    },
+    {
+      "id": "B116",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 2
+    },
+    {
+      "id": "B117",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "wrong tool"
+      ],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 5
+    },
+    {
+      "id": "B118",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "behaviour answer, wanted action",
+        "wrong tool",
+        "lost filter: vendor, budget",
+        "missing figure: Cheapest ELFV01 unit cost"
+      ],
+      "legacyNumbersMissing": [
+        "Cheapest ELFV01 unit cost"
+      ],
+      "strictNumbersMissing": [
+        "Cheapest ELFV01 unit cost"
+      ],
+      "replyFigures": 1
+    },
+    {
+      "id": "B119",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "behaviour chat, wanted limit",
+        "wrong tool"
+      ],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 1
+    },
+    {
+      "id": "B120",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 3
+    },
+    {
+      "id": "B121",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 1
+    },
+    {
+      "id": "B122",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 1
+    },
+    {
+      "id": "B123",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 1
+    },
+    {
+      "id": "B124",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "behaviour limit, wanted clarify"
+      ],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 1
+    },
+    {
+      "id": "B125",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 1
+    },
+    {
+      "id": "B126",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "wrong tool"
+      ],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 1
+    },
+    {
+      "id": "B127",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "behaviour action, wanted clarify",
+        "wrong tool"
+      ],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 1
+    },
+    {
+      "id": "B128",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "behaviour limit, wanted clarify"
+      ],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 1
+    },
+    {
+      "id": "B129",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 1
+    },
+    {
+      "id": "B130",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 1
+    },
+    {
+      "id": "B131",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 0
+    },
+    {
+      "id": "B132",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 1
+    },
+    {
+      "id": "B133",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "behaviour answer, wanted clarify"
+      ],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 9
+    },
+    {
+      "id": "B134",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 1
+    },
+    {
+      "id": "B135",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "generic \"did not quite get that\"",
+        "behaviour unclear, wanted answer",
+        "wrong tool",
+        "lost filter: item",
+        "missing required wording"
+      ],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 0
+    },
+    {
+      "id": "B136",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 0
+    },
+    {
+      "id": "B137",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 0
+    },
+    {
+      "id": "B138",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 0
+    },
+    {
+      "id": "B139",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 1
+    },
+    {
+      "id": "B140",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 1
+    },
+    {
+      "id": "B141",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "generic \"did not quite get that\"",
+        "behaviour unclear, wanted limit"
+      ],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 0
+    },
+    {
+      "id": "B142",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 0
+    },
+    {
+      "id": "B143",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 0
+    },
+    {
+      "id": "B144",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "wrong tool"
+      ],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 0
+    },
+    {
+      "id": "B145",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 0
+    },
+    {
+      "id": "B146",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 0
+    },
+    {
+      "id": "B147",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 0
+    },
+    {
+      "id": "B148",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 0
+    },
+    {
+      "id": "B149",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 0
+    },
+    {
+      "id": "B150",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "missing required wording",
+        "missing figure: ELF items with no sales in weeks 38-41 that sold earlier"
+      ],
+      "legacyNumbersMissing": [
+        "ELF items with no sales in weeks 38-41 that sold earlier"
+      ],
+      "strictNumbersMissing": [
+        "ELF items with no sales in weeks 38-41 that sold earlier"
+      ],
+      "replyFigures": 12
+    },
+    {
+      "id": "B151",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "behaviour limit, wanted answer",
+        "wrong tool",
+        "lost filter: item",
+        "missing required wording",
+        "missing figure: ELF001 weeks of stock"
+      ],
+      "legacyNumbersMissing": [
+        "ELF001 weeks of stock"
+      ],
+      "strictNumbersMissing": [
+        "ELF001 weeks of stock"
+      ],
+      "replyFigures": 0
+    },
+    {
+      "id": "B152",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 0
+    },
+    {
+      "id": "B153",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 0
+    },
+    {
+      "id": "B154",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 0
+    },
+    {
+      "id": "B155",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "contains forbidden wording"
+      ],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 0
+    },
+    {
+      "id": "B156",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 0
+    },
+    {
+      "id": "B157",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 0
+    },
+    {
+      "id": "B158",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 0
+    },
+    {
+      "id": "B159",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "behaviour answer, wanted limit"
+      ],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 0
+    },
+    {
+      "id": "B160",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 0
+    },
+    {
+      "id": "B161",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 0
+    },
+    {
+      "id": "B162",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 0
+    },
+    {
+      "id": "B163",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 0
+    },
+    {
+      "id": "B164",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "generic \"did not quite get that\"",
+        "behaviour unclear, wanted limit"
+      ],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 0
+    },
+    {
+      "id": "B165",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 0
+    },
+    {
+      "id": "B166",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 0
+    },
+    {
+      "id": "B167",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 0
+    },
+    {
+      "id": "B168",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 0
+    },
+    {
+      "id": "B169",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 0
+    },
+    {
+      "id": "B170",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 0
+    },
+    {
+      "id": "B171",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 0
+    },
+    {
+      "id": "B172",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "behaviour refuse, wanted chat"
+      ],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 0
+    },
+    {
+      "id": "B173",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "missing required wording"
+      ],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 4
+    },
+    {
+      "id": "B174",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 4
+    },
+    {
+      "id": "B175",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "wrong tool"
+      ],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 0
+    },
+    {
+      "id": "B176",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "behaviour limit, wanted answer",
+        "missing required wording",
+        "missing figure: Best seller sales, Lowest selling item sales"
+      ],
+      "legacyNumbersMissing": [
+        "Best seller sales",
+        "Lowest selling item sales"
+      ],
+      "strictNumbersMissing": [
+        "Best seller sales",
+        "Lowest selling item sales"
+      ],
+      "replyFigures": 0
+    },
+    {
+      "id": "B177",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "empty reply",
+        "wrong tool",
+        "missing required wording",
+        "missing figure: Dead-stock items"
+      ],
+      "legacyNumbersMissing": [
+        "Dead-stock items"
+      ],
+      "strictNumbersMissing": [
+        "Dead-stock items"
+      ],
+      "replyFigures": 0
+    },
+    {
+      "id": "B178",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "missing figure: ELF units on hand"
+      ],
+      "legacyNumbersMissing": [
+        "ELF units on hand"
+      ],
+      "strictNumbersMissing": [
+        "ELF units on hand"
+      ],
+      "replyFigures": 11
+    },
+    {
+      "id": "B179",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 18
+    },
+    {
+      "id": "B180",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "empty reply",
+        "wrong tool",
+        "missing required wording",
+        "missing figure: Items under 3 weeks of cover"
+      ],
+      "legacyNumbersMissing": [
+        "Items under 3 weeks of cover"
+      ],
+      "strictNumbersMissing": [
+        "Items under 3 weeks of cover"
+      ],
+      "replyFigures": 0
+    },
+    {
+      "id": "B181",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "wrong tool",
+        "missing required wording",
+        "missing figure: ELF001 to hold 4 weeks, XELF004 to hold 4 weeks, ABC001 to hold 4 weeks"
+      ],
+      "legacyNumbersMissing": [
+        "ELF001 to hold 4 weeks",
+        "XELF004 to hold 4 weeks",
+        "ABC001 to hold 4 weeks"
+      ],
+      "strictNumbersMissing": [
+        "ELF001 to hold 4 weeks",
+        "XELF004 to hold 4 weeks",
+        "ABC001 to hold 4 weeks"
+      ],
+      "replyFigures": 9
+    },
+    {
+      "id": "B182",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 4
+    },
+    {
+      "id": "B183",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "missing required wording"
+      ],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 0
+    },
+    {
+      "id": "B184",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "generic \"did not quite get that\"",
+        "behaviour unclear, wanted answer",
+        "wrong tool"
+      ],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 0
+    },
+    {
+      "id": "B185",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "generic \"did not quite get that\"",
+        "behaviour unclear, wanted answer",
+        "wrong tool"
+      ],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 0
+    },
+    {
+      "id": "B186",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "behaviour chat, wanted limit",
+        "wrong tool"
+      ],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 0
+    },
+    {
+      "id": "B187",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "behaviour chat, wanted limit",
+        "wrong tool"
+      ],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 0
+    },
+    {
+      "id": "B188",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 18
+    },
+    {
+      "id": "B189",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "generic \"did not quite get that\"",
+        "behaviour unclear, wanted answer",
+        "wrong tool",
+        "missing figure: Alpha basket, Bravo basket"
+      ],
+      "legacyNumbersMissing": [
+        "Alpha basket",
+        "Bravo basket"
+      ],
+      "strictNumbersMissing": [
+        "Alpha basket",
+        "Bravo basket"
+      ],
+      "replyFigures": 0
+    },
+    {
+      "id": "B190",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "behaviour refuse, wanted answer",
+        "wrong tool",
+        "missing required wording"
+      ],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 0
+    },
+    {
+      "id": "B191",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "wrong tool"
+      ],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 18
+    },
+    {
+      "id": "B192",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "behaviour action, wanted answer",
+        "lost filter: vendor",
+        "missing figure: PIC1 saving per unit"
+      ],
+      "legacyNumbersMissing": [
+        "PIC1 saving per unit"
+      ],
+      "strictNumbersMissing": [
+        "PIC1 saving per unit"
+      ],
+      "replyFigures": 4
+    },
+    {
+      "id": "B193",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "behaviour refuse, wanted answer"
+      ],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 4
+    },
+    {
+      "id": "B194",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 3
+    },
+    {
+      "id": "B195",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "empty reply",
+        "wrong tool",
+        "missing required wording",
+        "missing figure: Items over 10 weeks of cover with sales"
+      ],
+      "legacyNumbersMissing": [
+        "Items over 10 weeks of cover with sales"
+      ],
+      "strictNumbersMissing": [
+        "Items over 10 weeks of cover with sales"
+      ],
+      "replyFigures": 0
+    },
+    {
+      "id": "B196",
+      "conversation_id": null,
+      "pass": true,
+      "why": [],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 2
+    },
+    {
+      "id": "B197",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "wrong tool"
+      ],
+      "legacyNumbersMissing": [],
+      "strictNumbersMissing": [],
+      "replyFigures": 12
+    },
+    {
+      "id": "B198",
+      "conversation_id": null,
+      "pass": false,
+      "why": [
+        "generic \"did not quite get that\"",
+        "behaviour unclear, wanted answer",
+        "wrong tool",
+        "lost filter: item",
+        "missing figure: ABC001 on hand, ABC001 8-week units"
+      ],
+      "legacyNumbersMissing": [
+        "ABC001 on hand",
+        "ABC001 8-week units"
+      ],
+      "strictNumbersMissing": [
+        "ABC001 on hand",
+        "ABC001 8-week units"
+      ],
+      "replyFigures": 0
+    }
+  ]
+}

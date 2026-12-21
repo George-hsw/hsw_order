@@ -24,7 +24,7 @@ function fakeDb(data: Record<string, Row[]>, failing: string[] = []): Db & { wri
       if (failing.includes(t)) throw new Error(`${t} is down`)
       let rows = [...(data[t] ?? [])]
       const b = {
-        select: () => b, gte: () => b,
+        select: () => b, gte: () => b, lte: () => b,
         eq: (k: string, v: unknown) => { rows = rows.filter((r) => r[k] === v); return b },
         in: (k: string, vs: unknown[]) => { rows = rows.filter((r) => vs.includes(r[k])); return b },
         is: (k: string, v: unknown) => { rows = rows.filter((r) => (r[k] ?? null) === v); return b },
@@ -48,7 +48,7 @@ const base = (): Record<string, Row[]> => ({
   ],
   payments: [{ store_id: A, document_id: 'i1', amount_cents: 30000, kind: 'deposit', paid_on: day(-15) }],
   order_summaries: [{ store_id: A, status: 'open', created_at: iso(NOW - 5 * 864e5) }, { store_id: A, status: 'open', created_at: iso(NOW - 1 * 864e5) }],
-  store_stock: [{ store_id: A, item_code: 'X1', inventory: 0, qty_sold_not_posted: 0 }, { store_id: A, item_code: 'X2', inventory: 2, qty_sold_not_posted: -2 }, { store_id: A, item_code: 'X3', inventory: 9, qty_sold_not_posted: 0 }],
+  store_stock: [{ store_id: A, item_code: 'X1', inventory: 0, qty_sold_not_posted: 0 }, { store_id: A, item_code: 'X2', inventory: 0, qty_sold_not_posted: -2 }, { store_id: A, item_code: 'X3', inventory: 9, qty_sold_not_posted: 0 }],
   sync_runs: [{ store_id: A, ok: true, finished_at: iso(NOW - 3600_000) }],
   store_week: [
     { store_id: A, fy: 2026, week: 45, ty_sales: 12000, ly_sales: 10000, ty_trans: 300, basket: 40, qty_sold: 900, gp_ty: 5000 },
@@ -194,6 +194,21 @@ describe('through the orchestrator', () => {
     const end = ev.find((e) => e.type === 'tool_end') as { result: { reminder?: { text: string; label: string } } }
     expect(end.result.reminder).toMatchObject({ text: 'Call Pat', label: 'Thu 26 Nov, 3:00 pm' })
     expect(text).toContain('Nothing is saved until you do.')
+  })
+  it('a reminder that depends on an order is NOT prepared when the order could not be, and the status says so (no false completion)', async () => {
+    const { ev, text } = await go('put 12 of ELF002 on order and remind me friday to chase it')
+    expect(text).toContain('two requests')
+    // this test's planner has no order agent, so the order cannot be prepared; the reminder is about that order, so it must not be prepared either
+    expect(ev.some((e) => e.type === 'tool_end' && (e as { result: { reminder?: unknown } }).result.reminder)).toBe(false)
+    expect(text).toMatch(/the order for ELF002: not done/)
+    expect(text).toMatch(/the reminder: not prepared, because the order for ELF002 was not/)
+    expect(text).not.toMatch(/prepared for you to confirm/)
+  })
+  it('an independent reminder in the same request is still prepared when the order cannot be', async () => {
+    const { ev, text } = await go('put 12 of ELF002 on order and remind me friday to call Pat')
+    const reminder = (ev.find((e) => e.type === 'tool_end') as { result: { reminder?: { text: string } } } | undefined)?.result.reminder
+    expect(reminder?.text).toMatch(/Pat/); expect(reminder?.text).not.toMatch(/ELF002|order/i)
+    expect(text).toMatch(/the order for ELF002: not done/)
   })
   it('"my reminders" lists them', async () => {
     expect((await go('What are my reminders?')).text).toContain('You have 3 open reminders, 1 late:')

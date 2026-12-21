@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { localVoice, pickFormat, speakable, toBase64, turnWatcher, aussie, pieces, bargeWatcher, unlockAudio, say, hush } from './voice'
+import { pronounceCodes, localVoice, pickFormat, speakable, toBase64, turnWatcher, aussie, pieces, bargeWatcher, unlockAudio, say, hush } from './voice'
 
 describe('voice in the browser', () => {
   it('records in the first format the browser can make, named as the speech service knows it', () => {
@@ -79,5 +79,10 @@ describe('talking over George', () => {
   it('stops him only for sound that is loud and lasts, never in the first moment', () => {
     const w = bargeWatcher()
     expect([w(0.5, 100), w(0.5, 550), w(0.5, 700), w(0.02, 900), w(0.5, 1000), w(0.5, 1300), w(0.5, 1450)]).toEqual([false, false, false, false, false, false, true])
+  })
+  it('says item codes one character at a time and leaves ordinary words, money and dates alone', () => {
+    expect(pronounceCodes('ELF001 sold $1,200.00 on 18 Oct 2026')).toBe('E L F 0 0 1 sold $1,200.00 on 18 Oct 2026')
+    expect(pronounceCodes('XELF004 and ABC001')).toBe('X E L F 0 0 4 and A B C 0 0 1')
+    expect(pronounceCodes('PO 2026 and GP')).toBe('PO 2026 and GP')
   })
 })

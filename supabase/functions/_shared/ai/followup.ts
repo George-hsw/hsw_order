@@ -11,18 +11,27 @@ import type { GatewayOpts } from './gateway.ts'
 import { checkInput, codesIn, mentionsOtherStore, numbersIn } from './guards.ts'
 import { periodOf } from './period.ts'
 import { itemsIn } from './catalogue.ts'
+import { SMALL_TALK, keywordRoute } from './router.ts'
 import type { ChatMessage, ModelRow } from './types.ts'
 
-const OPENERS = /^(and|also|what about|how about|what of|same (for|again)|then|now|but|ok(ay)?,?\s+(and|what|how)|why|how come|what if|more|compare|break ?(it )?down|(show|give)( me)?( it| that| this)?( as)?( a| the| in a)? ?(graph|chart|table|details?|more)|(as )?(a )?(graph|chart|table)|details?|which one|by (week|month|store|item|vendor|supplier|category|division|status))\b/i
+const OPENERS = /^((?:sorry|no|actually|oops),?\s+)?(?:i meant|i mean|make that|change that to)\b|^(and|also|what about|how about|what of|same (for|again)|then|now|but|ok(ay)?,?\s+(and|what|how)|why|how come|what if|more|compare|break ?(it )?down|(show|give)( me)?( it| that| this)?( as)?( a| the| in a)? ?(graph|chart|table|details?|more)|(as )?(a )?(graph|chart|table)|details?|which one|by (week|month|store|item|vendor|supplier|category|division|status))\b/i
 const REFERS = /\b(it|its|them|those|these|that|this|they|there|the same|the other)\b/i
 const PERIOD = /^((last|this|next|previous|the|that)\s+(week|month|year|fortnight|quarter)|yesterday|today|before that|the (week|month) before)\b/i
 
 /** Short, and starting like a continuation or pointing back at something. Cheap and deterministic: no model decides whether to call a model. */
+/** The message STARTS like a continuation or points back at something ("and last month?", "what about those"): it needs an earlier question. A short message that merely names no topic does not. */
+export function continuesChat(q: string): boolean {
+  const t = q.trim(), words = t.split(/\s+/).filter(Boolean).length
+  return words > 0 && words <= 12 && (OPENERS.test(t) || PERIOD.test(t) || REFERS.test(t))
+}
 export function looksLikeFollowUp(q: string): boolean {
   const t = q.trim()
   const words = t.split(/\s+/).filter(Boolean).length
-  return words > 0 && words <= 12 && (OPENERS.test(t) || PERIOD.test(t) || REFERS.test(t))
+  if (words > 0 && words <= 12 && (OPENERS.test(t) || PERIOD.test(t) || REFERS.test(t))) return true
+  // A few words that name no subject of their own ("how many left", "price?", "the big one", "top 5") can only be about what was just said.
+  return words > 0 && words <= SHORT && !AS_TYPED.test(t) && !SMALL_TALK.test(t) && keywordRoute(t) === null && !itemsIn(t).length
 }
+const SHORT = 7
 
 // A follow-up that is nothing but a time ("this week?", "and last month?") continues the LAST question asked. Code joins the two, so no model gets to choose which
 // earlier question was meant (live test 2026-11-26: "this week?" after a sales question was attached to the reminders question before it). Only a time that stands on its

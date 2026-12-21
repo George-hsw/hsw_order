@@ -1,11 +1,14 @@
-import { type LabelJob, type QueueItem, type Category } from './labels'
-import { codeLines, type CustomerOrderNeed } from './customerOrders'
-import type { Counted, OverdueInvoice } from './notifications'
+import { PRICE, type LabelJob, type QueueItem, type Category } from './labels'
+import type { LabelPush } from './labelPush'
+import { codeLines, suppliersOf, type CustomerOrderNeed } from './customerOrders'
+import { priceLabelRefs, type Counted, type OverdueInvoice, type PromoCounted } from './notifications'
 import { DEFAULT_COVER } from './insights'
 import { persistGet, persistSet } from './persist'
 import { countOpt, readAll } from './readAll'
 import { ConflictError, CountConflictError, type OrderData, type OrdersApi, type VendorList } from './api'
 import type { Product } from './order'
+import { promoToday } from './promo'
+import { OFFER_SELECT, groupOffers, type OfferLineRow } from './offers'
 import { supabase, type CountLine, type CountRow, type CountSummary, type ItemRow, type OrderLine, type OrderRow, type OrderSummary, type StockRow, type SyncRun, type UncountedItem } from './supabase'
 
 const db = () => {
@@ -16,12 +19,7 @@ const db = () => {
 
 const HIDDEN_KEY = 'hsw-hidden-notices'
 const ITEM_COLUMNS = 'code,description,vendor_no,vendor_item_no,barcode,division,category,status,price,sales_uom,base_uom,blocked,exclude_from_replen,promotion'
-/** Actual stock: inventory less what has been sold but not yet posted in NAV. The feed's sign is not reliable (-3 at one store, +2 at another, both sales), so the size is subtracted: 14 and -3 gives 11. */
-export const actualStock = (s: StockRow): StockRow => {
-  const n = Number(s.qty_sold_not_posted ?? 0)
-  return n ? { ...s, inventory: Number(s.inventory) - Math.abs(n), qty_sold_not_posted: n } : s
-}
-const STOCK_COLUMNS = 'store_id,item_code,inventory,qty_on_po,transfer_in,unavailable,qty_sold_not_posted,moq,store_cost,sales_qty,vendor_no,po_blocked,synced_at'
+const STOCK_COLUMNS = 'store_id,item_code,inventory,qty_on_po,transfer_in,unavailable,qty_sold_not_posted,moq,store_cost,cost_promo_until,normal_cost,sales_qty,vendor_no,po_blocked,synced_at'
 
 // A vendor's range changes only when the nightly sync runs. So it is kept in memory for a few minutes, and on the device for as long as the store's last
 // sync is the one it was read after: opening a vendor again, or reopening the app, then needs no round trip for it at all.
@@ -39,10 +37,10 @@ const countLinesOf = async (countId: string): Promise<CountLine[]> =>
     .map((l) => ({ ...l, counted: Number(l.counted), system_qty: Number(l.system_qty), unit_cost: Number(l.unit_cost) }))
 
 async function labelQueueOf(storeId: string): Promise<QueueItem[]> {
-  const { data, error } = await db().from('label_queue').select('item_code,description,price,barcode,qty,discount,category').eq('store_id', storeId).order('added_at').order('item_code')
+  const { data, error } = await db().from('label_queue').select('item_code,description,price,barcode,qty,discount,category,custom').eq('store_id', storeId).order('added_at').order('item_code')
   if (error) throw new Error(error.message)
-  return ((data ?? []) as { item_code: string; description: string; price: number | string | null; barcode: string | null; qty: number; discount: string; category: Category }[])
-    .map((r) => ({ code: r.item_code, description: r.description, price: r.price === null ? null : Number(r.price), barcode: r.barcode ?? undefined, qty: r.qty, discount: r.discount, category: r.category }))
+  return ((data ?? []) as { item_code: string; description: string; price: number | string | null; barcode: string | null; qty: number; discount: string; category: Category; custom: boolean }[])
+    .map((r) => ({ code: r.item_code, description: r.description, price: r.price === null ? null : Number(r.price), barcode: r.barcode ?? undefined, qty: r.qty, discount: r.discount, category: r.category, ...(r.custom ? { custom: true } : {}) }))
 }
 
 async function labelSeparateOf(storeId: string): Promise<boolean> {
@@ -83,10 +81,19 @@ export const supabaseApi: OrdersApi = {
     const rows = await readAll<Row>((from, to, count) =>
       db().from('store_stock').select(STOCK_COLUMNS + ',items!inner(' + ITEM_COLUMNS + ')', countOpt(count))
         .eq('store_id', storeId).eq('vendor_no', vendor).order('item_code').range(from, to))
-    const products = rows.map(({ items, ...stock }) => ({ item: items, stock: actualStock(stock) }))
+    const products = rows.map(({ items, ...stock }) => ({ item: items, stock }))
     rangeCache.set(key, { at: Date.now(), sync, products })
     if (sync) void persistSet('range|' + key, sync, products)
     return products
+  },
+
+  async promoItems(storeId): Promise<Product[]> {
+    type Row = StockRow & { items: ItemRow }
+    const rows = await readAll<Row>((from, to, count) =>
+      db().from('store_stock').select(STOCK_COLUMNS + ',items!inner(' + ITEM_COLUMNS + ')', countOpt(count))
+        .eq('store_id', storeId).gte('cost_promo_until', promoToday()).gt('store_cost', 0).not('vendor_no', 'is', null)
+        .order('vendor_no').order('item_code').range(from, to))
+    return rows.map(({ items, ...stock }) => ({ item: items, stock }))
   },
 
   async findOrder(storeId, vendor): Promise<OrderData | null> {
@@ -168,34 +175,52 @@ export const supabaseApi: OrdersApi = {
     return [...latest.values()]
   },
 
-  async findItems(storeId, query): Promise<Product[]> {
+  async itemImage(code) {
+    if (!supabase) return null
+    const { data, error } = await supabase.functions.invoke('item-image', { body: { code } })
+    return !error && data instanceof Blob && data.size > 0 ? data : null
+  },
+
+  async findItems(storeId, query, everyItem = false): Promise<Product[]> {
     const clean = query.trim().replace(/[,()"%*\\]/g, ' ').replace(/\s+/g, ' ').trim()
     if (!clean) return []
-    let items: ItemRow[] = []
-    if (!clean.includes(' ')) {
-      // A barcode (with or without leading zeros) or an exact item number.
-      const digits = /^\d+$/.test(clean) ? clean.replace(/^0+/, '') : ''
-      const forms = new Set<string>([clean, clean.toUpperCase()])
-      if (digits) for (const pad of [0, 1, 2, 3, 4, 5]) forms.add('0'.repeat(pad) + digits)
-      const { data, error } = await db().from('items').select(ITEM_COLUMNS).or([...forms].flatMap((f) => [`barcode.eq.${f}`, `code.eq.${f}`]).join(',')).limit(5)
-      if (error) throw new Error(error.message)
-      items = (data ?? []) as ItemRow[]
-    }
-    if (!items.length) {
+    const lookIn = async (table: 'items' | 'nav_items', columns: string): Promise<ItemRow[]> => {
+      if (!clean.includes(' ')) {
+        // A barcode (with or without leading zeros) or an exact item number.
+        const digits = /^\d+$/.test(clean) ? clean.replace(/^0+/, '') : ''
+        const forms = new Set<string>([clean, clean.toUpperCase()])
+        if (digits) for (const pad of [0, 1, 2, 3, 4, 5]) forms.add('0'.repeat(pad) + digits)
+        const { data, error } = await db().from(table).select(columns).or([...forms].flatMap((f) => [`barcode.eq.${f}`, `code.eq.${f}`]).join(',')).limit(5)
+        if (error) throw new Error(error.message)
+        if (data?.length) return data as unknown as ItemRow[]
+      }
       // Words from the name (every word must appear), or the start of an item number.
       const words = clean.split(' ').slice(0, 5)
-      let q = db().from('items').select(ITEM_COLUMNS)
+      let q = db().from(table).select(columns)
       if (words.length === 1) q = q.or(`description.ilike.%${words[0]}%,code.ilike.${words[0]}%`)
       else for (const w of words) q = q.ilike('description', `%${w}%`)
       const { data, error } = await q.order('description').limit(30)
       if (error) throw new Error(error.message)
-      items = (data ?? []) as ItemRow[]
+      return (data ?? []) as unknown as ItemRow[]
+    }
+    let items = await lookIn('items', ITEM_COLUMNS)
+    // Labels and Price check: an EX-APL item no store ranges is still found, from nav_items. Never offered for ordering.
+    if (!items.length && everyItem) {
+      items = (await lookIn('nav_items', 'code,description,price,status,barcode')).map((i) => ({
+        ...i, vendor_no: null, vendor_item_no: null, division: null, category: null, sales_uom: null, base_uom: null, blocked: false, exclude_from_replen: false,
+      }))
     }
     if (!items.length) return []
-    const { data: stock, error } = await db().from('store_stock').select(STOCK_COLUMNS).eq('store_id', storeId).in('item_code', items.map((i) => i.code))
+    const codes = items.map((i) => i.code)
+    const [{ data: stock, error }, { data: lines, error: offerError }] = await Promise.all([
+      db().from('store_stock').select(STOCK_COLUMNS).eq('store_id', storeId).in('item_code', codes),
+      db().from('offer_lines').select(OFFER_SELECT).in('item_code', codes),
+    ])
     if (error) throw new Error(error.message)
+    // Offers that cannot be read (for example before migration 105 is live) leave every item at its regular price, never a failed lookup.
     const byCode = new Map(((stock ?? []) as StockRow[]).map((s) => [s.item_code, s]))
-    return items.map((item) => ({ item: { ...item, price: item.price === null ? null : Number(item.price) }, stock: byCode.has(item.code) ? actualStock(byCode.get(item.code)!) : undefined }))
+    const offers = groupOffers(offerError ? [] : (lines ?? []) as unknown as OfferLineRow[])
+    return items.map((item) => ({ item: { ...item, price: item.price === null ? null : Number(item.price), offers: offers.get(item.code) }, stock: byCode.get(item.code) }))
   },
 
   async orderNeeds(storeIds) {
@@ -205,6 +230,24 @@ export const supabaseApi: OrdersApi = {
     return ((data ?? []) as { store_id: string; vendor_no: string; items: number; units: number | string; cost: number | string; held: number; customers: number }[])
       .map((r) => ({ store_id: r.store_id, vendor_no: r.vendor_no, items: Number(r.items), units: Number(r.units), cost: Number(r.cost), held: Number(r.held), customers: Number(r.customers) }))
   },
+  async orderSuppliers(docs) {
+    const codes = [...new Set(docs.flatMap((d) => codeLines(d.payload).map((l) => l.code)))]
+    const storeIds = [...new Set(docs.map((d) => d.store_id))]
+    const own = new Map<string, string | null>(), at = new Map<string, string | null>()
+    for (let n = 0; n < codes.length; n += 150) { // in batches, so a long list of items still fits in one request
+      const part = codes.slice(n, n + 150)
+      const [items, stock] = await Promise.all([
+        db().from('items').select('code,vendor_no').in('code', part),
+        db().from('store_stock').select('store_id,item_code,vendor_no').in('store_id', storeIds).in('item_code', part),
+      ])
+      if (items.error) throw new Error(items.error.message)
+      if (stock.error) throw new Error(stock.error.message)
+      for (const i of (items.data ?? []) as { code: string; vendor_no: string | null }[]) own.set(i.code, i.vendor_no)
+      for (const s of (stock.data ?? []) as { store_id: string; item_code: string; vendor_no: string | null }[]) at.set(s.store_id + '|' + s.item_code, s.vendor_no)
+    }
+    return new Map(docs.map((d) => [d.id, suppliersOf(d.payload, (code) => at.get(d.store_id + '|' + code) ?? own.get(code))]))
+  },
+
   async customerOrders(storeIds): Promise<CustomerOrderNeed[]> {
     if (!storeIds.length) return []
     const { data, error } = await db().from('documents').select('id,store_id,doc_number,customer_name,created_at,payload')
@@ -247,11 +290,18 @@ export const supabaseApi: OrdersApi = {
     return (data ?? []) as Counted[]
   },
 
+  async newPromos(storeIds) {
+    if (!storeIds.length) return []
+    const { data, error } = await db().rpc('new_promos_by_vendor', { p_stores: storeIds })
+    if (error) throw new Error(error.message)
+    return (data ?? []) as PromoCounted[]
+  },
+
   async overdueInvoices(storeIds): Promise<OverdueInvoice[]> {
     if (!storeIds.length) return []
     const today = new Date().toLocaleDateString('en-CA')
     const { data, error } = await db().from('documents').select('store_id,doc_number,customer_name,total_cents,due_date,payments(amount_cents)')
-      .eq('doc_type', 'Tax Invoice').in('status', ['open', 'part_paid']).lt('due_date', today).in('store_id', storeIds).order('due_date').limit(300)
+      .eq('doc_type', 'Tax Invoice').is('archived_at', null).in('status', ['open', 'part_paid']).lt('due_date', today).in('store_id', storeIds).order('due_date').limit(300)
     if (error) throw new Error(error.message)
     return ((data ?? []) as { store_id: string; doc_number: string; customer_name: string; total_cents: number; due_date: string; payments: { amount_cents: number }[] }[])
       .map((d) => ({ store_id: d.store_id, doc_number: d.doc_number, customer_name: d.customer_name, due_date: d.due_date, balance_cents: d.total_cents - d.payments.reduce((a, p) => a + p.amount_cents, 0) }))
@@ -390,12 +440,12 @@ export const supabaseApi: OrdersApi = {
   },
 
   async queueLabel(storeId, item) {
-    const { data, error } = await db().rpc('queue_label', { p_store: storeId, p_item: item.code, p_description: item.description, p_price: item.price, p_barcode: item.barcode ?? null, p_qty: item.qty, p_category: item.category ?? '' })
+    const { data, error } = await db().rpc('queue_label', { p_store: storeId, p_item: item.code, p_description: item.description, p_price: item.price, p_barcode: item.barcode ?? null, p_qty: item.qty, p_category: item.category ?? '', ...(item.custom ? { p_custom: true } : {}) })
     if (error) throw new Error(error.message)
     return Number(data)
   },
-  async setQueuedLabel(storeId, code, change, category = '') {
-    const { error } = await db().from('label_queue').update(change).eq('store_id', storeId).eq('item_code', code).eq('category', category)
+  async setQueuedLabel(storeId, code, { code: to, ...change }, category = '') {
+    const { error } = await db().from('label_queue').update(to === undefined ? change : { ...change, item_code: to }).eq('store_id', storeId).eq('item_code', code).eq('category', category)
     if (error) throw new Error(error.message)
   },
   async takeLabels(storeId, taken) {
@@ -440,6 +490,31 @@ export const supabaseApi: OrdersApi = {
     const { error } = await db().from('label_jobs').delete().eq('id', id)
     if (error) throw new Error(error.message)
   },
+  async pushPriceLabels(name, storeIds, items) {
+    const { data, error } = await db().rpc('push_price_labels', { p_name: name, p_stores: storeIds, p_items: items.map((i) => ({ code: i.code, description: i.description, price: i.price, barcode: i.barcode ?? null })) })
+    if (error) throw new Error(error.message)
+    return ((data ?? []) as { got_store: string; got_items: number }[]).map((r) => ({ store_id: r.got_store, items: r.got_items }))
+  },
+  async labelPushes() {
+    const { data, error } = await db().from('label_pushes').select('*').order('sent_at', { ascending: false }).limit(100)
+    if (error) throw new Error(error.message)
+    return (data ?? []) as LabelPush[]
+  },
+  async priceLabelsWaiting(storeIds) {
+    if (!storeIds.length) return []
+    const { data, error } = await db().from('label_queue').select('store_id,added_at').eq('category', PRICE).in('store_id', storeIds)
+    if (error) throw new Error(error.message)
+    return priceLabelRefs((data ?? []) as { store_id: string; added_at: string }[])
+  },
+  subscribePriceLabels(onChange) {
+    // A delete cannot be filtered in Realtime, so every delete the person may see asks for a fresh count.
+    const channel = db()
+      .channel('price-labels')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'label_queue', filter: `category=eq.${PRICE}` }, onChange)
+      .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'label_queue' }, onChange)
+      .subscribe()
+    return () => { void db().removeChannel(channel) }
+  },
   async deleteCount(countId) {
     const { error } = await db().rpc('delete_count', { p_count: countId })
     if (error) throw new Error(error.message)
@@ -469,6 +544,6 @@ export const supabaseApi: OrdersApi = {
     const rows = await readAll<Row>((from, to, count) =>
       db().from('store_stock').select(STOCK_COLUMNS + ',items!inner(' + ITEM_COLUMNS + ')', countOpt(count))
         .eq('store_id', storeId).eq('items.category', category).order('item_code').range(from, to))
-    return rows.map(({ items, ...stock }) => ({ item: items, stock: actualStock(stock) }))
+    return rows.map(({ items, ...stock }) => ({ item: items, stock }))
   },
 }
