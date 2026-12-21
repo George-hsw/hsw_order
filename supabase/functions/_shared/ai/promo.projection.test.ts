@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { RateLimiter } from './policy'
 import { runChat } from './orchestrator'
 import type { Deps } from './orchestrator'
-import { buildTools, promoBudget } from './tools'
+import { buildTools } from './tools'
 import { promoBuys } from './promo'
 import type { AgentRow, ChatEvent, ModelRow, Provider, Session, ToolResult } from './types'
 
@@ -30,7 +30,7 @@ function stub(vendors: [string, number, number, number][]) {
   }
   const db = {
     from: (t: string) => q(t === 'store_stock' ? stock : t === 'sync_runs' ? [{ finished_at: new Date().toISOString() }] : t === 'items' ? stock.map((s) => ({ code: s.item_code, status: 'ACTIVE' })) : []),
-    rpc: async (_f: string, p: { p_vendor: string }) => { if (_f === 'ai_action_propose') return { data: null, error: { message: 'not here' } }; asked.push(p.p_vendor); return { data: stock.filter((s) => s.vendor_no === p.p_vendor).map((s) => ({ item_code: s.item_code, description: `Item ${s.item_code}`, division: 'Home', vendor_no: s.vendor_no, moq: 1, inventory: 0, on_order: 0, transfer_in: 0, in_order: 0, series: Array(13).fill(4) })), error: null } },
+    rpc: async (_f: string, p: { p_vendors: string[] }) => { if (_f === 'ai_action_propose') return { data: null, error: { message: 'not here' } }; asked.push(...p.p_vendors); return { data: stock.filter((s) => p.p_vendors.includes(s.vendor_no)).map((s) => ({ item_code: s.item_code, description: `Item ${s.item_code}`, division: 'Home', vendor_no: s.vendor_no, moq: 1, inventory: 0, on_order: 0, transfer_in: 0, in_order: 0, series: Array(13).fill(4) })), error: null } },
   }
   return { db, asked, inserts }
 }
@@ -74,23 +74,10 @@ describe('promo_buys through the orchestrator (AI_AUDIT D1)', () => {
     const { text, result } = await ask(manager, [['V100', 3, 10, 8]])
     expect(text).toMatch(/saving \$\d/); expect(result!.summary!.total_saving).toBeGreaterThan(0)
   })
-  it('does not claim "best" overall when some suppliers were not read: it says how many were checked and offers the rest', async () => {
-    const many = Array.from({ length: 10 }, (_, v) => [`VND${String(v).padStart(3, '0')}`, 10 - v, 10, 8] as [string, number, number, number])
-    const was = promoBudget.ms; promoBudget.ms = -1 // the time budget is spent: the first six are still read, the rest named
-    const { text, asked, result } = await ask(manager, many).finally(() => { promoBudget.ms = was })
-    expect(asked.length).toBe(6) // the audited minimum: six suppliers read
-    expect(text).toMatch(/best among the 6 of 10 suppliers checked/i)
-    expect(text).toContain('not worked out here')
-    expect(result!.summary).toMatchObject({ vendors_eligible: 10, vendors_checked: 6 })
-  })
-  it('with the time to do it, reads EVERY eligible supplier and so claims no partial coverage', async () => {
+  it('reads EVERY eligible supplier', async () => {
     const many = Array.from({ length: 10 }, (_, v) => [`VND${String(v).padStart(3, '0')}`, 10 - v, 10, 8] as [string, number, number, number])
     const { text, asked, result } = await ask(manager, many)
-    expect(asked.length).toBe(10); expect(text).not.toMatch(/best among|not worked out here/i); expect(result!.summary).toMatchObject({ vendors_eligible: 10, vendors_checked: 10 })
-  })
-  it('says nothing about coverage when every supplier was read', async () => {
-    const { text } = await ask(manager, [['V100', 3, 10, 8], ['V200', 2, 10, 9]])
-    expect(text).not.toMatch(/best among/i)
+    expect(asked.length).toBe(10); expect(result!.summary).toMatchObject({ other_vendors: 9 })
   })
   it('a named vendor outside the first six is found and drafted, once', async () => {
     const many = Array.from({ length: 30 }, (_, v) => [`VND${String(v).padStart(3, '0')}`, 30 - v, 10, 8] as [string, number, number, number])

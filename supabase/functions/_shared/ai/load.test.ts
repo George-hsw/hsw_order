@@ -22,10 +22,10 @@ function db() {
   }
   return {
     from: (t: string) => q(t === 'store_stock' ? all : t === 'sync_runs' ? [{ finished_at: '2026-12-09' }] : t === 'items' ? all.map((x) => ({ code: x.item_code, status: 'ACTIVE' })) : []),
-    rpc: async (f: string, p: { p_store?: string; p_vendor?: string }) => {
-      if (f !== 'ai_order_inputs') return { data: null, error: { message: 'not here' } }
+    rpc: async (f: string, p: { p_store?: string; p_vendors?: string[] }) => {
+      if (f !== 'ai_order_inputs_many') return { data: null, error: { message: 'not here' } }
       await new Promise((r) => setTimeout(r, 1))
-      return { data: inputOf(Number(String(p.p_store).slice(1))).filter((x) => x.vendor_no === p.p_vendor), error: null }
+      return { data: inputOf(Number(String(p.p_store).slice(1))).filter((x) => p.p_vendors!.includes(x.vendor_no)), error: null }
     },
   }
 }

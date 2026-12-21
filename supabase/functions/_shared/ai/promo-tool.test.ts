@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildTools, promoBudget } from './tools'
+import { buildTools } from './tools'
 import { numbersIn } from './guards'
 
 // promo_buys against a stand-in database: the e2e's Charlie store (BEACH1 save $2 for 14 days, PIC1 save $1 for 7 days, 4 a week each, no stock).
@@ -33,33 +33,28 @@ describe('promo_buys', () => {
     const text = t.template!(r)
     expect(numbersIn(text)).toEqual(expect.arrayContaining([2, 76, 116]))
   })
-  // Many suppliers on promotion at once: reading them all together ran past the time allowed, and George said the data was unavailable.
-  it('reads every eligible vendor, a few at a time, most promo items first', async () => {
+  // Many suppliers on promotion at once: one read per supplier ran past the time allowed, and George said the data was unavailable.
+  it('reads every vendor on promotion in ONE lookup, promo items only', async () => {
     const many = Array.from({ length: 10 }, (_, v) => Array.from({ length: 10 - v }, (_, k) => ({ item_code: `I${v}-${k}`, vendor_no: `V${v}`, store_cost: 8, normal_cost: 10, cost_promo_until: day(13) }))).flat()
     const base = db()
-    const read: string[] = []
-    let together = 0, most = 0
+    const read: string[][] = []
     const stockQuery = () => { const c: Record<string, unknown> = {}; for (const m of ['select', 'eq', 'gte', 'gt', 'order', 'limit', 'in']) c[m] = () => c; c.range = () => Promise.resolve({ data: many, error: null }); c.then = (r: (v: unknown) => unknown) => Promise.resolve({ data: many, error: null }).then(r); return c }
     const items = () => { const c: Record<string, unknown> = {}; for (const m of ['select', 'eq', 'order', 'limit']) c[m] = () => c; c.in = (_k: string, codes: string[]) => ({ then: (r: (v: unknown) => unknown) => Promise.resolve({ data: codes.map((code) => ({ code, status: 'ACTIVE' })), error: null }).then(r) }); return c }
     const d = {
       from: (t: string) => (t === 'store_stock' ? stockQuery() : t === 'items' ? items() : base.from(t)),
-      rpc: async (_f: string, p: { p_vendor: string }) => {
+      rpc: async (_f: string, p: { p_vendors: string[]; p_promo: string }) => {
         if (_f === 'ai_action_propose') return { data: null, error: { message: 'not here' } } // the action record is not a vendor read
-        read.push(p.p_vendor); together++; most = Math.max(most, together)
-        await new Promise((r) => setTimeout(r, 5)); together--
-        return { data: many.filter((m) => m.vendor_no === p.p_vendor).map((m) => ({ ...input(m.item_code), vendor_no: m.vendor_no })), error: null }
+        read.push(p.p_vendors); expect(p.p_promo).toBe(new Date().toLocaleDateString('en-CA', { timeZone: 'Australia/Melbourne' }))
+        return { data: many.filter((m) => p.p_vendors.includes(m.vendor_no)).map((m) => ({ ...input(m.item_code), vendor_no: m.vendor_no })), error: null }
       },
     }
     const t = buildTools(d as never).promo_buys
     const r = await t.run({ store_id: 'c' } as never, MANAGER as never)
-    expect(read).toEqual(['V0', 'V1', 'V2', 'V3', 'V4', 'V5', 'V6', 'V7', 'V8', 'V9']) // every eligible vendor is read, three at a time
-    expect(most).toBeLessThanOrEqual(3)
+    expect(read).toEqual([['V0', 'V1', 'V2', 'V3', 'V4', 'V5', 'V6', 'V7', 'V8', 'V9']])
     expect((r.rows[0] as { vendor_no: string }).vendor_no).toBe('V0')
-    expect(r.note ?? '').not.toContain('not worked out here')
-    expect(r.summary).toMatchObject({ vendors_eligible: 10, vendors_checked: 10 })
     read.length = 0
     const one = await t.run({ store_id: 'c', vendor_no: 'v8' } as never, MANAGER as never)
-    expect(read).toEqual(['V8'])
+    expect(read).toEqual([['V8']])
     expect((one.rows[0] as { vendor_no: string }).vendor_no).toBe('V8')
   })
 
@@ -71,7 +66,7 @@ describe('promo_buys', () => {
     const read: string[] = []
     const d = {
       from: (tb: string) => (tb === 'store_stock' ? chain(stockRows) : tb === 'sync_runs' ? chain([{ finished_at: '2026-12-09' }]) : tb === 'ai_drafts' ? chain([], (x) => inserted.push(x)) : chain([])),
-      rpc: async (_f: string, p: { p_vendor: string }) => { if (_f === 'ai_action_propose') return { data: null, error: { message: 'not here' } }; read.push(p.p_vendor); await new Promise((r) => setTimeout(r, 3)); return { data: stockRows.filter((s) => s.vendor_no === p.p_vendor).map((s) => ({ ...input(s.item_code), vendor_no: s.vendor_no })), error: null } },
+      rpc: async (_f: string, p: { p_vendors: string[] }) => { if (_f === 'ai_action_propose') return { data: null, error: { message: 'not here' } }; read.push(...p.p_vendors); return { data: stockRows.filter((s) => p.p_vendors.includes(s.vendor_no)).map((s) => ({ ...input(s.item_code), vendor_no: s.vendor_no })), error: null } },
     }
     return { d, read, inserted }
   }
@@ -81,17 +76,6 @@ describe('promo_buys', () => {
     expect(read).toHaveLength(10)
     expect((r.rows[0] as { vendor_no: string }).vendor_no).toBe('V9')
     expect(inserted).toHaveLength(1); expect(inserted[0].payload.lines.map((l) => l.item_code)).toEqual(['BIG', 'B8'])
-  })
-  it('when the time budget runs out it still reads the first six, names the vendors it did not read, and says how many it checked', async () => {
-    const { d, read } = mixed()
-    const was = promoBudget.ms; promoBudget.ms = -1
-    try {
-      const t = buildTools(d as never).promo_buys
-      const r = await t.run({ store_id: 'c' } as never, MANAGER as never)
-      expect(read.length).toBe(6)
-      expect(r.summary).toMatchObject({ vendors_eligible: 10, vendors_checked: 6 })
-      expect(r.note).toContain('not worked out here'); expect(t.template!(r)).toContain('Best among the 6 of 10 suppliers checked')
-    } finally { promoBudget.ms = was }
   })
   it('a Store-role person is not handed costs in their draft row: no unit cost, normal cost or saving is stored; a manager keeps them', async () => {
     const STORE = { ...MANAGER, roles: ['store'] }
