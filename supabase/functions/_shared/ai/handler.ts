@@ -37,6 +37,8 @@ import type { AnalyticsFns, Db } from './tools.ts'
 import type { AgentRow, ChatEvent, ChatMessage, DataClass, ModelRow, Provider, ModelReply } from './types.ts'
 
 export const DEFAULT_CAPS: Caps = { request: 4000, userDay: 200_000, storeMonth: 5_000_000, globalMonth: 50_000_000 }
+// Admins have no daily limit per person (they test and run the business); the store and business monthly limits still apply to everyone.
+export const capsFor = (base: Caps, s: { admin: boolean }): Caps => (s.admin ? { ...base, userDay: Number.POSITIVE_INFINITY } : base)
 
 export interface HandlerDeps {
   /** Force a planning mode (A rules, B model-assisted reading, C structured semantic planning). Absent: the ai_settings switches decide. */
@@ -258,7 +260,7 @@ async function handleChatInner(req: Request, d: HandlerDeps): Promise<Response> 
 
   // A spoken question: turned into words once (never stored) and handed back for the person to check. It counts against the same limits as a typed question.
   if (wantsVoice) {
-    const cap = checkCaps({ userDay: Number(usage.user_day), storeMonth: Number(usage.store_month), globalMonth: Number(usage.global_month), request: 0 }, d.env.caps ?? DEFAULT_CAPS)
+    const cap = checkCaps({ userDay: Number(usage.user_day), storeMonth: Number(usage.store_month), globalMonth: Number(usage.global_month), request: 0 }, capsFor(d.env.caps ?? DEFAULT_CAPS, session))
     if (!cap.ok) return reply(429, { error: 'The usage limit has been reached. Type your question tomorrow, or ask your admin.' })
     const began = Date.now()
     const heard = await transcribe(body.audio as { data: string; format: string }, { models, providers, dataClass: d.env.dataClass, timeoutMs: d.env.timeoutMs ?? 30_000, breaker: d.breaker, onFallback: (f) => d.onFallback?.(`${f.alias}: ${f.from} -> ${f.to ?? 'none'} (${f.reason})`) })
@@ -269,7 +271,7 @@ async function handleChatInner(req: Request, d: HandlerDeps): Promise<Response> 
 
   // An answer spoken aloud: the words go to the chosen voice model once and the recording comes straight back. Neither is stored. Same limits as a typed question.
   if (wantsSpeech) {
-    const cap = checkCaps({ userDay: Number(usage.user_day), storeMonth: Number(usage.store_month), globalMonth: Number(usage.global_month), request: 0 }, d.env.caps ?? DEFAULT_CAPS)
+    const cap = checkCaps({ userDay: Number(usage.user_day), storeMonth: Number(usage.store_month), globalMonth: Number(usage.global_month), request: 0 }, capsFor(d.env.caps ?? DEFAULT_CAPS, session))
     if (!cap.ok) return reply(429, { error: 'The usage limit has been reached.' })
     const started = Date.now()
     const said = await synthesize(body.speech as { text: string; voice: string }, { models, providers, dataClass: d.env.dataClass, timeoutMs: d.env.timeoutMs ?? 15_000, breaker: d.breaker, onFallback: (f) => d.onFallback?.(`${f.alias}: ${f.from} -> ${f.to ?? 'none'} (${f.reason})`) })
@@ -337,7 +339,7 @@ async function handleChatInner(req: Request, d: HandlerDeps): Promise<Response> 
         const line = aussie(words.trim() || instead, !held, speak.turn)
         const parts = pieces(check ? `${line} ${CHECK_THE_CHAT}` : line)
         if (!parts.length) return
-        if (!checkCaps({ userDay: Number(usage.user_day), storeMonth: Number(usage.store_month), globalMonth: Number(usage.global_month), request: 0 }, d.env.caps ?? DEFAULT_CAPS).ok) return
+        if (!checkCaps({ userDay: Number(usage.user_day), storeMonth: Number(usage.store_month), globalMonth: Number(usage.global_month), request: 0 }, capsFor(d.env.caps ?? DEFAULT_CAPS, session)).ok) return
         const gw: GatewayOpts = { models, providers, dataClass: d.env.dataClass, timeoutMs: d.env.timeoutMs ?? 15_000, breaker: d.breaker, onFallback: (f) => d.onFallback?.(`${f.alias}: ${f.from} -> ${f.to ?? 'none'} (${f.reason})`) }
         clips = { line, check, parts, made: parts.map((text) => {
           const started = Date.now()
@@ -360,7 +362,7 @@ async function handleChatInner(req: Request, d: HandlerDeps): Promise<Response> 
         } catch { console.error('[ai] chat not saved') } // saving history must never reach the answer
       }
       try {
-        const caps = d.env.caps ?? DEFAULT_CAPS
+        const caps = capsFor(d.env.caps ?? DEFAULT_CAPS, session)
         // The small model call a manual search may make (reorder): same privacy rules, and counted against the usage limits.
         const searchModels = { models, providers, dataClass: d.env.dataClass, timeoutMs: d.env.timeoutMs ?? 20_000, breaker: d.breaker }
         const searchUsed = (tool: string) => (r: ModelReply, m: ModelRow) => audit({ traceId: '', agent: 'ops', tool, outcome: 'ok', tokensIn: r.tokensIn, tokensOut: r.tokensOut, costUsd: costUsd(r.tokensIn, r.tokensOut, m.cost_in_per_m, m.cost_out_per_m), detail: { model: `${m.provider}:${m.model_id}` } })
