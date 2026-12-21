@@ -130,6 +130,12 @@ fun chartAsk(text: String): String? {
     return if (m.groupValues[2].equals("line", ignoreCase = true)) "line" else "columns"
 }
 
+private val ASKS_LINE = Regex("""\bline\s+(?:chart|graph|cahrt|chrat|grpah|graf)\b|\bas\s+an?\s+line\b""", RegexOption.IGNORE_CASE)
+
+/** A question that itself asks for a line ("a line chart of sales for items starting with HSW"), so its chart is drawn as a line from the start (chartFor.ts asksLine). */
+fun asksLine(q: String): Boolean = ASKS_LINE.containsMatchIn(q)
+fun shaped(c: ChartSpec?, q: String): ChartSpec? = if (c is ChartSpec.Columns && asksLine(q)) c.copy(shape = "line") else c
+
 /** The chart just shown, drawn the way asked, with what George says. Only weekly (column) charts can be a line; anything else is said plainly (chartFor.ts reshape). */
 fun reshape(spec: ChartSpec?, want: String): Pair<String, ChartSpec?> = when (spec) {
     null -> "There is no chart here to redraw yet. Ask me about sales and I will chart the figures." to null

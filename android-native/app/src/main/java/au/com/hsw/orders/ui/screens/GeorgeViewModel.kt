@@ -56,6 +56,7 @@ import au.com.hsw.orders.domain.flowSummary
 import au.com.hsw.orders.domain.nextChips
 import au.com.hsw.orders.domain.readLabel
 import au.com.hsw.orders.domain.reshape
+import au.com.hsw.orders.domain.shaped
 import au.com.hsw.orders.domain.staleNote
 import au.com.hsw.orders.domain.startFlow
 import au.com.hsw.orders.domain.startIntent
@@ -324,7 +325,7 @@ class GeorgeViewModel @Inject constructor(
                 e is GeorgeEvent.Chat -> { chatId = e.chatId; told = screen.storeId }
                 e is GeorgeEvent.Start && e.traceId.isNotEmpty() -> patch(answer) { it.copy(trace = e.traceId, question = shown, agent = e.agent) }
                 e is GeorgeEvent.Token -> patch(answer) { it.copy(text = if (it.text.isNotEmpty()) "${it.text} ${e.text}" else e.text) }
-                e is GeorgeEvent.ToolEnd && e.result.draft == null && chartFor(e.tool, e.result) != null -> patch(answer) { it.copy(chart = chartFor(e.tool, e.result) ?: it.chart) }
+                e is GeorgeEvent.ToolEnd && e.result.draft == null && chartFor(e.tool, e.result) != null -> patch(answer) { it.copy(chart = shaped(chartFor(e.tool, e.result), shown) ?: it.chart) }
                 e is GeorgeEvent.ToolEnd && e.result.draft != null && e.result.rows != null -> patch(answer) { it.copy(draft = DraftCard(e.result.draft, draftLines(e.result.rows))) }
                 e is GeorgeEvent.ToolEnd && e.result.asOf != null -> patch(answer) { it.copy(note = staleNote(e.result.asOf) ?: it.note) }
                 e is GeorgeEvent.NoAnswer -> patch(answer) { it.copy(chart = null, report = null, draft = null, reminder = null, note = null) }

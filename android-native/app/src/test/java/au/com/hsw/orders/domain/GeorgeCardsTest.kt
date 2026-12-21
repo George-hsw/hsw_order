@@ -155,4 +155,14 @@ class GeorgeCardsTest {
         assertTrue(why.contains("can only be shown as bars")); assertNull(none)
         assertNull(reshape(null, "line").second)
     }
+
+    @Test fun aQuestionAskingForALineGetsItsWeeklyChartAsALine() {
+        val weekly = ChartSpec.Columns("Weekly sales", null, listOf("W1"), listOf(ChartSeries("Sales", "ty", listOf(1.0))), true, "Weekly sales", ChartTable(emptyList(), emptyList()))
+        assertTrue(asksLine("can yoiu create a line cahrt? with sales over 1 month for items starting with HSW"))
+        assertTrue(!asksLine("how many lines are on the order"))
+        assertEquals(weekly.copy(shape = "line"), shaped(weekly, "a line chart of weekly sales"))
+        assertEquals(weekly, shaped(weekly, "weekly sales"))
+        val ranked = ChartSpec.Bars("Top", null, emptyList(), ChartTable(emptyList(), emptyList()))
+        assertEquals(ranked, shaped(ranked, "a line chart of the top items"))
+    }
 }
