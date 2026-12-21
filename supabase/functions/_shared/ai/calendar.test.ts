@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { expectedWeeks, lastCompletedSunday, niceDate, resolveWeeks } from './calendar'
+import { expectedWeeks, lastCompletedEnd, lastCompletedSunday, niceDate, resolveWeeks, weekEndDow } from './calendar'
 
 describe('trading calendar', () => {
   it('a Sunday is not complete until it is over', () => {
@@ -27,4 +27,28 @@ describe('trading calendar', () => {
     expect(r.missing).toEqual([{ wk: null, from: '2026-12-07', to: '2026-12-13' }])
   })
   it('formats dates for people', () => { expect(niceDate('2026-11-29')).toBe('29 Nov 2026'); expect(niceDate(null)).toBe('') })
+})
+
+describe('weeks that do not end on a Sunday (HSW: Tuesday to Monday, as on live)', () => {
+  // The live calendar: week 24 is Tue 8 Dec to Mon 14 Dec 2026, week 23 Tue 1 Dec to Mon 7 Dec, ...
+  const live = [24, 23, 22, 21].map((week, k) => ({ fy: 2027, week, week_start: `2026-${['12-08', '12-01', '11-24', '11-17'][k]}`, week_end: `2026-${['12-14', '12-07', '11-30', '11-23'][k]}` }))
+  it('reads the weekday the weeks end on from the calendar, Sunday when nothing is dated', () => {
+    expect(weekEndDow(live)).toBe(1)
+    expect(weekEndDow([{ week_end: null }])).toBe(0)
+  })
+  it('a Monday-ending week is complete once its Monday is over', () => {
+    expect(lastCompletedEnd('2026-12-21', 1)).toBe('2026-12-14') // Monday 21 Dec: this week is still running
+    expect(lastCompletedEnd('2026-12-22', 1)).toBe('2026-12-21') // Tuesday: yesterday's Monday closed it
+    expect(lastCompletedEnd('2026-12-20', 1)).toBe('2026-12-14') // Sunday
+    expect(lastCompletedEnd('2026-12-14', 0)).toBe(lastCompletedSunday('2026-12-14'))
+  })
+  it('matches every loaded live week (they were all reported as not loaded when weeks were assumed to end on Sunday)', () => {
+    const r = resolveWeeks('2026-12-21', 4, live)
+    expect(r.missing).toEqual([])
+    expect(r.known.map((w) => [w.wk, w.from, w.to])).toEqual([[202724, '2026-12-08', '2026-12-14'], [202723, '2026-12-01', '2026-12-07'], [202722, '2026-11-24', '2026-11-30'], [202721, '2026-11-17', '2026-11-23']])
+  })
+  it('a week missing from the calendar is still reported missing, by its real dates', () => {
+    const r = resolveWeeks('2026-12-21', 5, live)
+    expect(r.missing.map((w) => [w.from, w.to])).toEqual([['2026-11-10', '2026-11-16']])
+  })
 })

@@ -2,7 +2,7 @@
 // window every one of them (and sales_by_items) is answered over. Each tool applies the question's filters in the database, checks every returned row against them, reconciles
 // its rows to its totals, and returns typed evidence of what was actually applied. The words of an answer are written by code from those figures; a model never sees a row.
 import { MIN_WEEKS, RATE_WEEKS, DEFAULT_COVER, coverFor, itemOutlook } from './outlook.ts'
-import { expectedWeeks, niceDate, resolveWeeks } from './calendar.ts'
+import { expectedWeeks, niceDate, resolveWeeks, weekEndDow } from './calendar.ts'
 import type { CalWeek } from './calendar.ts'
 import { MAX_AGE_MS } from './policy.ts'
 import type { Tool } from './orchestrator.ts'
@@ -16,9 +16,12 @@ export type Window = Evidence['weeks']
 /** The last N COMPLETED trading weeks of this store, by date. Item sales are checked per store and week, on their own, never inferred from store totals. */
 export async function resolveWindow(db: Db, h: Helpers, store: string | null, asked: number): Promise<{ ev: Window; asOf: string; spans: { wk: number; from: string; to: string }[] }> {
   const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Australia/Melbourne' })
-  const spans = expectedWeeks(today, asked)
+  // Which weekday ends a week, from the newest dated week in the calendar (HSW's run Tuesday to Monday).
+  const newest = await h.ok<Row[]>(db.from('sales_weeks').select('week_end').lte('week_end', today).order('week_end', { ascending: false }).limit(1))
+  const endDow = weekEndDow(newest as unknown as CalWeek[])
+  const spans = expectedWeeks(today, asked, endDow)
   const cal = await h.ok<Row[]>(db.from('sales_weeks').select('fy,week,week_start,week_end').gte('week_end', spans[spans.length - 1].to).lte('week_end', spans[0].to))
-  const known = resolveWeeks(today, asked, cal as unknown as CalWeek[])
+  const known = resolveWeeks(today, asked, cal as unknown as CalWeek[], endDow)
   // No store: the whole business, where a week counts as loaded when any store the person may read has it.
   const present = await Promise.all(known.known.map((w) => { const q = db.from('sales_item_week').select('wk').eq('wk', w.wk); return h.ok<Row[]>((store ? q.eq('store_id', store) : q).limit(1)) }))
   const covered = known.known.filter((_, i) => present[i].length > 0)
