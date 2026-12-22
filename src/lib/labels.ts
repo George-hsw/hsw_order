@@ -86,9 +86,10 @@ export interface LabelSettings {
 const SETTINGS_KEY = 'hsw-label-settings'
 const OLD_KEY = 'hsw-label-queue' // before the queue was shared, the labels waiting and the settings were kept together here
 const read = (key: string): Record<string, unknown> | null => { try { return JSON.parse(localStorage.getItem(key) ?? 'null') } catch { return null } }
+/** Opening the Labels screen always starts at position 1 on a fresh sheet; the next position after a print is kept only while the screen stays open. */
 export function loadSettings(): LabelSettings {
   const raw = (read(SETTINGS_KEY) ?? read(OLD_KEY) ?? {}) as Partial<LabelSettings>
-  return { template: raw.template ?? 'shelf', startAt: raw.startAt ?? 1, barcode: !!raw.barcode, teal: !!raw.teal, defaultDiscount: raw.defaultDiscount ?? '', startBy: raw.startBy ?? {}, locked: !!raw.locked }
+  return { template: raw.template ?? 'shelf', startAt: 1, barcode: !!raw.barcode, teal: !!raw.teal, defaultDiscount: raw.defaultDiscount ?? '', startBy: {}, locked: !!raw.locked }
 }
 export function saveSettings(s: LabelSettings) {
   try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(s)) } catch { /* ignore */ }

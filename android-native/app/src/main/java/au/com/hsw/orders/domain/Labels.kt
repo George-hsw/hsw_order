@@ -113,6 +113,9 @@ data class LabelSettings(
     val locked: Boolean = false,
 )
 
+/** Opening the Labels screen always starts at position 1 on a fresh sheet; the next position after a print is kept only while the screen stays open. */
+fun freshSheet(s: LabelSettings): LabelSettings = s.copy(startAt = 1, startBy = emptyMap())
+
 /** The queue with more labels of an item: added to its line if it is already waiting, otherwise a new line at the end. The database's queue_label does the same. */
 fun addToQueue(queue: List<QueueItem>, item: QueueItem, qty: Int): List<QueueItem> =
     if (queue.any { it.code == item.code && it.category == item.category }) {

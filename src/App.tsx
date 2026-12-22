@@ -241,7 +241,7 @@ function Shell({ session }: { session: Session }) {
           : noAccess ? <p className="note bad">This email is not linked to an active store. Ask the admin ({ADMIN_EMAIL}).</p>
           : view === 'home' ? <Home isAdmin={isAdmin} works={works} isOps={isOps} manages={manages} last={lastArea} onPick={pickArea} />
           : view === 'new' ? <Suspense fallback={<Loading />}><Builder key={builderKey} seed={seed} email={email} isAdmin={multi} stores={active} openDoc={openDoc} canPay={canPay} onSaved={() => setDocRefresh((r) => r + 1)} onNew={() => goTab('new')} /></Suspense>
-          : view === 'docs' ? <Suspense fallback={<Loading />}><Documents isAdmin={multi} showBy={sees} canPay={canPay} names={names} refreshKey={docRefresh} onOpen={openDocument} /></Suspense>
+          : view === 'docs' ? <Suspense fallback={<Loading />}><Documents isAdmin={multi} showBy={sees} canPay={canPay} names={names} refreshKey={docRefresh} onOpen={openDocument} stores={active} /></Suspense>
           : view === 'reports' && sees ? <Suspense fallback={<Loading />}><Reports isAdmin={multi} stores={active} names={names} /></Suspense>
           : view === 'order' && manages ? <Order key={jump ? jump.vendor + jump.item + (jump.show ?? '') : 'order'} email={email} isAdmin={isAdmin} multi={inbox.length > 1} stores={inbox} names={names} jump={jump} canManage={(storeId) => isAdmin || (members ?? []).some((m) => m.user_id === session.user.id && m.store_id === storeId && m.role === 'manager')} onSaved={() => setRefresh((r) => r + 1)} />
           : view === 'orders' && manages ? <Orders multi={inbox.length > 1} stores={inbox} names={names} refreshKey={refresh} />

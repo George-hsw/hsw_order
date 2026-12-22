@@ -14,6 +14,10 @@ class LabelsTest {
     private fun item(code: String, qty: Int, description: String = "Item $code", price: Double? = 109.0, discount: String = "", category: String = "", barcode: String? = null) =
         QueueItem(code, description, price, barcode, qty, discount, category)
 
+    // ---------- opening the Labels screen ----------
+    @Test fun startsAtPosition1AgainWhateverTheLastPrintLeft() =
+        assertEquals(LabelSettings(template = "clearance", barcode = true), freshSheet(LabelSettings(template = "clearance", startAt = 7, startBy = mapOf("shelf" to 12), barcode = true)))
+
     // ---------- label sheets ----------
     @Test fun matchesTheTemplates() = assertEquals(listOf(33, 36, 9, 18), TEMPLATES.map { perSheet(it) })
 

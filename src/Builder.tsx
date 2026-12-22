@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import defaultSettings from './data/settings.json'
 import { useConfirm } from './Confirm'
 import { beep, primeAudio } from './lib/beep'
 import { AddressInput } from './AddressInput'
@@ -16,6 +15,7 @@ import {
   type Item, type Line, type Measurement, type QuoteInput, type Settings, type Store,
 } from './lib/quote'
 import { loadLogo, type Logo } from './lib/logo'
+import { normaliseQuote, settingsFor, storesOf } from './lib/docPdf'
 import { shrinkPhoto } from './lib/photos'
 import { documentRow } from './lib/quoteSave'
 import { DEMO, isoDate, supabase, type DocRow, type PaymentRow, type StoreRow } from './lib/supabase'
@@ -32,16 +32,7 @@ interface Props {
   seed?: Line[] | null // a new quote that starts with these lines (from the Tansel finder)
 }
 
-const normalise = (d: Partial<QuoteInput> | undefined): QuoteInput => {
-  const base = emptyQuote()
-  return {
-    ...base, ...d,
-    date: d?.date || base.date,
-    customer: { ...base.customer, ...d?.customer },
-    photos: d?.photos ?? [],
-    lines: Array.from({ length: MAX_LINES }, (_, i) => d?.lines?.[i] ?? emptyLine()),
-  }
-}
+const normalise = normaliseQuote
 
 export default function Builder({ email, isAdmin, stores: storeRows, openDoc, canPay, onSaved, onNew, seed }: Props) {
   const draftKey = `hsw-quote-draft:${email}`
@@ -91,19 +82,9 @@ export default function Builder({ email, isAdmin, stores: storeRows, openDoc, ca
     if (!isAdmin && storeRows[0] && quote.storeName !== storeRows[0].name) setQuote((q) => ({ ...q, storeName: storeRows[0].name }))
   }, [isAdmin, storeRows, quote.storeName])
 
-  const stores: Store[] = useMemo(
-    () => storeRows.map((s) => ({ name: s.name, address: s.address, suburb: s.suburb, phone: s.phone, code: s.code, email: s.email ?? '' })),
-    [storeRows],
-  )
+  const stores: Store[] = useMemo(() => storesOf(storeRows), [storeRows])
   const selRow = storeRows.find((s) => s.name === quote.storeName)
-  const settings: Settings = useMemo(
-    () => ({
-      ...(defaultSettings as Settings),
-      legalName: selRow?.legal_name ?? '', abn: selRow?.abn ?? '',
-      bankName: selRow?.bank_name ?? '', bsb: selRow?.bsb ?? '', account: selRow?.account ?? '',
-    }),
-    [selRow],
-  )
+  const settings: Settings = useMemo(() => settingsFor(selRow), [selRow])
 
   const itemIndex = useMemo(() => indexItems(priceList?.items ?? []), [priceList])
   const barcodeIndex = useMemo(() => indexBarcodes(priceList?.items ?? []), [priceList])

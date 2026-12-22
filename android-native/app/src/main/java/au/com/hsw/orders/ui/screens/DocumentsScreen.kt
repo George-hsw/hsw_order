@@ -30,6 +30,13 @@ import androidx.lifecycle.viewModelScope
 import au.com.hsw.orders.data.Access
 import au.com.hsw.orders.data.PaymentResult
 import au.com.hsw.orders.data.QuoteRepository
+import au.com.hsw.orders.data.ItemsRepository
+import au.com.hsw.orders.domain.QUOTE_PRICE_LIST
+import au.com.hsw.orders.domain.paidOf
+import au.com.hsw.orders.ui.openFile
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import au.com.hsw.orders.domain.ChipTone
 import au.com.hsw.orders.domain.DOC_TYPES
 import au.com.hsw.orders.domain.DocRow
@@ -73,15 +80,35 @@ data class DocumentsState(
     val docs: List<DocRow>? = null, val failed: String = "", val stepping: String? = null, val deleting: String? = null,
     /** Document id to its items' suppliers; loaded when Customer orders is chosen. null until then, and if they could not be read. */
     val suppliers: Map<String, List<String>>? = null,
+    val making: String? = null, // the document whose PDF is being made
 )
 
 /** The saved documents (the web Documents.tsx): the latest 300, with their payments. */
 @HiltViewModel
-class DocumentsViewModel @Inject constructor(private val repo: QuoteRepository) : ViewModel() {
+class DocumentsViewModel @Inject constructor(private val repo: QuoteRepository, private val itemsRepo: ItemsRepository) : ViewModel() {
     private val _state = MutableStateFlow(DocumentsState())
     val state: StateFlow<DocumentsState> = _state.asStateFlow()
     private val _messages = Channel<String>(Channel.UNLIMITED)
     val messages = _messages.receiveAsFlow()
+    private val _pdfs = Channel<PdfFile>(Channel.UNLIMITED)
+    val pdfs = _pdfs.receiveAsFlow()
+
+    /** The saved document as a PDF, opened straight away without leaving the list. */
+    fun openPdf(d: DocRow, storeIds: List<String>) {
+        _state.update { it.copy(making = d.id) }
+        viewModelScope.launch {
+            try {
+                val stores = repo.stores(storeIds)
+                val offers = itemsRepo.liveOffers()
+                val pdf = withContext(Dispatchers.Default) {
+                    val items = QUOTE_PRICE_LIST.map { p -> offers[p.code]?.let { p.copy(offers = it) } ?: p }
+                    savedDocPdf(d.payload, paidOf(d.payments), stores, items)
+                }
+                _pdfs.send(pdf)
+            } catch (e: Exception) { e.unlessCancelled(); Usage.trackError("document pdf", e); _messages.send("Could not make the PDF. Try again.") }
+            finally { _state.update { it.copy(making = null) } }
+        }
+    }
 
     fun load() {
         _state.update { it.copy(failed = "") }
@@ -164,6 +191,8 @@ fun DocumentsScreen(access: Access, refreshKey: Int, onOpen: (DocRow) -> Unit, o
     val showBy = access.isAdmin || access.stores.isNotEmpty() // managers and the admin see who created each document
     LaunchedEffect(refreshKey) { vm.load() }
     LaunchedEffect(Unit) { vm.messages.collect(onMessage) }
+    val context = LocalContext.current
+    LaunchedEffect(Unit) { vm.pdfs.collect { if (!openFile(context, it.fileName, "application/pdf", it.bytes)) onMessage("The PDF could not be opened. Try again.") } }
     val s by vm.state.collectAsState()
     var filter by remember { mutableStateOf("") }
     var type by remember { mutableStateOf("") }
@@ -258,7 +287,8 @@ internal fun DocumentsBody(
                         Stat("Balance", if (f.hasMoney) money(f.balance) else "–"),
                     ), columns = 3)
                     FlowRow(Modifier.padding(top = HswSize.space2xs), horizontalArrangement = Arrangement.spacedBy(HswSize.spaceXs), verticalArrangement = Arrangement.spacedBy(HswSize.spaceXs)) {
-                        HswButton(if (f.paid > 0 && d.docType != DocType.ORDER) "View" else "Open", { onOpen(d) }, primary = false)
+                        HswButton(if (f.paid > 0 && d.docType != DocType.ORDER) "View" else "Edit", { onOpen(d) }, primary = false)
+                        HswButton(if (s.making == d.id) "Opening…" else "Open PDF", { vm.openPdf(d, access.stores.map { it.id }) }, primary = false, enabled = s.making != d.id)
                         val next = nextOf(d)
                         if (next != null && d.archivedAt == null) HswButton(next.second, { vm.step(d) }, primary = false, enabled = s.stepping != d.id)
                         if (canUndoOrdered(d) && d.archivedAt == null) HswButton("Undo ordered", { vm.markNotOrdered(d) }, primary = false, enabled = s.stepping != d.id)

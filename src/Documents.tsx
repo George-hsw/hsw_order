@@ -3,7 +3,11 @@ import { useConfirm } from './Confirm'
 import { PaymentDialog, paidOf } from './PaymentDialog'
 import { useToast } from './Toast'
 import { dateAU, money, parseDate } from './lib/quote'
-import { DEMO, isoDate, supabase, type DocRow } from './lib/supabase'
+import { DEMO, isoDate, supabase, type DocRow, type StoreRow } from './lib/supabase'
+import { savedDocPdf } from './lib/docPdf'
+import { loadPriceList } from './lib/items'
+import { loadLogo } from './lib/logo'
+import { saveOrShare } from './lib/native'
 import { demoDocs } from './lib/demo'
 import { FULFILMENT_CHIP, FULFILMENT_LABEL, NEXT_STEP, UNDO_ORDERED, fromSupplier, type Fulfilment } from './lib/customerOrders'
 import { api } from './lib/api'
@@ -18,6 +22,7 @@ interface Props {
   names: Record<string, string> // creator email -> full name
   refreshKey: number
   onOpen: (d: DocRow) => void
+  stores: StoreRow[] // the stores whose details print on each PDF
 }
 
 /** What a person wants to know at a glance: nothing yet, a deposit taken, or settled. */
@@ -38,7 +43,7 @@ const TYPES: { value: string; label: string }[] = [
   { value: 'Archived', label: 'Archived' },
 ]
 
-export default function Documents({ isAdmin, showBy, canPay, names, refreshKey, onOpen }: Props) {
+export default function Documents({ isAdmin, showBy, canPay, names, refreshKey, onOpen, stores }: Props) {
   const toast = useToast()
   const [ask, confirmDialog] = useConfirm()
   const [docs, setDocs] = useState<DocRow[] | null>(null)
@@ -50,6 +55,17 @@ export default function Documents({ isAdmin, showBy, canPay, names, refreshKey, 
   const [suppliers, setSuppliers] = useState<Map<string, string[]> | null>(null) // document id -> its items' suppliers; loaded when Customer orders is chosen
   const [paying, setPaying] = useState<DocRow | null>(null)
   const [deleting, setDeleting] = useState<string | null>(null)
+  const [making, setMaking] = useState<string | null>(null) // the document whose PDF is being made
+  /** The saved document as a PDF, opened straight away without leaving the list. */
+  const openPdf = async (d: DocRow) => {
+    setMaking(d.id)
+    try {
+      const [list, logo] = await Promise.all([loadPriceList(), loadLogo()])
+      const pdf = savedDocPdf(d.payload, paidOf(d), stores, list.items, logo)
+      await saveOrShare(pdf.blob, pdf.fileName, 'open')
+    } catch (e) { trackError('document pdf', e); toast.error('Could not make the PDF. Try again.') }
+    finally { setMaking(null) }
+  }
   const smsReady = useSmsReady()
   const [texting, setTexting] = useState<{ doc: DocRow; initial?: SmsTemplate } | null>(null)
   /** A text fits this document now (a valid quote, an order not yet collected), so the Text button is worth showing. */
@@ -224,7 +240,8 @@ export default function Documents({ isAdmin, showBy, canPay, names, refreshKey, 
                     <td data-label="Due" className={inv ? undefined : 'na'}>{inv && d.due_date ? dateAU(parseDate(d.due_date)!) : '–'}</td>
                     <td data-label="Status"><span className={'chip ' + (overdue ? 'overdue' : inv || paid > 0 ? d.status : 'quote')}>{overdue ? 'Overdue' : statusLabel(d)}</span>{(d.doc_type === 'Customer Order' || inv) && d.fulfilment && <> <span className={'chip ' + FULFILMENT_CHIP[d.fulfilment]}>{FULFILMENT_LABEL[d.fulfilment]}</span></>}</td>
                     <td className="rowactions">
-                      <button type="button" className="btn" onClick={() => onOpen(d)}>{paid > 0 && d.doc_type !== 'Customer Order' ? 'View' : 'Open'}</button>
+                      <button type="button" className="btn" onClick={() => onOpen(d)}>{paid > 0 && d.doc_type !== 'Customer Order' ? 'View' : 'Edit'}</button>
+                      <button type="button" className="btn" disabled={making === d.id} onClick={() => openPdf(d)}>{making === d.id ? 'Opening…' : 'Open PDF'}</button>
                       {nextOf(d) && !d.archived_at && <button type="button" className="btn" disabled={stepping === d.id} onClick={() => step(d)}>{nextOf(d)!.label}</button>}
                       {canUndo(d) && !d.archived_at && <button type="button" className="btn" disabled={stepping === d.id} onClick={() => undoOrdered(d)}>Undo ordered</button>}
                       {canText(d) && <button type="button" className="btn" onClick={() => setTexting({ doc: d })}>Text customer</button>}

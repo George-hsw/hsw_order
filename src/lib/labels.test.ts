@@ -1,7 +1,17 @@
 import { describe, expect, it } from 'vitest'
-import { MAX_QTY, PRICE, TEMPLATES, addToQueue, buildLabelsPdf, customProblem, discountOf, priceOf, expand, inCategory, labelCount, moveInQueue, nowPrice, perSheet, problemOf, regroup, sheetState, splitFull, takeFromQueue, templateOf, type QueueItem } from './labels'
+import { MAX_QTY, PRICE, TEMPLATES, addToQueue, buildLabelsPdf, customProblem, discountOf, priceOf, expand, inCategory, labelCount, loadSettings, moveInQueue, nowPrice, perSheet, problemOf, regroup, sheetState, splitFull, takeFromQueue, templateOf, type QueueItem } from './labels'
 
 const item = (code: string, qty: number, over: Partial<QueueItem> = {}): QueueItem => ({ code, description: `Item ${code}`, price: 109, qty, discount: '', ...over })
+
+describe('opening the Labels screen', () => {
+  it('starts at position 1 again, whatever the last print left', () => {
+    const kept = new Map<string, string>([['hsw-label-settings', JSON.stringify({ template: 'clearance', startAt: 7, startBy: { shelf: 12 }, barcode: true })]])
+    const was = globalThis.localStorage
+    globalThis.localStorage = { getItem: (k: string) => kept.get(k) ?? null } as Storage
+    try { expect(loadSettings()).toMatchObject({ template: 'clearance', startAt: 1, startBy: {}, barcode: true }) }
+    finally { globalThis.localStorage = was }
+  })
+})
 
 describe('label sheets', () => {
   it('matches the templates', () => {

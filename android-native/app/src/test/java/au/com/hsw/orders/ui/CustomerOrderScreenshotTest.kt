@@ -117,7 +117,7 @@ class CustomerOrderScreenshotTest {
 
     @Test fun documents() {
         val state = DocumentsState(docs = docs)
-        val vm = DocumentsViewModel(blank()).apply { seed(state) }
+        val vm = DocumentsViewModel(blank(), blank()).apply { seed(state) }
         compose.setContent {
             AppTheme { Area(AreaId.Quote, title, staff, tabs, 1) { DocumentsBody(staff, state, "", {}, "", {}, "", {}, docs, listOf("Fyshwick"), {}, vm, {}, {}) } }
         }

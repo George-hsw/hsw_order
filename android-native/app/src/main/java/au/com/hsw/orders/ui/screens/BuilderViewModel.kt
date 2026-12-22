@@ -63,6 +63,21 @@ import javax.inject.Inject
 /** A PDF ready to hand on: its file name and bytes. */
 class PdfFile(val fileName: String, val bytes: ByteArray)
 
+/** The printed details of the store a document is for. */
+fun settingsFor(row: StoreDetails?): QuoteSettings = DEFAULT_SETTINGS.copy(
+    legalName = row?.legalName ?: "", abn = row?.abn ?: "", bankName = row?.bankName ?: "", bsb = row?.bsb ?: "", account = row?.account ?: "",
+)
+fun quoteStoresOf(rows: List<StoreDetails>) = rows.map { QuoteStore(it.name, it.address, it.suburb, it.phone, it.code, it.email ?: "") }
+
+/** The PDF of a saved document, the same one its Download PDF makes when it is opened in the form (the web's savedDocPdf). */
+fun savedDocPdf(payload: QuoteInput?, paidCents: Long, stores: List<StoreDetails>, items: List<PriceItem>): PdfFile {
+    val saved = normalise(payload)
+    val q = if (paidCents > 0) saved.copy(paid = au.com.hsw.orders.domain.jsNum(paidCents / 100.0)) else saved
+    val settings = settingsFor(stores.firstOrNull { it.name == q.storeName })
+    val c = compute(q, PriceIndex(items).byCode, quoteStoresOf(stores), settings, items.size)
+    return PdfFile("${c.fileName.ifEmpty { "quote" }}.pdf", buildQuotePdf(q, c, settings, QUOTE_LOGO).bytes())
+}
+
 /** What the Builder asks its screen to do with a PDF. */
 sealed interface PdfOut {
     data class Download(val pdf: PdfFile) : PdfOut
@@ -155,10 +170,8 @@ class BuilderViewModel @Inject constructor(
     // ---------- What the screen shows ----------
 
     val selRow get() = s.stores.firstOrNull { it.name == s.quote.storeName }
-    fun settings(row: StoreDetails? = selRow): QuoteSettings = DEFAULT_SETTINGS.copy(
-        legalName = row?.legalName ?: "", abn = row?.abn ?: "", bankName = row?.bankName ?: "", bsb = row?.bsb ?: "", account = row?.account ?: "",
-    )
-    private fun quoteStores() = s.stores.map { QuoteStore(it.name, it.address, it.suburb, it.phone, it.code, it.email ?: "") }
+    fun settings(row: StoreDetails? = selRow): QuoteSettings = settingsFor(row)
+    private fun quoteStores() = quoteStoresOf(s.stores)
 
     /** The deposit or payments recorded in the database, which feed the printed Paid / Balance due lines. */
     fun paidCents(st: BuilderState = s): Long =

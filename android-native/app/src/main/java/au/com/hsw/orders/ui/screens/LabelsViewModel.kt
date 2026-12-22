@@ -11,6 +11,7 @@ import au.com.hsw.orders.data.LabelsRepository
 import au.com.hsw.orders.data.lenient
 import au.com.hsw.orders.domain.LabelJob
 import au.com.hsw.orders.domain.LabelSettings
+import au.com.hsw.orders.domain.freshSheet
 import au.com.hsw.orders.domain.LabelTemplate
 import au.com.hsw.orders.domain.MAX_QTY
 import au.com.hsw.orders.domain.PRICE
@@ -130,7 +131,7 @@ class LabelsViewModel @Inject constructor(private val repo: LabelsRepository, pr
 
     // ---------- This device's settings (the web's localStorage hsw-label-settings) ----------
 
-    private fun loadSettings(): LabelSettings = runCatching { prefs.getString(SETTINGS_KEY, null)?.let { lenient.decodeFromString<LabelSettings>(it) } }.getOrNull() ?: LabelSettings()
+    private fun loadSettings(): LabelSettings = freshSheet(runCatching { prefs.getString(SETTINGS_KEY, null)?.let { lenient.decodeFromString<LabelSettings>(it) } }.getOrNull() ?: LabelSettings())
     private fun setSettings(f: (LabelSettings) -> LabelSettings) {
         _state.update { it.copy(settings = f(it.settings)) }
         runCatching { prefs.edit().putString(SETTINGS_KEY, lenient.encodeToString(LabelSettings.serializer(), s.settings)).apply() }
